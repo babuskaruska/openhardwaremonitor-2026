@@ -557,7 +557,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.SmoothingMode = SmoothingMode.AntiAlias;
 
       RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-      using (GraphicsPath path = Theme.RoundedRect(card, Px(14)))
+      using (GraphicsPath path = Theme.RoundedRect(card, Px(Theme.RadiusModule)))
       using (SolidBrush surface = new SolidBrush(theme.Surface))
       using (Pen border = new Pen(theme.Border, Math.Max(1f, DeviceDpi / 96f))) {
         g.FillPath(surface, path);
@@ -571,7 +571,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Flags | TextFormatFlags.VerticalCenter);
 
       if (!valueFrame.IsEmpty) {
-        using (GraphicsPath path = Theme.RoundedRect(valueFrame, Px(8)))
+        using (GraphicsPath path = Theme.RoundedRect(valueFrame, Px(Theme.RadiusControl)))
         using (SolidBrush brush = new SolidBrush(theme.SurfaceSunken))
           g.FillPath(brush, path);
         string unit = SelectedUnit;

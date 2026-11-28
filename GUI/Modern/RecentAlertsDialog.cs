@@ -121,7 +121,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int margin = Px(24), pad = Px(14), dot = Px(8);
       Rectangle card = new Rectangle(e.Bounds.X + margin, e.Bounds.Y + Px(4),
         e.Bounds.Width - 2 * margin, e.Bounds.Height - Px(8));
-      using (GraphicsPath path = Theme.RoundedRect(card, Px(10)))
+      using (GraphicsPath path = Theme.RoundedRect(card, Px(Theme.RadiusModule)))
       using (SolidBrush surface = new SolidBrush(theme.Surface))
       using (Pen border = new Pen(theme.Border, Math.Max(1f, DeviceDpi / 96f))) {
         g.FillPath(surface, path);
