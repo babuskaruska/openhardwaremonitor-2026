@@ -56,6 +56,7 @@ namespace OpenHardwareMonitor.GUI {
     private readonly Dictionary<string, ISensor> sensorCache = new Dictionary<string, ISensor>(StringComparer.Ordinal);
     private volatile bool sensorCacheDirty = true;
     private string? defaultTemperature, defaultLoad;
+    private readonly object shutdownLock = new object();
     private bool previewActive;
     private bool shutDown;
 
@@ -322,7 +323,7 @@ namespace OpenHardwareMonitor.GUI {
     /// Safe to call more than once and from any thread.
     /// </summary>
     public void Shutdown() {
-      lock (this) {
+      lock (shutdownLock) {
         if (shutDown)
           return;
         shutDown = true;
