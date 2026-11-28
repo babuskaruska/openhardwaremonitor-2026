@@ -7,8 +7,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0d0f12">
   <title>Open Hardware Monitor</title>
   <link rel="stylesheet" href="app.css">
   <script src="app.js" defer></script>
@@ -16,29 +17,34 @@
 <body>
   <header class="bar">
     <div class="identity">
-      <img src="images_icon/computer.png" alt="" width="24" height="24">
-      <div>
+      <span class="mark" aria-hidden="true"></span>
+      <div class="titles">
         <h1 id="machine">Open Hardware Monitor</h1>
-        <p id="status" class="status" role="status">Connecting&hellip;</p>
+        <p class="meta"><span id="live" class="live" aria-hidden="true"></span><span id="status" role="status">Connecting&hellip;</span></p>
       </div>
     </div>
     <div class="controls">
-      <input id="filter" type="search" placeholder="Filter sensors" aria-label="Filter sensors" autocomplete="off">
-      <label class="interval">Refresh
-        <select id="interval">
-          <option value="1000">1 s</option>
-          <option value="2000">2 s</option>
-          <option value="5000">5 s</option>
-          <option value="10000">10 s</option>
-        </select>
+      <label class="search">
+        <span class="visually-hidden">Filter sensors</span>
+        <input id="filter" type="search" placeholder="Filter sensors" autocomplete="off" spellcheck="false">
       </label>
-      <button id="unit" type="button" title="Switch temperature unit">&deg;C</button>
+      <div class="segmented" role="group" aria-label="Refresh interval" id="interval">
+        <button type="button" data-ms="1000">1 s</button>
+        <button type="button" data-ms="2000">2 s</button>
+        <button type="button" data-ms="5000">5 s</button>
+      </div>
+      <button id="unit" class="pill" type="button" title="Switch temperature unit">&deg;C</button>
     </div>
   </header>
 
   <p id="tier" class="notice" hidden></p>
 
-  <main id="hardware"></main>
+  <section id="limits" class="limits" aria-live="polite" hidden></section>
+
+  <section id="gauges" class="gauges" aria-label="Summary"></section>
+
+  <h2 class="section-title">All sensors</h2>
+  <main id="hardware" class="hardware"></main>
 
   <noscript>
     <p class="notice">This page needs JavaScript. The raw readings are available at
@@ -46,9 +52,13 @@
   </noscript>
 
   <footer>
+    <span id="version"></span>
+    <span aria-hidden="true">&middot;</span>
     <a id="api-link" href="api/v1/sensors">JSON API</a>
     <span aria-hidden="true">&middot;</span>
-    <a id="legacy-link" href="data.json">data.json (legacy)</a>
+    <a id="legacy-link" href="data.json">data.json</a>
+    <span aria-hidden="true">&middot;</span>
+    <a id="diag-link" href="api/v1/diagnostics.md">Diagnostics for AI</a>
   </footer>
 </body>
 </html>
