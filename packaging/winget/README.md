@@ -47,7 +47,7 @@ changed what the app does.
 With winget installed (it ships with Windows 10 and 11 as App Installer):
 
 ```powershell
-winget validate --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.10.0
+winget validate --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
 ```
 
 To try the package locally before submitting, allow local manifests once
@@ -55,7 +55,7 @@ To try the package locally before submitting, allow local manifests once
 
 ```powershell
 winget settings --enable LocalManifestFiles
-winget install --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.10.0
+winget install --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
 openhardwaremonitor
 winget uninstall babuskaruska.OpenHardwareMonitor2026
 ```
@@ -71,7 +71,7 @@ The simplest way is [wingetcreate](https://github.com/microsoft/winget-create)
 pull request with a GitHub token that has the `public_repo` scope:
 
 ```powershell
-wingetcreate submit --token <github-token> manifests\b\babuskaruska\OpenHardwareMonitor2026\0.10.0
+wingetcreate submit --token <github-token> manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
 ```
 
 Alternatively, copy the version folder to the same path in a fork of
