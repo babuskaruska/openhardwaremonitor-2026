@@ -12,6 +12,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace OpenHardwareMonitor.Hardware.Nvidia {
   internal class NvidiaGPU : Hardware {
@@ -46,11 +47,14 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     private readonly Control fanControl;
     private readonly bool useClientFanCoolers;
 
-    // NVML samples PCIe throughput over a short window and blocks while it
-    // does, per counter. Reading both counters on every poll made the GPU
-    // the slowest device to update, so throughput is sampled every few polls.
-    private const int PcieThroughputPollInterval = 5;
-    private int pcieThroughputPolls;
+    // NVML samples PCIe throughput over a 20 ms window and blocks while it
+    // does, per counter. On the sensor thread that stalled every update that
+    // sampled it by about 60 ms, so it is sampled on a worker instead and each
+    // update shows the latest finished sample.
+    private Task pcieSample;
+    private volatile float pcieRx = float.NaN;
+    private volatile float pcieTx = float.NaN;
+    private volatile bool closing;
     // True while this session has commanded a manual fan level, so that exit
     // only restores automatic control when this program changed it.
     private bool wroteManualFanLevel;
@@ -376,24 +380,35 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       UpdatePowerLimit();
       UpdateLimits();
 
-      bool samplePcie = pcieThroughputPolls++ % PcieThroughputPollInterval == 0;
-      if (samplePcie && pcieThroughputRx != null) {
-        if (NVML.NvmlDeviceGetPcieThroughput(device.Value, 
-          NVML.NvmlPcieUtilCounter.RxBytes, out uint value) 
-          == NVML.NvmlReturn.Success) 
-        {
-          pcieThroughputRx.Value = value * (1.0f / 0x400);
-          ActivateSensor(pcieThroughputRx);
-        }
-      }
+      UpdatePcieThroughput();
+    }
 
-      if (samplePcie && pcieThroughputTx != null) {
-        if (NVML.NvmlDeviceGetPcieThroughput(device.Value,
-          NVML.NvmlPcieUtilCounter.TxBytes, out uint value)
-          == NVML.NvmlReturn.Success) {
-          pcieThroughputTx.Value = value * (1.0f / 0x400);
-          ActivateSensor(pcieThroughputTx);
-        }
+    private void UpdatePcieThroughput() {
+      if (pcieThroughputRx == null)
+        return;
+      float rx = pcieRx, tx = pcieTx;
+      if (!float.IsNaN(rx)) {
+        pcieThroughputRx.Value = rx;
+        ActivateSensor(pcieThroughputRx);
+      }
+      if (!float.IsNaN(tx)) {
+        pcieThroughputTx.Value = tx;
+        ActivateSensor(pcieThroughputTx);
+      }
+      if (pcieSample == null || pcieSample.IsCompleted)
+        pcieSample = Task.Run(SamplePcieThroughput);
+    }
+
+    private void SamplePcieThroughput() {
+      try {
+        if (!closing && NVML.NvmlDeviceGetPcieThroughput(device.Value,
+          NVML.NvmlPcieUtilCounter.RxBytes, out uint rx) == NVML.NvmlReturn.Success)
+          pcieRx = rx * (1.0f / 0x400);
+        if (!closing && NVML.NvmlDeviceGetPcieThroughput(device.Value,
+          NVML.NvmlPcieUtilCounter.TxBytes, out uint tx) == NVML.NvmlReturn.Success)
+          pcieTx = tx * (1.0f / 0x400);
+      } catch (Exception) {
+        // A driver without the call; the sensors just stay empty.
       }
     }
 
@@ -769,6 +784,12 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     }
 
     public override void Close() {
+      // NVML shuts down after this; let a sample in progress finish first.
+      closing = true;
+      try {
+        pcieSample?.Wait(500);
+      } catch (AggregateException) {
+      }
       if (this.fanControl != null) {
         this.fanControl.ControlModeChanged -= ControlModeChanged;
         this.fanControl.SoftwareControlValueChanged -=

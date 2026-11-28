@@ -590,6 +590,13 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       double newBusClock = 0;
       bool pinned = false;
       GroupAffinity original = GroupAffinity.Undefined;
+      // Moving onto a core waits until that core lets this thread run. Under
+      // a full load (a benchmark on every core) a normal-priority reader
+      // waited a scheduling quantum per core, and one update took 100-400 ms.
+      // Above-normal threads are scheduled at once; the loop takes ~10 ms.
+      System.Threading.Thread thread = System.Threading.Thread.CurrentThread;
+      System.Threading.ThreadPriority priority = thread.Priority;
+      thread.Priority = System.Threading.ThreadPriority.Highest;
       try {
         for (int i = 0; i < coreCount; i++) {
           GroupAffinity previous = ThreadAffinity.Set(cpuid[i][0].Affinity);
@@ -614,6 +621,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       } finally {
         if (pinned)
           ThreadAffinity.Set(original);
+        thread.Priority = priority;
       }
 
       if (limitSensors != null) {

@@ -250,9 +250,9 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void LeavesShortNamesAlone() {
-      PrivacyFilter filter = new PrivacyFilter(@"C:\Users\PC", "PC", "PC");
-      Assert.Equal("PCI Express on PC hardware", filter.Scrub("PCI Express on PC hardware"));
-      Assert.Equal(@"%USERPROFILE%\AppData", filter.Scrub(@"C:\Users\PC\AppData"));
+      PrivacyFilter filter = new PrivacyFilter(@"C:\Users\Jo", "Jo", "JO");
+      Assert.Equal("Joules measured by Jo", filter.Scrub("Joules measured by Jo"));
+      Assert.Equal(@"%USERPROFILE%\AppData", filter.Scrub(@"C:\Users\Jo\AppData"));
     }
 
     [Fact]
