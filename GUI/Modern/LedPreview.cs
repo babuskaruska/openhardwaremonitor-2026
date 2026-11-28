@@ -59,7 +59,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SmoothingMode smoothing = g.SmoothingMode;
       g.SmoothingMode = SmoothingMode.AntiAlias;
       if (drawStage) {
-        using (GraphicsPath path = Theme.RoundedRect(bounds, 10 * scale))
+        using (GraphicsPath path = Theme.RoundedRect(bounds, Theme.RadiusModule * scale))
         using (SolidBrush brush = new SolidBrush(LightingStyle.Stage(theme)))
           g.FillPath(brush, path);
       }

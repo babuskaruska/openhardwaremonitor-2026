@@ -134,7 +134,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Math.Min(right - x, S(30) + text.Width), statusFont!.Height + S(10));
       if (chip.Width < S(60))
         return;
-      using (GraphicsPath path = Theme.RoundedRect(chip, chip.Height / 2))
+      using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall)))
       using (SolidBrush brush = new SolidBrush(theme.SurfaceSunken))
         g.FillPath(brush, path);
       float d = S(7);
@@ -238,10 +238,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (Font? font in new[] { titleFont, bodyFont, stepFont, numberFont })
         font?.Dispose();
       fontDpi = DeviceDpi;
-      titleFont = Theme.CreateFont(Theme.DisplayFamily, 15f, FontStyle.Regular, DeviceDpi);
+      titleFont = Theme.CreateFont(Theme.HeadingFamily, 15f, FontStyle.Regular, DeviceDpi);
       bodyFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       stepFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
-      numberFont = Theme.CreateFont(Theme.SemiboldFamily, 9f, FontStyle.Regular, DeviceDpi);
+      numberFont = Theme.CaptionFont(DeviceDpi, 8.5f);
     }
 
     private const string Title = "Bring your RGB lighting here";
@@ -291,7 +291,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.Clear(theme.Background);
       g.SmoothingMode = SmoothingMode.AntiAlias;
       RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-      using (GraphicsPath path = Theme.RoundedRect(card, S(14)))
+      using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
       using (SolidBrush surface = new SolidBrush(theme.Surface))
       using (Pen border = new Pen(theme.Border, Math.Max(1f, S(1)))) {
         g.FillPath(surface, path);
@@ -313,11 +313,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       y += body.Height + S(18);
 
       for (int i = 0; i < Steps.Length; i++) {
-        float d = S(24);
-        RectangleF bubble = new RectangleF(left, y - S(2), d, d);
-        using (SolidBrush brush = new SolidBrush(Theme.Blend(theme.Surface, theme.Accent, theme.IsDark ? 0.22f : 0.12f)))
-          g.FillEllipse(brush, bubble);
-        TextRenderer.DrawText(g, (i + 1).ToString(), numberFont!, Rectangle.Round(bubble), theme.Accent,
+        // Steps are numbered in hairline boxes, like the numbered tabs.
+        float d = S(22);
+        RectangleF bubble = new RectangleF(left, y - S(1), d, d);
+        using (GraphicsPath box = Theme.RoundedRect(bubble, S(Theme.RadiusSmall)))
+          g.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, S(1))), box);
+        TextRenderer.DrawText(g, (i + 1).ToString(), numberFont!, Rectangle.Round(bubble), theme.TextSecondary,
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         Size step = TextRenderer.MeasureText(Steps[i], stepFont!, new Size(textWidth - (int)S(34), int.MaxValue),
           Flags | TextFormatFlags.WordBreak);
@@ -339,7 +340,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>A slowly turning ring of colour with a soft glow: lighting, at a glance.</summary>
     private void DrawRing(Graphics g) {
       RectangleF ring = RingBounds;
-      using (GraphicsPath path = Theme.RoundedRect(RectangleF.Inflate(ring, S(10), S(10)), S(24)))
+      using (GraphicsPath path = Theme.RoundedRect(RectangleF.Inflate(ring, S(10), S(10)), S(Theme.RadiusModule)))
       using (SolidBrush brush = new SolidBrush(LightingStyle.Stage(theme)))
         g.FillPath(brush, path);
       const int segments = 24;
@@ -453,7 +454,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       fontDpi = DeviceDpi;
       titleFont = Theme.CreateFont(Theme.SemiboldFamily, 10.5f, FontStyle.Regular, DeviceDpi);
       subtitleFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
-      chipFont = Theme.CreateFont(Theme.SemiboldFamily, 8f, FontStyle.Regular, DeviceDpi);
+      chipFont = Theme.CaptionFont(DeviceDpi, 7.5f);
     }
 
     private float PreviewHeight {
@@ -495,7 +496,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RectangleF card = new RectangleF(S(1), S(1), Width - S(2), Height - S(2));
       Color fill = ColorMath.Lerp(theme.Surface, theme.SurfaceHover, h);
       fill = ColorMath.Lerp(fill, Theme.Blend(theme.Surface, theme.Accent, theme.IsDark ? 0.10f : 0.05f), sel);
-      using (GraphicsPath path = Theme.RoundedRect(card, S(14)))
+      using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
       using (SolidBrush brush = new SolidBrush(fill))
       using (Pen border = new Pen(ColorMath.Lerp(theme.Border, theme.Accent, sel), Math.Max(1f, S(1 + sel)))) {
         g.FillPath(brush, path);
@@ -506,16 +507,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float chipWidth = 0;
       if (chip != null) {
         // Measured without EndEllipsis: with no width to fit, it would cut the text.
-        Size text = TextRenderer.MeasureText(chip, chipFont!, Size.Empty,
+        string caption = Theme.Caption(chip);
+        Size text = TextRenderer.MeasureText(caption, chipFont!, Size.Empty,
           TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
         chipWidth = Math.Min(text.Width + S(18), Width / 2f);
         RectangleF chipBounds = new RectangleF(Width - S(16) - chipWidth, y, chipWidth, chipFont!.Height + S(8));
         bool own = Device != null && chip.StartsWith("Own", StringComparison.Ordinal);
-        using (GraphicsPath path = Theme.RoundedRect(chipBounds, chipBounds.Height / 2))
+        using (GraphicsPath path = Theme.RoundedRect(chipBounds, S(Theme.RadiusSmall)))
         using (SolidBrush brush = new SolidBrush(own
           ? Theme.Blend(theme.Surface, theme.Accent, theme.IsDark ? 0.24f : 0.12f) : theme.SurfaceSunken))
           g.FillPath(brush, path);
-        TextRenderer.DrawText(g, chip, chipFont!, Rectangle.Round(chipBounds), own ? theme.Accent : theme.TextSecondary,
+        TextRenderer.DrawText(g, caption, chipFont!, Rectangle.Round(chipBounds), own ? theme.Accent : theme.TextSecondary,
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       }
       int textWidth = (int)(Width - 2 * S(16) - chipWidth - S(8));
@@ -528,7 +530,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RectangleF preview = PreviewBounds;
       LedPreview.Draw(g, preview, PreviewDevice, colors, theme, DeviceDpi / 96f);
       if (Focused && ShowFocusCues)
-        using (GraphicsPath path = Theme.RoundedRect(RectangleF.Inflate(card, -S(3), -S(3)), S(11)))
+        using (GraphicsPath path = Theme.RoundedRect(RectangleF.Inflate(card, -S(3), -S(3)), S(Theme.RadiusModule - 2)))
         using (Pen pen = new Pen(theme.Accent, S(1.5f)))
           g.DrawPath(pen, path);
     }
