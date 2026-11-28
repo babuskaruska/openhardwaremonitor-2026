@@ -129,6 +129,7 @@ namespace OpenHardwareMonitor.GUI {
         string folder = RecordingsDirectory;
         string markdownPath = Path.Combine(folder, "OHM-recording-" + stamp + ".md");
         string csvPath = Path.Combine(folder, "OHM-recording-" + stamp + ".csv");
+        string jsonPath = Path.Combine(folder, "OHM-recording-" + stamp + ".json");
 
         // Analysing hours of samples takes a moment; keep the window responsive.
         RecordingReport.Analysis analysis = null!;
@@ -139,6 +140,8 @@ namespace OpenHardwareMonitor.GUI {
           Directory.CreateDirectory(folder);
           File.WriteAllText(markdownPath, text);
           File.WriteAllText(csvPath, RecordingReport.ToCsv(recording));
+          File.WriteAllText(jsonPath, RecordingReport.ToJson(analysis, facts.ApplicationVersion,
+            facts.Windows, facts.AccessTier));
           return text;
         };
         // While closing there is no time to wait: save on this thread.
@@ -150,8 +153,9 @@ namespace OpenHardwareMonitor.GUI {
           return;
         bool copied = DiagnosticsExport.TryCopyToClipboard(markdown);
         DiagnosticsExport.TryShowInExplorer(markdownPath);
-        string summary = string.Join("\n", analysis.Observations.GetRange(0,
-          Math.Min(3, analysis.Observations.Count)).ConvertAll(o => "• " + o));
+        // The summary is written for people; observations are the long form.
+        string summary = string.Join("\n", analysis.Summary.GetRange(0,
+          Math.Min(4, analysis.Summary.Count)).ConvertAll(o => "• " + o));
         MessageBox.Show(this,
           "Recorded " + FormatElapsed(recording.Duration) + "." +
           (summary.Length > 0 ? "\n\n" + summary : "") + "\n\n" +
@@ -159,7 +163,8 @@ namespace OpenHardwareMonitor.GUI {
             ? "The full report is on the clipboard. Paste it into your AI assistant to ask how " +
               "the temperatures held up and what could be tuned."
             : "The clipboard was busy; open the report file and copy it into your AI assistant.") +
-          "\n\nReport: " + markdownPath + "\nAll samples (CSV): " + csvPath,
+          "\n\nReport: " + markdownPath + "\nAll samples (CSV): " + csvPath +
+          "\nFor scripts (JSON): " + jsonPath,
           "Recording saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         ApplicationLog.Warning("Recording could not be saved: " + ex.Message);

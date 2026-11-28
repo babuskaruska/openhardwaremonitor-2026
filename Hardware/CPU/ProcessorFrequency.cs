@@ -166,29 +166,56 @@ namespace OpenHardwareMonitor.Hardware.CPU {
 
       int itemSize = Marshal.SizeOf<CounterValueItem>();
       for (int i = 0; i < count; i++) {
-        CounterValueItem item =
-          Marshal.PtrToStructure<CounterValueItem>(IntPtr.Add(buffer, i * itemSize));
+        // Field by field: PtrToStructure boxes a copy of every item.
+        IntPtr at = IntPtr.Add(buffer, i * itemSize);
+        CounterValueItem item = new CounterValueItem {
+          Name = Marshal.ReadIntPtr(at, NameOffset),
+          Status = (uint)Marshal.ReadInt32(at, StatusOffset),
+          Value = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(at, ValueOffset))
+        };
         if (item.Status != PDH_CSTATUS_VALID_DATA &&
           item.Status != PDH_CSTATUS_NEW_DATA)
           continue;
-        if (TryParseInstance(Marshal.PtrToStringUni(item.Name), out int logical))
+        if (TryParseInstance(item.Name, out int logical))
           performance[logical] = (float)item.Value;
       }
+    }
+
+    // Parsed in place: copying out a string for each of the 28 processors
+    // after every update was garbage for nothing.
+    private static bool TryParseInstance(IntPtr name, out int logical) {
+      logical = -1;
+      if (name == IntPtr.Zero)
+        return false;
+      Span<char> text = stackalloc char[32];
+      int length = 0;
+      while (length < text.Length) {
+        char c = (char)Marshal.ReadInt16(name, length * 2);
+        if (c == (char)0)
+          break;
+        text[length++] = c;
+      }
+      if (length == text.Length)
+        return TryParseInstance(Marshal.PtrToStringUni(name), out logical);
+      return TryParseInstance((ReadOnlySpan<char>)text.Slice(0, length), out logical);
+    }
+
+    private static bool TryParseInstance(string? name, out int logical) {
+      logical = -1;
+      return name != null && TryParseInstance(name.AsSpan(), out logical);
     }
 
     /// <summary>
     /// Instances are named "&lt;group&gt;,&lt;logical processor&gt;", next to
     /// totals such as "_Total" and "0,_Total", which are skipped.
     /// </summary>
-    private static bool TryParseInstance(string? name, out int logical) {
+    private static bool TryParseInstance(ReadOnlySpan<char> name, out int logical) {
       logical = -1;
-      if (name == null)
-        return false;
       int comma = name.IndexOf(',');
       if (comma <= 0 ||
-        !int.TryParse(name.AsSpan(0, comma), NumberStyles.None,
+        !int.TryParse(name.Slice(0, comma), NumberStyles.None,
           CultureInfo.InvariantCulture, out int group) ||
-        !int.TryParse(name.AsSpan(comma + 1), NumberStyles.None,
+        !int.TryParse(name.Slice(comma + 1), NumberStyles.None,
           CultureInfo.InvariantCulture, out int thread))
         return false;
       logical = LogicalProcessor(group, thread);
@@ -216,6 +243,13 @@ namespace OpenHardwareMonitor.Hardware.CPU {
 
     // PDH_FMT_COUNTERVALUE_ITEM_W with a double value: the instance name, then
     // PDH_FMT_COUNTERVALUE (a status and, aligned to 8 bytes, the value).
+    private static readonly int NameOffset =
+      (int)Marshal.OffsetOf<CounterValueItem>(nameof(CounterValueItem.Name));
+    private static readonly int StatusOffset =
+      (int)Marshal.OffsetOf<CounterValueItem>(nameof(CounterValueItem.Status));
+    private static readonly int ValueOffset =
+      (int)Marshal.OffsetOf<CounterValueItem>(nameof(CounterValueItem.Value));
+
     [StructLayout(LayoutKind.Sequential)]
     private struct CounterValueItem {
       public IntPtr Name;

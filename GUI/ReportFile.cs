@@ -46,9 +46,7 @@ namespace OpenHardwareMonitor.GUI {
       text.AppendLine();
       text.AppendLine(report);
 
-      string directory = Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData),
-        "OpenHardwareMonitor", "Reports");
+      string directory = Hardware.Maintenance.AppDataPaths.Combine("Reports");
       string path = Path.Combine(directory, kind + "-report-" +
         DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
 

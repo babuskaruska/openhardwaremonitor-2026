@@ -100,8 +100,10 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       }
     }
 
+    private static readonly Identifier MainboardIdentifier = new Identifier("mainboard");
+
     public Identifier Identifier {
-      get { return new Identifier("mainboard"); }
+      get { return MainboardIdentifier; }
     }
 
     public HardwareType HardwareType {
@@ -146,7 +148,7 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
     }
 
     public ISensor[] Sensors {
-      get { return new ISensor[0]; }
+      get { return Array.Empty<ISensor>(); }
     }
 
     #pragma warning disable 67

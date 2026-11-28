@@ -47,9 +47,7 @@ namespace OpenHardwareMonitor.Utilities {
     /// </summary>
     public static string LogDirectory {
       get {
-        return Path.Combine(Environment.GetFolderPath(
-          Environment.SpecialFolder.LocalApplicationData),
-          "OpenHardwareMonitor", "Logs");
+        return Hardware.Maintenance.AppDataPaths.Combine("Logs");
       }
     }
 

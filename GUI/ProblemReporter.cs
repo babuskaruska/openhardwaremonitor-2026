@@ -34,20 +34,89 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Must be called on the UI thread, which owns the sensor tree.</summary>
     public static void Run(IWin32Window? owner, IComputer computer, object hardwareLock,
       IReadOnlyList<AlertRecord>? recentAlerts = null) {
-      DiagnosticsExport.Run(owner, computer, hardwareLock, recentAlerts, Present);
+      string hardware = DescribeHardware(computer);
+      DiagnosticsExport.Run(owner, computer, hardwareLock, recentAlerts,
+        (o, result) => Present(o, result, hardware),
+        (o, error) => PresentWithoutExport(o, error, hardware));
     }
 
-    private static void Present(IWin32Window? owner, DiagnosticExportResult result) {
+    /// <summary>"Intel Core i7-14700KF, NVIDIA GeForce RTX 3070, ..." for the issue's Hardware field.</summary>
+    internal static string DescribeHardware(IComputer computer) {
+      List<string> names = new List<string>();
+      try {
+        foreach (IHardware hardware in computer.Hardware) {
+          if (hardware.HardwareType == HardwareType.HDD || names.Contains(hardware.Name))
+            continue;
+          names.Add(hardware.Name);
+        }
+      } catch (Exception) {
+        // Best effort; the user can type it.
+      }
+      return string.Join(", ", names);
+    }
+
+    private static string OpenIssue(string hardware) {
+      try {
+        return IssueLink.ProblemReport(EnvironmentFacts.Capture(), hardware);
+      } catch (Exception) {
+        return IssueLink.NewIssueUrl;
+      }
+    }
+
+    /// <summary>
+    /// The export failed (a full disk, a sensor that throws): still open the
+    /// issue, with the facts, the state and the last log lines on the
+    /// clipboard, so reporting never depends on the part that broke.
+    /// </summary>
+    private static void PresentWithoutExport(IWin32Window? owner, Exception error, string hardware) {
+      NonFatalErrors.Report("The diagnostics export", error);
+      string text;
+      try {
+        EnvironmentFacts facts = EnvironmentFacts.Capture();
+        System.Text.StringBuilder s = new System.Text.StringBuilder();
+        s.AppendLine("Open Hardware Monitor problem report (the diagnostics export failed: " +
+          error.GetType().Name + ": " + error.Message + ")");
+        s.AppendLine();
+        s.AppendLine("Version: " + facts.ApplicationVersion);
+        s.AppendLine("Windows: " + facts.Windows);
+        s.AppendLine("Access: " + facts.DescribeAccess());
+        s.AppendLine("Hardware: " + hardware);
+        string? state = CrashContext.Describe();
+        if (state != null) {
+          s.AppendLine();
+          s.AppendLine(state.TrimEnd());
+        }
+        s.AppendLine();
+        s.AppendLine("Last application log entries:");
+        foreach (string line in ApplicationLog.Tail(CrashReport.LogLines))
+          s.AppendLine(line);
+        text = PrivacyFilter.Current.Scrub(s.ToString());
+      } catch (Exception ex) {
+        text = "Open Hardware Monitor problem report. The details could not be collected (" +
+          ex.GetType().Name + ").";
+      }
+      bool copied = DiagnosticsExport.TryCopyToClipboard(text);
+      bool opened = ShellLauncher.OpenUrl(OpenIssue(hardware));
+      MessageBox.Show(owner,
+        "The full diagnostics could not be exported (" + error.Message + ")." +
+        (opened ? "\n\nA new GitHub issue is opening in your browser." :
+          "\n\nReport the problem at " + IssueLink.NewIssueUrl + ".") +
+        (copied ? "\n\nA short report with the version, Windows, the application state and the " +
+          "latest log entries is on the clipboard. Paste it into the issue." : ""),
+        Caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+
+    private static void Present(IWin32Window? owner, DiagnosticExportResult result, string hardware) {
       bool copied = DiagnosticsExport.TryCopyToClipboard(result.Markdown);
       DiagnosticsExport.TryShowInExplorer(result.MarkdownPath);
-      bool opened = ShellLauncher.OpenUrl(IssueLink.BugReport(EnvironmentFacts.Capture()));
+      bool opened = ShellLauncher.OpenUrl(OpenIssue(hardware));
       ApplicationLog.Info("Report a problem: diagnostics exported as " +
         Path.GetFileName(result.MarkdownPath) + ".");
 
       MessageBox.Show(owner,
         (opened
-          ? "A new GitHub issue is opening in your browser, with the version and " +
-            "Windows version filled in."
+          ? "A new GitHub issue is opening in your browser, with the version, " +
+            "Windows version and hardware filled in."
           : "The browser could not be opened. Report the problem at " +
             IssueLink.NewIssueUrl + ".") +
         "\n\nFile Explorer shows the diagnostics report. Drag the file into the issue" +

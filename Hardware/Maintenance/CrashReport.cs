@@ -35,9 +35,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     public static string DefaultDirectory {
       get {
-        return Path.Combine(Environment.GetFolderPath(
-          Environment.SpecialFolder.LocalApplicationData),
-          "OpenHardwareMonitor", "Crashes");
+        return AppDataPaths.Combine("Crashes");
       }
     }
 
@@ -67,6 +65,17 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       if (!string.IsNullOrEmpty(threadName))
         Fact(s, "Thread", threadName);
       s.AppendLine();
+      string? state = CrashContext.Describe();
+      string? caught = NonFatalErrors.Summary();
+      if (state != null || caught != null) {
+        s.AppendLine("State");
+        s.AppendLine("-----");
+        if (state != null)
+          s.AppendLine(state.TrimEnd());
+        if (caught != null)
+          Fact(s, "Caught errors", caught);
+        s.AppendLine();
+      }
 
       s.AppendLine("Exceptions (outermost first)");
       s.AppendLine("----------------------------");

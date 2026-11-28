@@ -41,7 +41,13 @@ namespace OpenHardwareMonitor.Collections {
       return list.ToArray();
     }
 
-    public IEnumerator<T> GetEnumerator() {
+    // A struct enumerator: foreach over the set allocates nothing. Every
+    // hardware's sensor set is enumerated on every update.
+    public List<T>.Enumerator GetEnumerator() {
+      return list.GetEnumerator();
+    }
+
+    IEnumerator<T> IEnumerable<T>.GetEnumerator() {
       return list.GetEnumerator();
     }
 

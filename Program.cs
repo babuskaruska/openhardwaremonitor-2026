@@ -46,14 +46,18 @@ namespace OpenHardwareMonitor {
         AppDomain.CurrentDomain.UnhandledException +=
           new UnhandledExceptionEventHandler(CurrentDomain_UnhandledException);
       #endif
+      System.Threading.Tasks.TaskScheduler.UnobservedTaskException +=
+        TaskScheduler_UnobservedTaskException;
 
       // The former startup checks - that the .NET Framework 4.5 was installed
       // and that the dependency DLLs sat next to the executable - are gone.
       // Neither is meaningful on .NET 10, and the second one broke single-file
       // publishing, where those DLLs are bundled into the executable.
 
-      using (Mutex mutex = new Mutex(true, SingleInstanceMutexName,
-        out bool createdNew)) {
+      // A copy with its own data folder (OHM_DATA_DIR, used by tests) is a
+      // separate instance.
+      using (Mutex mutex = new Mutex(true,
+        SingleInstanceMutexName + AppDataPaths.InstanceSuffix, out bool createdNew)) {
         // A restart (for example as administrator) waits for the previous
         // instance to finish closing instead of giving up straight away.
         if (!createdNew && !WaitForPreviousInstance(args, mutex)) {
@@ -61,6 +65,10 @@ namespace OpenHardwareMonitor {
           return;
         }
         LogStart();
+
+        // A downloaded update installs here, before anything else starts.
+        if (AutomaticUpdates.InstallStagedAndRestart())
+          return;
 
         // Both of these must precede creating any window. DPI awareness is
         // declared here rather than in the manifest so the WinForms runtime
@@ -150,15 +158,28 @@ namespace OpenHardwareMonitor {
       CrashReporter.Report(e);
     }
 
+    // An exception on the UI thread leaves the process intact, so the user
+    // may keep monitoring (and fan control) running instead of losing both.
     public static void Application_ThreadException(object sender,
       ThreadExceptionEventArgs e)
     {
+      bool keepRunning = false;
       try {
-        ReportException(e.Exception);
+        keepRunning = CrashReporter.Report(e.Exception, true);
       } catch {
       } finally {
-        Application.Exit();
+        if (!keepRunning)
+          Application.Exit();
       }
+    }
+
+    // A faulted task nobody awaited. .NET does not end the process for it,
+    // but it is a bug worth a log entry with its stack trace.
+    private static void TaskScheduler_UnobservedTaskException(object sender,
+      System.Threading.Tasks.UnobservedTaskExceptionEventArgs e)
+    {
+      NonFatalErrors.Report("A background task", e.Exception);
+      e.SetObserved();
     }
 
     public static void CurrentDomain_UnhandledException(object sender,

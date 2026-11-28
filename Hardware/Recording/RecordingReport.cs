@@ -14,7 +14,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using OpenHardwareMonitor.Hardware.Diagnostics;
@@ -46,8 +48,23 @@ namespace OpenHardwareMonitor.Hardware.Recording {
   /// </summary>
   public static class RecordingReport {
 
-    /// <summary>CPU or GPU load at or above this counts as "under load".</summary>
+    /// <summary>CPU load at or above this counts as "under load".</summary>
     public const double LoadThreshold = 70;
+
+    /// <summary>
+    /// A graphics card counts as busy at this core load, or when it draws at
+    /// least <see cref="GpuBusyPowerShare"/> of its power limit. GPU load is
+    /// the share of time any work ran, so a card at its power limit can read
+    /// only 60 %; the 70 % CPU threshold missed most of a real gaming run.
+    /// </summary>
+    public const double GpuLoadThreshold = 50;
+    public const double GpuBusyPowerShare = 0.6;
+
+    /// <summary>
+    /// A fully loaded CPU drawing less than this share of PL1, cool and with
+    /// no limit flag set, is held back by something outside the processor.
+    /// </summary>
+    public const double LowPowerShare = 0.6;
 
     private static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
@@ -69,6 +86,20 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       public bool[] GpuLoad { get; internal set; } = Array.Empty<bool>();
       public double[] HottestCore { get; internal set; } = Array.Empty<double>();
       public List<string> Observations { get; } = new List<string>();
+
+      /// <summary>A few plain sentences for the top of the report.</summary>
+      public List<string> Summary { get; } = new List<string>();
+
+      /// <summary>
+      /// Sensors that repeat another sensor of the same hardware sample for
+      /// sample (a drive's "Temperature" and "Temperature Sensor 1"), mapped
+      /// to the one that is shown.
+      /// </summary>
+      public Dictionary<RecordedSensor, RecordedSensor> Duplicates { get; } =
+        new Dictionary<RecordedSensor, RecordedSensor>();
+
+      /// <summary>True when the CPU was fully loaded but far below PL1 with no limit active.</summary>
+      public bool CpuUnderpowered { get; internal set; }
     }
 
     public static Analysis Analyze(SensorRecording recording) {
@@ -77,9 +108,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       a.CpuLoad = LoadMask(Find(recording, HardwareType.CPU, SensorType.Load, "CPU Total") ??
         recording.Sensors.FirstOrDefault(s => s.HardwareType == HardwareType.CPU &&
           s.SensorType == SensorType.Load), n);
-      RecordedSensor? gpuLoad = recording.Sensors.FirstOrDefault(s => IsGpu(s.HardwareType) &&
-        s.SensorType == SensorType.Load && s.Name == "GPU Core");
-      a.GpuLoad = LoadMask(gpuLoad, n);
+      a.GpuLoad = GpuBusyMask(recording, n);
 
       foreach (RecordedSensor sensor in recording.Sensors)
         a.Stats[sensor] = Compute(sensor, IsGpu(sensor.HardwareType) ? a.GpuLoad : a.CpuLoad);
@@ -97,8 +126,75 @@ namespace OpenHardwareMonitor.Hardware.Recording {
         hottest[i] = max;
       }
       a.HottestCore = hottest;
+      FindDuplicates(a);
       Observe(a);
+      Summarize(a);
       return a;
+    }
+
+    private static bool[] GpuBusyMask(SensorRecording r, int n) {
+      bool[] mask = new bool[n];
+      foreach (RecordedSensor load in r.Sensors.Where(s => IsGpu(s.HardwareType) &&
+        s.SensorType == SensorType.Load && s.Name == "GPU Core")) {
+        RecordedSensor? power = r.Sensors.FirstOrDefault(s => s.HardwareName == load.HardwareName &&
+          s.SensorType == SensorType.Power && s.Name == "GPU Power");
+        RecordedSensor? limit = r.Sensors.FirstOrDefault(s => s.HardwareName == load.HardwareName &&
+          s.SensorType == SensorType.Power && s.Name == "GPU Power Limit");
+        for (int i = 0; i < n; i++) {
+          if (i < load.values.Count && load.values[i] >= GpuLoadThreshold) {
+            mask[i] = true;
+            continue;
+          }
+          if (power != null && limit != null && i < power.values.Count && i < limit.values.Count &&
+            limit.values[i] > 0 && power.values[i] >= limit.values[i] * GpuBusyPowerShare)
+            mask[i] = true;
+        }
+      }
+      return mask;
+    }
+
+    /// <summary>
+    /// Pairs of sensors on the same hardware that report exactly the same,
+    /// changing, value in every sample. Constant sensors are left alone: two
+    /// different counters can both sit at 100 % without being the same thing.
+    /// </summary>
+    private static void FindDuplicates(Analysis a) {
+      foreach (var group in a.Recording.Sensors.GroupBy(s => (s.HardwareName, s.SensorType))) {
+        List<RecordedSensor> list = group.ToList();
+        for (int i = 0; i < list.Count; i++) {
+          RecordedSensor first = list[i];
+          if (a.Duplicates.ContainsKey(first))
+            continue;
+          RecordedStats s = a.Stats[first];
+          if (s.Count < 2 || s.Min == s.Max || first.SensorType == SensorType.Limit)
+            continue;
+          for (int j = i + 1; j < list.Count; j++) {
+            RecordedSensor other = list[j];
+            if (!a.Duplicates.ContainsKey(other) && SameSeries(first, other))
+              a.Duplicates[other] = first;
+          }
+        }
+      }
+    }
+
+    private static bool SameSeries(RecordedSensor x, RecordedSensor y) {
+      if (x.values.Count != y.values.Count)
+        return false;
+      for (int i = 0; i < x.values.Count; i++) {
+        float a = x.values[i], b = y.values[i];
+        if (float.IsNaN(a) != float.IsNaN(b) || (!float.IsNaN(a) && a != b))
+          return false;
+      }
+      return true;
+    }
+
+    /// <summary>The names a shown sensor also stands for.</summary>
+    private static List<string> AlsoKnownAs(Analysis a, RecordedSensor sensor) {
+      List<string> names = new List<string>();
+      foreach (KeyValuePair<RecordedSensor, RecordedSensor> pair in a.Duplicates)
+        if (pair.Value == sensor)
+          names.Add(pair.Key.Name);
+      return names;
     }
 
     private static bool IsGpu(HardwareType type) {
@@ -183,10 +279,12 @@ namespace OpenHardwareMonitor.Hardware.Recording {
         RecordedStats s = a.Stats[limit];
         if (s.Count == 0 || s.FirstActive < 0)
           continue;
-        a.Observations.Add(limit.HardwareName + ": \"" + limit.Name + "\" was active " +
+        string observation = limit.HardwareName + ": \"" + limit.Name + "\" was active " +
           Percent(s.Average) + " of the time" + (s.LoadCount > 0
-            ? " (" + Percent(s.LoadAverage) + " while under load)" : "") +
-          ", first at " + Clock(r, s.FirstActive) + ".");
+            ? " (" + Percent(s.LoadAverage) + " while " + (IsGpu(limit.HardwareType) ? "busy" : "under load") +
+              ")" : "") + ", first at " + Clock(r, s.FirstActive) + ".";
+        string? meaning = ExplainLimit(a, limit);
+        a.Observations.Add(meaning == null ? observation : observation + " " + meaning);
       }
 
       RecordedSensor? power = Find(r, HardwareType.CPU, SensorType.Power, "CPU Package");
@@ -206,6 +304,23 @@ namespace OpenHardwareMonitor.Hardware.Recording {
           Watts(limits.Pl2Watts.Value) + ") " + Percent((double)atPl2 / loadSamples) +
           " and at PL1 (" + Watts(limits.Pl1Watts.Value) + ") " + Percent((double)atPl1 / loadSamples) +
           " of the time under load.");
+      }
+
+      string? underpowered = ExplainLowCpuPower(a);
+      if (underpowered != null) {
+        a.CpuUnderpowered = true;
+        a.Observations.Add(underpowered);
+      }
+
+      // Drives that report errors: worth a look whatever the workload.
+      foreach (RecordedSensor errors in r.Sensors.Where(s => s.HardwareType == HardwareType.HDD &&
+        s.Name == "Media Errors")) {
+        RecordedStats s = a.Stats[errors];
+        if (s.Count == 0 || !(s.Max > 0))
+          continue;
+        a.Observations.Add(errors.HardwareName + " reports " + Number(s.Max, 0) + " media errors" +
+          (s.Max > s.Min ? ", " + Number(s.Max - s.Min, 0) + " of them new during the recording."
+            : " (none new during the recording). Back up its data and check its health with the maker's tool."));
       }
 
       RecordedSensor? vid = Find(r, HardwareType.CPU, SensorType.Voltage, "CPU Core VID (highest)");
@@ -231,6 +346,266 @@ namespace OpenHardwareMonitor.Hardware.Recording {
           " % load, so no load figures exist for it.");
     }
 
+    // ---- interpretation -------------------------------------------------------------
+
+    /// <summary>What an active limit flag means, with the readings that go with it.</summary>
+    private static string? ExplainLimit(Analysis a, RecordedSensor limit) {
+      RecordedStats s = a.Stats[limit];
+      bool gpu = IsGpu(limit.HardwareType);
+      bool[] mask = gpu ? a.GpuLoad : a.CpuLoad;
+      double share = s.LoadCount > 0 ? s.LoadAverage : s.Average;
+      switch (limit.Name) {
+        case "GPU Thermal Slowdown": {
+          RecordedSensor? temperature = OnSameHardware(a, limit, SensorType.Temperature, "GPU Core");
+          (double low, double high) = RangeWhileActive(temperature, limit, mask);
+          string range = double.IsNaN(low) ? "" : " at " + TempRange(low, high);
+          RecordedSensor? fan = OnSameHardware(a, limit, SensorType.Control, "GPU Fan");
+          (double fanLow, double fanHigh) = RangeWhileActive(fan, limit, mask);
+          string fans = double.IsNaN(fanLow) ? "" : ", with the fan at " + PercentRange(fanLow, fanHigh) + ",";
+          return share >= 0.25
+            ? "The card sat at its temperature target" + range + fans + " and lowered its clocks to stay " +
+              "there, so cooling (case airflow, the fan curve, dust, thermal paste or pads) decided its " +
+              "speed. A lower power limit or an undervolt gives about the same performance, cooler."
+            : "It touched its temperature target" + range + " now and then; cooling is close to its limit.";
+        }
+        case "GPU Power Limit Reached": {
+          RecordedSensor? limitWatts = OnSameHardware(a, limit, SensorType.Power, "GPU Power Limit");
+          string watts = limitWatts != null && a.Stats[limitWatts].Count > 0
+            ? " (" + Watts(a.Stats[limitWatts].Max) + ")" : "";
+          return share >= 0.25
+            ? "The card drew its full power limit" + watts + " for much of the run, so power capped " +
+              "its clocks. That is normal for a demanding game or benchmark."
+            : "It reached its power limit" + watts + " in short bursts only.";
+        }
+        case "GPU Hardware Slowdown":
+          return "The card's own protection cut its clocks hard. Common causes are a power supply or " +
+            "cable signalling overload, very hot memory or voltage regulators, or a loose power connector.";
+        case "Thermal Throttling":
+          return "The processor lowered its clocks because a core reached its temperature limit.";
+        case "PROCHOT":
+          return "PROCHOT is the emergency brake: the motherboard or the processor signalled overheating " +
+            "(often the voltage regulators), forcing the processor to its lowest clocks.";
+        case "Power Limit (PL1/PL2)":
+          return "The processor reached a power limit (PL1 or PL2) and capped its clocks to stay within it.";
+        default:
+          return null;
+      }
+    }
+
+    /// <summary>
+    /// The CPU worked at full load but used much less power than its own
+    /// long-duration limit allows, stayed cool and never flagged a limit.
+    /// Then something outside the processor's limits kept the clocks down,
+    /// which is worth fixing before any tuning.
+    /// </summary>
+    private static string? ExplainLowCpuPower(Analysis a) {
+      SensorRecording r = a.Recording;
+      RecordedSensor? load = Find(r, HardwareType.CPU, SensorType.Load, "CPU Total");
+      RecordedSensor? power = Find(r, HardwareType.CPU, SensorType.Power, "CPU Package");
+      float? pl1 = r.PowerLimits?.Pl1Watts;
+      if (load == null || power == null || !(pl1 > 0))
+        return null;
+      RecordedStats loadStats = a.Stats[load], powerStats = a.Stats[power];
+      int loadSamples = a.CpuLoad.Count(x => x);
+      if (loadSamples < 10 || loadSamples < a.CpuLoad.Length / 4 ||
+        !(loadStats.LoadAverage >= 95) || !(powerStats.LoadAverage < pl1.Value * LowPowerShare))
+        return null;
+
+      foreach (RecordedSensor flag in r.Sensors.Where(s => s.HardwareType == HardwareType.CPU &&
+        s.SensorType == SensorType.Limit))
+        if (a.Stats[flag].LoadCount > 0 && a.Stats[flag].LoadAverage > 0.05)
+          return null;
+
+      RecordedSensor? package = Find(r, HardwareType.CPU, SensorType.Temperature, "CPU Package");
+      float? tjMax = r.PowerLimits?.TjMax;
+      string temperature = "";
+      if (package != null && a.Stats[package].LoadCount > 0) {
+        double hot = a.Stats[package].LoadMax;
+        if (tjMax.HasValue && tjMax.Value - (r.PowerLimits?.TccOffset ?? 0) - hot < 15)
+          return null;
+        temperature = ", stayed at " + Temp(a.Stats[package].LoadAverage) + " on average";
+      }
+
+      StringBuilder text = new StringBuilder();
+      text.Append("The CPU was fully loaded (" + Number(loadStats.LoadAverage, 0) + " % under load) but drew only " +
+        Watts(powerStats.LoadAverage) + " on average, " + Percent(powerStats.LoadAverage / pl1.Value) +
+        " of its " + Watts(pl1.Value) + " PL1" + temperature + ", and no throttling flag was set. ");
+      text.Append("Its own power and temperature limits did not hold it back; it was asked for low clocks. ");
+
+      (double pAverage, double pMax) = CoreClocks(a, "P-Core");
+      if (double.IsNaN(pAverage))
+        (pAverage, pMax) = CoreClocks(a, "CPU Core");
+      RecordedSensor? vid = Find(r, HardwareType.CPU, SensorType.Voltage, "CPU Core VID (highest)");
+      if (!double.IsNaN(pAverage))
+        text.Append("The performance cores averaged " + Value(pAverage, SensorType.Clock) + " under load against " +
+          Value(pMax, SensorType.Clock) + " seen in the recording" +
+          (vid != null && a.Stats[vid].LoadCount > 0
+            ? ", at a requested voltage of about " + Number(a.Stats[vid].LoadAverage, 2) + " V" : "") + ". ");
+
+      double spread = StandardDeviation(power, a.CpuLoad);
+      bool flat = !double.IsNaN(spread) && spread < powerStats.LoadAverage * 0.03;
+      text.Append("Likely causes, most common first: ");
+      text.Append("(1) Windows power settings: a power plan or power mode that limits the processor " +
+        "(\"Maximum processor state\" below 100 %, \"Best power efficiency\", or battery saver); ");
+      text.Append("(2) the workload ran in Efficiency mode (the green leaf in Task Manager) or at low or " +
+        "background priority, which Windows keeps on slow, efficient clocks; ");
+      text.Append("(3) a light workload: threads that mostly wait for memory or for each other still count " +
+        "as 100 % load; ");
+      text.Append("(4) a lower power or current limit set in the BIOS or by a tuning tool" +
+        (flat ? ", which fits here because package power stayed nearly constant at " +
+          Watts(powerStats.LoadAverage) + "." : ", which would show as a flat power line.") + " ");
+      text.Append("Check the power mode and the workload's priority first, then repeat the recording.");
+      return text.ToString();
+    }
+
+    private static RecordedSensor? OnSameHardware(Analysis a, RecordedSensor of, SensorType type, string name) {
+      return a.Recording.Sensors.FirstOrDefault(s => s.HardwareName == of.HardwareName &&
+        s.SensorType == type && s.Name == name);
+    }
+
+    /// <summary>
+    /// The usual range of <paramref name="sensor"/> while <paramref name="limit"/>
+    /// was active (and the hardware busy, when it ever was): 5th percentile to maximum.
+    /// </summary>
+    private static (double Low, double High) RangeWhileActive(RecordedSensor? sensor,
+      RecordedSensor limit, bool[] mask) {
+      if (sensor == null)
+        return (double.NaN, double.NaN);
+      bool anyBusy = mask.Any(x => x);
+      List<float> values = new List<float>();
+      for (int i = 0; i < limit.values.Count && i < sensor.values.Count; i++) {
+        if (!(limit.values[i] >= 0.5f) || (anyBusy && (i >= mask.Length || !mask[i])))
+          continue;
+        float v = sensor.values[i];
+        if (!float.IsNaN(v))
+          values.Add(v);
+      }
+      if (values.Count == 0)
+        return (double.NaN, double.NaN);
+      values.Sort();
+      return (values[(int)Math.Floor((values.Count - 1) * 0.05)], values[values.Count - 1]);
+    }
+
+    private static (double LoadAverage, double Max) CoreClocks(Analysis a, string prefix) {
+      double loadSum = 0, max = double.NaN;
+      int loadCount = 0;
+      foreach (RecordedSensor clock in a.Recording.Sensors.Where(s => s.HardwareType == HardwareType.CPU &&
+        s.SensorType == SensorType.Clock && s.Name.StartsWith(prefix, StringComparison.Ordinal))) {
+        RecordedStats s = a.Stats[clock];
+        if (s.LoadCount > 0) {
+          loadSum += s.LoadAverage * s.LoadCount;
+          loadCount += s.LoadCount;
+        }
+        if (!double.IsNaN(s.Max) && (double.IsNaN(max) || s.Max > max))
+          max = s.Max;
+      }
+      return (loadCount > 0 ? loadSum / loadCount : double.NaN, max);
+    }
+
+    private static double StandardDeviation(RecordedSensor sensor, bool[] mask) {
+      double sum = 0, squares = 0;
+      int count = 0;
+      for (int i = 0; i < sensor.values.Count && i < mask.Length; i++) {
+        float v = sensor.values[i];
+        if (!mask[i] || float.IsNaN(v))
+          continue;
+        sum += v;
+        squares += (double)v * v;
+        count++;
+      }
+      if (count < 2)
+        return double.NaN;
+      double mean = sum / count;
+      return Math.Sqrt(Math.Max(0, squares / count - mean * mean));
+    }
+
+    // ---- summary ------------------------------------------------------------------
+
+    /// <summary>A few sentences a person reads first: how long, what was loaded, what held it back.</summary>
+    private static void Summarize(Analysis a) {
+      SensorRecording r = a.Recording;
+      int n = Math.Max(1, r.Times.Count);
+      TimeSpan cpuTime = TimeSpan.FromSeconds(r.Duration.TotalSeconds * a.CpuLoad.Count(x => x) / n);
+      TimeSpan gpuTime = TimeSpan.FromSeconds(r.Duration.TotalSeconds * a.GpuLoad.Count(x => x) / n);
+      a.Summary.Add("Recorded " + FormatDuration(r.Duration) + ": the CPU was under load for " +
+        FormatDuration(cpuTime) + (a.GpuLoad.Any(x => x) ? " and the graphics card busy for " +
+          FormatDuration(gpuTime) : "") + ".");
+
+      string? cpu = SummarizeCpu(a);
+      if (cpu != null)
+        a.Summary.Add(cpu);
+      foreach (string gpu in SummarizeGpus(a))
+        a.Summary.Add(gpu);
+      foreach (RecordedSensor errors in r.Sensors.Where(s => s.HardwareType == HardwareType.HDD &&
+        s.Name == "Media Errors" && a.Stats[s].Max > 0))
+        a.Summary.Add("Drive: " + errors.HardwareName + " reports " + Number(a.Stats[errors].Max, 0) +
+          " media errors; keep a backup.");
+    }
+
+    private static string? SummarizeCpu(Analysis a) {
+      SensorRecording r = a.Recording;
+      if (!a.CpuLoad.Any(x => x))
+        return null;
+      RecordedSensor? package = Find(r, HardwareType.CPU, SensorType.Temperature, "CPU Package");
+      float? tjMax = r.PowerLimits?.TjMax;
+      double limit = tjMax.HasValue ? tjMax.Value - (r.PowerLimits?.TccOffset ?? 0) : double.NaN;
+      double peak = package != null && a.Stats[package].Count > 0 ? a.Stats[package].Max : double.NaN;
+      if (!double.IsNaN(peak) && !double.IsNaN(limit) && limit - peak <= 1)
+        return "CPU: reached its temperature limit (" + Temp(peak) + "), so cooling decided its clocks at the peak.";
+
+      foreach (RecordedSensor flag in r.Sensors.Where(s => s.HardwareType == HardwareType.CPU &&
+        s.SensorType == SensorType.Limit)) {
+        RecordedStats s = a.Stats[flag];
+        if (s.LoadCount > 0 && s.LoadAverage >= 0.1)
+          return "CPU: held back by \"" + flag.Name + "\" " + Percent(s.LoadAverage) + " of the load time" +
+            (double.IsNaN(peak) ? "." : ", peaking at " + Temp(peak) + ".");
+      }
+
+      if (a.CpuUnderpowered) {
+        RecordedSensor power = Find(r, HardwareType.CPU, SensorType.Power, "CPU Package")!;
+        return "CPU: fully loaded but drew only " + Watts(a.Stats[power].LoadAverage) + " of the " +
+          Watts(r.PowerLimits!.Pl1Watts!.Value) + " it may use (PL1), cool and without throttling: " +
+          "something outside the processor kept its clocks low, most often the Windows power mode or a " +
+          "workload in Efficiency mode. See Observations.";
+      }
+
+      if (double.IsNaN(peak))
+        return null;
+      return "CPU: peaked at " + Temp(peak) + (double.IsNaN(limit) ? "" :
+        ", " + Number(limit - peak, 0) + " °C below its limit") + ", with no throttling.";
+    }
+
+    private static IEnumerable<string> SummarizeGpus(Analysis a) {
+      SensorRecording r = a.Recording;
+      if (!a.GpuLoad.Any(x => x))
+        yield break;
+      foreach (string card in r.Sensors.Where(s => IsGpu(s.HardwareType)).Select(s => s.HardwareName)
+        .Distinct()) {
+        RecordedSensor? thermal = r.Sensors.FirstOrDefault(s => s.HardwareName == card &&
+          s.SensorType == SensorType.Limit && s.Name == "GPU Thermal Slowdown");
+        RecordedSensor? power = r.Sensors.FirstOrDefault(s => s.HardwareName == card &&
+          s.SensorType == SensorType.Limit && s.Name == "GPU Power Limit Reached");
+        RecordedSensor? temperature = r.Sensors.FirstOrDefault(s => s.HardwareName == card &&
+          s.SensorType == SensorType.Temperature && s.Name == "GPU Core");
+        double thermalShare = thermal != null && a.Stats[thermal].LoadCount > 0 ? a.Stats[thermal].LoadAverage : 0;
+        double powerShare = power != null && a.Stats[power].LoadCount > 0 ? a.Stats[power].LoadAverage : 0;
+        List<string> parts = new List<string>();
+        if (thermalShare >= 0.25) {
+          (double low, double high) = RangeWhileActive(temperature, thermal!, a.GpuLoad);
+          parts.Add("sat at its temperature target" + (double.IsNaN(low) ? "" : " (" + TempRange(low, high) + ")") +
+            " " + Percent(thermalShare) + " of the busy time, so cooling limited its clocks");
+        }
+        if (powerShare >= 0.25)
+          parts.Add((parts.Count > 0 ? "it was also" : "was") + " at its power limit " +
+            Percent(powerShare) + " of the busy time");
+        if (parts.Count == 0) {
+          double peak = temperature != null && a.Stats[temperature].Count > 0 ? a.Stats[temperature].Max : double.NaN;
+          parts.Add("no limit held it back" + (double.IsNaN(peak) ? "" : "; it peaked at " + Temp(peak)));
+        }
+        yield return "Graphics card (" + card + "): " + string.Join("; ", parts) + ".";
+      }
+    }
+
     // ---- writers -----------------------------------------------------------------
 
     /// <summary>Markdown for an AI assistant: context, findings, then every sensor.</summary>
@@ -242,9 +617,17 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       md.AppendLine("# Open Hardware Monitor recording");
       md.AppendLine();
       md.AppendLine("Every sensor was recorded while the computer ran a workload such as a benchmark. " +
-        "\"Under load\" means CPU (or, for graphics cards, GPU) load at or above " +
-        Number(LoadThreshold, 0) + " %.");
+        "\"Under load\" means CPU load at or above " + Number(LoadThreshold, 0) + " %; a graphics card " +
+        "counts as busy at " + Number(GpuLoadThreshold, 0) + " % load or " +
+        Number(GpuBusyPowerShare * 100, 0) + " % of its power limit.");
       md.AppendLine();
+      if (a.Summary.Count > 0) {
+        md.AppendLine("## Summary");
+        md.AppendLine();
+        foreach (string line in a.Summary)
+          md.AppendLine("- " + Escape(line));
+        md.AppendLine();
+      }
       md.AppendLine("## Recording");
       md.AppendLine();
       Row(md, "Started", start.ToString("yyyy-MM-dd HH:mm:ss", C));
@@ -254,7 +637,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       Row(md, "CPU under load", FormatDuration(TimeSpan.FromSeconds(
         r.Duration.TotalSeconds * a.CpuLoad.Count(x => x) / Math.Max(1, r.Times.Count))));
       if (a.GpuLoad.Any(x => x))
-        Row(md, "GPU under load", FormatDuration(TimeSpan.FromSeconds(
+        Row(md, "GPU busy", FormatDuration(TimeSpan.FromSeconds(
           r.Duration.TotalSeconds * a.GpuLoad.Count(x => x) / Math.Max(1, r.Times.Count))));
       if (r.Truncated)
         Row(md, "Note", "The recording reached its size limit and stopped early.");
@@ -304,7 +687,8 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       md.AppendLine("| Measurement | Minimum | Average | 95 % | Maximum | Average under load | Maximum under load | Peak at |");
       md.AppendLine("|---|---|---|---|---|---|---|---|");
       foreach (RecordedSensor sensor in KeySensors(r))
-        StatsRow(md, a, sensor, Label(sensor));
+        if (!a.Duplicates.ContainsKey(sensor))
+          StatsRow(md, a, sensor, Label(sensor) + AlsoLabel(a, sensor));
       if (a.HottestCore.Any(v => !double.IsNaN(v))) {
         RecordedSensor synthetic = new RecordedSensor("recording/hottest-core", "Hottest CPU core", "CPU",
           HardwareType.CPU, SensorType.Temperature);
@@ -354,12 +738,135 @@ namespace OpenHardwareMonitor.Hardware.Recording {
         md.AppendLine("|---|---|---|---|---|---|---|---|");
         foreach (RecordedSensor sensor in group.OrderBy(s => s.SensorType).ThenBy(s => s.Name,
           StringComparer.Ordinal))
-          StatsRow(md, a, sensor, Escape(sensor.Name) + " (" + TypeName(sensor.SensorType) + ")");
+          if (!a.Duplicates.ContainsKey(sensor))
+            StatsRow(md, a, sensor, Escape(sensor.Name) + " (" + TypeName(sensor.SensorType) + ")" +
+              AlsoLabel(a, sensor));
         md.AppendLine();
       }
       md.AppendLine("Readings for every sample are in the CSV file saved next to this report.");
       return md.ToString();
     }
+
+    /// <summary>
+    /// The same analysis as JSON, for scripts and tools: the setup, the
+    /// summary and observations, and every sensor's statistics. The samples
+    /// themselves stay in the CSV file.
+    /// </summary>
+    public static string ToJson(Analysis a, string applicationVersion, string windows,
+      string accessTier) {
+      SensorRecording r = a.Recording;
+      using MemoryStream stream = new MemoryStream();
+      using (Utf8JsonWriter json = new Utf8JsonWriter(stream, new JsonWriterOptions {
+        Indented = true,
+        // Sensor and hardware names contain characters such as '+' and '°'.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+      })) {
+        json.WriteStartObject();
+        json.WriteString("format", "ohm-recording");
+        json.WriteNumber("formatVersion", 1);
+        json.WriteString("application", applicationVersion);
+        json.WriteString("windows", windows);
+        json.WriteString("sensorAccess", accessTier);
+
+        json.WriteStartObject("recording");
+        json.WriteString("start", new DateTimeOffset(DateTime.SpecifyKind(r.StartUtc, DateTimeKind.Utc))
+          .ToLocalTime().ToString("yyyy-MM-ddTHH:mm:sszzz", C));
+        json.WriteNumber("durationSeconds", Math.Round(r.Duration.TotalSeconds, 1));
+        json.WriteNumber("samples", r.Times.Count);
+        int n = Math.Max(1, r.Times.Count);
+        json.WriteNumber("cpuLoadSeconds", Math.Round(r.Duration.TotalSeconds * a.CpuLoad.Count(x => x) / n, 1));
+        json.WriteNumber("gpuBusySeconds", Math.Round(r.Duration.TotalSeconds * a.GpuLoad.Count(x => x) / n, 1));
+        json.WriteNumber("cpuLoadThresholdPercent", LoadThreshold);
+        json.WriteNumber("gpuLoadThresholdPercent", GpuLoadThreshold);
+        json.WriteBoolean("truncated", r.Truncated);
+        json.WriteEndObject();
+
+        json.WriteStartArray("hardware");
+        foreach (var group in r.Sensors.GroupBy(s => (s.HardwareType, s.HardwareName))) {
+          json.WriteStartObject();
+          json.WriteString("type", group.Key.HardwareType.ToString());
+          json.WriteString("name", group.Key.HardwareName);
+          json.WriteEndObject();
+        }
+        json.WriteEndArray();
+        if (r.MicrocodeRevision.HasValue)
+          json.WriteString("cpuMicrocode", Microcode.Format(r.MicrocodeRevision.Value));
+        string? bios = ReadBios();
+        if (bios != null)
+          json.WriteString("bios", bios);
+
+        if (r.PowerLimits != null) {
+          CpuPowerLimits l = r.PowerLimits;
+          json.WriteStartObject("cpuPowerLimits");
+          WriteNumber(json, "pl1Watts", l.Pl1Watts);
+          json.WriteBoolean("pl1Enabled", l.Pl1Enabled);
+          WriteNumber(json, "pl1TimeWindowSeconds", l.Pl1TimeWindowSeconds);
+          WriteNumber(json, "pl2Watts", l.Pl2Watts);
+          json.WriteBoolean("pl2Enabled", l.Pl2Enabled);
+          WriteNumber(json, "tdpWatts", l.TdpWatts);
+          WriteNumber(json, "currentLimitAmps", l.CurrentLimitAmps);
+          WriteNumber(json, "tjMax", l.TjMax);
+          WriteNumber(json, "tccOffset", l.TccOffset);
+          json.WriteBoolean("locked", l.Locked);
+          json.WriteEndObject();
+        }
+
+        json.WriteStartArray("summary");
+        foreach (string line in a.Summary)
+          json.WriteStringValue(line);
+        json.WriteEndArray();
+        json.WriteStartArray("observations");
+        foreach (string line in a.Observations)
+          json.WriteStringValue(line);
+        json.WriteEndArray();
+        json.WriteBoolean("cpuUnderpowered", a.CpuUnderpowered);
+
+        json.WriteStartArray("sensors");
+        foreach (RecordedSensor sensor in r.Sensors) {
+          if (!a.Stats.TryGetValue(sensor, out RecordedStats? s))
+            continue;
+          json.WriteStartObject();
+          json.WriteString("identifier", sensor.Identifier);
+          json.WriteString("hardware", sensor.HardwareName);
+          json.WriteString("hardwareType", sensor.HardwareType.ToString());
+          json.WriteString("name", sensor.Name);
+          json.WriteString("type", sensor.SensorType.ToString());
+          json.WriteString("unit", sensor.SensorType == SensorType.Limit ? "active"
+            : DiagnosticFormat.Unit(sensor.SensorType));
+          if (a.Duplicates.TryGetValue(sensor, out RecordedSensor? same))
+            json.WriteString("sameAs", same.Identifier);
+          json.WriteNumber("samples", s.Count);
+          WriteNumber(json, "min", s.Min);
+          WriteNumber(json, "average", s.Average);
+          WriteNumber(json, "p95", s.P95);
+          WriteNumber(json, "max", s.Max);
+          json.WriteNumber("loadSamples", s.LoadCount);
+          WriteNumber(json, "loadAverage", s.LoadAverage);
+          WriteNumber(json, "loadMax", s.LoadMax);
+          if (s.MaxIndex >= 0)
+            json.WriteNumber("maxAtSeconds", Math.Round((r.Times[s.MaxIndex] - r.StartUtc).TotalSeconds, 1));
+          if (sensor.SensorType == SensorType.Limit) {
+            WriteNumber(json, "activeShare", s.Average);
+            WriteNumber(json, "activeShareUnderLoad", s.LoadAverage);
+            if (s.FirstActive >= 0)
+              json.WriteNumber("firstActiveAtSeconds",
+                Math.Round((r.Times[s.FirstActive] - r.StartUtc).TotalSeconds, 1));
+          }
+          json.WriteEndObject();
+        }
+        json.WriteEndArray();
+        json.WriteEndObject();
+      }
+      return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static void WriteNumber(Utf8JsonWriter json, string name, double? value) {
+      if (value.HasValue && double.IsFinite(value.Value))
+        json.WriteNumber(name, Math.Round(value.Value, 4));
+      else
+        json.WriteNull(name);
+    }
+
 
     /// <summary>Every sample of every sensor: one row per sample, one column per sensor.</summary>
     public static string ToCsv(SensorRecording r) {
@@ -461,6 +968,12 @@ namespace OpenHardwareMonitor.Hardware.Recording {
         (s.MaxIndex >= 0 ? Clock(a.Recording, s.MaxIndex) : "—") + " |");
     }
 
+    /// <summary>Names the duplicates a row stands for, so nothing seems missing.</summary>
+    private static string AlsoLabel(Analysis a, RecordedSensor sensor) {
+      List<string> names = AlsoKnownAs(a, sensor);
+      return names.Count == 0 ? "" : ", same as " + Escape(string.Join(", ", names));
+    }
+
     private static string Label(RecordedSensor s) {
       string hardware = s.HardwareType == HardwareType.CPU ? "CPU" : IsGpu(s.HardwareType) ? "GPU"
         : s.HardwareName;
@@ -524,6 +1037,15 @@ namespace OpenHardwareMonitor.Hardware.Recording {
 
     private static string Temp(double celsius) {
       return Number(celsius, 0) + " °C";
+    }
+
+    private static string TempRange(double low, double high) {
+      return Math.Round(low) == Math.Round(high) ? Temp(high) : Number(low, 0) + "–" + Temp(high);
+    }
+
+    private static string PercentRange(double low, double high) {
+      return Math.Round(low) == Math.Round(high) ? Number(high, 0) + " %"
+        : Number(low, 0) + "–" + Number(high, 0) + " %";
     }
 
     private static string Watts(double watts) {

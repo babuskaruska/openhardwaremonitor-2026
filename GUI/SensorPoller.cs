@@ -184,6 +184,10 @@ namespace OpenHardwareMonitor.GUI {
       try {
         if (!stop.IsSet)
           refresh();
+      } catch (Exception ex) {
+        // A view that fails on every update must not bring up the crash
+        // dialog once a second; the rest of the application keeps working.
+        NonFatalErrors.Report("The interface refresh", ex);
       } finally {
         refreshed.Set();
       }

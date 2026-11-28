@@ -47,6 +47,7 @@ namespace OpenHardwareMonitor.Hardware {
     private readonly ISettings settings;
     private readonly object sync = new object();
     private FanTuningSession? tuning;
+    private readonly SensorIndex index;
 
     // Keyed by the control sensor's identifier.
     private readonly Dictionary<string, Entry> entries =
@@ -67,6 +68,7 @@ namespace OpenHardwareMonitor.Hardware {
     public FanCurveController(IComputer computer, ISettings settings) {
       this.computer = computer ?? throw new ArgumentNullException(nameof(computer));
       this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+      index = new SensorIndex(computer);
       Store = new FanTuningStore(settings);
     }
 
@@ -164,30 +166,29 @@ namespace OpenHardwareMonitor.Hardware {
       // Tick catches its own exceptions and restores the fan.
       session?.Tick();
 
-      Dictionary<string, ISensor> sensors =
-        new Dictionary<string, ISensor>(StringComparer.Ordinal);
-      List<ISensor> controlSensors = new List<ISensor>();
-      computer.Accept(new SensorVisitor(sensor => {
-        sensors[sensor.Identifier.ToString()] = sensor;
-        if (sensor.Control != null)
-          controlSensors.Add(sensor);
-      }));
+      // Reuses the sensor lookup between updates; it is rebuilt only when
+      // sensors come or go, which is also when saved curves can appear.
+      bool sensorsChanged = index.Refresh();
 
       lock (sync) {
         // Pick up curves saved in an earlier session as their fans appear.
-        foreach (ISensor controlSensor in controlSensors) {
-          string id = controlSensor.Identifier.ToString();
-          if (entries.ContainsKey(id))
-            continue;
-          string key = SettingKey(controlSensor);
-          if (settings.Contains(key) &&
-            FanCurve.TryParse(settings.GetValue(key, ""), out FanCurve? saved) &&
-            saved != null)
-            entries[id] = new Entry(saved);
+        if (sensorsChanged) {
+          foreach (ISensor controlSensor in index.Sensors) {
+            if (controlSensor.Control == null)
+              continue;
+            string id = controlSensor.Identifier.ToString();
+            if (entries.ContainsKey(id))
+              continue;
+            string key = SettingKey(controlSensor);
+            if (settings.Contains(key) &&
+              FanCurve.TryParse(settings.GetValue(key, ""), out FanCurve? saved) &&
+              saved != null)
+              entries[id] = new Entry(saved);
+          }
         }
 
         foreach (KeyValuePair<string, Entry> pair in entries) {
-          if (!sensors.TryGetValue(pair.Key, out ISensor? controlSensor))
+          if (!index.TryGet(pair.Key, out ISensor? controlSensor) || controlSensor == null)
             continue;
           IControl? control = controlSensor.Control;
           if (control == null)
@@ -202,8 +203,8 @@ namespace OpenHardwareMonitor.Hardware {
           }
 
           float? temperature = null;
-          if (sensors.TryGetValue(entry.Curve.SourceSensorIdentifier,
-            out ISensor? source))
+          if (index.TryGet(entry.Curve.SourceSensorIdentifier, out ISensor? source) &&
+            source != null)
             temperature = source.Value;
 
           if (!temperature.HasValue || !float.IsFinite(temperature.Value)) {

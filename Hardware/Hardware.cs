@@ -28,28 +28,37 @@ namespace OpenHardwareMonitor.Hardware {
         new Identifier(Identifier, "name").ToString(), name);
     }
 
+    // Read for every hardware on every update; an empty array allocated
+    // each time was pure garbage.
     public IHardware[] SubHardware {
-      get { return new IHardware[0]; }
+      get { return Array.Empty<IHardware>(); }
     }
 
     public virtual IHardware Parent {
       get { return null; }
     }
 
+    // The array is shared until the set changes; callers only read it.
+    private ISensor[] sensorArray;
+
     public virtual ISensor[] Sensors {
-      get { return active.ToArray(); }
+      get { return sensorArray ??= active.ToArray(); }
     }
 
     protected virtual void ActivateSensor(ISensor sensor) {
-      if (active.Add(sensor)) 
+      if (active.Add(sensor)) {
+        sensorArray = null;
         if (SensorAdded != null)
           SensorAdded(sensor);
+      }
     }
 
     protected virtual void DeactivateSensor(ISensor sensor) {
-      if (active.Remove(sensor))
+      if (active.Remove(sensor)) {
+        sensorArray = null;
         if (SensorRemoved != null)
-          SensorRemoved(sensor);     
+          SensorRemoved(sensor);
+      }
     }
 
     public string Name {
