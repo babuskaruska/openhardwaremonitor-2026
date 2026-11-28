@@ -86,6 +86,43 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Fact]
+    public void PackedHistoryKeepsTimesToAQuarterSecond() {
+      DateTime time = new DateTime(2026, 11, 29, 0, 30, 15, 123, DateTimeKind.Utc);
+      DateTime unpacked = SensorValueHistory.UnpackTime(SensorValueHistory.PackTime(time));
+      Assert.True(unpacked >= time);
+      Assert.True(unpacked - time < TimeSpan.FromMilliseconds(250));
+      Assert.Equal(DateTimeKind.Utc, unpacked.Kind);
+      DateTime whole = new DateTime(2026, 11, 29, 0, 30, 15, DateTimeKind.Utc);
+      Assert.Equal(whole, SensorValueHistory.UnpackTime(SensorValueHistory.PackTime(whole)));
+      Assert.Equal(0u, SensorValueHistory.PackTime(new DateTime(2019, 1, 1)));
+      Assert.Equal(new DateTime(2054, 1, 1), SensorValueHistory.UnpackTime(
+        SensorValueHistory.PackTime(new DateTime(2054, 1, 1))));
+    }
+
+    [Fact]
+    public void PackedHistoryBehavesLikeAList() {
+      SensorValueHistory history = new SensorValueHistory();
+      DateTime start = new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Utc);
+      for (int i = 0; i < 100; i++)
+        history.Append(i, start.AddSeconds(4 * i));
+      history.RemoveFirst();
+      Assert.Equal(99, history.Count);
+      Assert.Equal(1f, history.First.Value);
+      Assert.Equal(start.AddSeconds(4), history[0].Time);
+      Assert.Equal(99f, history.Last.Value);
+      history.Last = new SensorValue(42, start.AddSeconds(1000));
+      Assert.Equal(42f, history.ValueAt(98));
+      SensorValue[] copy = new SensorValue[99];
+      history.CopyTo(copy, 0);
+      Assert.Equal(start.AddSeconds(1000), copy[98].Time);
+      int n = 0;
+      foreach (SensorValue value in history)
+        n++;
+      Assert.Equal(99, n);
+      Assert.IsAssignableFrom<System.Collections.Generic.IReadOnlyList<SensorValue>>(history);
+    }
+
     private sealed class TestSettings : ISettings {
       private readonly System.Collections.Generic.Dictionary<string, string> values =
         new System.Collections.Generic.Dictionary<string, string>();

@@ -27,8 +27,8 @@ namespace OpenHardwareMonitor.Hardware {
     private float? currentValue;
     private float? minValue;
     private float? maxValue;
-    private readonly RingCollection<SensorValue> 
-      values = new RingCollection<SensorValue>();
+    // Packed to 8 bytes a sample; see SensorValueHistory.
+    private readonly SensorValueHistory values = new SensorValueHistory();
     private readonly ISettings settings;
     private IControl control;
     
@@ -123,13 +123,13 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     private void AppendValue(float value, DateTime time) {
-      if (values.Count >= 2 && values.Last.Value == value && 
-        values[values.Count - 2].Value == value) {
+      if (values.Count >= 2 && values.ValueAt(values.Count - 1) == value &&
+        values.ValueAt(values.Count - 2) == value) {
         values.Last = new SensorValue(value, time);
         return;
-      } 
+      }
 
-      values.Append(new SensorValue(value, time));
+      values.Append(value, time);
     }
 
     public IHardware Hardware {
@@ -185,7 +185,7 @@ namespace OpenHardwareMonitor.Hardware {
       set {
         DateTime now = DateTime.UtcNow;
         while (values.Count > 0 && now - values.First.Time > SensorHistory.Retention)
-          values.Remove();
+          values.RemoveFirst();
 
         if (value.HasValue) {
           sum += value.Value;
