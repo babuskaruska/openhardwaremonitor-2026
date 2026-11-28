@@ -11,6 +11,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 using System.IO;
@@ -53,7 +54,12 @@ namespace OpenHardwareMonitor.GUI {
 
     private Font largeFont;
     private Font smallFont;
+    private Font valueFont;
     private Brush darkWhite;
+    private Brush captionBrush;
+    // The Bench look applies unless the user supplied their own images.
+    private bool customBackground;
+    private bool customBars;
     private StringFormat stringFormat;
     private StringFormat trimStringFormat;
     private StringFormat alignRightStringFormat;
@@ -66,7 +72,11 @@ namespace OpenHardwareMonitor.GUI {
       computer.HardwareAdded += new HardwareEventHandler(HardwareAdded);
       computer.HardwareRemoved += new HardwareEventHandler(HardwareRemoved);      
 
-      this.darkWhite = new SolidBrush(Color.FromArgb(0xF0, 0xF0, 0xF0));
+      // The gadget floats on the wallpaper, so it always uses the graphite
+      // palette of the dark theme, whatever the window's colour mode.
+      Modern.Theme bench = Modern.Theme.Dark;
+      this.darkWhite = new SolidBrush(bench.Text);
+      this.captionBrush = new SolidBrush(bench.TextSecondary);
 
       this.stringFormat = new StringFormat();
       this.stringFormat.FormatFlags = StringFormatFlags.NoWrap;
@@ -84,6 +94,7 @@ namespace OpenHardwareMonitor.GUI {
           Image newBack = new Bitmap("gadget_background.png");
           back.Dispose();
           back = newBack;
+          customBackground = true;
         } catch { }
       }
 
@@ -104,6 +115,7 @@ namespace OpenHardwareMonitor.GUI {
           Image newBarBack = new Bitmap("gadget_bar_background.png");
           barBack.Dispose();
           barBack = newBarBack;
+          customBars = true;
         } catch { }
       }
 
@@ -112,6 +124,7 @@ namespace OpenHardwareMonitor.GUI {
           Image newBarColor = new Bitmap("gadget_bar_foreground.png");
           barFore.Dispose();
           barFore = newBarColor;
+          customBars = true;
         } catch { }
       }
 
@@ -378,7 +391,10 @@ namespace OpenHardwareMonitor.GUI {
 
     private Font CreateFont(float size, FontStyle style) {
       try {
-        return new Font(SystemFonts.MessageBoxFont.FontFamily, size, style);
+        // Captions in DIN capitals, names in Segoe; see docs/design-language.md.
+        if (style == FontStyle.Bold)
+          return new Font(Modern.Theme.CaptionFamily, size, FontStyle.Regular);
+        return new Font(Modern.Theme.TextFamily, size, style);
       } catch (ArgumentException) {
         // if the style is not supported, fall back to the original one
         return new Font(SystemFonts.MessageBoxFont.FontFamily, size, 
@@ -390,6 +406,7 @@ namespace OpenHardwareMonitor.GUI {
       fontSize = size;
       largeFont = CreateFont(fontSize, FontStyle.Bold);
       smallFont = CreateFont(fontSize, FontStyle.Regular);
+      valueFont = new Font(Modern.Theme.FigureFamily, fontSize);
       
       double scaledFontSize = fontSize * scale;
       iconSize = (int)Math.Round(1.5 * scaledFontSize);
@@ -461,8 +478,21 @@ namespace OpenHardwareMonitor.GUI {
         background = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
         using (Graphics graphics = Graphics.FromImage(background)) {
 
-          DrawImageWidthBorder(graphics, w, h, back, topBorder, bottomBorder, 
-            leftBorder, rightBorder);    
+          if (customBackground) {
+            DrawImageWidthBorder(graphics, w, h, back, topBorder, bottomBorder,
+              leftBorder, rightBorder);
+          } else {
+            // A graphite module with a hairline frame, slightly translucent.
+            Modern.Theme bench = Modern.Theme.Dark;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            RectangleF panel = new RectangleF(1.5f, 1.5f, w - 3, h - 3);
+            using (GraphicsPath path = Modern.Theme.RoundedRect(panel, 6 * scale))
+            using (SolidBrush fill = new SolidBrush(Color.FromArgb(236, bench.Surface)))
+            using (Pen line = new Pen(bench.BorderStrong, Math.Max(1f, scale))) {
+              graphics.FillPath(fill, path);
+              graphics.DrawPath(line, path);
+            }
+          }    
       
           if (fore != null)
             DrawImageWidthBorder(graphics, w, h, fore, topBorder, bottomBorder,
@@ -497,10 +527,28 @@ namespace OpenHardwareMonitor.GUI {
       g.DrawImageUnscaled(background, 0, 0);
     }
 
-    private void DrawProgress(Graphics g, float x, float y, 
-      float width, float height, float progress) 
+    private void DrawProgress(Graphics g, float x, float y,
+      float width, float height, float progress)
     {
-      g.DrawImage(barBack, 
+      if (!customBars) {
+        // A segmented meter in the signal colour, as on the overview.
+        Modern.Theme bench = Modern.Theme.Dark;
+        const int segments = 10;
+        float gap = Math.Max(1f, scale);
+        float segment = (width - gap * (segments - 1)) / segments;
+        float lit = Math.Max(0, Math.Min(1, progress)) * segments;
+        float barHeight = Math.Max(2, height * 0.55f);
+        float top = y + (height - barHeight) / 2;
+        for (int i = 0; i < segments; i++) {
+          float amount = Math.Max(0, Math.Min(1, lit - i));
+          Color color = amount <= 0 ? bench.BorderStrong
+            : Modern.Theme.Blend(bench.BorderStrong, bench.Signal, amount);
+          using (SolidBrush brush = new SolidBrush(color))
+            g.FillRectangle(brush, x + i * (segment + gap), top, segment, barHeight);
+        }
+        return;
+      }
+      g.DrawImage(barBack,  
         new RectangleF(x + width * progress, y, width * (1 - progress), height), 
         new RectangleF(barBack.Width * progress, 0, 
           (1 - progress) * barBack.Width, barBack.Height), 
@@ -535,10 +583,14 @@ namespace OpenHardwareMonitor.GUI {
           if (y > topMargin)
             y += hardwareLineHeight - sensorLineHeight;
           x = leftBorder + 1;
-          g.DrawImage(HardwareTypeImage.Instance.GetImage(pair.Key.HardwareType),
-            new Rectangle(x, y + 1, iconSize, iconSize));
-          x += iconSize + 1;
-          g.DrawString(pair.Key.Name, largeFont, Brushes.White,
+          if (customBackground) {
+            g.DrawImage(HardwareTypeImage.Instance.GetImage(pair.Key.HardwareType),
+              new Rectangle(x, y + 1, iconSize, iconSize));
+            x += iconSize + 1;
+          }
+          g.DrawString(customBackground ? pair.Key.Name
+            : pair.Key.Name.ToUpper(System.Globalization.CultureInfo.CurrentCulture),
+            largeFont, customBackground ? Brushes.White : captionBrush,
             new Rectangle(x, y - 1, w - rightBorder - x, 0), 
             stringFormat);
           y += hardwareLineHeight;
@@ -613,12 +665,13 @@ namespace OpenHardwareMonitor.GUI {
               formatted = "-";
             }
 
-            g.DrawString(formatted, smallFont, darkWhite,
+            Font readingFont = customBackground ? smallFont : valueFont;
+            g.DrawString(formatted, readingFont, darkWhite,
               new RectangleF(-1, y - 1, w - rightMargin + 3, 0),
               alignRightStringFormat);
 
             remainingWidth = w - (int)Math.Floor(g.MeasureString(formatted,
-              smallFont, w, StringFormat.GenericTypographic).Width) -
+              readingFont, w, StringFormat.GenericTypographic).Width) -
               rightMargin;
           } else {
             DrawProgress(g, w - progressWidth - rightMargin,
@@ -630,7 +683,7 @@ namespace OpenHardwareMonitor.GUI {
            
           remainingWidth -= leftMargin + 2;
           if (remainingWidth > 0) {
-            g.DrawString(sensor.Name, smallFont, darkWhite,
+            g.DrawString(sensor.Name, smallFont, customBackground ? darkWhite : captionBrush,
               new RectangleF(leftMargin - 1, y - 1, remainingWidth, 0), 
               trimStringFormat);
           }
