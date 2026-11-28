@@ -141,7 +141,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       titleFont?.Dispose();
       descriptionFont?.Dispose();
       fontDpi = DeviceDpi;
-      titleFont = Theme.CreateFont(Theme.SemiboldFamily, 12f, FontStyle.Regular, DeviceDpi);
+      titleFont = Theme.CreateFont(Theme.SemiboldFamily, 11f, FontStyle.Regular, DeviceDpi);
       descriptionFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
     }
 
@@ -272,7 +272,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.Clear(theme.Background);
       g.SmoothingMode = SmoothingMode.AntiAlias;
       RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-      using (GraphicsPath path = Theme.RoundedRect(card, S(14)))
+      using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
       using (SolidBrush surface = new SolidBrush(theme.Surface))
       using (Pen border = new Pen(theme.Border, Math.Max(1f, S(1)))) {
         g.FillPath(surface, path);
@@ -416,6 +416,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       EnsureFonts();
       Graphics g = e.Graphics;
       g.Clear(theme.Surface);
+      // Rows are separated by hairlines, like the lines of a spec sheet.
+      g.DrawLine(PaintCache.Pen(theme.Border, Math.Max(1f, S(1))), 0, 0, Width, 0);
       int textWidth = Math.Max(80, Width - EditorWidth - (int)S(24));
       int textHeight = titleFont!.Height;
       Size descriptionSize = Size.Empty;

@@ -559,7 +559,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
         RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-        using (GraphicsPath path = Theme.RoundedRect(card, S(14)))
+        using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
         using (SolidBrush surface = new SolidBrush(theme.Surface))
         using (Pen border = new Pen(theme.Border, Math.Max(1f, S(1)))) {
           g.FillPath(surface, path);
@@ -917,10 +917,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RectangleF bubble = readoutBubble;
       RectangleF shadow = bubble;
       shadow.Offset(0, S(2));
-      using (GraphicsPath path = Theme.RoundedRect(shadow, S(8)))
+      using (GraphicsPath path = Theme.RoundedRect(shadow, S(Theme.RadiusControl)))
       using (SolidBrush brush = new SolidBrush(Color.FromArgb(theme.IsDark ? 70 : 24, 0, 0, 0)))
         g.FillPath(brush, path);
-      using (GraphicsPath path = Theme.RoundedRect(bubble, S(8)))
+      using (GraphicsPath path = Theme.RoundedRect(bubble, S(Theme.RadiusControl)))
       using (SolidBrush fill = new SolidBrush(theme.IsDark ? theme.SurfaceSunken : theme.Surface))
       using (Pen border = new Pen(theme.Border, Math.Max(1f, S(1)))) {
         g.FillPath(fill, path);

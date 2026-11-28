@@ -256,8 +256,10 @@ namespace Aga.Controls.Tree
             if (SortOrder != SortOrder.None)
 				innerBounds.Width -= (SortMarkSize.Width + SortOrderMarkMargin);
 
-            Size maxTextSize = TextRenderer.MeasureText(gr, Header, font, innerBounds.Size, TextFormatFlags.NoPadding);
-			Size textSize = TextRenderer.MeasureText(gr, Header, font, innerBounds.Size, _baseHeaderFlags);
+            font = HeaderFont ?? font;
+            string header = CaptionHeaders ? (Header ?? "").ToUpperInvariant() : Header;
+            Size maxTextSize = TextRenderer.MeasureText(gr, header, font, innerBounds.Size, TextFormatFlags.NoPadding);
+			Size textSize = TextRenderer.MeasureText(gr, header, font, innerBounds.Size, _baseHeaderFlags);
 
             if (SortOrder != SortOrder.None)
             {
@@ -274,9 +276,9 @@ namespace Aga.Controls.Tree
 			}
 
 			if (textSize.Width < maxTextSize.Width)
-				TextRenderer.DrawText(gr, Header, font, innerBounds, HeaderTextColor, _baseHeaderFlags | TextFormatFlags.Left);
+				TextRenderer.DrawText(gr, header, font, innerBounds, HeaderTextColor, _baseHeaderFlags | TextFormatFlags.Left);
             else
-				TextRenderer.DrawText(gr, Header, font, innerBounds, HeaderTextColor, _headerFlags);
+				TextRenderer.DrawText(gr, header, font, innerBounds, HeaderTextColor, _headerFlags);
         }
 
 		private void DrawSortMark(Graphics gr, Rectangle bounds, int x)
@@ -309,6 +311,12 @@ namespace Aga.Controls.Tree
 		public static bool FlatHeaders { get; set; } = true;
 		public static Color HeaderBackground { get; set; } = SystemColors.Window;
 		public static Color HeaderForeground { get; set; } = SystemColors.WindowText;
+
+		/// <summary>Font for header captions; null uses the list font.</summary>
+		public static Font HeaderFont { get; set; }
+
+		/// <summary>Set header captions in capitals, like instrument legends.</summary>
+		public static bool CaptionHeaders { get; set; }
 
 		private static Color HeaderTextColor
 		{

@@ -593,6 +593,7 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void nodeTextBoxText_DrawText(object sender, DrawEventArgs e) {       
+      treeStyle?.StyleText(sender, e);
       Node node = e.Node.Tag as Node;
       if (node != null) {
         Color color;

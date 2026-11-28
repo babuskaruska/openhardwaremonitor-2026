@@ -302,7 +302,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Color fill = ColorMath.Lerp(Theme.IsDark ? Theme.Blend(Behind, Theme.Text, 0.06f) : Theme.Surface,
         Theme.SurfaceSunken, h);
       Color border = ColorMath.Lerp(Theme.Border, Theme.Blend(Theme.Border, Theme.Text, 0.2f), h);
-      using (GraphicsPath path = Theme.RoundedRect(bounds, S(8))) {
+      using (GraphicsPath path = Theme.RoundedRect(bounds, S(Theme.RadiusControl))) {
         using (SolidBrush brush = new SolidBrush(fill))
           g.FillPath(brush, path);
         using (Pen pen = new Pen(border, Math.Max(1f, S(1))))
@@ -827,7 +827,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         chip.Y = YOf(p.Y) - chip.Height - S(10);
         if (chip.Y < plot.Top)
           chip.Y = YOf(p.Y) + S(10);
-        using (GraphicsPath path = Theme.RoundedRect(chip, S(5)))
+        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall)))
         using (SolidBrush brush = new SolidBrush(Theme.Text))
           g.FillPath(brush, path);
         TextRenderer.DrawText(g, label, SemiboldFont, Rectangle.Round(chip), Behind,

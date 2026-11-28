@@ -32,11 +32,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       new Dictionary<string, Image>();
 
     public static Image Computer() {
-      return Get("computer", Theme.Current.Accent, DrawComputer);
+      return Get("computer", Theme.Current.Text, DrawComputer);
     }
 
     public static Image ForHardware(HardwareType type) {
-      Color accent = Theme.Current.Accent;
+      Color accent = Theme.Current.Text;
       switch (type) {
         case HardwareType.CPU: return Get("cpu", accent, DrawChip);
         case HardwareType.GpuNvidia:
@@ -50,29 +50,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public static Image ForSensorType(SensorType type) {
-      Theme theme = Theme.Current;
-      bool dark = theme.IsDark;
-      Color violet = dark ? Color.FromArgb(0xA7, 0x8B, 0xFA) : Color.FromArgb(0x7C, 0x3A, 0xED);
-      Color indigo = dark ? Color.FromArgb(0x81, 0x8C, 0xF8) : Color.FromArgb(0x4F, 0x46, 0xE5);
-      Color yellow = dark ? Color.FromArgb(0xFA, 0xCC, 0x15) : Color.FromArgb(0xCA, 0x8A, 0x04);
-      Color slate = dark ? Color.FromArgb(0x94, 0xA3, 0xB8) : Color.FromArgb(0x47, 0x55, 0x69);
-      Color cyan = dark ? Color.FromArgb(0x22, 0xD3, 0xEE) : Color.FromArgb(0x08, 0x91, 0xB2);
+      // Colour means state in this language, so sensor kinds are told apart
+      // by the drawing alone, in one quiet ink.
+      Color ink = Theme.Current.TextSecondary;
       switch (type) {
-        case SensorType.Voltage: return Get("voltage", yellow, DrawBolt);
-        case SensorType.Clock: return Get("clock", indigo, DrawClock);
-        case SensorType.Temperature: return Get("temperature", theme.Warm, DrawThermometer);
-        case SensorType.Load: return Get("load", theme.Accent, DrawBars);
-        case SensorType.Fan: return Get("fan", theme.Good, DrawFan);
-        case SensorType.Flow: return Get("flow", cyan, DrawDrop);
-        case SensorType.Control: return Get("control", theme.Accent, DrawSliders);
-        case SensorType.Level: return Get("level", theme.Accent, DrawGauge);
-        case SensorType.Factor: return Get("factor", slate, DrawHash);
-        case SensorType.Power: return Get("power", violet, DrawPlug);
+        case SensorType.Voltage: return Get("voltage", ink, DrawBolt);
+        case SensorType.Clock: return Get("clock", ink, DrawClock);
+        case SensorType.Temperature: return Get("temperature", ink, DrawThermometer);
+        case SensorType.Load: return Get("load", ink, DrawBars);
+        case SensorType.Fan: return Get("fan", ink, DrawFan);
+        case SensorType.Flow: return Get("flow", ink, DrawDrop);
+        case SensorType.Control: return Get("control", ink, DrawSliders);
+        case SensorType.Level: return Get("level", ink, DrawGauge);
+        case SensorType.Factor: return Get("factor", ink, DrawHash);
+        case SensorType.Power: return Get("power", ink, DrawPlug);
         case SensorType.Data:
-        case SensorType.SmallData: return Get("data", slate, DrawCylinder);
-        case SensorType.Throughput: return Get("throughput", theme.Good, DrawArrows);
-        case SensorType.Limit: return Get("limit", theme.Warm, DrawGauge);
-        default: return Get("generic", slate, DrawDevice);
+        case SensorType.SmallData: return Get("data", ink, DrawCylinder);
+        case SensorType.Throughput: return Get("throughput", ink, DrawArrows);
+        case SensorType.Limit: return Get("limit", ink, DrawGauge);
+        default: return Get("generic", ink, DrawDevice);
       }
     }
 
@@ -101,11 +97,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
         using (Graphics g = Graphics.FromImage(bitmap)) {
           g.SmoothingMode = SmoothingMode.AntiAlias;
           g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-          using (GraphicsPath badge = Theme.RoundedRect(
-            new RectangleF(0.5f * s, 0.5f * s, 15 * s, 15 * s), 4 * s))
-          using (SolidBrush tint = new SolidBrush(
-            Color.FromArgb(theme.IsDark ? 56 : 36, color)))
-            g.FillPath(tint, badge);
           using (Pen pen = new Pen(color, 1.35f * s))
           using (SolidBrush brush = new SolidBrush(color)) {
             pen.StartCap = LineCap.Round;

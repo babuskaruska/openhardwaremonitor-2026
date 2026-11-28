@@ -31,6 +31,7 @@ namespace OpenHardwareMonitor.GUI {
     private DetailsHeader detailsHeader = null!;
     private ToolStripMenuItem overviewMenuItem = null!;
     private ToolStripMenuItem allSensorsMenuItem = null!;
+    private SensorTreeStyle? treeStyle;
 
     private int ScaleLogical(float logical) {
       return (int)Math.Round(logical * DeviceDpi / 96f);
@@ -100,18 +101,9 @@ namespace OpenHardwareMonitor.GUI {
       splitContainer.BorderStyle = BorderStyle.None;
       splitContainer.Border3DStyle = Border3DStyle.Adjust;
 
-      TreeColumn.FlatHeaders = true;
-      TreeColumn.HeaderBackground = uiTheme.Background;
-      TreeColumn.HeaderForeground = uiTheme.Text;
-      treeView.Font = new Font(Theme.TextFamily, 9.5f);
-      treeView.BackColor = uiTheme.Background;
-      treeView.ForeColor = uiTheme.Text;
-      treeView.LineColor = uiTheme.Border;
-      treeView.GridLineStyle = GridLineStyle.None;
-      treeView.ShowLines = false;
+      treeStyle = SensorTreeStyle.Attach(treeView, uiTheme, nodeTextBoxText,
+        new[] { nodeTextBoxValue, nodeTextBoxMin, nodeTextBoxMax });
       root.Image = ModernIcons.Computer();
-      treeView.BorderStyle = BorderStyle.None;
-      treeView.RowHeight = treeView.Font.Height + ScaleLogical(12);
 
       splitContainer.Visible = false;
       overview.Visible = true;
@@ -214,11 +206,14 @@ namespace OpenHardwareMonitor.GUI {
         ShowOverview();
         return true;
       }
+      // Ctrl+1..9 open the pages in the order of the numbered tabs, so a
+      // new page gets its shortcut without another case here.
+      Keys key = keyData & Keys.KeyCode;
+      if ((keyData & Keys.Modifiers) == Keys.Control && key >= Keys.D1 && key <= Keys.D9) {
+        ShowPage(key - Keys.D1);
+        return true;
+      }
       switch (keyData) {
-        case Keys.Control | Keys.D1: ShowPage(0); return true;
-        case Keys.Control | Keys.D2: ShowPage(1); return true;
-        case Keys.Control | Keys.D3: ShowPage(2); return true;
-        case Keys.Control | Keys.D4: ShowPage(3); return true;
         case Keys.Control | Keys.R:
           ResetMinMax();
           return true;

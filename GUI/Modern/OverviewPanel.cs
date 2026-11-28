@@ -78,6 +78,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         DoubleBuffered = true;
         SetStyle(ControlStyles.OptimizedDoubleBuffer |
           ControlStyles.AllPaintingInWmPaint, true);
+        Theme.Current.ApplyScrollbars(this);
       }
     }
 
