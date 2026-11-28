@@ -45,6 +45,7 @@ namespace OpenHardwareMonitor.Hardware {
         return;
 
       groups.Add(group);
+      hardwareArray = null;
 
       if (HardwareAdded != null)
         foreach (IHardware hardware in group.Hardware)
@@ -56,6 +57,7 @@ namespace OpenHardwareMonitor.Hardware {
         return;
 
       groups.Remove(group);
+      hardwareArray = null;
 
       if (HardwareRemoved != null)
         foreach (IHardware hardware in group.Hardware)
@@ -227,13 +229,22 @@ namespace OpenHardwareMonitor.Hardware {
       }
     }
 
+    // Groups never change their hardware after they are added, so the list
+    // is built once per change of groups instead of on every update and
+    // every read. Callers only read the array.
+    private IHardware[] hardwareArray;
+
     public IHardware[] Hardware {
       get {
-        List<IHardware> list = new List<IHardware>();
-        foreach (IGroup group in groups)
-          foreach (IHardware hardware in group.Hardware)
-            list.Add(hardware);
-        return list.ToArray();
+        IHardware[] array = hardwareArray;
+        if (array == null) {
+          List<IHardware> list = new List<IHardware>();
+          foreach (IGroup group in groups)
+            foreach (IHardware hardware in group.Hardware)
+              list.Add(hardware);
+          hardwareArray = array = list.ToArray();
+        }
+        return array;
       }
     }
 
@@ -439,9 +450,8 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     public void Traverse(IVisitor visitor) {
-      foreach (IGroup group in groups)
-        foreach (IHardware hardware in group.Hardware) 
-          hardware.Accept(visitor);
+      foreach (IHardware hardware in Hardware)
+        hardware.Accept(visitor);
     }
 
     private class Settings : ISettings {

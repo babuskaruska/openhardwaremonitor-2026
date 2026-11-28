@@ -43,11 +43,15 @@ namespace OpenHardwareMonitor.Hardware.CPU {
 
     private readonly bool available;
 
-    private static bool GetTimes(out long[] idle, out long[] total) {      
-      SystemProcessorPerformanceInformation[] informations = new
-        SystemProcessorPerformanceInformation[64];
+    // Reused on every update: the query buffer, and a second pair of arrays
+    // that swaps with the previous sample instead of allocating new ones.
+    private readonly SystemProcessorPerformanceInformation[] informations =
+      new SystemProcessorPerformanceInformation[64];
+    private long[] spareIdle;
+    private long[] spareTotal;
 
-      int size = Marshal.SizeOf(typeof(SystemProcessorPerformanceInformation));
+    private bool GetTimes(out long[] idle, out long[] total) {
+      int size = Marshal.SizeOf<SystemProcessorPerformanceInformation>();
 
       idle = null;
       total = null;
@@ -58,8 +62,11 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         informations, informations.Length * size, out returnLength) != 0)
         return false;
 
-      idle = new long[(int)returnLength / size];
-      total = new long[(int)returnLength / size];
+      int count = (int)returnLength / size;
+      idle = spareIdle != null && spareIdle.Length == count ? spareIdle : new long[count];
+      total = spareTotal != null && spareTotal.Length == count ? spareTotal : new long[count];
+      spareIdle = null;
+      spareTotal = null;
 
       for (int i = 0; i < idle.Length; i++) {
         idle[i] = informations[i].IdleTime;
@@ -105,9 +112,14 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       if (!GetTimes(out newIdleTimes, out newTotalTimes))
         return;
 
-      for (int i = 0; i < Math.Min(newTotalTimes.Length, totalTimes.Length); i++) 
-        if (newTotalTimes[i] - this.totalTimes[i] < 100000)
+      for (int i = 0; i < Math.Min(newTotalTimes.Length, totalTimes.Length); i++) {
+        if (newTotalTimes[i] - this.totalTimes[i] < 100000) {
+          // Too soon; keep the old sample and hand the arrays back.
+          spareIdle = newIdleTimes;
+          spareTotal = newTotalTimes;
           return;
+        }
+      }
 
       if (newIdleTimes == null || newTotalTimes == null)
         return;
@@ -139,6 +151,8 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       }
       this.totalLoad = total * 100;
 
+      spareTotal = this.totalTimes;
+      spareIdle = this.idleTimes;
       this.totalTimes = newTotalTimes;
       this.idleTimes = newIdleTimes;
     }

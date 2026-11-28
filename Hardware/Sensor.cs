@@ -140,9 +140,14 @@ namespace OpenHardwareMonitor.Hardware {
       get { return sensorType; }
     }
 
+    private Identifier identifier;
+
+    // Built once: it never changes, and fan curves, alerts, the recorder and
+    // the interface look sensors up by it after every update. Building it each
+    // time cost about 450 bytes of garbage per call.
     public Identifier Identifier {
       get {
-        return new Identifier(hardware.Identifier,
+        return identifier ??= new Identifier(hardware.Identifier,
           sensorType.ToString().ToLowerInvariant(),
           index.ToString(CultureInfo.InvariantCulture));
       }
