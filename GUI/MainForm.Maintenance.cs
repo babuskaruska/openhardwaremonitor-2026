@@ -102,15 +102,28 @@ namespace OpenHardwareMonitor.GUI {
         UpdateInstaller.CleanUp(executable);
         if (updated) {
           ApplicationLog.Info("Updated to " + Application.ProductVersion + ".");
+          string notes = ReleaseNotesUrl();
           SynchronizationContext.Current?.Post(_ => systemTray.ShowNotification(
             "Open Hardware Monitor was updated",
-            "You now have version " + updateChecker.RunningVersion + ".",
-            ToolTipIcon.Info, null), null);
+            "You now have version " + updateChecker.RunningVersion + ". Click for what is new.",
+            ToolTipIcon.Info, () => ShellLauncher.OpenUrl(notes)), null);
         }
       }
+      InitializeAutoUpdate();
 
       // Announce an update found in an earlier session once subscribers exist.
       SynchronizationContext.Current?.Post(_ => OnUpdateStateChanged(), null);
+    }
+
+    /// <summary>The release page of the running version, for "what is new".</summary>
+    private string ReleaseNotesUrl() {
+      ReleaseInfo? latest = updateChecker.LatestRelease;
+      SemanticVersion? running = updateChecker.RunningVersion;
+      if (latest != null && running != null && latest.Version.CompareTo(running) == 0)
+        return latest.PageUrl;
+      return running != null
+        ? UpdateChecker.ReleasesPageUrl + "/tag/v" + running.Core
+        : UpdateChecker.ReleasesPageUrl;
     }
 
     private void OnUpdateStateChanged() {
@@ -129,9 +142,16 @@ namespace OpenHardwareMonitor.GUI {
 
     private void BuildUpdateSettings(SettingsPanel page) {
       SettingsSection updates = page.AddSection("Updates",
-        "Open Hardware Monitor only checks for new versions; it installs one only when you choose Install.");
+        "Open Hardware Monitor checks for new versions. It installs one when you choose Install, " +
+        "or by itself when automatic installation is on.");
       updates.AddToggle("Check for updates", "Looks for a new release on GitHub once a day.",
         () => updateChecker.AutomaticChecks, value => updateChecker.AutomaticChecks = value);
+      updates.AddToggle("Install updates automatically",
+        "Downloads a new version in the background, checks it against the release's checksums " +
+        "and installs it when you exit or restart Open Hardware Monitor. Nothing restarts while " +
+        "you use it, and your settings stay as they are.",
+        () => AutoInstallEnabled, SetAutoInstall,
+        () => autoUpdater != null && updateChecker.AutomaticChecks);
       updates.AddInfo("Status", DescribeUpdateStatus);
       updates.AddButton("Check for a new version", null, "Check now",
         () => { _ = updateChecker.CheckNowAsync(updateCancellation.Token); });
@@ -163,7 +183,8 @@ namespace OpenHardwareMonitor.GUI {
       DateTimeOffset? lastCheck = checker.LastCheck;
       string status;
       if (update != null)
-        status = "Version " + update.Version + " is available. You have " + running + ".";
+        status = "Version " + update.Version + " is available. You have " + running + "." +
+          (DescribeAutoUpdate() is string auto ? " " + auto : "");
       else if (checker.LastError != null)
         status = "The last check failed. " + checker.LastError;
       else if (latest != null && UpdateChecker.IsNewer(latest.Version, checker.RunningVersion))

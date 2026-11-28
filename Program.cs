@@ -64,6 +64,10 @@ namespace OpenHardwareMonitor {
         }
         LogStart();
 
+        // A downloaded update installs here, before anything else starts.
+        if (AutomaticUpdates.InstallStagedAndRestart())
+          return;
+
         // Both of these must precede creating any window. DPI awareness is
         // declared here rather than in the manifest so the WinForms runtime
         // can scale correctly per monitor.
