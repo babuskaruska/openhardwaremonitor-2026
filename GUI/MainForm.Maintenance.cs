@@ -220,7 +220,7 @@ namespace OpenHardwareMonitor.GUI {
       if (WindowState == FormWindowState.Minimized)
         WindowState = FormWindowState.Normal;
       Activate();
-      ShowPage(3);
+      ShowPage(SettingsPageIndex);
     }
 
     private void SetInstallStatus(string? status) {
