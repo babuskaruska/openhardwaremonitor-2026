@@ -37,7 +37,7 @@ this folder:
 
 The script downloads that release's `SHA256SUMS.txt` (not the executable),
 takes the hash of `OpenHardwareMonitor.exe` and writes it into the manifest.
-For a new version, for example `-Version 0.11.0`, it copies the newest
+For a new version, for example `-Version 0.13.0`, it copies the newest
 existing version folder and updates the version, download URL, hash and
 release notes link. Check the description and tags by hand if the release
 changed what the app does.
@@ -83,5 +83,5 @@ moderator then merges it. For later releases, either run
 published package directly:
 
 ```powershell
-wingetcreate update babuskaruska.OpenHardwareMonitor2026 --version 0.11.0 --urls https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v0.11.0/OpenHardwareMonitor.exe --submit --token <github-token>
+wingetcreate update babuskaruska.OpenHardwareMonitor2026 --version 0.13.0 --urls https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v0.13.0/OpenHardwareMonitor.exe --submit --token <github-token>
 ```
