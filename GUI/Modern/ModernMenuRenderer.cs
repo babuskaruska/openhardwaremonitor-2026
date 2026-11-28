@@ -78,7 +78,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         : Theme.Blend(theme.Background, theme.Text, theme.IsDark ? 0.10f : 0.07f);
 
       e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-      using (GraphicsPath path = Theme.RoundedRect(bounds, 5))
+      using (GraphicsPath path = Theme.RoundedRect(bounds, Theme.RadiusControl))
       using (SolidBrush brush = new SolidBrush(fill))
         e.Graphics.FillPath(brush, path);
     }
@@ -104,7 +104,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Rectangle box = e.ImageRectangle;
       box.Inflate(1, 1);
       e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-      using (GraphicsPath path = Theme.RoundedRect(box, 4))
+      using (GraphicsPath path = Theme.RoundedRect(box, Theme.RadiusSmall))
       using (SolidBrush brush = new SolidBrush(theme.Accent))
         e.Graphics.FillPath(brush, path);
 
@@ -114,7 +114,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         new PointF(box.Left + w * 0.44f, box.Top + h * 0.68f),
         new PointF(box.Left + w * 0.74f, box.Top + h * 0.34f)
       };
-      using (Pen pen = new Pen(Color.White, Math.Max(1.5f, w / 9f))) {
+      // The box is ink, near white in dark mode, so the tick takes the
+      // colour that reads on ink rather than a fixed white.
+      using (Pen pen = new Pen(theme.OnAccent, Math.Max(1.5f, w / 9f))) {
         pen.StartCap = LineCap.Round;
         pen.EndCap = LineCap.Round;
         pen.LineJoin = LineJoin.Round;
