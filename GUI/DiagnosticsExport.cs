@@ -51,7 +51,8 @@ namespace OpenHardwareMonitor.GUI {
     /// </summary>
     internal static void Run(IWin32Window? owner, IComputer computer,
       object? hardwareLock, IReadOnlyList<AlertRecord>? recentAlerts,
-      Action<IWin32Window?, DiagnosticExportResult> present) {
+      Action<IWin32Window?, DiagnosticExportResult> present,
+      Action<IWin32Window?, Exception>? failed = null) {
       if (running)
         return;
       running = true;
@@ -59,7 +60,10 @@ namespace OpenHardwareMonitor.GUI {
         present(owner, Export(computer, hardwareLock, recentAlerts));
       } catch (Exception ex) {
         // An export is never worth taking the application down for.
-        ShowError(owner, ex);
+        if (failed != null)
+          failed(owner, ex);
+        else
+          ShowError(owner, ex);
       } finally {
         running = false;
       }

@@ -16,6 +16,7 @@ using System.Windows.Forms;
 using Aga.Controls.Tree;
 using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
+using OpenHardwareMonitor.Hardware.Maintenance;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -139,13 +140,21 @@ namespace OpenHardwareMonitor.GUI {
       poller?.Stop();
     }
 
-    /// <summary>Runs on the sensor thread after each update, under the hardware lock.</summary>
+    /// <summary>
+    /// Runs on the sensor thread after each update, under the hardware lock.
+    /// Each part is guarded on its own: a failing alert rule must not stop
+    /// fan curves, and the other way round.
+    /// </summary>
     private void PollOnSensorThread() {
-      fanCurves.Update();
-      alerts.Update();
-      recorder?.Tick();
-      if (logSensors != null && logSensors.Value && delayCount >= 4)
-        logger.Log();
+      try { fanCurves.Update(); } catch (Exception ex) { NonFatalErrors.Report("Fan curves", ex); }
+      try { alerts.Update(); } catch (Exception ex) { NonFatalErrors.Report("Alerts", ex); }
+      try { recorder?.Tick(); } catch (Exception ex) { NonFatalErrors.Report("Recording", ex); }
+      try {
+        if (logSensors != null && logSensors.Value && delayCount >= 4)
+          logger.Log();
+      } catch (Exception ex) {
+        NonFatalErrors.Report("Sensor logging", ex);
+      }
       if (delayCount < 4)
         delayCount++;
     }
@@ -153,22 +162,36 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>
     /// Runs on the UI thread after each update while the sensor thread waits,
     /// so nothing reads sensor values while they change. Work for views that
-    /// are not visible is skipped.
+    /// are not visible is skipped. Each part is guarded on its own, so one
+    /// failing view never stops the others (or crashes the application) once
+    /// a second.
     /// </summary>
     private void RefreshAfterPoll() {
-      overview.UpdateValues();
+      try { overview.UpdateValues(); } catch (Exception ex) { NonFatalErrors.Report("Overview", ex); }
       if (splitContainer.Visible)
         treeView.Invalidate();
-      if (showPlot != null && showPlot.Value)
-        plotPanel.InvalidatePlot();
-      systemTray.Redraw();
-      gadget?.Redraw();
-      if (fansPage != null && fansPage.Visible)
-        fansPage.UpdateValues();
-      if (settingsPage != null && settingsPage.Visible)
-        settingsPage.RefreshValues();
-      UpdateHistoryPage();
-      UpdateRecordingState();
+      try {
+        if (showPlot != null && showPlot.Value)
+          plotPanel.InvalidatePlot();
+      } catch (Exception ex) {
+        NonFatalErrors.Report("Plot", ex);
+      }
+      try { systemTray.Redraw(); } catch (Exception ex) { NonFatalErrors.Report("Tray icons", ex); }
+      try { gadget?.Redraw(); } catch (Exception ex) { NonFatalErrors.Report("Desktop gadget", ex); }
+      try {
+        if (fansPage != null && fansPage.Visible)
+          fansPage.UpdateValues();
+      } catch (Exception ex) {
+        NonFatalErrors.Report("Fans page", ex);
+      }
+      try {
+        if (settingsPage != null && settingsPage.Visible)
+          settingsPage.RefreshValues();
+      } catch (Exception ex) {
+        NonFatalErrors.Report("Settings page", ex);
+      }
+      try { UpdateHistoryPage(); } catch (Exception ex) { NonFatalErrors.Report("History", ex); }
+      try { UpdateRecordingState(); } catch (Exception ex) { NonFatalErrors.Report("Recording state", ex); }
     }
 
     protected override void OnHandleCreated(EventArgs e) {

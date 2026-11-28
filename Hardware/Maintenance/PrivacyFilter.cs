@@ -41,6 +41,19 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       @"\b[A-Za-z]:[\\/]Users[\\/](?!(?:Public|Default|All Users)(?:[\\/]|$))[^\\/:*?""<>|'\r\n]+",
       RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
 
+    public const string EmailToken = "%EMAIL%";
+    public const string SidToken = "%SID%";
+
+    // An e-mail address in an exception message (a Microsoft account name in
+    // a path or an error from Windows), and an account's security identifier,
+    // which identifies the user across systems. Machine-wide SIDs such as
+    // S-1-5-18 are not personal and stay.
+    private static readonly Regex EmailAddress = new Regex(
+      @"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b",
+      RegexOptions.CultureInvariant, MatchTimeout);
+    private static readonly Regex AccountSid = new Regex(
+      @"\bS-1-5-21(?:-\d+){3,4}\b", RegexOptions.CultureInvariant, MatchTimeout);
+
     private static PrivacyFilter? current;
 
     private readonly bool enabled;
@@ -103,6 +116,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         if (profile != null)
           result = profile.Replace(result, ProfileToken);
         result = UsersFolder.Replace(result, ProfileToken);
+        // Before the names: an address often contains the account name.
+        result = EmailAddress.Replace(result, EmailToken);
+        result = AccountSid.Replace(result, SidToken);
         if (userName != null)
           result = userName.Replace(result, UserNameToken);
         if (computerName != null)

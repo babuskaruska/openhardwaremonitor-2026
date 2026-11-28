@@ -46,6 +46,8 @@ namespace OpenHardwareMonitor {
         AppDomain.CurrentDomain.UnhandledException +=
           new UnhandledExceptionEventHandler(CurrentDomain_UnhandledException);
       #endif
+      System.Threading.Tasks.TaskScheduler.UnobservedTaskException +=
+        TaskScheduler_UnobservedTaskException;
 
       // The former startup checks - that the .NET Framework 4.5 was installed
       // and that the dependency DLLs sat next to the executable - are gone.
@@ -156,15 +158,28 @@ namespace OpenHardwareMonitor {
       CrashReporter.Report(e);
     }
 
+    // An exception on the UI thread leaves the process intact, so the user
+    // may keep monitoring (and fan control) running instead of losing both.
     public static void Application_ThreadException(object sender,
       ThreadExceptionEventArgs e)
     {
+      bool keepRunning = false;
       try {
-        ReportException(e.Exception);
+        keepRunning = CrashReporter.Report(e.Exception, true);
       } catch {
       } finally {
-        Application.Exit();
+        if (!keepRunning)
+          Application.Exit();
       }
+    }
+
+    // A faulted task nobody awaited. .NET does not end the process for it,
+    // but it is a bug worth a log entry with its stack trace.
+    private static void TaskScheduler_UnobservedTaskException(object sender,
+      System.Threading.Tasks.UnobservedTaskExceptionEventArgs e)
+    {
+      NonFatalErrors.Report("A background task", e.Exception);
+      e.SetObserved();
     }
 
     public static void CurrentDomain_UnhandledException(object sender,

@@ -110,6 +110,7 @@ namespace OpenHardwareMonitor.GUI {
         }
       }
       InitializeAutoUpdate();
+      InitializeCrashContext();
 
       // Announce an update found in an earlier session once subscribers exist.
       SynchronizationContext.Current?.Post(_ => OnUpdateStateChanged(), null);

@@ -35,7 +35,15 @@ namespace OpenHardwareMonitor.GUI {
     private readonly Font reportFont;
     private readonly ModernButton closeButton;
 
-    public CrashForm(string report, string? reportPath, string issueUrl) {
+    private readonly string report;
+
+    /// <summary>True when the user chose to keep running (only offered when continuable).</summary>
+    public bool KeepRunning { get; private set; }
+
+    /// <param name="canContinue">The error left the process intact (UI thread):
+    /// offer to keep running instead of only closing.</param>
+    public CrashForm(string report, string? reportPath, string issueUrl, bool canContinue = false) {
+      this.report = report ?? "";
       this.reportPath = reportPath;
       this.issueUrl = issueUrl;
       int dpi = DeviceDpi;
@@ -78,7 +86,7 @@ namespace OpenHardwareMonitor.GUI {
         AutoSize = true,
         Font = titleFont,
         ForeColor = theme.Text,
-        Text = "Open Hardware Monitor stopped working",
+        Text = canContinue ? "Something went wrong" : "Open Hardware Monitor stopped working",
         Margin = new Padding(0, 0, 0, S(8))
       };
 
@@ -87,12 +95,14 @@ namespace OpenHardwareMonitor.GUI {
         Font = bodyFont,
         ForeColor = theme.TextSecondary,
         Margin = new Padding(0, 0, 0, S(14)),
-        Text = reportPath != null
+        Text = (canContinue ? "Monitoring and fan control are still running, so you can keep " +
+            "working; closing and starting again is the safest choice. " : "") +
+          (reportPath != null
           ? "A crash report was saved. It lists the error and facts about the app " +
             "and Windows, and nothing personal. To help fix the problem, report it " +
             "on GitHub and attach the report."
           : "The crash report could not be saved. To help fix the problem, report " +
-            "it on GitHub and paste the text below."
+            "it on GitHub and paste the text below.")
       };
 
       Panel border = new Panel {
@@ -139,15 +149,22 @@ namespace OpenHardwareMonitor.GUI {
         BackColor = theme.Background,
         Margin = new Padding(0, S(16), 0, 0)
       };
-      closeButton = CreateButton("Close", ButtonKind.Primary, Close);
+      closeButton = canContinue
+        ? CreateButton("Keep running", ButtonKind.Primary, () => { KeepRunning = true; Close(); })
+        : CreateButton("Close", ButtonKind.Primary, Close);
       ModernButton gitHubButton = CreateButton("Report on GitHub", ButtonKind.Secondary,
         ReportOnGitHub);
       ModernButton openButton = CreateButton("Open report", ButtonKind.Secondary, OpenReport);
       openButton.Enabled = reportPath != null;
-      // Right to left: Close ends up on the right.
+      // Works when the file could not be saved or the browser cannot open.
+      ModernButton copyButton = CreateButton("Copy report", ButtonKind.Secondary, CopyReport);
+      // Right to left: the primary button ends up on the right.
       buttons.Controls.Add(closeButton);
+      if (canContinue)
+        buttons.Controls.Add(CreateButton("Close the app", ButtonKind.Secondary, Close));
       buttons.Controls.Add(gitHubButton);
       buttons.Controls.Add(openButton);
+      buttons.Controls.Add(copyButton);
 
       layout.Controls.Add(title, 0, 0);
       layout.Controls.Add(message, 0, 1);
@@ -181,6 +198,12 @@ namespace OpenHardwareMonitor.GUI {
       };
       button.Click += delegate { action(); };
       return button;
+    }
+
+    private void CopyReport() {
+      if (!DiagnosticsExport.TryCopyToClipboard(report))
+        MessageBox.Show(this, "The clipboard is busy. Select the text above and copy it.", Text,
+          MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void OpenReport() {
