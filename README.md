@@ -113,28 +113,41 @@ administrator rights).
   - Nuvoton NCT6799D was added but is untested.
 
 **Application**
-- **A new interface** with four pages along the top (Ctrl+1 to Ctrl+4):
-  - **Overview:** one card each for the CPU, GPU, memory, motherboard and
+- **A new interface** with five pages along the top (Ctrl+1 to Ctrl+5),
+  drawn in its own design language, "Bench" (see
+  [docs/design-language.md](docs/design-language.md)). It is modelled on
+  measuring instruments rather than web dashboards: graphite or paper
+  surfaces, colour only where it reports a state, readings in a DIN-style
+  face with digits that roll like an odometer, and segment meters instead of
+  progress bars.
+  - **Overview:** one module each for the CPU, GPU, memory, motherboard and
     storage, with the readings that matter, a five-minute trend and colour
-    cues when something runs warm or hot. **More info** on a card opens its
-    sensors.
+    cues when something runs warm or hot. Each module also opens a **spec
+    sheet** with the details enthusiasts look for (for the CPU, for example,
+    family, model and stepping, microcode, PL1, tau, PL2, IccMax, TjMax and
+    whether the limits are locked). **More info** on a module opens
+    its sensors.
   - **Sensors:** the full sensor list, without grid or tree lines and with
     vector icons. Esc returns to the overview.
   - **Fans:** every controllable fan with its speed, a choice of **Automatic**,
     **Fixed speed** or **Curve** with an inline curve editor, fan detection and
     calibration, and Silent / Balanced / Performance profiles (see
     [Fan control](#fan-control)).
+  - **Lighting:** RGB effects for every device OpenRGB supports, with live
+    previews (see [RGB lighting](#rgb-lighting)).
   - **Settings:** every option on one page, grouped into General, Appearance,
-    Sensors, Logging, Web server, Hardware access, and Diagnostics and about.
+    Recording, Fans, Lighting, Sensors, Alerts, Logging, Web server, Hardware
+    access, Updates, and Diagnostics and about.
 
   The ⋯ button holds the less common actions: technical report, reset
   minimum and maximum, sensor history, desktop gadget, hidden sensors, rescan
   hardware, report a problem, about and exit. Light and dark themes, crisp at any display scaling. Motion
   is subtle, follows the Windows animation effects setting and can be turned
   off under Settings → Appearance:
-  - cards ease in and lift under the pointer;
-  - readings and bars move smoothly to new values;
-  - pages cross-fade.
+  - modules settle into place with spring motion and lift under the pointer;
+  - digits roll to new values and meters fill segment by segment;
+  - the page you leave recedes while the next one slides in from the
+    direction you are moving.
 - **Fast and light:** sensors are read on a background thread, so the window
   never waits for hardware (see [Performance](#performance)).
 - **Full sensor access in a few clicks** from Settings › Hardware access (see
@@ -161,12 +174,14 @@ published executable without administrator rights:
 
 | Measurement | Result |
 |---|---|
-| Window visible after launch | 0.56 s; hardware detection continues in the background and the overview shows "Detecting hardware…" meanwhile |
-| One update of every sensor | 5–30 ms, on the sensor thread |
-| Idle CPU with the window open | 1–5 % of one core depending on the page, less when minimised |
-| UI thread response while sensors update | median 0.3 ms, worst 1.5 ms |
-| Moving the window | worst frame 2.8 ms, none over 16 ms |
-| Closing | under 0.1 s |
+| Window visible after launch | 0.19–0.26 s; hardware detection continues in the background and the overview shows "Detecting hardware…" meanwhile |
+| Memory | about 135 MB working set, about 70 MB private |
+| One update of every sensor | 3–4 ms at Base tier, on the sensor thread, with no memory allocated once the first update has run |
+| Idle CPU with the window open | 2–7 % of one core after the opening animations (about 13 % during the first 10 seconds), less when minimised |
+| UI thread response while sensors update | median 0.3 ms, worst 1.5 ms (measured on 0.12.0) |
+| Moving the window | worst frame 2.8 ms, none over 16 ms (measured on 0.12.0) |
+| Handles and threads over a run | stable |
+| Closing | under 0.1 s, clean exit |
 
 What made the difference:
 - Sensor updates moved off the UI thread. They used to block it for up to a
@@ -179,7 +194,14 @@ What made the difference:
 - Overview cards cache their static artwork and repaint only what changed.
   Animations run only while something moves and pause while the window is
   being dragged.
-- The published executable is precompiled (ReadyToRun).
+- Sensor updates allocate nothing in steady state: sensors are looked up
+  through an index instead of walking the tree, and the tray icons, overview
+  and history reuse their buffers. History stores each reading in 8 bytes.
+- One failing part (a sensor, the fan curves, alerts, lighting, logging) is
+  reported and skipped instead of stopping the update loop.
+- The published executable is precompiled (ReadyToRun) and stored
+  uncompressed inside the single file. That makes the file larger (about
+  120 MB) but saves the memory and time spent unpacking it at every start.
 
 ## Recording a benchmark
 
@@ -189,9 +211,12 @@ default the minimum and maximum values are reset when a recording starts, so
 the peaks belong to that run (Settings › Recording). Ctrl+R resets them at
 any time, as does **Reset minimum and maximum** in the tray menu.
 
-Stopping writes two files to `Documents\OpenHardwareMonitor\Recordings` and
-puts the report on the clipboard, ready to paste into an AI assistant:
+Stopping writes three files to `Documents\OpenHardwareMonitor\Recordings`,
+shows a short summary and puts the report on the clipboard, ready to paste
+into an AI assistant:
 - **The report (`.md`)**:
+  - a summary in plain words, for example "the CPU ran at 100 % load but
+    stayed below PL1" or "the GPU spent most of the run at its power limit";
   - the processor's power configuration (PL1, PL2, tau, TDP, IccMax, TjMax)
     with the microcode and BIOS versions;
   - key results with minimum, average, 95th percentile, maximum and the
@@ -203,6 +228,7 @@ puts the report on the clipboard, ready to paste into an AI assistant:
     power limits, overclocking and fan curves;
   - every sensor's statistics.
 - **All samples (`.csv`)**, one row per update, for a spreadsheet.
+- **The analysis (`.json`)**, the same results for scripts.
 
 On 13th and 14th generation Intel Core desktop processors the report reminds
 the assistant not to suggest raising core voltage, and it notes whether
@@ -271,6 +297,40 @@ How curves behave:
 For NVIDIA GPUs, Open Hardware Monitor returns the fans to automatic control on
 exit only if it changed them during that session. That way it does not
 override another utility, such as MSI Afterburner, that is managing the fans.
+
+## RGB lighting
+
+The **Lighting** page sets the RGB lighting of motherboards, memory, graphics
+cards, fans, LED strips, keyboards, mice and other peripherals. It talks to
+[OpenRGB](https://openrgb.org), which supports most RGB hardware, through
+OpenRGB's SDK server, so Open Hardware Monitor itself adds no driver.
+
+Setting up:
+1. Install OpenRGB (free and open source) and start it.
+2. In OpenRGB, open **SDK Server** and choose **Start Server**. Open Hardware
+   Monitor finds it on this PC, port 6742; another address can be set under
+   Settings › Lighting › OpenRGB address.
+3. Turn on **Control lighting** on the Lighting page or under Settings ›
+   Lighting. It is off by default: until you turn it on, nothing is ever sent
+   to a lighting device and the page shows previews only.
+
+Using it:
+- Pick an effect for **All devices**, or click a device to give it its own.
+  Changes apply at once, and every device has a live preview of its LEDs.
+- Effects: Off, Static, Breathing, Colour cycle, Rainbow, and two that
+  follow your hardware: **Temperature** picks a colour from a gradient as a
+  sensor moves between two values (35 to 85 °C by default), and **Load**
+  fills the LEDs like a meter. Each takes any sensor and one of three
+  gradients (ice to fire, green to red, aurora). Speed and brightness are
+  adjustable.
+- **Profiles** save every device's effect under a name.
+- **When lighting control ends** (Settings › Lighting) chooses what happens
+  when you turn control off or exit: keep the colours, turn the LEDs off, or
+  hand each device back to the effect it ran before.
+
+Windows Dynamic Lighting devices are set up in Windows Settings; Settings ›
+Lighting has a shortcut there. Open Hardware Monitor does not control them
+yet, because Windows lets only packaged apps drive them in the background.
 
 ## Export for AI
 
@@ -346,8 +406,9 @@ about 6 MB in the settings file.
 ## Long runs and problem reports
 
 - **Updates:** once a day, Open Hardware Monitor checks GitHub for a newer
-  release and shows a notification. Nothing is installed until you choose
-  **Install** under Settings › Updates. Install then:
+  release and shows a notification. Unless you turn on automatic updates,
+  nothing is installed until you choose **Install** under Settings ›
+  Updates. Install then:
   1. downloads the new `OpenHardwareMonitor.exe` from the GitHub release;
   2. checks it against the release's `SHA256SUMS.txt`;
   3. replaces the running copy in the same place, and restarts.
@@ -356,10 +417,22 @@ about 6 MB in the settings file.
   If Start with Windows points at an older copy, the newer copy takes it over
   when it starts. Settings › Updates also has **Check now**, **Release page**
   and **Skip this version**.
+- **Automatic updates** (Settings › Updates › Install updates automatically,
+  off by default): a new release is downloaded and checked in the
+  background, then installed at a quiet moment, when Open Hardware Monitor
+  exits or at the next start before any window opens. A recording or fan
+  detection in progress is never interrupted. It is off by default because
+  the checksum proves the download is intact, not who published it, and
+  replacing a program that runs as administrator should be your choice.
 - **Crash reports:** an unexpected error is written to
-  `%LOCALAPPDATA%\OpenHardwareMonitor\Crashes` before anything is shown. A dialog
-  then offers to open the report or to report it on GitHub. The newest 20
-  reports are kept.
+  `%LOCALAPPDATA%\OpenHardwareMonitor\Crashes` before anything is shown. The
+  report says what the application was doing (page, last sensor update,
+  fan control, recording, active alerts). A dialog then offers to open the
+  report, copy it or report it on GitHub, and, when the error did not break
+  the application, to **Keep running**. The newest 20 reports are kept.
+- **Errors that are not crashes:** if one part fails, for example a sensor,
+  a fan curve, an alert rule or the lighting, that part is logged and skipped
+  and everything else keeps updating.
 - **Application log:** `%LOCALAPPDATA%\OpenHardwareMonitor\Logs\app.log` records
   starts and stops, the access tier, sensor errors, web server failures and fan
   fail-safe events. It is capped at 1 MB, with one previous file kept.
@@ -374,7 +447,11 @@ profile folder with placeholders.
 ## Web server and JSON API
 
 Settings → Web server → Run the web server starts a local web server with a
-live dashboard at `http://localhost:8085/`. The port can be changed under
+live dashboard at `http://localhost:8085/`, for a phone, tablet or second
+screen. It shows rings for the main readings with a five-minute trend under
+each, chips for any limit that is holding the hardware back, and every
+sensor in collapsible cards with a filter. It refreshes every 1, 2 or 5
+seconds and switches between °C and °F. The port can be changed under
 Settings → Web server → Port and connection link.
 
 | Endpoint | Description |
@@ -408,8 +485,8 @@ dotnet test tests/OpenHardwareMonitor.Tests/OpenHardwareMonitor.Tests.csproj -c 
 ```
 
 Self-contained single-file build. The output goes to `artifacts/publish/win-x64/`;
-it runs on a PC without .NET installed and is precompiled (ReadyToRun), so it
-starts quickly:
+it runs on a PC without .NET installed and is precompiled (ReadyToRun) and
+uncompressed (about 120 MB), so it starts quickly:
 
 ```bash
 dotnet publish OpenHardwareMonitor.csproj -c Release -p:PublishProfile=SelfContained-win-x64
@@ -450,7 +527,10 @@ was tested with no driver installed:
 | Memory module names and details from SMBIOS | ✅ verified |
 | New interface (overview, sensor list, light and dark themes), rendered from the real sensors | ✅ verified |
 | Overview, Sensors, Fans and Settings pages in the running application, light and dark | ✅ verified |
-| Performance figures above, measured on the published executable | ✅ verified |
+| Performance figures above, measured on the published executable (private desktop, separate settings folder) | ✅ verified |
+| Bench interface: every page, spec sheets and the new dialogs rendered from the real sensors, light and dark | ✅ verified (off-screen) |
+| Lighting page without devices; effect engine and OpenRGB protocol | ✅ verified (off-screen) and unit tests |
+| Lighting with real OpenRGB devices | ⚠️ not yet tested |
 | Export for AI through SensorDump, including a real finding (NVMe media errors on a test drive) | ✅ verified |
 | Web dashboard; localhost-only binding; JSON escaping | ✅ verified |
 | Fan curve engine (interpolation, hysteresis, parsing) | ✅ unit tests |
@@ -464,11 +544,12 @@ was tested with no driver installed:
 | Update check against the real GitHub release | ✅ verified |
 | Alert engine: debounce, cooldown, recovery, media-error baseline, custom rules | ✅ unit tests |
 | Windows notifications, the history page, the alert and crash dialogs, Report a problem, fan profiles and the curve editor on screen | ⚠️ not yet tested on screen |
+| Display scaling above 100 % with the Bench interface | ⚠️ not yet tested |
 | Intel PL1 150 W, tau 28 s, PL2 225 W, TDP 125 W, IccMax 380 A, per-core VIDs and limit flags read on the test PC; microcode 0x12F and BIOS F9 in the report | ✅ verified (requires administrator) |
 | RTX 3070 power limit (270 W) and NVML limit flags | ✅ verified |
 | Recording: Record and Stop in the running application, and a 40-second recording under real CPU load with Deep tier | ✅ verified |
 | Fan control switch: switching off in the running application handed control back and was logged | ✅ verified |
-| Installing an update in place: download, checksum and file swap | ✅ unit tests (a real update needs the next release) |
+| Installing an update in place, and automatic updates: download, checksum, staging and file swap | ✅ unit tests and an end-to-end run of the real executable (an update from GitHub needs the next release) |
 | Remote web access with token; Run On Windows Startup | ⚠️ not yet tested |
 | AMD CPUs and GPUs, Intel Arc, NCT6799D, other Super I/O boards through PawnIO, ARM64 | ⚠️ written from documentation, untested |
 
