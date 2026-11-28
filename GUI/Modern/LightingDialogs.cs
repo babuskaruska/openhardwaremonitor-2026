@@ -141,7 +141,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         g.Clear(theme.Background);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         RectangleF bounds = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-        using (GraphicsPath path = Theme.RoundedRect(bounds, 8 * DeviceDpi / 96f))
+        using (GraphicsPath path = Theme.RoundedRect(bounds, Theme.RadiusControl * DeviceDpi / 96f))
         using (SolidBrush brush = new SolidBrush(theme.Surface))
         using (Pen pen = new Pen(Box.Focused ? theme.Accent : theme.Border, Box.Focused ? 1.5f : 1f)) {
           g.FillPath(brush, path);

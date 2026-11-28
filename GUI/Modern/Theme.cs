@@ -26,9 +26,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
   }
 
   /// <summary>
-  /// Colour, type and shape tokens for the interface, kept in one place so the
-  /// overview, the details list, menus and window chrome agree. Separation
-  /// comes from surfaces and spacing rather than lines.
+  /// Colour, type, shape and spacing tokens of the "Bench" design language
+  /// (docs/design-language.md), kept in one place so pages, dialogs, menus
+  /// and window chrome agree. Surfaces and controls are neutral; colour is
+  /// reserved for state (nominal, warm, hot).
   /// </summary>
   public sealed class Theme {
 
@@ -40,20 +41,43 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return Application.IsDarkModeEnabled ? Dark : Light; }
     }
 
+    // ---- shape and spacing (logical pixels at 96 DPI) ----------------------
+
+    /// <summary>Modules, dialogs and other level-1 surfaces.</summary>
+    public const float RadiusModule = 6;
+    /// <summary>Buttons, inputs, segmented controls.</summary>
+    public const float RadiusControl = 5;
+    /// <summary>Meters, chips, badges.</summary>
+    public const float RadiusSmall = 2;
+    public const float PageMargin = 24;
+    public const float Gutter = 12;
+    public const float ModulePadding = 16;
+
     public bool IsDark { get; }
 
     /// <summary>Window ground, also used for the title bar.</summary>
     public Color Background { get; }
-    /// <summary>Cards and raised panels.</summary>
+    /// <summary>Modules and dialogs.</summary>
     public Color Surface { get; }
     public Color SurfaceHover { get; }
-    /// <summary>Bar tracks, chips and pressed states.</summary>
+    /// <summary>Meter tracks, chips and pressed states.</summary>
     public Color SurfaceSunken { get; }
+    /// <summary>Hairlines around modules and between rows.</summary>
     public Color Border { get; }
+    /// <summary>Hovered frames, scale ticks, focus-adjacent rules.</summary>
+    public Color BorderStrong { get; }
     public Color Text { get; }
     public Color TextSecondary { get; }
     public Color TextTertiary { get; }
+    /// <summary>
+    /// The interactive colour. In this language it is ink, not a hue: a
+    /// coloured thing on screen is always a reading, never a control.
+    /// </summary>
     public Color Accent { get; }
+    /// <summary>Text and glyphs on an <see cref="Accent"/> or state fill.</summary>
+    public Color OnAccent { get; }
+    /// <summary>Nominal readings: sparklines, meters, ok dots.</summary>
+    public Color Signal { get; }
     public Color Good { get; }
     public Color Warm { get; }
     public Color Hot { get; }
@@ -62,41 +86,46 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Theme(bool dark) {
       IsDark = dark;
       if (dark) {
-        Background = Color.FromArgb(0x14, 0x16, 0x1B);
-        Surface = Color.FromArgb(0x1E, 0x21, 0x28);
-        SurfaceHover = Color.FromArgb(0x25, 0x29, 0x31);
-        SurfaceSunken = Color.FromArgb(0x2C, 0x30, 0x39);
-        Border = Color.FromArgb(0x2A, 0x2E, 0x37);
-        Text = Color.FromArgb(0xEC, 0xEE, 0xF2);
-        TextSecondary = Color.FromArgb(0xA0, 0xA7, 0xB3);
-        TextTertiary = Color.FromArgb(0x70, 0x77, 0x84);
-        Accent = Color.FromArgb(0x6B, 0xA6, 0xFF);
-        Good = Color.FromArgb(0x4A, 0xD6, 0x8F);
-        Warm = Color.FromArgb(0xF5, 0xB7, 0x4A);
-        Hot = Color.FromArgb(0xFF, 0x6B, 0x6B);
-        Selection = Color.FromArgb(0x26, 0x35, 0x4F);
+        Background = Color.FromArgb(0x0E, 0x0F, 0x11);
+        Surface = Color.FromArgb(0x16, 0x17, 0x1A);
+        SurfaceHover = Color.FromArgb(0x1B, 0x1C, 0x20);
+        SurfaceSunken = Color.FromArgb(0x21, 0x23, 0x27);
+        Border = Color.FromArgb(0x26, 0x28, 0x2D);
+        BorderStrong = Color.FromArgb(0x3A, 0x3C, 0x42);
+        Text = Color.FromArgb(0xEC, 0xEB, 0xE7);
+        TextSecondary = Color.FromArgb(0xA3, 0xA2, 0x9C);
+        TextTertiary = Color.FromArgb(0x6E, 0x6D, 0x68);
+        Accent = Text;
+        OnAccent = Background;
+        Signal = Color.FromArgb(0x4F, 0xD1, 0xB5);
+        Warm = Color.FromArgb(0xF2, 0xB3, 0x3D);
+        Hot = Color.FromArgb(0xFF, 0x5A, 0x4E);
+        Selection = Color.FromArgb(0x24, 0x26, 0x2B);
       } else {
-        Background = Color.FromArgb(0xF3, 0xF4, 0xF7);
-        Surface = Color.White;
-        SurfaceHover = Color.FromArgb(0xF7, 0xF8, 0xFA);
-        SurfaceSunken = Color.FromArgb(0xEB, 0xED, 0xF1);
-        Border = Color.FromArgb(0xE4, 0xE7, 0xEC);
-        Text = Color.FromArgb(0x17, 0x1A, 0x21);
-        TextSecondary = Color.FromArgb(0x5B, 0x63, 0x70);
-        TextTertiary = Color.FromArgb(0x8A, 0x91, 0x9C);
-        Accent = Color.FromArgb(0x25, 0x63, 0xEB);
-        Good = Color.FromArgb(0x16, 0xA3, 0x4A);
-        Warm = Color.FromArgb(0xD9, 0x77, 0x06);
-        Hot = Color.FromArgb(0xDC, 0x26, 0x26);
-        Selection = Color.FromArgb(0xE3, 0xEC, 0xFD);
+        Background = Color.FromArgb(0xF2, 0xF1, 0xED);
+        Surface = Color.FromArgb(0xFA, 0xFA, 0xF8);
+        SurfaceHover = Color.FromArgb(0xF5, 0xF4, 0xF0);
+        SurfaceSunken = Color.FromArgb(0xE7, 0xE5, 0xDF);
+        Border = Color.FromArgb(0xDE, 0xDB, 0xD3);
+        BorderStrong = Color.FromArgb(0xC6, 0xC2, 0xB8);
+        Text = Color.FromArgb(0x14, 0x14, 0x14);
+        TextSecondary = Color.FromArgb(0x5E, 0x5C, 0x57);
+        TextTertiary = Color.FromArgb(0x8D, 0x8A, 0x83);
+        Accent = Text;
+        OnAccent = Color.White;
+        Signal = Color.FromArgb(0x0F, 0x8C, 0x74);
+        Warm = Color.FromArgb(0xB8, 0x6E, 0x00);
+        Hot = Color.FromArgb(0xD7, 0x26, 0x1E);
+        Selection = Color.FromArgb(0xE9, 0xE7, 0xE1);
       }
+      Good = Signal;
     }
 
     public Color ForSeverity(Severity severity) {
       switch (severity) {
         case Severity.Hot: return Hot;
         case Severity.Warm: return Warm;
-        default: return Accent;
+        default: return Signal;
       }
     }
 
@@ -114,6 +143,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static string? textFamily;
     private static string? semiboldFamily;
     private static string? displayFamily;
+    private static string? headingFamily;
+    private static string? figureFamily;
+    private static string? figureLightFamily;
+    private static string? captionFamily;
+    private static string? monoFamily;
 
     /// <summary>Body text: Segoe UI Variable on Windows 11, Segoe UI before.</summary>
     public static string TextFamily {
@@ -127,12 +161,50 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    /// <summary>Large figures.</summary>
+    /// <summary>
+    /// Large figures: Bahnschrift, the DIN of Windows, in a light weight, like
+    /// the numerals of an instrument cluster.
+    /// </summary>
     public static string DisplayFamily {
       get {
-        return displayFamily ??= Pick("Segoe UI Variable Display Semibold",
+        return displayFamily ??= Pick("Bahnschrift SemiLight", "Bahnschrift",
+          "Segoe UI Variable Display Semibold", "Segoe UI Semibold", "Segoe UI");
+      }
+    }
+
+    /// <summary>Page and section headings.</summary>
+    public static string HeadingFamily {
+      get {
+        return headingFamily ??= Pick("Segoe UI Variable Display Semib",
+          "Segoe UI Variable Display Semibold", "Segoe UI Semibold", "Segoe UI");
+      }
+    }
+
+    /// <summary>Secondary readings and table values.</summary>
+    public static string FigureFamily {
+      get { return figureFamily ??= Pick("Bahnschrift", "Segoe UI Semibold", "Segoe UI"); }
+    }
+
+    /// <summary>Readings that should stay light at medium sizes.</summary>
+    public static string FigureLightFamily {
+      get {
+        return figureLightFamily ??= Pick("Bahnschrift SemiLight", "Bahnschrift",
+          "Segoe UI");
+      }
+    }
+
+    /// <summary>Uppercase captions above readings, column heads, tab numbers.</summary>
+    public static string CaptionFamily {
+      get {
+        return captionFamily ??= Pick("Bahnschrift SemiBold SemiConden",
+          "Bahnschrift SemiBold SemiCondensed", "Bahnschrift SemiBold",
           "Segoe UI Semibold", "Segoe UI");
       }
+    }
+
+    /// <summary>Identifiers such as microcode revisions and PCI IDs.</summary>
+    public static string MonoFamily {
+      get { return monoFamily ??= Pick("Cascadia Mono", "Consolas", "Courier New"); }
     }
 
     private static string Pick(params string[] candidates) {
@@ -165,6 +237,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
       FontFamily family = font.FontFamily;
       return font.Size * family.GetCellAscent(font.Style) /
         family.GetEmHeight(font.Style);
+    }
+
+    /// <summary>Uppercase caption type (labels above readings, column heads).</summary>
+    public static Font CaptionFont(int dpi, float points = 7.5f) {
+      return CreateFont(CaptionFamily, points, FontStyle.Regular, dpi);
+    }
+
+    /// <summary>Figures for secondary readings.</summary>
+    public static Font FigureFont(int dpi, float points = 13f) {
+      return CreateFont(FigureFamily, points, FontStyle.Regular, dpi);
+    }
+
+    /// <summary>Captions are set in capitals, like the legends on an instrument.</summary>
+    public static string Caption(string text) {
+      return text.ToUpper(System.Globalization.CultureInfo.CurrentCulture);
     }
 
     // ---- shapes -------------------------------------------------------------
@@ -224,6 +311,53 @@ namespace OpenHardwareMonitor.GUI.Modern {
         DwmSetWindowAttribute(handle, DWMWA_TEXT_COLOR, ref text, 4);
       } catch (Exception) {
         // dwmapi missing or refusing: keep the default frame.
+      }
+    }
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr hwnd, string? appName, string? idList);
+
+    /// <summary>
+    /// Dark or light scrollbars for a scrollable control (panels with
+    /// AutoScroll, lists, text boxes). Applied now if the handle exists and
+    /// again whenever it is recreated.
+    /// </summary>
+    public void ApplyScrollbars(Control control) {
+      string name = IsDark ? "DarkMode_Explorer" : "Explorer";
+      void Apply(object? sender, EventArgs e) {
+        try {
+          SetWindowTheme(control.Handle, name, null);
+        } catch (Exception) {
+          // uxtheme missing: keep the default scrollbars.
+        }
+      }
+      control.HandleCreated -= Apply;
+      control.HandleCreated += Apply;
+      if (control.IsHandleCreated)
+        Apply(control, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Title bar colours for a dialog, applied when its handle is created, and
+    /// dark scrollbars for every scrollable control it contains.
+    /// </summary>
+    public void Attach(Form form) {
+      void Apply(object? sender, EventArgs e) {
+        ApplyWindowChrome(form);
+      }
+      form.HandleCreated += Apply;
+      if (form.IsHandleCreated)
+        ApplyWindowChrome(form);
+      form.Load += delegate { ApplyScrollbarsDeep(form); };
+    }
+
+    private void ApplyScrollbarsDeep(Control parent) {
+      foreach (Control child in parent.Controls) {
+        if (child is ScrollableControl { AutoScroll: true } || child is TextBoxBase ||
+          child is ListBox || child is ListView || child is TreeView ||
+          child is DataGridView || child.GetType().Name == "TreeViewAdv")
+          ApplyScrollbars(child);
+        ApplyScrollbarsDeep(child);
       }
     }
 

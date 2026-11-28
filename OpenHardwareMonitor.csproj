@@ -47,11 +47,6 @@
     <ProjectReference Include="External\Aga.Controls\Aga.Controls.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Replaces ~50k lines of vendored OxyPlot sources. -->
-    <PackageReference Include="OxyPlot.WindowsForms" Version="2.2.0" />
-  </ItemGroup>
-
   <Target Name="CopyLicenses" AfterTargets="Build">
     <ItemGroup>
       <LicenseFiles Include="$(ProjectDir)Licenses\*.*" />

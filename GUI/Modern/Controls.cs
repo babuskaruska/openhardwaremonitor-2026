@@ -36,9 +36,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
         ControlStyles.ResizeRedraw | ControlStyles.Selectable |
         ControlStyles.SupportsTransparentBackColor, true);
-      Hover = new AnimatedValue(this, 0.16f);
+      Hover = new AnimatedValue(this, Motion.Micro);
       Hover.Set(0);
-      Press = new AnimatedValue(this, 0.10f);
+      Press = new AnimatedValue(this, Motion.Micro);
       Press.Set(0);
       TabStop = true;
     }
@@ -153,9 +153,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected void DrawFocusRing(Graphics g, RectangleF bounds, float radius) {
       if (!Focused || !ShowFocusCues)
         return;
-      RectangleF ring = RectangleF.Inflate(bounds, S(2), S(2));
-      using (GraphicsPath path = Theme.RoundedRect(ring, radius + S(2)))
-      using (Pen pen = new Pen(theme.Accent, S(1.75f)))
+      RectangleF ring = RectangleF.Inflate(bounds, S(2.5f), S(2.5f));
+      using (GraphicsPath path = Theme.RoundedRect(ring, radius + S(2.5f)))
+      using (Pen pen = new Pen(theme.Accent, Math.Max(1f, S(1.5f))))
         g.DrawPath(pen, path);
     }
 
@@ -175,11 +175,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool isChecked;
 
     public ToggleSwitch() {
-      knob = new AnimatedValue(this, 0.2f);
+      knob = new AnimatedValue(this, Motion.Short, Easing.Spring);
       knob.Set(0);
       Cursor = Cursors.Hand;
       AccessibleRole = AccessibleRole.CheckButton;
-      Size = new Size(44, 24);
+      Size = new Size(40, 22);
     }
 
     public event EventHandler? CheckedChanged;
@@ -200,38 +200,48 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public override Size GetPreferredSize(Size proposedSize) {
-      return new Size((int)Math.Round(S(44)), (int)Math.Round(S(24)));
+      return new Size((int)Math.Round(S(40)), (int)Math.Round(S(22)));
     }
 
+    /// <summary>
+    /// An ink track when on, a sunken hairline track when off. The knob is a
+    /// flat disc that travels on a spring and stretches while pressed, like a
+    /// physical slide switch taking up slack.
+    /// </summary>
     protected override void OnPaint(PaintEventArgs e) {
       Graphics g = e.Graphics;
       PaintBackground(g);
       float t = knob.Value;
+      float tc = Math.Max(0, Math.Min(1, t));
       float h = Hover.Value;
 
-      RectangleF track = new RectangleF(S(1), (Height - S(22)) / 2, S(42), S(22));
+      RectangleF track = new RectangleF(S(1), (Height - S(20)) / 2, S(38), S(20));
       Color off = ColorMath.Lerp(Theme.SurfaceSunken,
-        Theme.Blend(Theme.SurfaceSunken, Theme.Text, 0.08f), h);
-      Color on = ColorMath.Lerp(Theme.Accent,
-        Theme.Blend(Theme.Accent, Theme.IsDark ? Color.White : Color.Black, 0.10f), h);
-      Color fill = ColorMath.Lerp(off, on, t);
+        Theme.Blend(Theme.SurfaceSunken, Theme.Text, 0.06f), h);
+      Color on = ColorMath.Lerp(Theme.Accent, Theme.Blend(Theme.Accent, Behind, 0.12f), h);
+      Color fill = ColorMath.Lerp(off, on, tc);
       if (!Enabled)
         fill = Theme.Blend(fill, Behind, 0.5f);
       using (GraphicsPath path = Theme.RoundedRect(track, track.Height / 2))
       using (SolidBrush brush = new SolidBrush(fill)) {
         g.FillPath(brush, path);
-        if (t < 0.99f)
-          using (Pen border = new Pen(ColorMath.WithAlpha(Theme.Border, 1 - t), Math.Max(1f, S(1))))
+        if (tc < 0.99f)
+          using (Pen border = new Pen(ColorMath.WithAlpha(Theme.BorderStrong, 1 - tc), Math.Max(1f, S(1))))
             g.DrawPath(border, path);
       }
 
-      float size = S(16) + S(2) * Press.Value;
-      float x = track.Left + S(3) + (track.Width - S(6) - size) * t;
-      RectangleF knobBounds = new RectangleF(x, track.Top + (track.Height - size) / 2, size, size);
-      using (SolidBrush shadow = new SolidBrush(Color.FromArgb(40, 0, 0, 0)))
-        g.FillEllipse(shadow, RectangleF.Inflate(knobBounds, S(0.5f), S(0.5f)) with { Y = knobBounds.Y + S(1) });
-      using (SolidBrush brush = new SolidBrush(Enabled ? Color.White : Theme.Blend(Color.White, Behind, 0.4f)))
-        g.FillEllipse(brush, knobBounds);
+      float size = S(14);
+      float stretch = S(4) * Press.Value;
+      float travel = track.Width - S(6) - size;
+      float x = track.Left + S(3) + travel * t - stretch * tc;
+      RectangleF knobBounds = new RectangleF(x, track.Top + (track.Height - size) / 2,
+        size + stretch, size);
+      Color knobColor = ColorMath.Lerp(Theme.TextSecondary, Theme.OnAccent, tc);
+      if (!Enabled)
+        knobColor = Theme.Blend(knobColor, Behind, 0.4f);
+      using (GraphicsPath path = Theme.RoundedRect(knobBounds, size / 2))
+      using (SolidBrush brush = new SolidBrush(knobColor))
+        g.FillPath(brush, path);
 
       DrawFocusRing(g, track, track.Height / 2);
     }
@@ -264,8 +274,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private RectangleF[] segments = Array.Empty<RectangleF>();
 
     public SegmentedControl() {
-      pillLeft = new AnimatedValue(this, 0.24f);
-      pillWidth = new AnimatedValue(this, 0.24f);
+      pillLeft = new AnimatedValue(this, Motion.Short, Easing.Spring);
+      pillWidth = new AnimatedValue(this, Motion.Short, Easing.Spring);
       Cursor = Cursors.Hand;
       AccessibleRole = AccessibleRole.PageTabList;
     }
@@ -342,22 +352,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (segments.Length != items.Length)
         Layout();
 
+      // A sunken channel with a raised, hairlined slider that springs between
+      // positions: the range selector of a bench instrument, not a web pill.
       RectangleF track = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-      using (GraphicsPath path = Theme.RoundedRect(track, S(9)))
+      using (GraphicsPath path = Theme.RoundedRect(track, S(Theme.RadiusControl)))
       using (SolidBrush brush = new SolidBrush(Theme.SurfaceSunken))
         g.FillPath(brush, path);
 
       if (selectedIndex >= 0 && segments.Length > 0) {
         RectangleF pill = new RectangleF(pillLeft.Value, S(3), pillWidth.Value, Height - S(6));
-        RectangleF shadow = pill;
-        shadow.Offset(0, S(1));
-        using (GraphicsPath path = Theme.RoundedRect(shadow, S(7)))
-        using (SolidBrush brush = new SolidBrush(Color.FromArgb(Theme.IsDark ? 60 : 22, 0, 0, 0)))
-          g.FillPath(brush, path);
-        using (GraphicsPath path = Theme.RoundedRect(pill, S(7)))
+        using (GraphicsPath path = Theme.RoundedRect(pill, S(Theme.RadiusControl - 1)))
         using (SolidBrush brush = new SolidBrush(Theme.IsDark
-          ? Theme.Blend(Theme.Surface, Theme.Text, 0.10f) : Theme.Surface))
+          ? Theme.Blend(Theme.Surface, Theme.Text, 0.07f) : Theme.Surface))
+        using (Pen pen = new Pen(Theme.BorderStrong, Math.Max(1f, S(1)))) {
           g.FillPath(brush, path);
+          g.DrawPath(pen, path);
+        }
       }
 
       for (int i = 0; i < segments.Length; i++) {
@@ -372,7 +382,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           TextFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       }
 
-      DrawFocusRing(g, track, S(9));
+      DrawFocusRing(g, track, S(Theme.RadiusControl));
     }
 
     private int HitTest(Point location) {
@@ -488,7 +498,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private RectangleF Track {
       get {
         float inset = S(10);
-        return new RectangleF(inset, Height / 2f - S(2), Width - 2 * inset, S(4));
+        return new RectangleF(inset, Height / 2f - S(4), Width - 2 * inset, S(2));
       }
     }
 
@@ -498,31 +508,35 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RectangleF track = Track;
       float fraction = maximum > minimum ? (value - minimum) / (maximum - minimum) : 0;
 
-      using (GraphicsPath path = Theme.RoundedRect(track, track.Height / 2))
+      // A thin rail with tick marks and a fader cap, as on a mixing desk.
       using (SolidBrush brush = new SolidBrush(Theme.SurfaceSunken))
-        g.FillPath(brush, path);
-      RectangleF filled = new RectangleF(track.X, track.Y,
-        Math.Max(track.Height, track.Width * fraction), track.Height);
+        g.FillRectangle(brush, track);
+      using (Pen tick = new Pen(Theme.BorderStrong, Math.Max(1f, S(1)))) {
+        for (int i = 0; i <= 10; i++) {
+          float tx = (float)Math.Round(track.X + track.Width * i / 10f) + 0.5f;
+          float length = i % 5 == 0 ? S(5) : S(3);
+          g.DrawLine(tick, tx, track.Bottom + S(5), tx, track.Bottom + S(5) + length);
+        }
+      }
       Color accent = Enabled ? Theme.Accent : Theme.Blend(Theme.Accent, Behind, 0.55f);
-      using (GraphicsPath path = Theme.RoundedRect(filled, track.Height / 2))
       using (SolidBrush brush = new SolidBrush(accent))
-        g.FillPath(brush, path);
+        g.FillRectangle(brush, new RectangleF(track.X, track.Y, track.Width * fraction, track.Height));
 
       float h = Math.Max(Hover.Value, grow.Value);
-      float size = S(16) + S(4) * h;
+      float capWidth = S(10) + S(2) * h;
+      float capHeight = S(20) + S(2) * h;
       float cx = track.X + track.Width * fraction;
-      RectangleF thumb = new RectangleF(cx - size / 2, Height / 2f - size / 2, size, size);
-      if (h > 0.01f) {
-        RectangleF halo = RectangleF.Inflate(thumb, S(5) * h, S(5) * h);
-        using (SolidBrush brush = new SolidBrush(Color.FromArgb((int)(50 * h), Theme.Accent)))
-          g.FillEllipse(brush, halo);
+      RectangleF cap = new RectangleF(cx - capWidth / 2, track.Y + track.Height / 2 - capHeight / 2,
+        capWidth, capHeight);
+      using (GraphicsPath path = Theme.RoundedRect(cap, S(Theme.RadiusSmall + 1)))
+      using (SolidBrush brush = new SolidBrush(Theme.IsDark
+        ? Theme.Blend(Theme.Surface, Theme.Text, 0.12f) : Theme.Surface))
+      using (Pen pen = new Pen(accent, Math.Max(1f, S(1.5f)))) {
+        g.FillPath(brush, path);
+        g.DrawPath(pen, path);
       }
-      using (SolidBrush brush = new SolidBrush(Color.FromArgb(45, 0, 0, 0)))
-        g.FillEllipse(brush, thumb with { Y = thumb.Y + S(1) });
-      using (SolidBrush brush = new SolidBrush(Color.White))
-        g.FillEllipse(brush, thumb);
-      using (Pen pen = new Pen(accent, S(2)))
-        g.DrawEllipse(pen, RectangleF.Inflate(thumb, -S(1), -S(1)));
+      using (Pen grip = new Pen(accent, Math.Max(1f, S(1))))
+        g.DrawLine(grip, cx, cap.Top + S(5), cx, cap.Bottom - S(5));
 
       DrawFocusRing(g, new RectangleF(track.X - S(6), Height / 2f - S(10), track.Width + S(12), S(20)), S(10));
     }
@@ -607,6 +621,88 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
   }
 
+  /// <summary>
+  /// A single-line input in a sunken, hairlined well. The text box inside is
+  /// borderless and takes the well's colours, so it matches in both modes.
+  /// </summary>
+  public sealed class ModernTextField : ModernControl {
+
+    private readonly TextBox box;
+
+    public ModernTextField() {
+      box = new TextBox {
+        BorderStyle = BorderStyle.None,
+        TextAlign = HorizontalAlignment.Right
+      };
+      box.TextChanged += delegate { OnTextChanged(EventArgs.Empty); };
+      box.GotFocus += delegate { Invalidate(); };
+      box.LostFocus += delegate { Invalidate(); };
+      Controls.Add(box);
+      Cursor = Cursors.IBeam;
+      TabStop = false;
+      ApplyColors();
+    }
+
+    /// <summary>Width of the well at 96 DPI.</summary>
+    public float LogicalWidth { get; set; } = 120;
+
+    [System.Diagnostics.CodeAnalysis.AllowNull]
+    public override string Text {
+      get { return box.Text; }
+      set { box.Text = value ?? ""; }
+    }
+
+    public HorizontalAlignment TextAlign {
+      get { return box.TextAlign; }
+      set { box.TextAlign = value; }
+    }
+
+    public bool ReadOnly {
+      get { return box.ReadOnly; }
+      set { box.ReadOnly = value; }
+    }
+
+    private void ApplyColors() {
+      box.BackColor = Theme.SurfaceSunken;
+      box.ForeColor = Theme.Text;
+    }
+
+    protected override void OnFontsChanged() {
+      box.Font = Theme.FigureFont(DeviceDpi, 10.5f);
+      PerformLayout();
+    }
+
+    public override Size GetPreferredSize(Size proposedSize) {
+      return new Size((int)Math.Round(S(LogicalWidth)), (int)Math.Round(S(32)));
+    }
+
+    protected override void OnLayout(LayoutEventArgs levent) {
+      base.OnLayout(levent);
+      _ = RegularFont; // creates the box font for this DPI
+      int pad = (int)Math.Round(S(10));
+      int height = box.PreferredHeight;
+      box.Bounds = new Rectangle(pad, (Height - height) / 2, Math.Max(10, Width - 2 * pad), height);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e) {
+      base.OnMouseDown(e);
+      box.Focus();
+    }
+
+    protected override void OnPaint(PaintEventArgs e) {
+      Graphics g = e.Graphics;
+      PaintBackground(g);
+      ApplyColors();
+      RectangleF bounds = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
+      Color border = box.Focused ? Theme.Accent
+        : ColorMath.Lerp(Theme.BorderStrong, Theme.Blend(Theme.BorderStrong, Theme.Text, 0.3f), Hover.Value);
+      using (GraphicsPath path = Theme.RoundedRect(bounds, S(Theme.RadiusControl))) {
+        g.FillPath(PaintCache.Brush(Theme.SurfaceSunken), path);
+        g.DrawPath(PaintCache.Pen(border, Math.Max(1f, S(box.Focused ? 1.5f : 1))), path);
+      }
+    }
+  }
+
   public enum ButtonKind {
     Primary,
     Secondary,
@@ -635,7 +731,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public override Size GetPreferredSize(Size proposedSize) {
       Size text = TextRenderer.MeasureText(Text, SemiboldFont, Size.Empty, TextFlags);
-      return new Size(text.Width + (int)Math.Round(S(32)), (int)Math.Round(S(34)));
+      return new Size(text.Width + (int)Math.Round(S(28)), (int)Math.Round(S(32)));
     }
 
     protected override void OnPaint(PaintEventArgs e) {
@@ -650,19 +746,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Color fill, text, border = Color.Empty;
       switch (Kind) {
         case ButtonKind.Primary:
-          fill = ColorMath.Lerp(Theme.Accent,
-            Theme.Blend(Theme.Accent, Theme.IsDark ? Color.White : Color.Black, 0.12f), h);
-          text = Theme.IsDark ? Color.FromArgb(0x0B, 0x14, 0x24) : Color.White;
+          fill = ColorMath.Lerp(Theme.Accent, Theme.Blend(Theme.Accent, Behind, 0.16f), h);
+          text = Theme.OnAccent;
           break;
         case ButtonKind.Subtle:
           fill = ColorMath.Lerp(Behind, Theme.SurfaceSunken, h);
-          text = Theme.Accent;
+          text = Theme.Text;
           break;
         default:
-          fill = ColorMath.Lerp(Theme.IsDark ? Theme.Blend(Behind, Theme.Text, 0.06f) : Theme.Surface,
+          fill = ColorMath.Lerp(Theme.IsDark ? Theme.Blend(Behind, Theme.Text, 0.04f) : Theme.Surface,
             Theme.SurfaceSunken, h);
           text = Theme.Text;
-          border = ColorMath.Lerp(Theme.Border, Theme.Blend(Theme.Border, Theme.Text, 0.2f), h);
+          border = ColorMath.Lerp(Theme.BorderStrong,
+            Theme.Blend(Theme.BorderStrong, Theme.Text, 0.35f), h);
           break;
       }
       if (!Enabled) {
@@ -670,7 +766,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         text = Theme.Blend(text, Behind, 0.5f);
       }
 
-      using (GraphicsPath path = Theme.RoundedRect(bounds, S(8))) {
+      using (GraphicsPath path = Theme.RoundedRect(bounds, S(Theme.RadiusControl))) {
         using (SolidBrush brush = new SolidBrush(fill))
           g.FillPath(brush, path);
         if (!border.IsEmpty)
@@ -679,7 +775,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       TextRenderer.DrawText(g, Text, SemiboldFont, Rectangle.Round(bounds), text,
         TextFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-      DrawFocusRing(g, bounds, S(8));
+      DrawFocusRing(g, bounds, S(Theme.RadiusControl));
     }
 
     protected override void OnMouseUp(MouseEventArgs e) {

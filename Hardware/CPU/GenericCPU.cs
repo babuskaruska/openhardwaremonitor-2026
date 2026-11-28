@@ -17,7 +17,7 @@ using System.Text;
 using System.Threading;
 
 namespace OpenHardwareMonitor.Hardware.CPU {
-  internal class GenericCPU : Hardware, ICpuDetails {
+  internal class GenericCPU : Hardware, ICpuDetails, IHardwareSpecs {
 
     protected readonly CPUID[][] cpuid;
    
@@ -43,6 +43,57 @@ namespace OpenHardwareMonitor.Hardware.CPU {
 
     public uint? MicrocodeRevision {
       get { return processorIndex == 0 ? microcodeRevision.Value : null; }
+    }
+
+    /// <summary>The microarchitecture name, for example "Raptor Lake", or null.</summary>
+    protected virtual string MicroarchitectureName {
+      get { return null; }
+    }
+
+    /// <summary>
+    /// Identification, topology and limits for the spec sheet. Everything
+    /// here was read when the processor was opened or is a cached copy.
+    /// </summary>
+    public IReadOnlyList<HardwareSpec> GetSpecs() {
+      int threads = 0, performance = 0, efficiency = 0;
+      foreach (CPUID[] core in cpuid) {
+        threads += core.Length;
+        if (core.Length > 0 && core[0].CoreType == CoreType.Performance)
+          performance++;
+        else if (core.Length > 0 && core[0].CoreType == CoreType.Efficiency)
+          efficiency++;
+      }
+      CultureInfo c = CultureInfo.InvariantCulture;
+      SpecList specs = new SpecList().Group("Identification")
+        .Add("Vendor", vendor == Vendor.Unknown ? null : vendor.ToString())
+        .Add("Microarchitecture", MicroarchitectureName)
+        .Add("Family · model · stepping", "0x" + family.ToString("X", c) + " · 0x" +
+          model.ToString("X", c) + " · " + stepping.ToString(c))
+        .Add("Cores", performance > 0 && efficiency > 0
+          ? coreCount.ToString(c) + " (" + performance.ToString(c) + " P + " +
+            efficiency.ToString(c) + " E)"
+          : coreCount.ToString(c))
+        .Add("Threads", threads.ToString(c))
+        .Add("Microcode", MicrocodeRevision.HasValue
+          ? "0x" + MicrocodeRevision.Value.ToString("X", c) : null)
+        .Add("Time stamp counter", hasTimeStampCounter
+          ? (timeStampCounterFrequency).ToString("0", c) + " MHz" +
+            (isInvariantTimeStampCounter ? ", invariant" : "") : null);
+      CpuPowerLimits limits = PowerLimits;
+      if (limits != null) {
+        specs.Group("Limits")
+          .Add("PL1 (sustained)", limits.Pl1Watts, "0.#", " W" + (limits.Pl1Enabled ? "" : " (off)"))
+          .Add("Tau (PL1 window)", limits.Pl1TimeWindowSeconds.HasValue
+            ? limits.Pl1TimeWindowSeconds.Value.ToString("0.#", c) + " s" : null)
+          .Add("PL2 (boost)", limits.Pl2Watts, "0.#", " W" + (limits.Pl2Enabled ? "" : " (off)"))
+          .Add("TDP", limits.TdpWatts, "0.#", " W")
+          .Add("IccMax", limits.CurrentLimitAmps, "0.#", " A")
+          .Add("TjMax", limits.TjMax, "0", " °C")
+          .Add("TCC offset", limits.TccOffset.HasValue
+            ? limits.TccOffset.Value.ToString(c) + " °C" : null)
+          .Add("Limits locked", limits.Locked ? "Yes" : "No");
+      }
+      return specs.ToList();
     }
 
     /// <summary>Null unless the processor family can report its limits.</summary>

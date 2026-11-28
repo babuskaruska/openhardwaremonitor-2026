@@ -13,14 +13,16 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Windows.Forms;
 
 namespace OpenHardwareMonitor.GUI.Modern {
 
   /// <summary>
-  /// The bar at the top of the window: app mark, page tabs with a gliding
-  /// indicator, the Export for AI action and an overflow menu. Replaces the
-  /// classic menu bar.
+  /// The bar at the top of the window: the instrument mark, numbered page
+  /// tabs (the number is the Ctrl shortcut) with an ink indicator that springs
+  /// between them, Record, Export for AI and an overflow menu. Any number of
+  /// tabs fits; a fifth page only needs another name in <see cref="Tabs"/>.
   /// </summary>
   public sealed class NavigationBar : Control {
 
@@ -29,36 +31,50 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private const string AppName = "Open Hardware Monitor";
     private const string ExportText = "Export for AI";
+    private const int ExportTarget = 100, MoreTarget = 101, RecordTarget = 102;
 
     private string[] tabs = Array.Empty<string>();
+    private string[] tabNumbers = Array.Empty<string>();
     private RectangleF[] tabBounds = Array.Empty<RectangleF>();
     private int selectedIndex;
     private int hoverTab = -1;
-    private int pressedTarget = -1; // tab index, 100 export, 101 more
+    private int pressedTarget = -1;
     private readonly AnimatedValue indicatorLeft;
     private readonly AnimatedValue indicatorWidth;
     private readonly AnimatedValue exportHover;
     private readonly AnimatedValue moreHover;
     private readonly AnimatedValue recordHover;
     private Rectangle exportBounds, moreBounds, recordBounds;
+    private RectangleF recordDot;
     private string? recordingTime;
     private Theme theme = Theme.Current;
     private int fontDpi;
-    private Font? appFont, tabFont, tabSelectedFont, buttonFont;
+    private Font? appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont;
     private bool layoutValid;
+
+    // The recording dot breathes at 1 Hz. A slow timer repainting only the
+    // dot costs far less than running the shared frame clock for minutes.
+    private readonly Timer pulseTimer = new Timer { Interval = 50 };
 
     public NavigationBar() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-      indicatorLeft = new AnimatedValue(this, 0.28f);
-      indicatorWidth = new AnimatedValue(this, 0.28f);
-      exportHover = new AnimatedValue(this, 0.16f);
+      indicatorLeft = new AnimatedValue(this, Motion.Short, Easing.Spring);
+      indicatorWidth = new AnimatedValue(this, Motion.Short, Easing.Spring);
+      exportHover = new AnimatedValue(this, Motion.Micro);
       exportHover.Set(0);
-      moreHover = new AnimatedValue(this, 0.16f);
+      moreHover = new AnimatedValue(this, Motion.Micro);
       moreHover.Set(0);
-      recordHover = new AnimatedValue(this, 0.16f);
+      recordHover = new AnimatedValue(this, Motion.Micro);
       recordHover.Set(0);
       AccessibleRole = AccessibleRole.PageTabList;
+      pulseTimer.Tick += delegate {
+        if (recordingTime == null || !Animator.Enabled || !Animator.IsOnScreen(this)) {
+          pulseTimer.Enabled = false;
+          return;
+        }
+        Invalidate(Rectangle.Ceiling(RectangleF.Inflate(recordDot, S(2), S(2))));
+      };
     }
 
     public event EventHandler? SelectedIndexChanged;
@@ -72,6 +88,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (recordingTime == value)
           return;
         recordingTime = value;
+        pulseTimer.Enabled = value != null && Animator.Enabled;
         Invalidate();
       }
     }
@@ -83,6 +100,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return tabs; }
       set {
         tabs = value ?? Array.Empty<string>();
+        tabNumbers = new string[tabs.Length];
+        for (int i = 0; i < tabs.Length; i++)
+          tabNumbers[i] = (i + 1).ToString(CultureInfo.InvariantCulture);
         layoutValid = false;
         Invalidate();
       }
@@ -111,8 +131,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       selectedIndex = index;
       EnsureLayout();
-      indicatorLeft.Set(tabBounds[index].Left + S(10), byUser);
-      indicatorWidth.Set(tabBounds[index].Width - S(20), byUser);
+      indicatorLeft.Set(tabBounds[index].Left, byUser);
+      indicatorWidth.Set(tabBounds[index].Width, byUser);
       Invalidate();
       if (byUser)
         SelectedIndexChanged?.Invoke(this, EventArgs.Empty);
@@ -121,14 +141,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void EnsureFonts() {
       if (fontDpi == DeviceDpi && appFont != null)
         return;
-      foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, buttonFont })
+      foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont })
         font?.Dispose();
       fontDpi = DeviceDpi;
-      appFont = Theme.CreateFont(Theme.SemiboldFamily, 10.5f, FontStyle.Regular, DeviceDpi);
+      appFont = Theme.CreateFont(Theme.SemiboldFamily, 10f, FontStyle.Regular, DeviceDpi);
       tabFont = Theme.CreateFont(Theme.TextFamily, 10f, FontStyle.Regular, DeviceDpi);
       tabSelectedFont = Theme.CreateFont(Theme.SemiboldFamily, 10f, FontStyle.Regular, DeviceDpi);
+      numberFont = Theme.CaptionFont(DeviceDpi, 7.5f);
       buttonFont = Theme.CreateFont(Theme.SemiboldFamily, 9.5f, FontStyle.Regular, DeviceDpi);
-      int height = (int)Math.Round(S(58));
+      timeFont = Theme.FigureFont(DeviceDpi, 10.5f);
+      int height = (int)Math.Round(S(52));
       if (Height != height)
         Height = height;
       layoutValid = false;
@@ -138,18 +160,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       EnsureFonts();
       if (layoutValid)
         return;
-      float x = S(24) + S(26) + S(10) +
+      float x = S(Theme.PageMargin) + S(22) + S(10) +
         TextRenderer.MeasureText(AppName, appFont!, Size.Empty, Flags).Width + S(28);
       tabBounds = new RectangleF[tabs.Length];
       for (int i = 0; i < tabs.Length; i++) {
-        float width = TextRenderer.MeasureText(tabs[i], tabSelectedFont!, Size.Empty, Flags).Width + S(28);
-        tabBounds[i] = new RectangleF(x, S(10), width, Height - S(20));
-        x += width;
+        float width = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags).Width +
+          S(6) + TextRenderer.MeasureText(tabs[i], tabSelectedFont!, Size.Empty, Flags).Width;
+        tabBounds[i] = new RectangleF(x, 0, width, Height);
+        x += width + S(24);
       }
       layoutValid = true;
       if (selectedIndex >= 0 && selectedIndex < tabs.Length) {
-        indicatorLeft.Set(tabBounds[selectedIndex].Left + S(10), false);
-        indicatorWidth.Set(tabBounds[selectedIndex].Width - S(20), false);
+        indicatorLeft.Set(tabBounds[selectedIndex].Left, false);
+        indicatorWidth.Set(tabBounds[selectedIndex].Width, false);
       }
     }
 
@@ -164,129 +187,158 @@ namespace OpenHardwareMonitor.GUI.Modern {
       EnsureLayout();
     }
 
+    protected override void OnVisibleChanged(EventArgs e) {
+      base.OnVisibleChanged(e);
+      pulseTimer.Enabled = Visible && recordingTime != null && Animator.Enabled;
+    }
+
+    /// <summary>
+    /// The mark: three level bars of a meter, the tallest in the signal
+    /// colour. Drawn, not an image, so it is sharp at every DPI.
+    /// </summary>
+    private void DrawMark(Graphics g, RectangleF box) {
+      using (GraphicsPath path = Theme.RoundedRect(box, S(Theme.RadiusControl)))
+      using (SolidBrush brush = new SolidBrush(theme.Accent))
+        g.FillPath(brush, path);
+      float barWidth = S(3);
+      float gap = S(2.5f);
+      float left = box.X + (box.Width - 3 * barWidth - 2 * gap) / 2;
+      float bottom = box.Bottom - S(5);
+      float[] heights = { 0.40f, 0.62f, 0.86f };
+      for (int i = 0; i < 3; i++) {
+        float h = (box.Height - S(10)) * heights[i];
+        RectangleF bar = new RectangleF(left + i * (barWidth + gap), bottom - h, barWidth, h);
+        using (SolidBrush brush = new SolidBrush(i == 2 ? theme.Signal : theme.OnAccent))
+          g.FillRectangle(brush, bar);
+      }
+    }
+
     protected override void OnPaint(PaintEventArgs e) {
       EnsureLayout();
       Graphics g = e.Graphics;
       g.Clear(theme.Background);
       g.SmoothingMode = SmoothingMode.AntiAlias;
 
-      // App mark: an accent tile with a small pulse line.
-      float markSize = S(26);
-      RectangleF mark = new RectangleF(S(24), (Height - markSize) / 2, markSize, markSize);
-      using (GraphicsPath path = Theme.RoundedRect(mark, S(8)))
-      using (LinearGradientBrush brush = new LinearGradientBrush(mark,
-        Theme.Blend(theme.Accent, Color.White, 0.15f), theme.Accent, LinearGradientMode.ForwardDiagonal))
-        g.FillPath(brush, path);
-      using (Pen pen = new Pen(Color.White, S(1.8f))) {
-        pen.LineJoin = LineJoin.Round;
-        pen.StartCap = LineCap.Round;
-        pen.EndCap = LineCap.Round;
-        float mx = mark.X, my = mark.Y + mark.Height / 2, u = mark.Width / 26;
-        g.DrawLines(pen, new[] {
-          new PointF(mx + 6 * u, my), new PointF(mx + 10 * u, my),
-          new PointF(mx + 12 * u, my - 5 * u), new PointF(mx + 15 * u, my + 5 * u),
-          new PointF(mx + 17 * u, my), new PointF(mx + 20 * u, my)
-        });
-      }
+      // Bottom rule, the edge of the rack.
+      using (Pen rule = new Pen(theme.Border, Math.Max(1f, S(1))))
+        g.DrawLine(rule, 0, Height - 0.5f, Width, Height - 0.5f);
+
+      float markSize = S(22);
+      RectangleF mark = new RectangleF(S(Theme.PageMargin), (Height - markSize) / 2, markSize, markSize);
+      DrawMark(g, mark);
       TextRenderer.DrawText(g, AppName, appFont!,
         new Point((int)(mark.Right + S(10)), (int)((Height - appFont!.Height) / 2)), theme.Text, Flags);
 
-      // Tabs.
+      // Tabs: shortcut number in caption type, then the name.
       for (int i = 0; i < tabs.Length; i++) {
         bool selected = i == selectedIndex;
+        bool hot = i == hoverTab;
         RectangleF bounds = tabBounds[i];
-        if (i == hoverTab && !selected) {
-          using (GraphicsPath path = Theme.RoundedRect(RectangleF.Inflate(bounds, -S(2), -S(2)), S(8)))
-          using (SolidBrush brush = new SolidBrush(theme.SurfaceSunken))
-            g.FillPath(brush, path);
-        }
-        Color color = selected ? theme.Text : i == hoverTab ? theme.Text : theme.TextSecondary;
-        TextRenderer.DrawText(g, tabs[i], selected ? tabSelectedFont! : tabFont!,
-          Rectangle.Round(bounds), color,
-          Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        Size numberSize = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags);
+        Font font = selected ? tabSelectedFont! : tabFont!;
+        float textTop = (Height - font.Height) / 2;
+        float baseline = textTop + Theme.Ascent(font);
+        TextRenderer.DrawText(g, tabNumbers[i], numberFont!,
+          new Point((int)bounds.X, (int)Math.Round(baseline - Theme.Ascent(numberFont!))),
+          selected ? theme.TextSecondary : theme.TextTertiary, Flags);
+        Color color = selected || hot ? theme.Text : theme.TextSecondary;
+        TextRenderer.DrawText(g, tabs[i], font,
+          new Point((int)(bounds.X + numberSize.Width + S(6)), (int)textTop), color, Flags);
       }
       if (tabs.Length > 0) {
-        RectangleF indicator = new RectangleF(indicatorLeft.Value, Height - S(12),
-          Math.Max(S(8), indicatorWidth.Value), S(3));
-        using (GraphicsPath path = Theme.RoundedRect(indicator, S(1.5f)))
+        RectangleF indicator = new RectangleF(indicatorLeft.Value, Height - S(2),
+          Math.Max(S(8), indicatorWidth.Value), S(2));
         using (SolidBrush brush = new SolidBrush(theme.Accent))
-          g.FillPath(brush, path);
+          g.FillRectangle(brush, indicator);
       }
 
-      // Right side: overflow and export.
-      float right = Width - S(24);
-      float buttonHeight = S(34);
+      // Right side: overflow, export, record.
+      float right = Width - S(Theme.PageMargin);
+      float buttonHeight = S(30);
       float top = (Height - buttonHeight) / 2;
+      float radius = S(Theme.RadiusControl);
 
       RectangleF more = new RectangleF(right - buttonHeight, top, buttonHeight, buttonHeight);
-      if (pressedTarget == 101)
+      if (pressedTarget == MoreTarget)
         more.Inflate(-S(1), -S(1));
       float mh = moreHover.Value;
       if (mh > 0.01f) {
-        using (GraphicsPath path = Theme.RoundedRect(more, S(8)))
+        using (GraphicsPath path = Theme.RoundedRect(more, radius))
         using (SolidBrush brush = new SolidBrush(ColorMath.WithAlpha(theme.SurfaceSunken, mh)))
           g.FillPath(brush, path);
       }
-      using (SolidBrush dots = new SolidBrush(theme.TextSecondary)) {
-        float r = S(1.8f);
+      using (SolidBrush dots = new SolidBrush(ColorMath.Lerp(theme.TextSecondary, theme.Text, mh))) {
+        float r = S(1.6f);
         for (int i = -1; i <= 1; i++)
-          g.FillEllipse(dots, more.X + more.Width / 2 + i * S(6) - r, more.Y + more.Height / 2 - r, 2 * r, 2 * r);
+          g.FillEllipse(dots, more.X + more.Width / 2 - r, more.Y + more.Height / 2 + i * S(5) - r, 2 * r, 2 * r);
       }
       moreBounds = Rectangle.Round(more);
 
       Size exportText = TextRenderer.MeasureText(ExportText, buttonFont!, Size.Empty, Flags);
-      RectangleF export = new RectangleF(more.Left - S(8) - exportText.Width - S(32), top,
-        exportText.Width + S(32), buttonHeight);
-      if (pressedTarget == 100)
+      RectangleF export = new RectangleF(more.Left - S(8) - exportText.Width - S(28), top,
+        exportText.Width + S(28), buttonHeight);
+      if (pressedTarget == ExportTarget)
         export.Inflate(-S(1), -S(1));
       float eh = exportHover.Value;
-      using (GraphicsPath path = Theme.RoundedRect(export, S(8)))
+      using (GraphicsPath path = Theme.RoundedRect(export, radius))
       using (SolidBrush brush = new SolidBrush(ColorMath.Lerp(theme.Accent,
-        Theme.Blend(theme.Accent, theme.IsDark ? Color.White : Color.Black, 0.12f), eh)))
+        Theme.Blend(theme.Accent, theme.Background, 0.16f), eh)))
         g.FillPath(brush, path);
-      TextRenderer.DrawText(g, ExportText, buttonFont!, Rectangle.Round(export),
-        theme.IsDark ? Color.FromArgb(0x0B, 0x14, 0x24) : Color.White,
+      TextRenderer.DrawText(g, ExportText, buttonFont!, Rectangle.Round(export), theme.OnAccent,
         Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       exportBounds = Rectangle.Round(export);
 
-      // Record: a quiet button, red while a recording runs.
+      // Record: an outlined button with a red dot; while recording the dot
+      // becomes a stop square that breathes and the elapsed time runs in
+      // figure type.
       bool recording = recordingTime != null;
-      string recordText = !recording ? "Record"
-        : recordingTime!.EndsWith("…", StringComparison.Ordinal) ? recordingTime : "Stop  " + recordingTime;
-      Size recordSize = TextRenderer.MeasureText(recordText, buttonFont!, Size.Empty, Flags);
-      float dotSize = S(9);
-      RectangleF record = new RectangleF(export.Left - S(8) - recordSize.Width - dotSize - S(38),
-        top, recordSize.Width + dotSize + S(38), buttonHeight);
-      if (pressedTarget == 102)
+      bool saving = recording && recordingTime!.EndsWith("…", StringComparison.Ordinal);
+      string label = !recording ? "Record" : saving ? recordingTime! : "Stop";
+      Size labelSize = TextRenderer.MeasureText(label, buttonFont!, Size.Empty, Flags);
+      Size timeSize = recording && !saving
+        ? TextRenderer.MeasureText(recordingTime!, timeFont!, Size.Empty, Flags) : Size.Empty;
+      float dotSize = S(8);
+      float contentWidth = dotSize + S(8) + labelSize.Width + (timeSize.Width > 0 ? S(10) + timeSize.Width : 0);
+      RectangleF record = new RectangleF(export.Left - S(8) - contentWidth - S(28), top,
+        contentWidth + S(28), buttonHeight);
+      if (pressedTarget == RecordTarget)
         record.Inflate(-S(1), -S(1));
       float rh = recordHover.Value;
       Color fill = recording
-        ? Theme.Blend(theme.Background, theme.Hot, (theme.IsDark ? 0.18f : 0.12f) + 0.08f * rh)
-        : ColorMath.Lerp(theme.Surface, theme.SurfaceSunken, rh);
-      using (GraphicsPath path = Theme.RoundedRect(record, S(8)))
+        ? Theme.Blend(theme.Background, theme.Hot, (theme.IsDark ? 0.14f : 0.08f) + 0.06f * rh)
+        : ColorMath.Lerp(theme.Background, theme.SurfaceSunken, rh);
+      Color border = recording ? Theme.Blend(theme.Background, theme.Hot, 0.55f)
+        : ColorMath.Lerp(theme.BorderStrong, Theme.Blend(theme.BorderStrong, theme.Text, 0.35f), rh);
+      using (GraphicsPath path = Theme.RoundedRect(record, radius))
       using (SolidBrush brush = new SolidBrush(fill))
-      using (Pen border = new Pen(recording ? Theme.Blend(theme.Border, theme.Hot, 0.5f) : theme.Border,
-        Math.Max(1f, S(1)))) {
+      using (Pen pen = new Pen(border, Math.Max(1f, S(1)))) {
         g.FillPath(brush, path);
-        g.DrawPath(border, path);
+        g.DrawPath(pen, path);
       }
-      RectangleF dot = new RectangleF(record.Left + S(14), record.Top + (record.Height - dotSize) / 2,
+      recordDot = new RectangleF(record.Left + S(14), record.Top + (record.Height - dotSize) / 2,
         dotSize, dotSize);
-      using (SolidBrush brush = new SolidBrush(theme.Hot)) {
+      float pulse = recording && !saving && Animator.Enabled
+        ? 0.55f + 0.45f * (float)(0.5 + 0.5 * Math.Cos(Animator.Now * 2 * Math.PI)) : 1f;
+      using (SolidBrush brush = new SolidBrush(ColorMath.WithAlpha(theme.Hot, pulse))) {
         if (recording)
-          g.FillRectangle(brush, RectangleF.Inflate(dot, -S(0.5f), -S(0.5f)));
+          g.FillRectangle(brush, RectangleF.Inflate(recordDot, -S(0.5f), -S(0.5f)));
         else
-          g.FillEllipse(brush, dot);
+          g.FillEllipse(brush, recordDot);
       }
-      TextRenderer.DrawText(g, recordText, buttonFont!,
-        new Rectangle((int)(dot.Right + S(8)), (int)record.Top, recordSize.Width + (int)S(4),
-          (int)record.Height), theme.Text, Flags | TextFormatFlags.VerticalCenter);
+      float textX = recordDot.Right + S(8);
+      TextRenderer.DrawText(g, label, buttonFont!,
+        new Rectangle((int)textX, (int)record.Top, labelSize.Width + (int)S(2), (int)record.Height),
+        theme.Text, Flags | TextFormatFlags.VerticalCenter);
+      if (timeSize.Width > 0)
+        TextRenderer.DrawText(g, recordingTime!, timeFont!,
+          new Rectangle((int)(textX + labelSize.Width + S(10)), (int)record.Top, timeSize.Width + (int)S(2),
+            (int)record.Height), theme.Hot, Flags | TextFormatFlags.VerticalCenter);
       recordBounds = Rectangle.Round(record);
     }
 
     private int HitTab(Point location) {
       for (int i = 0; i < tabBounds.Length; i++)
-        if (tabBounds[i].Contains(location))
+        if (RectangleF.Inflate(tabBounds[i], S(10), 0).Contains(location))
           return i;
       return -1;
     }
@@ -322,9 +374,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       base.OnMouseDown(e);
       if (e.Button != MouseButtons.Left)
         return;
-      pressedTarget = exportBounds.Contains(e.Location) ? 100
-        : moreBounds.Contains(e.Location) ? 101
-        : recordBounds.Contains(e.Location) ? 102 : HitTab(e.Location);
+      pressedTarget = exportBounds.Contains(e.Location) ? ExportTarget
+        : moreBounds.Contains(e.Location) ? MoreTarget
+        : recordBounds.Contains(e.Location) ? RecordTarget : HitTab(e.Location);
       Invalidate();
     }
 
@@ -335,20 +387,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int was = pressedTarget;
       pressedTarget = -1;
       Invalidate();
-      if (was == 100 && exportBounds.Contains(e.Location))
+      if (was == ExportTarget && exportBounds.Contains(e.Location))
         ExportClicked?.Invoke(this, EventArgs.Empty);
-      else if (was == 102 && recordBounds.Contains(e.Location))
+      else if (was == RecordTarget && recordBounds.Contains(e.Location))
         RecordClicked?.Invoke(this, EventArgs.Empty);
-      else if (was == 101 && moreBounds.Contains(e.Location))
+      else if (was == MoreTarget && moreBounds.Contains(e.Location))
         MoreClicked?.Invoke(this, PointToScreen(new Point(moreBounds.Right, moreBounds.Bottom + (int)S(4))));
       else if (was >= 0 && was < tabs.Length && HitTab(e.Location) == was)
         Select(was, true);
     }
 
     protected override void Dispose(bool disposing) {
-      if (disposing)
-        foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, buttonFont })
+      if (disposing) {
+        pulseTimer.Dispose();
+        foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont })
           font?.Dispose();
+      }
       base.Dispose(disposing);
     }
   }

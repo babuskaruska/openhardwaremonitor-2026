@@ -20,6 +20,7 @@ using System.Reflection;
 using System.Windows.Forms;
 using Aga.Controls.Tree;
 using Aga.Controls.Tree.NodeControls;
+using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Utilities;
 
@@ -31,18 +32,12 @@ namespace OpenHardwareMonitor.GUI {
     private Computer computer;
     private Node root;
     private TreeModel treeModel;
-    private IDictionary<ISensor, Color> sensorPlotColors = 
-      new Dictionary<ISensor, Color>();
-    private Color[] plotColorPalette;
     private SystemTray systemTray;    
     private StartupManager startupManager = new StartupManager();
     private UpdateVisitor updateVisitor = new UpdateVisitor();
     private SensorGadget gadget;
-    private Form plotForm;
-    private PlotPanel plotPanel;
 
     private UserOption showHiddenSensors;
-    private UserOption showPlot;
     private UserOption showValue;
     private UserOption showMin;
     private UserOption showMax;
@@ -59,7 +54,6 @@ namespace OpenHardwareMonitor.GUI {
     private UserOption readHddSensors;
 
     private UserOption showGadget;
-    private UserRadioGroup plotLocation;
     private UserRadioGroup theme;
 
     private UserOption runWebServer;
@@ -100,9 +94,6 @@ namespace OpenHardwareMonitor.GUI {
       this.Font = SystemFonts.MessageBoxFont;
       treeView.Font = SystemFonts.MessageBoxFont;
 
-      plotPanel = new PlotPanel(settings, unitManager);
-      plotPanel.Font = SystemFonts.MessageBoxFont;
-      plotPanel.Dock = DockStyle.Fill;
       
       nodeCheckBox.IsVisibleValueNeeded += nodeCheckBox_IsVisibleValueNeeded;
       nodeTextBoxText.DrawText += nodeTextBoxText_DrawText;
@@ -143,7 +134,6 @@ namespace OpenHardwareMonitor.GUI {
         splitContainer.Border3DStyle = Border3DStyle.Adjust;
         splitContainer.SplitterWidth = 4;
         treeView.BorderStyle = BorderStyle.Fixed3D;
-        plotPanel.BorderStyle = BorderStyle.Fixed3D;
         gadgetMenuItem.Visible = false;
         minCloseMenuItem.Visible = false;
         minTrayMenuItem.Visible = false;
@@ -167,21 +157,6 @@ namespace OpenHardwareMonitor.GUI {
       fanCurves = new FanCurveController(computer, settings);
       AppDomain.CurrentDomain.ProcessExit += delegate { fanCurves.Release(); };
 
-      plotColorPalette = new Color[13];
-      plotColorPalette[0] = Color.Blue;
-      plotColorPalette[1] = Color.OrangeRed;
-      plotColorPalette[2] = Color.Green;
-      plotColorPalette[3] = Color.LightSeaGreen;
-      plotColorPalette[4] = Color.Goldenrod;
-      plotColorPalette[5] = Color.DarkViolet;
-      plotColorPalette[6] = Color.YellowGreen;
-      plotColorPalette[7] = Color.SaddleBrown;
-      plotColorPalette[8] = Color.RoyalBlue;
-      plotColorPalette[9] = Color.DeepPink;
-      plotColorPalette[10] = Color.MediumSeaGreen;
-      plotColorPalette[11] = Color.Olive;
-      plotColorPalette[12] = Color.Firebrick;
-      
       InitializeModernInterface();
 
       computer.HardwareAdded += new HardwareEventHandler(HardwareAdded);
@@ -405,8 +380,6 @@ namespace OpenHardwareMonitor.GUI {
         }
       };
 
-      InitializePlotForm();
-
       startupMenuItem.Visible = startupManager.IsAvailable;
       
       if (startMinMenuItem.Checked) {
@@ -451,103 +424,6 @@ namespace OpenHardwareMonitor.GUI {
       }
     }
 
-    private void InitializePlotForm() {
-      plotForm = new Form();
-      plotForm.FormBorderStyle = FormBorderStyle.SizableToolWindow;
-      plotForm.ShowInTaskbar = false;
-      plotForm.StartPosition = FormStartPosition.Manual;
-      this.AddOwnedForm(plotForm);
-      plotForm.Bounds = new Rectangle {
-        X = settings.GetValue("plotForm.Location.X", -100000),
-        Y = settings.GetValue("plotForm.Location.Y", 100),
-        Width = settings.GetValue("plotForm.Width", 600),
-        Height = settings.GetValue("plotForm.Height", 400)
-      };
-
-      showPlot = new UserOption("plotMenuItem", false, plotMenuItem, settings);
-      plotLocation = new UserRadioGroup("plotLocation", 0,
-        new[] { plotWindowMenuItem, plotBottomMenuItem, plotRightMenuItem },
-        settings);
-
-      showPlot.Changed += delegate(object sender, EventArgs e) {
-        if (plotLocation.Value == 0) {
-          if (showPlot.Value && this.Visible)
-            plotForm.Show();
-          else
-            plotForm.Hide();
-        } else {
-          splitContainer.Panel2Collapsed = !showPlot.Value;
-        }
-        treeView.Invalidate();
-      };
-      plotLocation.Changed += delegate(object sender, EventArgs e) {
-        switch (plotLocation.Value) {
-          case 0:
-            splitContainer.Panel2.Controls.Clear();
-            splitContainer.Panel2Collapsed = true;
-            plotForm.Controls.Add(plotPanel);
-            if (showPlot.Value && this.Visible)
-              plotForm.Show();
-            break;
-          case 1:
-            plotForm.Controls.Clear();
-            plotForm.Hide();
-            splitContainer.Orientation = Orientation.Horizontal;
-            splitContainer.Panel2.Controls.Add(plotPanel);
-            splitContainer.Panel2Collapsed = !showPlot.Value;
-            break;
-          case 2:
-            plotForm.Controls.Clear();
-            plotForm.Hide();
-            splitContainer.Orientation = Orientation.Vertical;
-            splitContainer.Panel2.Controls.Add(plotPanel);
-            splitContainer.Panel2Collapsed = !showPlot.Value;
-            break;
-        }
-      };
-
-      plotForm.FormClosing += delegate(object sender, FormClosingEventArgs e) {
-        if (e.CloseReason == CloseReason.UserClosing) {
-          // just switch off the plotting when the user closes the form
-          if (plotLocation.Value == 0) {
-            showPlot.Value = false;
-          }
-          e.Cancel = true;
-        }
-      };
-
-      EventHandler moveOrResizePlotForm = delegate(object sender, EventArgs e) {
-        if (plotForm.WindowState != FormWindowState.Minimized) {
-          settings.SetValue("plotForm.Location.X", plotForm.Bounds.X);
-          settings.SetValue("plotForm.Location.Y", plotForm.Bounds.Y);
-          settings.SetValue("plotForm.Width", plotForm.Bounds.Width);
-          settings.SetValue("plotForm.Height", plotForm.Bounds.Height);
-        }
-      };
-      plotForm.Move += moveOrResizePlotForm;
-      plotForm.Resize += moveOrResizePlotForm;
-
-      plotForm.VisibleChanged += delegate(object sender, EventArgs e) {
-        Rectangle bounds = new Rectangle(plotForm.Location, plotForm.Size);
-        Screen screen = Screen.FromRectangle(bounds);
-        Rectangle intersection =
-          Rectangle.Intersect(screen.WorkingArea, bounds);
-        if (intersection.Width < Math.Min(16, bounds.Width) ||
-            intersection.Height < Math.Min(16, bounds.Height)) {
-          plotForm.Location = new Point(
-            screen.WorkingArea.Width / 2 - bounds.Width / 2,
-            screen.WorkingArea.Height / 2 - bounds.Height / 2);
-        }
-      };
-
-      this.VisibleChanged += delegate(object sender, EventArgs e) {
-        if (this.Visible && showPlot.Value && plotLocation.Value == 0)
-          plotForm.Show();
-        else
-          plotForm.Hide();
-      };
-    }
-
     private void InsertSorted(Collection<Node> nodes, HardwareNode node) {
       int i = 0;
       while (i < nodes.Count && nodes[i] is HardwareNode &&
@@ -560,7 +436,6 @@ namespace OpenHardwareMonitor.GUI {
     private void SubHardwareAdded(IHardware hardware, Node node) {
       HardwareNode hardwareNode = 
         new HardwareNode(hardware, settings, unitManager);
-      hardwareNode.PlotSelectionChanged += PlotSelectionChanged;
 
       InsertSorted(node.Nodes, hardwareNode);
 
@@ -573,7 +448,6 @@ namespace OpenHardwareMonitor.GUI {
       if (UiThread.Redirect(() => HardwareAdded(hardware)))
         return;
       SubHardwareAdded(hardware, root);
-      PlotSelectionChanged(this, null);
     }
 
     private void HardwareRemoved(IHardware hardware) {
@@ -587,74 +461,17 @@ namespace OpenHardwareMonitor.GUI {
       }
       foreach (HardwareNode hardwareNode in nodesToRemove) {
         root.Nodes.Remove(hardwareNode);
-        hardwareNode.PlotSelectionChanged -= PlotSelectionChanged;
       }
-      PlotSelectionChanged(this, null);
     }
 
     private void nodeTextBoxText_DrawText(object sender, DrawEventArgs e) {       
+      treeStyle?.StyleText(sender, e);
       Node node = e.Node.Tag as Node;
       if (node != null) {
-        Color color;
-        if (node.IsVisible) {
-          SensorNode sensorNode = node as SensorNode;
-          if (plotMenuItem.Checked && sensorNode != null &&
-            sensorPlotColors.TryGetValue(sensorNode.Sensor, out color))
-            e.TextColor = color;
-        } else {
+        if (!node.IsVisible) {
           e.TextColor = uiTheme != null ? uiTheme.TextTertiary : Color.DarkGray;
         }
       }
-    }
-
-    private void PlotSelectionChanged(object sender, EventArgs e) {
-      List<ISensor> selected = new List<ISensor>();
-      IDictionary<ISensor, Color> colors = new Dictionary<ISensor, Color>();
-      int colorIndex = 0;
-      foreach (TreeNodeAdv node in treeView.AllNodes) {
-        SensorNode sensorNode = node.Tag as SensorNode;
-        if (sensorNode != null) {
-          if (sensorNode.Plot) {
-            if (!sensorNode.PenColor.HasValue) {
-              colors.Add(sensorNode.Sensor,
-                plotColorPalette[colorIndex % plotColorPalette.Length]);
-            }
-            selected.Add(sensorNode.Sensor);
-          }
-          colorIndex++;
-        }
-      }
-
-      // if a sensor is assigned a color that's already being used by another 
-      // sensor, try to assign it a new color. This is done only after the 
-      // previous loop sets an unchanging default color for all sensors, so that 
-      // colors jump around as little as possible as sensors get added/removed 
-      // from the plot
-      var usedColors = new List<Color>();
-      foreach (var curSelectedSensor in selected) {
-        if (!colors.ContainsKey(curSelectedSensor)) continue;
-        var curColor = colors[curSelectedSensor];
-        if (usedColors.Contains(curColor)) {
-          foreach (var potentialNewColor in plotColorPalette) {
-            if (!colors.Values.Contains(potentialNewColor)) {
-              colors[curSelectedSensor] = potentialNewColor;
-              usedColors.Add(potentialNewColor);
-              break;
-            }
-          }
-        } else {
-          usedColors.Add(curColor);
-        }
-      }
-
-      foreach (TreeNodeAdv node in treeView.AllNodes) {
-        SensorNode sensorNode = node.Tag as SensorNode;
-        if (sensorNode != null && sensorNode.Plot && sensorNode.PenColor.HasValue)
-          colors.Add(sensorNode.Sensor, sensorNode.PenColor.Value);
-      }
-
-      sensorPlotColors = colors;
-      plotPanel.SetSensors(selected, colors);
     }
 
     private void nodeTextBoxText_EditorShowing(object sender,
@@ -668,7 +485,8 @@ namespace OpenHardwareMonitor.GUI {
     private void nodeCheckBox_IsVisibleValueNeeded(object sender, 
       NodeControlValueEventArgs e) {
       SensorNode node = e.Node.Tag as SensorNode;
-      e.Value = (node != null) && plotMenuItem.Checked;
+      // The plot checkboxes belonged to the retired plot window.
+      e.Value = false;
     }
 
     private void exitClick(object sender, EventArgs e) {
@@ -710,12 +528,9 @@ namespace OpenHardwareMonitor.GUI {
       if (settings == null)
         return;
 
-      if (plotPanel != null) {
-        plotPanel.SetCurrentSettings();
-        foreach (TreeColumn column in treeView.Columns)
-          settings.SetValue("treeView.Columns." + column.Header + ".Width",
-            column.Width);
-      }
+      foreach (TreeColumn column in treeView.Columns)
+        settings.SetValue("treeView.Columns." + column.Header + ".Width",
+          column.Width);
 
       if (server != null) {
         this.settings.SetValue("listenerPort", server.ListenerPort);
@@ -782,7 +597,8 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void aboutMenuItem_Click(object sender, EventArgs e) {
-      new AboutBox().ShowDialog();
+      using (AboutDialog dialog = new AboutDialog(uiTheme))
+        dialog.ShowDialog(this);
     }
 
     private void treeView_Click(object sender, EventArgs e) {
@@ -934,12 +750,8 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void saveReportMenuItem_Click(object sender, EventArgs e) {
-      string report = poller.RunLocked(() => computer.GetReport());
-      if (saveFileDialog.ShowDialog() == DialogResult.OK) {
-        using (TextWriter w = new StreamWriter(saveFileDialog.FileName)) {
-          w.Write(report);
-        }
-      }
+      // The report opens for reading first; saving and copying are there.
+      ShowReport();
     }
 
     private void SysTrayHideShow() {
@@ -989,8 +801,10 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void ShowFanCurveForm(ISensor controlSensor) {
-      using (FanCurveForm form = new FanCurveForm(computer, controlSensor,
-        fanCurves.GetCurve(controlSensor))) {
+      IFanControlHost host = this;
+      using (FanCurveDialog form = new FanCurveDialog(uiTheme, controlSensor,
+        fanCurves.GetCurve(controlSensor), host.CreateDefaultCurve(controlSensor),
+        host.GetTemperatureSensors, FindSensorName)) {
         if (form.ShowDialog(this) != DialogResult.OK)
           return;
         if (form.Curve != null) {
@@ -1003,10 +817,9 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void ShowParameterForm(ISensor sensor) {
-      ParameterForm form = new ParameterForm();
-      form.Parameters = sensor.Parameters;
-      form.captionLabel.Text = sensor.Name;
-      form.ShowDialog();
+      using (ParametersDialog dialog = new ParametersDialog(uiTheme, sensor,
+        apply => poller.RunLocked(apply)))
+        dialog.ShowDialog(this);
     }
 
     private void treeView_NodeMouseDoubleClick(object sender, 
@@ -1029,11 +842,15 @@ namespace OpenHardwareMonitor.GUI {
       unitManager.TemperatureUnit = TemperatureUnit.Fahrenheit;
     }
 
-    private void sumbitReportMenuItem_Click(object sender, EventArgs e) 
+    private void sumbitReportMenuItem_Click(object sender, EventArgs e)
     {
-      ReportForm form = new ReportForm();
-      form.Report = poller.RunLocked(() => computer.GetReport());
-      form.ShowDialog();      
+      ShowReport();
+    }
+
+    private void ShowReport() {
+      string report = poller.RunLocked(() => computer.GetReport());
+      using (ReportDialog dialog = new ReportDialog(uiTheme, report))
+        dialog.ShowDialog(this);
     }
 
     /// <summary>
@@ -1088,7 +905,8 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void serverPortMenuItem_Click(object sender, EventArgs e) {
-      new PortForm(this).ShowDialog();
+      using (WebServerDialog dialog = new WebServerDialog(uiTheme, server))
+        dialog.ShowDialog(this);
     }
 
     public HttpServer Server {

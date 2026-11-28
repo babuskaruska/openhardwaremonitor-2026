@@ -18,7 +18,7 @@ using System.Text;
 using OpenHardwareMonitor.Collections;
 
 namespace OpenHardwareMonitor.Hardware.HDD {
-  internal abstract class AbstractHarddrive : Hardware {
+  internal abstract class AbstractHarddrive : Hardware, IHardwareSpecs {
 
     private const int UPDATE_DIVIDER = 30; // update only every 30s
 
@@ -79,6 +79,24 @@ namespace OpenHardwareMonitor.Hardware.HDD {
       driveInfos = driveInfoList.ToArray();
 
       CreateSensors();
+    }
+
+    public IReadOnlyList<HardwareSpec> GetSpecs() {
+      SpecList specs = new SpecList().Group("Drive")
+        .Add("Model", name)
+        .Add("Firmware", firmwareRevision);
+      if (driveInfos.Length > 0) {
+        specs.Group("Volumes");
+        foreach (DriveInfo info in driveInfos) {
+          try {
+            specs.Add(info.Name.TrimEnd('\\'), (info.TotalSize / 1e9).ToString("0", CultureInfo.InvariantCulture) +
+              " GB " + info.DriveFormat);
+          } catch (IOException) {
+          } catch (UnauthorizedAccessException) {
+          }
+        }
+      }
+      return specs.ToList();
     }
 
     public static AbstractHarddrive CreateInstance(ISmart smart, 

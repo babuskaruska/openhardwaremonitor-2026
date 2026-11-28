@@ -153,16 +153,14 @@ namespace Aga.Controls.Tree
 				if (context.DrawSelection == DrawSelectionMode.Active || context.DrawSelection == DrawSelectionMode.Inactive)
 				{
 					Rectangle focusRect = new Rectangle(OffsetX, rowRect.Y, ClientRectangle.Width, rowRect.Height);
-					if (context.DrawSelection == DrawSelectionMode.Active)
+					e.Graphics.FillRectangle(GrayBrush, focusRect);
+					if (!SelectionMarkColor.IsEmpty)
 					{
-						e.Graphics.FillRectangle(GrayBrush, focusRect);
-						context.DrawSelection = DrawSelectionMode.FullRowSelect;
+						using (SolidBrush mark = new SolidBrush(SelectionMarkColor))
+							e.Graphics.FillRectangle(mark, OffsetX, rowRect.Y, Math.Max(2, rowRect.Height / 14), rowRect.Height);
 					}
-					else
-					{
-						e.Graphics.FillRectangle(GrayBrush, focusRect);
-						context.DrawSelection = DrawSelectionMode.None;
-					}
+					context.DrawSelection = context.DrawSelection == DrawSelectionMode.Active
+						? DrawSelectionMode.FullRowSelect : DrawSelectionMode.None;
 				}
 			}
 
@@ -179,12 +177,18 @@ namespace Aga.Controls.Tree
 		/// Full-row selection fill derived from the list's own colours, so it
 		/// suits dark mode and custom themes instead of a fixed light grey.
 		/// </summary>
+		/// <summary>Full-row selection fill; empty derives one from the list colours.</summary>
+		public Color SelectionColor { get; set; } = Color.Empty;
+
+		/// <summary>A thin bar at the left of the selected row; empty draws none.</summary>
+		public Color SelectionMarkColor { get; set; } = Color.Empty;
+
 		private Brush GrayBrush
 		{
 			get
 			{
 				float amount = Application.IsDarkModeEnabled ? 0.14f : 0.07f;
-				Color color = Color.FromArgb(
+				Color color = !SelectionColor.IsEmpty ? SelectionColor : Color.FromArgb(
 					(int)(BackColor.R + (ForeColor.R - BackColor.R) * amount),
 					(int)(BackColor.G + (ForeColor.G - BackColor.G) * amount),
 					(int)(BackColor.B + (ForeColor.B - BackColor.B) * amount));

@@ -332,7 +332,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         font?.Dispose();
       fontDpi = DeviceDpi;
       buttonFont = Theme.CreateFont(Theme.SemiboldFamily, 9.5f, FontStyle.Regular, DeviceDpi);
-      titleFont = Theme.CreateFont(Theme.DisplayFamily, 17f, FontStyle.Regular, DeviceDpi);
+      titleFont = Theme.CreateFont(Theme.HeadingFamily, 17f, FontStyle.Regular, DeviceDpi);
       subtitleFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, DeviceDpi);
       hintFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
     }
@@ -394,7 +394,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (backPressed)
         back.Inflate(-S(1), -S(1));
       float h = backHover.Value;
-      using (GraphicsPath path = Theme.RoundedRect(back, S(8)))
+      using (GraphicsPath path = Theme.RoundedRect(back, S(Theme.RadiusControl)))
       using (SolidBrush fill = new SolidBrush(ColorMath.Lerp(theme.Surface, theme.SurfaceSunken, h)))
       using (Pen border = new Pen(ColorMath.Lerp(theme.Border,
         Theme.Blend(theme.Border, theme.Text, 0.18f), h), Math.Max(1f, S(1)))) {

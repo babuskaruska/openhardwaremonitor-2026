@@ -25,7 +25,14 @@ namespace Aga.Controls.Tree
 	{
 		private const int LeftMargin = 7;
 		internal const int ItemDragSensivity = 4;
-		private readonly int _columnHeaderHeight;
+		private int _columnHeaderHeight;
+
+		/// <summary>Overrides the header height, in pixels, for an application-drawn style.</summary>
+		public void SetColumnHeaderHeight(int height)
+		{
+			_columnHeaderHeight = height;
+			FullUpdate();
+		}
 		private const int DividerWidth = 9;
 		private const int DividerCorrectionGap = -2;
 

@@ -482,7 +482,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
       Color border = state == SetupStepState.Working ? theme.Accent
         : state == SetupStepState.Failed ? theme.Hot : theme.Border;
-      using (GraphicsPath path = Theme.RoundedRect(card, S(12)))
+      using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
       using (SolidBrush surface = new SolidBrush(theme.Surface))
       using (Pen pen = new Pen(border, Math.Max(1f, S(1)))) {
         g.FillPath(surface, path);

@@ -9,10 +9,12 @@
 
 */
 
+using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace OpenHardwareMonitor.Hardware.RAM {
-  internal class GenericRAM : Hardware {
+  internal class GenericRAM : Hardware, IHardwareSpecs {
 
     private const float BytesPerGigabyte = 1024f * 1024f * 1024f;
 
@@ -22,6 +24,30 @@ namespace OpenHardwareMonitor.Hardware.RAM {
     private readonly Sensor virtualLoadSensor;
     private readonly Sensor usedVirtualMemory;
     private readonly Sensor availableVirtualMemory;
+
+    /// <summary>Installed modules from SMBIOS, set by the group.</summary>
+    internal SMBIOS.MemoryDevice[] Modules { get; set; } = new SMBIOS.MemoryDevice[0];
+
+    public IReadOnlyList<HardwareSpec> GetSpecs() {
+      CultureInfo c = CultureInfo.InvariantCulture;
+      SpecList specs = new SpecList();
+      foreach (SMBIOS.MemoryDevice m in Modules) {
+        string slot = string.IsNullOrWhiteSpace(m.DeviceLocator) ? "Module" : m.DeviceLocator.Trim();
+        specs.Group(slot)
+          .Add("Module", ((m.ManufacturerName ?? "") + " " + (m.PartNumber ?? "")).Trim())
+          .Add("Type", (m.MemoryType + " " + (m.SizeMegabytes / 1024.0).ToString("0.#", c) +
+            " GB").Trim() + (m.Rank > 0 ? ", rank " + m.Rank.ToString(c) : ""))
+          .Add("Speed", m.ConfiguredSpeed > 0 || m.Speed > 0
+            ? (m.ConfiguredSpeed > 0 ? m.ConfiguredSpeed : m.Speed).ToString(c) + " MT/s" +
+              (m.Speed > 0 && m.ConfiguredSpeed > 0 && m.Speed != m.ConfiguredSpeed
+                ? " (rated " + m.Speed.ToString(c) + ")" : "")
+            : null)
+          .Add("Voltage", m.ConfiguredVoltage > 0
+            ? (m.ConfiguredVoltage / 1000.0).ToString("0.###", c) + " V" : null)
+          .Add("Bank", m.BankLocator);
+      }
+      return specs.ToList();
+    }
 
     public GenericRAM(string name, ISettings settings)
       : base(name, new Identifier("ram"), settings)

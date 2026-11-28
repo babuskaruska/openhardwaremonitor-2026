@@ -103,7 +103,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bounds.Inflate(-S(1.5f) * Press.Value, -S(1.5f) * Press.Value);
       Color fill = ColorMath.Lerp(Theme.Blend(Behind, Theme.SurfaceSunken, 0.6f), Theme.SurfaceSunken, h);
       fill = ColorMath.Lerp(fill, Theme.Blend(Behind, Theme.Accent, Theme.IsDark ? 0.16f : 0.08f), sel);
-      using (GraphicsPath path = Theme.RoundedRect(bounds, S(10)))
+      using (GraphicsPath path = Theme.RoundedRect(bounds, S(Theme.RadiusControl)))
       using (SolidBrush brush = new SolidBrush(fill)) {
         g.FillPath(brush, path);
         if (sel > 0.01f)
@@ -111,7 +111,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             g.DrawPath(pen, path);
       }
       RectangleF strip = StripBounds;
-      using (GraphicsPath path = Theme.RoundedRect(strip, S(7)))
+      using (GraphicsPath path = Theme.RoundedRect(strip, S(Theme.RadiusSmall)))
       using (SolidBrush brush = new SolidBrush(LightingStyle.Stage(Theme)))
         g.FillPath(brush, path);
       LedPreview.Draw(g, RectangleF.Inflate(strip, S(2), S(4)), DemoStrip, colors, Theme, DeviceDpi / 96f, false);
@@ -215,7 +215,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       PaintBackground(g);
       RectangleF pad = Pad;
       cache ??= Render(Size.Ceiling(pad.Size), Inset);
-      using (GraphicsPath path = Theme.RoundedRect(pad, S(10))) {
+      using (GraphicsPath path = Theme.RoundedRect(pad, S(Theme.RadiusControl))) {
         Region clip = g.Clip;
         g.SetClip(path);
         g.InterpolationMode = InterpolationMode.HighQualityBilinear;

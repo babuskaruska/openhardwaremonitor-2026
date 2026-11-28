@@ -9,11 +9,13 @@
 */
 
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using OpenHardwareMonitor.Hardware.LPC;
 
 namespace OpenHardwareMonitor.Hardware.Mainboard {
-  internal class Mainboard : IHardware {
+  internal class Mainboard : IHardware, IHardwareSpecs {
     private readonly SMBIOS smbios;
     private readonly string name;
     private string customName;
@@ -21,6 +23,26 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
     private readonly LPCIO lpcio;
     private readonly LMSensors lmSensors;
     private readonly Hardware[] superIOHardware;
+
+    public IReadOnlyList<HardwareSpec> GetSpecs() {
+      SpecList specs = new SpecList().Group("Board")
+        .Add("Manufacturer", smbios.Board?.ManufacturerName)
+        .Add("Model", smbios.Board?.ProductName)
+        .Add("Revision", smbios.Board?.Version)
+        .Group("Firmware")
+        .Add("BIOS vendor", smbios.BIOS?.Vendor)
+        .Add("BIOS version", smbios.BIOS?.Version)
+        .Group("System")
+        .Add("Manufacturer", smbios.System?.ManufacturerName)
+        .Add("Product", smbios.System?.ProductName)
+        .Add("Family", smbios.System?.Family);
+      if (superIOHardware != null && superIOHardware.Length > 0) {
+        specs.Group("Sensor chips");
+        for (int i = 0; i < superIOHardware.Length; i++)
+          specs.Add("Chip " + (i + 1).ToString(CultureInfo.InvariantCulture), superIOHardware[i].Name);
+      }
+      return specs.ToList();
+    }
 
     public Mainboard(SMBIOS smbios, ISettings settings) {
       this.settings = settings;

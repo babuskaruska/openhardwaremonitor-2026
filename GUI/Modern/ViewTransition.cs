@@ -61,7 +61,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private sealed class TransitionOverlay : Control {
 
-      private const float Seconds = 0.32f;
+      private const float Seconds = Motion.Page;
+      private readonly ImageAttributes fade = new ImageAttributes();
+      private readonly ColorMatrix matrix = new ColorMatrix();
 
       private readonly Bitmap before;
       private readonly Bitmap after;
@@ -91,31 +93,42 @@ namespace OpenHardwareMonitor.GUI.Modern {
         });
       }
 
+      /// <summary>
+      /// Depth, not a slide show: the outgoing view recedes (shrinks a little
+      /// and fades) as if pushed back into the rack, while the incoming one
+      /// slides in from the side of travel and settles.
+      /// </summary>
       protected override void OnPaint(PaintEventArgs e) {
-        float t = Easing.InOutCubic((float)((Animator.Now - start) / Seconds));
-        float distance = 28 * DeviceDpi / 96f;
-        float direction = forward ? -1 : 1;
+        float raw = (float)((Animator.Now - start) / Seconds);
+        float t = Easing.OutQuint(raw);
+        float distance = 24 * DeviceDpi / 96f;
+        float direction = forward ? 1 : -1;
+        Graphics g = e.Graphics;
+        g.Clear(BackColorFrom(after));
 
-        e.Graphics.DrawImageUnscaled(before, 0, 0);
-        DrawFaded(e.Graphics, before, direction * distance * t, 1 - t, true);
-        DrawFaded(e.Graphics, after, -direction * distance * (1 - t), t, false);
+        // Outgoing: fades out over the first two thirds while receding.
+        float outAlpha = 1 - Math.Min(1, raw * 1.5f);
+        if (outAlpha > 0) {
+          float scale = 1 - 0.015f * t;
+          float w = before.Width * scale, h = before.Height * scale;
+          g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+          DrawFaded(g, before, new RectangleF((before.Width - w) / 2, (before.Height - h) / 2, w, h), outAlpha);
+        }
+        float offset = direction * distance * (1 - t);
+        DrawFaded(g, after, new RectangleF(offset, 0, after.Width, after.Height), Math.Min(1, t * 1.2f));
       }
 
-      private void DrawFaded(Graphics g, Bitmap image, float offsetX, float alpha,
-        bool clearFirst) {
-        if (clearFirst) {
-          using (SolidBrush brush = new SolidBrush(BackColorFrom(after)))
-            g.FillRectangle(brush, ClientRectangle);
-        }
+      private void DrawFaded(Graphics g, Bitmap image, RectangleF target, float alpha) {
         if (alpha <= 0)
           return;
-        using (ImageAttributes attributes = new ImageAttributes()) {
-          ColorMatrix matrix = new ColorMatrix { Matrix33 = Math.Min(1, alpha) };
-          attributes.SetColorMatrix(matrix);
-          g.DrawImage(image,
-            new Rectangle((int)Math.Round(offsetX), 0, image.Width, image.Height),
-            0, 0, image.Width, image.Height, GraphicsUnit.Pixel, attributes);
+        if (alpha >= 0.999f) {
+          g.DrawImage(image, target);
+          return;
         }
+        matrix.Matrix33 = alpha;
+        fade.SetColorMatrix(matrix);
+        g.DrawImage(image, Rectangle.Round(target), 0, 0, image.Width, image.Height,
+          GraphicsUnit.Pixel, fade);
       }
 
       private static Color BackColorFrom(Bitmap image) {
@@ -126,6 +139,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (disposing) {
           before.Dispose();
           after.Dispose();
+          fade.Dispose();
         }
         base.Dispose(disposing);
       }

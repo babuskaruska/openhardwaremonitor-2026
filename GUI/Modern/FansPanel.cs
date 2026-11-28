@@ -675,11 +675,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       DisposeFonts();
       fontDpi = DeviceDpi;
       titleFont = Theme.CreateFont(Theme.SemiboldFamily, 10.5f, FontStyle.Regular, DeviceDpi);
-      subtitleFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
-      bigFont = Theme.CreateFont(Theme.DisplayFamily, 18f, FontStyle.Regular, DeviceDpi);
+      subtitleFont = Theme.CaptionFont(DeviceDpi, 7.5f);
+      bigFont = Theme.CreateFont(Theme.DisplayFamily, 20f, FontStyle.Regular, DeviceDpi);
       labelFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
-      valueFont = Theme.CreateFont(Theme.SemiboldFamily, 10f, FontStyle.Regular, DeviceDpi);
-      strongFont = Theme.CreateFont(Theme.SemiboldFamily, 8.5f, FontStyle.Regular, DeviceDpi);
+      valueFont = Theme.FigureFont(DeviceDpi, 11f);
+      strongFont = Theme.CaptionFont(DeviceDpi, 7.5f);
     }
 
     private void DisposeFonts() {
@@ -861,7 +861,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.SmoothingMode = SmoothingMode.AntiAlias;
 
       RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-      using (GraphicsPath path = Theme.RoundedRect(card, S(14)))
+      using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
       using (SolidBrush surface = new SolidBrush(theme.Surface))
       using (Pen border = new Pen(theme.Border, Math.Max(1f, S(1)))) {
         g.FillPath(surface, path);
@@ -869,20 +869,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       float pad = Pad;
-      Image icon = ModernIcons.ForSensorType(SensorType.Fan);
-      float iconSize = S(32);
-      g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-      g.DrawImage(icon, pad, pad + S(2), iconSize, iconSize);
+      // The hardware code box of the overview modules.
+      float iconSize = S(30);
+      RectangleF badge = new RectangleF(pad, pad + S(3), iconSize, S(18));
+      using (GraphicsPath path = Theme.RoundedRect(badge, S(Theme.RadiusSmall)))
+        g.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, S(1))), path);
+      TextRenderer.DrawText(g, "FAN", strongFont!, Rectangle.Round(badge), theme.TextSecondary,
+        Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
-      float textX = pad + iconSize + S(12);
+      float textX = pad + iconSize + S(10);
       float rightWidth = S(150);
       int textWidth = (int)(Width - textX - pad - rightWidth);
       TextRenderer.DrawText(g, control.Name, titleFont!,
         new Rectangle((int)textX, (int)pad, textWidth, titleFont!.Height),
         theme.Text, Flags | TextFormatFlags.EndEllipsis);
-      TextRenderer.DrawText(g, control.Hardware.Name, subtitleFont!,
+      TextRenderer.DrawText(g, Theme.Caption(control.Hardware.Name), subtitleFont!,
         new Rectangle((int)textX, (int)pad + titleFont.Height, textWidth, subtitleFont!.Height),
-        theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
+        theme.TextTertiary, Flags | TextFormatFlags.EndEllipsis);
 
       // Live readings, right-aligned.
       ISensor? speed = FindSpeedSensor();
@@ -1042,9 +1045,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (Font? font in new[] { titleFont, subtitleFont, noteFont })
         font?.Dispose();
       fontDpi = DeviceDpi;
-      titleFont = Theme.CreateFont(Theme.DisplayFamily, 17f, FontStyle.Regular, DeviceDpi);
+      titleFont = Theme.CreateFont(Theme.HeadingFamily, 17f, FontStyle.Regular, DeviceDpi);
       subtitleFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, DeviceDpi);
-      noteFont = Theme.CreateFont(Theme.SemiboldFamily, 8.5f, FontStyle.Regular, DeviceDpi);
+      noteFont = Theme.CaptionFont(DeviceDpi, 8f);
     }
 
     // The height follows the text, so it is kept current whenever the text or
@@ -1094,18 +1097,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (!string.IsNullOrEmpty(Note)) {
         y += S(12);
-        Size text = TextRenderer.MeasureText(Note, noteFont!, Size.Empty, Flags | TextFormatFlags.SingleLine);
-        RectangleF chip = new RectangleF(margin, y, S(26) + text.Width + S(12), noteFont!.Height + S(10));
+        // The same status lamp as the overview header: hairline box, square indicator.
+        string note = Theme.Caption(Note!);
+        Size text = TextRenderer.MeasureText(note, noteFont!, Size.Empty, Flags | TextFormatFlags.SingleLine);
+        RectangleF chip = new RectangleF(margin, y, S(23) + text.Width + S(10), noteFont!.Height + S(10));
         chip.Width = Math.Min(chip.Width, width);
-        using (GraphicsPath path = Theme.RoundedRect(chip, chip.Height / 2))
-        using (SolidBrush brush = new SolidBrush(Theme.Blend(theme.Background, theme.Warm,
-          theme.IsDark ? 0.18f : 0.12f)))
-          g.FillPath(brush, path);
-        float dot = S(7);
-        using (SolidBrush brush = new SolidBrush(theme.Warm))
-          g.FillEllipse(brush, chip.Left + S(11), chip.Top + (chip.Height - dot) / 2, dot, dot);
-        TextRenderer.DrawText(g, Note, noteFont!,
-          new Rectangle((int)(chip.Left + S(24)), (int)(chip.Top + S(5)), (int)(chip.Width - S(30)), noteFont!.Height),
+        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
+          g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, theme.Warm, theme.IsDark ? 0.10f : 0.07f)), path);
+          g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, theme.Warm, 0.55f), Math.Max(1f, S(1))), path);
+        }
+        float dot = S(6);
+        g.FillRectangle(PaintCache.Brush(theme.Warm), chip.Left + S(9), chip.Top + (chip.Height - dot) / 2, dot, dot);
+        TextRenderer.DrawText(g, note, noteFont!,
+          new Rectangle((int)(chip.Left + S(22)), (int)(chip.Top + S(5)), (int)(chip.Width - S(26)), noteFont!.Height),
           Theme.Blend(theme.Warm, theme.Text, theme.IsDark ? 0.35f : 0.25f),
           Flags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         y += chip.Height;
@@ -1127,10 +1131,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
   }
 
+  /// <summary>A double-buffered scrolling panel with scrollbars in the window's colour mode.</summary>
   internal sealed class BufferedScrollPanel : Panel {
     public BufferedScrollPanel() {
       DoubleBuffered = true;
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
+      Theme.Current.ApplyScrollbars(this);
     }
   }
 }

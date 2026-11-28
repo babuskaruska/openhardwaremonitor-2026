@@ -214,11 +214,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    /// <summary>The accent for the first series, violet for the second.</summary>
+    /// <summary>
+    /// The signal colour for the first series and ink for the comparison:
+    /// two lines stay distinct without inventing a hue that would read as a
+    /// state.
+    /// </summary>
     public Color SeriesColor(int index) {
       if (index == 0)
-        return theme.Accent;
-      return theme.IsDark ? Color.FromArgb(0xC0, 0x8C, 0xFF) : Color.FromArgb(0x7C, 0x3A, 0xED);
+        return theme.Signal;
+      return Theme.Blend(theme.Background, theme.Text, 0.78f);
     }
 
     /// <summary>Statistics of a series over the visible range, as of the last paint.</summary>
@@ -326,12 +330,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       DisposeFonts();
       fontDpi = DeviceDpi;
-      labelFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
-      valueFont = Theme.CreateFont(Theme.SemiboldFamily, 11f, FontStyle.Regular, DeviceDpi);
+      labelFont = Theme.CaptionFont(DeviceDpi, 8f);
+      valueFont = Theme.FigureFont(DeviceDpi, 12f);
       nameFont = Theme.CreateFont(Theme.SemiboldFamily, 9.5f, FontStyle.Regular, DeviceDpi);
-      axisFont = Theme.CreateFont(Theme.TextFamily, 8f, FontStyle.Regular, DeviceDpi);
+      axisFont = Theme.CaptionFont(DeviceDpi, 7.5f);
       tipFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
-      tipBoldFont = Theme.CreateFont(Theme.SemiboldFamily, 9f, FontStyle.Regular, DeviceDpi);
+      tipBoldFont = Theme.FigureFont(DeviceDpi, 10f);
       cacheValid = false;
     }
 
@@ -555,7 +559,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
         RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-        using (GraphicsPath path = Theme.RoundedRect(card, S(14)))
+        using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
         using (SolidBrush surface = new SolidBrush(theme.Surface))
         using (Pen border = new Pen(theme.Border, Math.Max(1f, S(1)))) {
           g.FillPath(surface, path);
@@ -913,10 +917,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RectangleF bubble = readoutBubble;
       RectangleF shadow = bubble;
       shadow.Offset(0, S(2));
-      using (GraphicsPath path = Theme.RoundedRect(shadow, S(8)))
+      using (GraphicsPath path = Theme.RoundedRect(shadow, S(Theme.RadiusControl)))
       using (SolidBrush brush = new SolidBrush(Color.FromArgb(theme.IsDark ? 70 : 24, 0, 0, 0)))
         g.FillPath(brush, path);
-      using (GraphicsPath path = Theme.RoundedRect(bubble, S(8)))
+      using (GraphicsPath path = Theme.RoundedRect(bubble, S(Theme.RadiusControl)))
       using (SolidBrush fill = new SolidBrush(theme.IsDark ? theme.SurfaceSunken : theme.Surface))
       using (Pen border = new Pen(theme.Border, Math.Max(1f, S(1)))) {
         g.FillPath(fill, path);

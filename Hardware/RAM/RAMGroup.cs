@@ -36,7 +36,7 @@ namespace OpenHardwareMonitor.Hardware.RAM {
         ?? new SMBIOS.MemoryDevice[0];
 
       hardware = new Hardware[] {
-        new GenericRAM(BuildName(modules), settings)
+        new GenericRAM(BuildName(modules), settings) { Modules = modules }
       };
     }
 
