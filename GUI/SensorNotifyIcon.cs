@@ -137,6 +137,7 @@ namespace OpenHardwareMonitor.GUI {
       get { return color; }
       set {
         this.color = value;
+        this.lastIconKey = null;
         this.darkColor = Color.FromArgb(255,
           this.color.R / 3,
           this.color.G / 3,
@@ -269,22 +270,45 @@ namespace OpenHardwareMonitor.GUI {
         PixelFormat.Format32bppArgb);
     }
 
-    public void Update() {
-      Icon icon = notifyIcon.Icon;
+    // What the icon and tooltip last showed. Most updates change neither, and
+    // rebuilding an icon means drawing, an icon handle and a shell call.
+    private string lastIconKey;
+    private string lastText;
 
+    private string GetIconKey() {
       switch (sensor.SensorType) {
         case SensorType.Load:
         case SensorType.Control:
         case SensorType.Level:
-          notifyIcon.Icon = CreatePercentageIcon();
-          break;
+          // The bar moves in whole pixels.
+          float value = sensor.Value.GetValueOrDefault();
+          return "%" + ((int)Math.Round(bitmap.Height * value / 100.0f)).ToString(
+            System.Globalization.CultureInfo.InvariantCulture);
         default:
-          notifyIcon.Icon = CreateTransparentIcon();
-          break;
+          return GetString();
       }
+    }
 
-      if (icon != null)
-        icon.Dispose();
+    public void Update() {
+      string iconKey = GetIconKey();
+      if (iconKey != lastIconKey || notifyIcon.Icon == null) {
+        lastIconKey = iconKey;
+        Icon icon = notifyIcon.Icon;
+
+        switch (sensor.SensorType) {
+          case SensorType.Load:
+          case SensorType.Control:
+          case SensorType.Level:
+            notifyIcon.Icon = CreatePercentageIcon();
+            break;
+          default:
+            notifyIcon.Icon = CreateTransparentIcon();
+            break;
+        }
+
+        if (icon != null)
+          icon.Dispose();
+      }
 
       string format = "";
       switch (sensor.SensorType) {
@@ -317,8 +341,12 @@ namespace OpenHardwareMonitor.GUI {
       if (text.Length > MaxTooltipLength)
         text = text.Substring(0, MaxTooltipLength);
 
-      notifyIcon.Text = text;
-      notifyIcon.Visible = true;
+      if (text != lastText) {
+        lastText = text;
+        notifyIcon.Text = text;
+      }
+      if (!notifyIcon.Visible)
+        notifyIcon.Visible = true;
     }
   }
 }
