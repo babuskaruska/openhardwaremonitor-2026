@@ -50,9 +50,39 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return 1 + c3 * t * t * t + c1 * t * t;
     }
 
+    /// <summary>
+    /// A stiff, slightly under-damped spring: arrives fast and settles with
+    /// one small overshoot, like a needle. For toggles, indicators and pills.
+    /// </summary>
+    public static float Spring(float t) {
+      t = Clamp(t);
+      if (t >= 1)
+        return 1;
+      const double zeta = 0.62, omega = 13.0;
+      double wd = omega * Math.Sqrt(1 - zeta * zeta);
+      double decay = Math.Exp(-zeta * omega * t);
+      return (float)(1 - decay * (Math.Cos(wd * t) + zeta * omega / wd * Math.Sin(wd * t)));
+    }
+
     private static float Clamp(float t) {
       return t < 0 ? 0 : t > 1 ? 1 : t;
     }
+  }
+
+  /// <summary>Motion durations of the design language, in seconds.</summary>
+  public static class Motion {
+    /// <summary>Hover and press.</summary>
+    public const float Micro = 0.12f;
+    /// <summary>Toggles, segmented controls, the tab indicator (with <see cref="Easing.Spring"/>).</summary>
+    public const float Short = 0.32f;
+    /// <summary>Odometer roll, meters, value glides.</summary>
+    public const float Medium = 0.32f;
+    /// <summary>Page transitions.</summary>
+    public const float Page = 0.30f;
+    /// <summary>Entrances and sparkline draw-in.</summary>
+    public const float Long = 0.56f;
+    /// <summary>Delay between items of a staggered entrance.</summary>
+    public const float Stagger = 0.045f;
   }
 
   /// <summary>

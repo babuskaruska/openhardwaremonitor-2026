@@ -25,7 +25,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
   /// "SMART / Health Information Log Page". Counters are 128-bit; only the
   /// low 64 bits are read, which is ample for any real drive.
   /// </summary>
-  internal sealed class NVMeDrive : Hardware {
+  internal sealed class NVMeDrive : Hardware, IHardwareSpecs {
 
     // Offsets within the 512-byte health log page.
     private const int OffsetCriticalWarning = 0;
@@ -137,6 +137,25 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     }
 
     public string FirmwareRevision { get; }
+
+    public IReadOnlyList<HardwareSpec> GetSpecs() {
+      SpecList specs = new SpecList().Group("Drive")
+        .Add("Model", name)
+        .Add("Firmware", FirmwareRevision)
+        .Add("Interface", "NVMe");
+      if (driveInfos.Length > 0) {
+        specs.Group("Volumes");
+        foreach (DriveInfo info in driveInfos) {
+          try {
+            specs.Add(info.Name.TrimEnd('\\'), (info.TotalSize / 1e9).ToString("0", CultureInfo.InvariantCulture) +
+              " GB " + info.DriveFormat);
+          } catch (IOException) {
+          } catch (UnauthorizedAccessException) {
+          }
+        }
+      }
+      return specs.ToList();
+    }
 
     /// <summary>
     /// Creates a drive for the given physical drive index, or returns null if

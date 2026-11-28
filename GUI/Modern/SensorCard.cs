@@ -36,18 +36,49 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public string Value { get; }
     public Severity Severity { get; }
 
-    /// <summary>Optional 0..1 fill drawn as a slim bar.</summary>
+    /// <summary>Optional 0..1 fill drawn as a segmented meter.</summary>
     public float? Fraction { get; }
   }
 
-  /// <summary>What one overview card shows. Built fresh on every update.</summary>
+  /// <summary>
+  /// One group of a module's spec sheet: label/value pairs, or a small table
+  /// when <see cref="Columns"/> is set (per-core clocks, for example).
+  /// </summary>
+  public sealed class SpecGroup {
+
+    public SpecGroup(string title, params string[] columns) {
+      Title = title;
+      Columns = columns.Length > 0 ? columns : null;
+    }
+
+    public string Title { get; }
+    public string[]? Columns { get; }
+
+    /// <summary>A device name above the groups that follow, drawn as a title without rows.</summary>
+    public bool Heading { get; set; }
+    public List<string[]> Rows { get; } = new List<string[]>();
+
+    /// <summary>Adds a label/value pair; skipped when the value is unknown.</summary>
+    public SpecGroup Add(string label, string? value) {
+      if (!string.IsNullOrEmpty(value))
+        Rows.Add(new[] { label, value! });
+      return this;
+    }
+
+    public SpecGroup AddRow(params string[] cells) {
+      Rows.Add(cells);
+      return this;
+    }
+  }
+
+  /// <summary>What one overview module shows. Built fresh on every update.</summary>
   public sealed class CardModel {
     public string Badge { get; set; } = "";
     public string Title { get; set; } = "";
     public string Subtitle { get; set; } = "";
 
     /// <summary>
-    /// Numeric hero reading; when set it glides between updates and
+    /// Numeric hero reading; when set it rolls between updates and
     /// <see cref="HeroValue"/> is ignored.
     /// </summary>
     public float? HeroNumber { get; set; }
@@ -58,6 +89,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public string HeroUnit { get; set; } = "";
     public string HeroLabel { get; set; } = "";
     public Severity HeroSeverity { get; set; }
+
+    /// <summary>
+    /// Optional scale under the hero, in display units: a tick every
+    /// <see cref="ScaleStep"/>, warm and hot zones and a needle at the reading.
+    /// </summary>
+    public float? ScaleMin { get; set; }
+    public float? ScaleMax { get; set; }
+    /// <summary>Where the amber zone starts; it runs to <see cref="ScaleHot"/>.</summary>
+    public float? ScaleWarm { get; set; }
+    /// <summary>Where the red zone starts; it runs to the end of the scale.</summary>
+    public float? ScaleHot { get; set; }
+    public float ScaleStep { get; set; } = 10;
+
     public List<CardMetric> Metrics { get; } = new List<CardMetric>();
     public List<CardMetric> Rows { get; } = new List<CardMetric>();
 
@@ -70,28 +114,34 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public string? Note { get; set; }
 
+    /// <summary>The spec sheet, filled only while the module is expanded.</summary>
+    public List<SpecGroup> Specs { get; } = new List<SpecGroup>();
+
     internal bool HasHero {
       get { return HeroNumber.HasValue || !string.IsNullOrEmpty(HeroValue); }
+    }
+
+    internal bool HasScale {
+      get { return HeroNumber.HasValue && ScaleMin.HasValue && ScaleMax.HasValue && ScaleMax > ScaleMin; }
     }
   }
 
   /// <summary>
-  /// A rounded, owner-drawn summary card. Structure comes from spacing, type
-  /// weight and a soft shadow rather than lines.
+  /// A module of the overview rack: a flat surface with a hairline frame, a
+  /// headline reading in large DIN figures that roll like an odometer, a
+  /// sparkline, an optional scale with a needle, segmented meters, and a spec
+  /// sheet that unfolds in place for enthusiasts.
   ///
-  /// Motion is small and cheap. Cards ease in, lift under the pointer and
-  /// press when clicked; readings glide to new values. Readings change every
-  /// second, so the steady state is engineered to cost almost nothing: the
-  /// shadow and surface are rendered once into a cached bitmap, a changing
-  /// value repaints only its own region, and everything outside the region
-  /// is skipped while drawing.
+  /// The steady state is engineered to cost almost nothing: the surface is
+  /// rendered once into a cached bitmap, a changing value repaints only its
+  /// own region, and everything outside that region is skipped while drawing.
   /// </summary>
   public sealed class SensorCard : Control {
 
-    private const string MoreInfoText = "More info";
-    private const string MoreInfoArrow = "›";
-    private const string OpenHistoryText = "Open history ›";
-    private const float EntranceSeconds = 0.65f;
+    private const string DetailsText = "DETAILS";
+    private const string OpenHistoryText = "OPEN HISTORY";
+    private const string AllSensorsText = "ALL SENSORS";
+    private const int MeterSegments = 20;
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
@@ -106,24 +156,29 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private CardModel model = new CardModel();
     private bool hasModel;
     private Theme theme = Theme.Current;
+    private bool expanded;
 
     private readonly AnimatedValue hover;
     private readonly AnimatedValue press;
-    private readonly AnimatedValue heroNumber;
+    private readonly AnimatedValue needle;
     private readonly AnimatedValue severityMix;
     private readonly AnimatedValue trendReveal;
     private readonly AnimatedValue ping;
+    private readonly AnimatedValue chevron;
+    private readonly AnimatedValue detailsHover;
+    private readonly Odometer odometer;
     private readonly List<AnimatedValue> metricBars = new List<AnimatedValue>();
     private readonly List<AnimatedValue> rowBars = new List<AnimatedValue>();
     private Severity previousSeverity;
 
     // Regions in control coordinates, recorded by the last full render, so an
     // animated value can repaint just the pixels it affects.
-    private RectangleF heroRegion, trendRegion;
+    private RectangleF heroRegion, trendRegion, scaleRegion;
 
-    // The trend and its label, which open the history when clicked.
-    private RectangleF trendHitRegion;
-    private bool trendHover;
+    // Click targets: the trend opens history, the header toggle opens the
+    // spec sheet, the footer link opens the full sensor list.
+    private RectangleF trendHitRegion, detailsHitRegion, allSensorsHitRegion;
+    private bool trendHover, allSensorsHover;
     private Point pointerDownAt;
     private readonly List<RectangleF> metricBarRegions = new List<RectangleF>();
     private readonly List<RectangleF> rowBarRegions = new List<RectangleF>();
@@ -139,9 +194,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool pointerDown;
 
     private int fontDpi;
-    private Font? badgeFont, titleFont, subtitleFont, linkFont, heroFont,
-      unitFont, labelFont, valueFont, rowFont, rowValueFont;
-    private Size linkSize, arrowSize;
+    private Font? badgeFont, titleFont, captionFont, heroFont, unitFont, valueFont,
+      rowFont, rowValueFont, noteFont, specFont, specValueFont, monoFont;
+    private Size detailsSize;
+
+    // Reused per paint so a trend costs no allocations in the steady state.
+    private PointF[] trendPoints = Array.Empty<PointF>();
 
     public SensorCard() {
       SetStyle(ControlStyles.AllPaintingInWmPaint |
@@ -151,18 +209,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Cursor = Cursors.Hand;
       AccessibleRole = AccessibleRole.PushButton;
 
-      hover = new AnimatedValue(this, 0.22f);
+      hover = new AnimatedValue(this, Motion.Micro * 1.5f);
       hover.Set(0);
-      press = new AnimatedValue(this, 0.12f);
+      press = new AnimatedValue(this, Motion.Micro);
       press.Set(0);
-      heroNumber = new AnimatedValue(this, 0.35f) {
-        InvalidateRegion = () => RegionFor(heroRegion)
+      odometer = new Odometer(this) { InvalidateRegion = () => RegionFor(heroRegion) };
+      needle = new AnimatedValue(this, Motion.Medium, Easing.Spring) {
+        InvalidateRegion = () => RegionFor(scaleRegion)
       };
       severityMix = new AnimatedValue(this, 0.4f) {
         InvalidateRegion = () => RegionFor(RectangleF.Union(heroRegion, trendRegion))
       };
       severityMix.Set(1);
-      trendReveal = new AnimatedValue(this, 0.9f) {
+      trendReveal = new AnimatedValue(this, Motion.Long * 1.6f, Easing.OutQuint) {
         InvalidateRegion = () => RegionFor(trendRegion)
       };
       trendReveal.Set(0);
@@ -170,16 +229,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
         InvalidateRegion = () => RegionFor(trendRegion)
       };
       ping.Set(1);
+      chevron = new AnimatedValue(this, Motion.Short, Easing.Spring) {
+        InvalidateRegion = () => RegionFor(detailsHitRegion)
+      };
+      chevron.Set(0);
+      detailsHover = new AnimatedValue(this, Motion.Micro) {
+        InvalidateRegion = () => RegionFor(detailsHitRegion)
+      };
+      detailsHover.Set(0);
     }
 
+    /// <summary>The module body was clicked: show this hardware in the sensor list.</summary>
     public event EventHandler? MoreInfoClicked;
 
     /// <summary>
-    /// The trend was clicked on a card whose model has a
-    /// <see cref="CardModel.TrendSensor"/>. Clicks elsewhere raise
-    /// <see cref="MoreInfoClicked"/>.
+    /// The trend was clicked on a module whose model has a
+    /// <see cref="CardModel.TrendSensor"/>.
     /// </summary>
     public event EventHandler? TrendClicked;
+
+    /// <summary>The spec sheet was opened or closed; the owner refills the model and reflows.</summary>
+    public event EventHandler? ExpandedChanged;
 
     private bool TrendClickable {
       get { return TrendClicked != null && model.TrendSensor != null && !trendHitRegion.IsEmpty; }
@@ -188,6 +258,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public CardModel Model {
       get { return model; }
       set { ApplyModel(value ?? new CardModel()); }
+    }
+
+    /// <summary>True while the spec sheet is open.</summary>
+    public bool Expanded {
+      get { return expanded; }
+      set {
+        if (expanded == value)
+          return;
+        expanded = value;
+        chevron.Set(value ? 1 : 0);
+        Invalidate();
+        ExpandedChanged?.Invoke(this, EventArgs.Empty);
+      }
     }
 
     public Theme Theme {
@@ -201,32 +284,33 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     /// <summary>
-    /// Room around the visible card for its shadow. The layout places cards
-    /// so that neighbouring shadow margins meet exactly and never overlap.
+    /// Room around the visible module. Modules have no shadow; the layout
+    /// still asks so a future elevation needs no layout change.
     /// </summary>
     public Padding ShadowPadding {
-      get {
-        int side = (int)Math.Round(S(8));
-        return new Padding(side, (int)Math.Round(S(6)), side, (int)Math.Round(S(10)));
-      }
+      get { return Padding.Empty; }
     }
 
-    /// <summary>Height of the visible card (without shadow) at a given width.</summary>
+    /// <summary>Height of the module at a given width.</summary>
     public int GetPreferredHeight(int width) {
       return (int)Math.Ceiling(Render(null, width));
     }
 
-    /// <summary>Fades and slides the card in after <paramref name="delaySeconds"/>.</summary>
+    /// <summary>Fades the module in and lets it rise into place after <paramref name="delaySeconds"/>.</summary>
     public void PlayEntrance(float delaySeconds) {
       if (!Animator.Enabled || !Animator.IsOnScreen(this))
         return;
       entranceStart = Animator.Now;
       entranceDelay = delaySeconds;
+      trendReveal.Set(0, false);
       Animator.Run(() => {
         if (IsDisposed)
           return false;
         Invalidate();
-        return EntranceProgress < 1;
+        float progress = EntranceProgress;
+        if (progress > 0.3f && trendReveal.Target < 1 && model.Trend != null)
+          trendReveal.Set(1);
+        return progress < 1;
       });
     }
 
@@ -235,7 +319,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (double.IsNaN(entranceStart))
           return 1;
         return Easing.OutQuint(
-          (float)((Animator.Now - entranceStart - entranceDelay) / EntranceSeconds));
+          (float)((Animator.Now - entranceStart - entranceDelay) / Motion.Long));
       }
     }
 
@@ -252,8 +336,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
     // ---- model changes ------------------------------------------------------
 
     private void ApplyModel(CardModel next) {
-      if (next.HeroNumber.HasValue)
-        heroNumber.Set(next.HeroNumber.Value, hasModel && model.HeroNumber.HasValue);
+      if (next.HeroNumber.HasValue) {
+        bool animate = hasModel && model.HeroNumber.HasValue;
+        odometer.Set(next.HeroNumber.Value.ToString("F" + next.HeroDecimals,
+          CultureInfo.CurrentCulture), next.HeroNumber.Value, animate);
+        needle.Set(next.HeroNumber.Value, animate);
+      } else {
+        odometer.Set(next.HeroValue, float.NaN, false);
+      }
 
       if (!hasModel) {
         previousSeverity = next.HeroSeverity;
@@ -271,13 +361,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SyncBars(metricBars, next.Metrics, metricBarRegions);
       SyncBars(rowBars, next.Rows, rowBarRegions);
 
-      if (next.Trend != null && next.Trend.Length > 1 && trendReveal.Target < 1)
+      if (next.Trend != null && next.Trend.Length > 1 && trendReveal.Target < 1 &&
+        double.IsNaN(entranceStart))
         trendReveal.Set(1);
 
       model = next;
       hasModel = true;
       AccessibleName = next.Title;
-      AccessibleDescription = (HeroText() + " " + next.HeroUnit + " " +
+      AccessibleDescription = (odometer.Text + " " + next.HeroUnit + " " +
         next.HeroLabel).Trim();
       Invalidate();
     }
@@ -286,7 +377,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<RectangleF> regions) {
       while (bars.Count < items.Count) {
         int index = bars.Count;
-        AnimatedValue bar = new AnimatedValue(this, 0.45f) {
+        AnimatedValue bar = new AnimatedValue(this, Motion.Medium) {
           InvalidateRegion = () => RegionFor(index < regions.Count ? regions[index] : RectangleF.Empty)
         };
         bar.Set(0);
@@ -296,23 +387,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (!items[i].Fraction.HasValue)
           continue;
         float target = items[i].Fraction!.Value;
-        // Glide on a visible change; tiny second-to-second jitter just snaps.
-        bars[i].Set(target, Math.Abs(bars[i].Target - target) >= 0.02f);
+        // A meter only moves when a segment would change.
+        bars[i].Set(target, Math.Abs(bars[i].Target - target) >= 0.5f / MeterSegments);
       }
-    }
-
-    private string HeroText() {
-      return model.HeroNumber.HasValue
-        ? heroNumber.Value.ToString("F" + model.HeroDecimals, CultureInfo.CurrentCulture)
-        : model.HeroValue;
     }
 
     private Color HeroColor(Severity severity) {
       return severity == Severity.Normal ? theme.Text : theme.ForSeverity(severity);
-    }
-
-    private Color TrendColor(Severity severity) {
-      return theme.ForSeverity(severity);
     }
 
     // ---- fonts ----------------------------------------------------------------
@@ -323,23 +404,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
       DisposeFonts();
       int dpi = DeviceDpi;
       fontDpi = dpi;
-      badgeFont = Theme.CreateFont(Theme.SemiboldFamily, 8.5f, FontStyle.Regular, dpi);
+      badgeFont = Theme.CaptionFont(dpi, 7.5f);
       titleFont = Theme.CreateFont(Theme.SemiboldFamily, 10.5f, FontStyle.Regular, dpi);
-      subtitleFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, dpi);
-      linkFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, dpi);
-      heroFont = Theme.CreateFont(Theme.DisplayFamily, 28f, FontStyle.Regular, dpi);
-      unitFont = Theme.CreateFont(Theme.TextFamily, 13f, FontStyle.Regular, dpi);
-      labelFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, dpi);
-      valueFont = Theme.CreateFont(Theme.SemiboldFamily, 11f, FontStyle.Regular, dpi);
-      rowFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, dpi);
-      rowValueFont = Theme.CreateFont(Theme.SemiboldFamily, 9.5f, FontStyle.Regular, dpi);
-      linkSize = TextRenderer.MeasureText(MoreInfoText, linkFont, Size.Empty, Flags);
-      arrowSize = TextRenderer.MeasureText(MoreInfoArrow, linkFont, Size.Empty, Flags);
+      captionFont = Theme.CaptionFont(dpi, 7.5f);
+      heroFont = Theme.CreateFont(Theme.DisplayFamily, 34f, FontStyle.Regular, dpi);
+      unitFont = Theme.CreateFont(Theme.FigureLightFamily, 15f, FontStyle.Regular, dpi);
+      valueFont = Theme.FigureFont(dpi, 13f);
+      rowFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, dpi);
+      rowValueFont = Theme.FigureFont(dpi, 10.5f);
+      noteFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, dpi);
+      specFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, dpi);
+      specValueFont = Theme.FigureFont(dpi, 10f);
+      monoFont = Theme.CreateFont(Theme.MonoFamily, 8.5f, FontStyle.Regular, dpi);
+      detailsSize = TextRenderer.MeasureText(DetailsText, captionFont, Size.Empty, Flags);
     }
 
     private void DisposeFonts() {
-      foreach (Font? font in new[] { badgeFont, titleFont, subtitleFont, linkFont,
-        heroFont, unitFont, labelFont, valueFont, rowFont, rowValueFont })
+      foreach (Font? font in new[] { badgeFont, titleFont, captionFont, heroFont, unitFont,
+        valueFont, rowFont, rowValueFont, noteFont, specFont, specValueFont, monoFont })
         font?.Dispose();
       badgeFont = null;
     }
@@ -373,37 +455,31 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void OnPaint(PaintEventArgs e) {
       Graphics g = e.Graphics;
-      Padding margin = ShadowPadding;
       float hoverAmount = hover.Value;
       float pressAmount = press.Value;
       float enter = EntranceProgress;
-      float radius = S(14);
 
       bool steady = hoverAmount < 0.001f && pressAmount < 0.001f && enter > 0.999f;
-      float offsetY = (1 - enter) * S(18) - S(2) * hoverAmount + S(1) * pressAmount;
-      RectangleF surface = new RectangleF(margin.Left + 0.5f, margin.Top + 0.5f,
-        Width - margin.Horizontal - 1f, Height - margin.Vertical - 1f);
+      float offsetY = (1 - enter) * S(10);
+      RectangleF surface = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
       if (pressAmount > 0)
-        surface.Inflate(-S(2) * pressAmount, -S(2) * pressAmount);
+        surface.Inflate(-S(1) * pressAmount, -S(1) * pressAmount);
       surface.Offset(0, offsetY);
 
       if (steady) {
-        // The expensive part - shadow layers, rounded paths, gradients - is
-        // the same every frame; copy it from the cache.
-        Bitmap background = GetChrome(surface, radius);
+        Bitmap background = GetChrome(surface);
         g.DrawImage(background, e.ClipRectangle, e.ClipRectangle, GraphicsUnit.Pixel);
       } else {
-        DrawChrome(g, surface, radius, hoverAmount, pressAmount, enter);
+        DrawChrome(g, surface, hoverAmount);
       }
 
       g.SmoothingMode = SmoothingMode.AntiAlias;
-      g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+      g.PixelOffsetMode = PixelOffsetMode.Half;
 
       if (Focused && ShowFocusCues) {
-        RectangleF ring = RectangleF.Inflate(surface, S(2.5f), S(2.5f));
-        using (GraphicsPath path = Theme.RoundedRect(ring, radius + S(2.5f)))
-        using (Pen pen = new Pen(theme.Accent, S(2)))
-          g.DrawPath(pen, path);
+        RectangleF ring = RectangleF.Inflate(surface, -S(2), -S(2));
+        using (GraphicsPath path = Theme.RoundedRect(ring, S(Theme.RadiusModule - 2)))
+          g.DrawPath(PaintCache.Pen(theme.Accent, Math.Max(1f, S(1.5f))), path);
       }
 
       float originX = (float)Math.Round(surface.X - 0.5f);
@@ -417,77 +493,32 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.Restore(state);
       paintClip = Rectangle.Empty;
 
-      if (enter < 1) {
-        using (SolidBrush veil = new SolidBrush(
-          Color.FromArgb((int)Math.Round((1 - enter) * 255), theme.Background)))
-          g.FillRectangle(veil, ClientRectangle);
-      }
+      if (enter < 1)
+        g.FillRectangle(PaintCache.Brush(Color.FromArgb((int)Math.Round((1 - enter) * 255),
+          theme.Background)), ClientRectangle);
     }
 
-    private Bitmap GetChrome(RectangleF surface, float radius) {
+    private Bitmap GetChrome(RectangleF surface) {
       if (chrome != null && chrome.Width == Width && chrome.Height == Height)
         return chrome;
       DiscardChrome();
       Bitmap bitmap = new Bitmap(Math.Max(1, Width), Math.Max(1, Height),
         PixelFormat.Format32bppPArgb);
       using (Graphics g = Graphics.FromImage(bitmap))
-        DrawChrome(g, surface, radius, 0, 0, 1);
+        DrawChrome(g, surface, 0);
       chrome = bitmap;
       return bitmap;
     }
 
-    private void DrawChrome(Graphics g, RectangleF surface, float radius,
-      float hoverAmount, float pressAmount, float enter) {
+    /// <summary>Flat surface and hairline frame; hover steps the tone and strengthens the line.</summary>
+    private void DrawChrome(Graphics g, RectangleF surface, float hoverAmount) {
       g.Clear(theme.Background);
       g.SmoothingMode = SmoothingMode.AntiAlias;
-      g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-
-      DrawShadow(g, surface, radius, hoverAmount * (1 - pressAmount * 0.6f), enter);
-
-      using (GraphicsPath path = Theme.RoundedRect(surface, radius)) {
-        Color fill = ColorMath.Lerp(theme.Surface, theme.SurfaceHover, hoverAmount);
-        using (SolidBrush brush = new SolidBrush(fill))
-          g.FillPath(brush, path);
-
-        if (theme.IsDark) {
-          // A faint top highlight gives the dark surface a hint of depth.
-          RectangleF sheen = new RectangleF(surface.X, surface.Y, surface.Width, S(28));
-          using (LinearGradientBrush highlight = new LinearGradientBrush(
-            RectangleF.Inflate(sheen, 0, 1), Color.FromArgb(14, Color.White),
-            Color.FromArgb(0, Color.White), LinearGradientMode.Vertical)) {
-            GraphicsState clip = g.Save();
-            g.SetClip(path, CombineMode.Intersect);
-            g.FillRectangle(highlight, sheen);
-            g.Restore(clip);
-          }
-        }
-
-        Color borderHover = Theme.Blend(theme.Border, theme.Accent,
-          theme.IsDark ? 0.45f : 0.30f);
-        using (Pen border = new Pen(ColorMath.Lerp(theme.Border, borderHover, hoverAmount),
-          Math.Max(1f, S(1))))
-          g.DrawPath(border, path);
-      }
-    }
-
-    private void DrawShadow(Graphics g, RectangleF surface, float radius,
-      float hoverAmount, float enter) {
-      const int layers = 6;
-      float strength = (theme.IsDark
-        ? 0.55f + 0.25f * hoverAmount
-        : 0.10f + 0.10f * hoverAmount) * enter;
-      float spread = S(2.5f) + S(4) * hoverAmount;
-      for (int i = layers; i >= 1; i--) {
-        float f = (float)i / layers;
-        float grow = spread * f;
-        RectangleF layer = RectangleF.Inflate(surface, grow * 0.6f, grow * 0.6f);
-        layer.Offset(0, S(1) + grow * 0.75f);
-        int alpha = (int)Math.Round(255 * strength / layers * (1.25f - f));
-        if (alpha <= 0)
-          continue;
-        using (GraphicsPath path = Theme.RoundedRect(layer, radius + grow * 0.6f))
-        using (SolidBrush brush = new SolidBrush(Color.FromArgb(Math.Min(255, alpha), 0, 0, 0)))
-          g.FillPath(brush, path);
+      g.PixelOffsetMode = PixelOffsetMode.Half;
+      using (GraphicsPath path = Theme.RoundedRect(surface, S(Theme.RadiusModule))) {
+        g.FillPath(PaintCache.Brush(ColorMath.Lerp(theme.Surface, theme.SurfaceHover, hoverAmount)), path);
+        g.DrawPath(PaintCache.Pen(ColorMath.Lerp(theme.Border, theme.BorderStrong, hoverAmount),
+          Math.Max(1f, S(1))), path);
       }
     }
 
@@ -505,76 +536,81 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return content;
     }
 
+    private void Write(Graphics g, string text, Font font, float x, float y, Color color) {
+      TextRenderer.DrawText(g, text, font, new Point((int)Math.Round(x), (int)Math.Round(y)), color, Flags);
+    }
+
+    private void Write(Graphics g, string text, Font font, RectangleF bounds, Color color,
+      TextFormatFlags extra = TextFormatFlags.Default) {
+      TextRenderer.DrawText(g, text, font, Rectangle.Round(bounds), color,
+        Flags | TextFormatFlags.EndEllipsis | extra);
+    }
+
+    private void Rule(Graphics g, float y, float width) {
+      float ry = (float)Math.Round(y) + 0.5f;
+      g.DrawLine(PaintCache.Pen(theme.Border, Math.Max(1f, S(1))), S(1), ry, width - S(1), ry);
+    }
+
     /// <summary>
-    /// Lays out and, when a Graphics is supplied, draws the card contents at
-    /// the origin. Measuring and drawing share one pass so the preferred
+    /// Lays out and, when a Graphics is supplied, draws the module contents
+    /// at the origin. Measuring and drawing share one pass so the preferred
     /// height always matches what is drawn. Sections outside the dirty
     /// rectangle are skipped.
     /// </summary>
     private float Render(Graphics? g, int width, float hoverAmount = 0) {
       EnsureFonts();
       bool drawing = g != null;
-      float pad = S(18);
+      float pad = S(Theme.ModulePadding);
       float x = pad;
       float y = pad;
       float inner = Math.Max(S(120), width - 2 * pad);
 
-      // Header: badge, title and subtitle, "More info" link.
-      float badgeSize = S(34);
-      float linkWidth = linkSize.Width + S(6) + arrowSize.Width + S(3);
-      float titleX = x + badgeSize + S(12);
-      float titleWidth = Math.Max(S(40), width - pad - titleX - linkWidth - S(12));
-      if (drawing && Dirty(new RectangleF(0, 0, width, pad + badgeSize))) {
-        RectangleF badge = new RectangleF(x, y, badgeSize, badgeSize);
-        Color badgeFill = Theme.Blend(theme.Surface, theme.Accent,
-          (theme.IsDark ? 0.20f : 0.11f) + 0.06f * hoverAmount);
-        using (GraphicsPath path = Theme.RoundedRect(badge, S(9)))
-        using (SolidBrush fill = new SolidBrush(badgeFill))
-          g!.FillPath(fill, path);
-        TextRenderer.DrawText(g!, model.Badge, badgeFont!, Rectangle.Round(badge),
-          theme.Accent, Flags | TextFormatFlags.HorizontalCenter |
-          TextFormatFlags.VerticalCenter);
-
-        float titleTop = y + (badgeSize - titleFont!.Height - subtitleFont!.Height) / 2;
-        TextRenderer.DrawText(g!, model.Title, titleFont,
-          new Rectangle((int)titleX, (int)titleTop, (int)titleWidth, titleFont.Height),
-          theme.Text, Flags | TextFormatFlags.EndEllipsis);
-        TextRenderer.DrawText(g!, model.Subtitle, subtitleFont,
-          new Rectangle((int)titleX, (int)titleTop + titleFont.Height,
-            (int)titleWidth, subtitleFont.Height),
-          theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
-
-        Color linkColor = ColorMath.Lerp(theme.Accent,
-          Theme.Blend(theme.Accent, theme.Text, theme.IsDark ? 0.30f : 0.20f), hoverAmount);
-        float linkX = width - pad - linkWidth;
-        float linkY = y + (badgeSize - linkSize.Height) / 2;
-        TextRenderer.DrawText(g!, MoreInfoText, linkFont!,
-          new Point((int)linkX, (int)linkY), linkColor, Flags);
-        TextRenderer.DrawText(g!, MoreInfoArrow, linkFont!,
-          new Point((int)(linkX + linkSize.Width + S(6) + S(3) * hoverAmount), (int)linkY),
-          linkColor, Flags);
+      // Header: code box, title, caption subtitle, Details toggle.
+      float headerHeight = titleFont!.Height + S(2) + captionFont!.Height;
+      float toggleWidth = detailsSize.Width + S(26);
+      Size badgeText = TextRenderer.MeasureText(model.Badge, badgeFont!, Size.Empty, Flags);
+      float badgeWidth = Math.Max(S(30), badgeText.Width + S(10));
+      float titleX = x + badgeWidth + S(10);
+      float titleWidth = Math.Max(S(40), width - pad - titleX - toggleWidth - S(10));
+      RectangleF toggle = new RectangleF(width - pad - toggleWidth + S(4), y - S(4),
+        toggleWidth, captionFont.Height + S(8));
+      if (drawing) {
+        detailsHitRegion = ToControl(RectangleF.Inflate(toggle, S(6), S(4)));
+        if (Dirty(new RectangleF(0, 0, width, pad + headerHeight))) {
+          RectangleF badge = new RectangleF(x, y + S(1), badgeWidth, S(18));
+          using (GraphicsPath path = Theme.RoundedRect(badge, S(Theme.RadiusSmall)))
+            g!.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, S(1))), path);
+          Write(g!, model.Badge, badgeFont!, badge, theme.TextSecondary,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+          Write(g!, model.Title, titleFont, new RectangleF(titleX, y - S(2), titleWidth, titleFont.Height),
+            theme.Text);
+          Write(g!, Theme.Caption(model.Subtitle), captionFont,
+            new RectangleF(titleX, y - S(2) + titleFont.Height + S(2), titleWidth, captionFont.Height),
+            theme.TextTertiary);
+          DrawDetailsToggle(g!, toggle);
+        }
       }
-      y += badgeSize;
+      y += headerHeight;
       bool anything = false;
 
-      // Hero reading with its trend.
+      // Hero reading with its trend and optional scale.
       if (model.HasHero) {
-        y += S(18);
+        y += S(14);
         anything = true;
         float trendWidth = model.Trend != null && model.Trend.Length > 1
-          ? Math.Min(S(180), inner * 0.46f) : 0;
-        float heroHeight = heroFont!.Height + S(2) + labelFont!.Height;
+          ? Math.Min(S(170), inner * 0.44f) : 0;
+        float heroHeight = heroFont!.Height + captionFont.Height;
         RectangleF heroBlock = new RectangleF(x, y,
-          inner - (trendWidth > 0 ? trendWidth + S(8) : 0), heroHeight);
+          inner - (trendWidth > 0 ? trendWidth + S(12) : 0), heroHeight);
         RectangleF area = trendWidth > 0
-          ? new RectangleF(width - pad - trendWidth, y + S(6), trendWidth,
-            heroHeight - S(6) - labelFont.Height - S(4))
+          ? new RectangleF(width - pad - trendWidth, y + S(10), trendWidth,
+            heroFont.Height - S(14))
           : RectangleF.Empty;
 
         if (drawing) {
           heroRegion = ToControl(new RectangleF(x, y, heroBlock.Width, heroFont.Height));
           trendRegion = trendWidth > 0
-            ? ToControl(RectangleF.Inflate(area, S(14), S(14)))
+            ? ToControl(RectangleF.Inflate(area, S(10), S(10)))
             : RectangleF.Empty;
           trendHitRegion = trendWidth > 0
             ? ToControl(RectangleF.FromLTRB(area.Left - S(8), area.Top - S(8),
@@ -584,127 +620,246 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
         float mix = severityMix.Value;
         if (drawing && Dirty(heroBlock)) {
-          string heroText = HeroText();
-          Size heroSize = TextRenderer.MeasureText(heroText, heroFont, Size.Empty, Flags);
           Color heroColor = ColorMath.Lerp(HeroColor(previousSeverity),
             HeroColor(model.HeroSeverity), mix);
-          TextRenderer.DrawText(g!, heroText, heroFont, new Point((int)x, (int)y), heroColor, Flags);
+          Color behind = ColorMath.Lerp(theme.Surface, theme.SurfaceHover, hoverAmount);
+          odometer.Draw(g!, heroFont, new PointF(x - S(1), y), heroColor, behind);
+          float heroWidth = odometer.Measure(heroFont);
           float baseline = y + Theme.Ascent(heroFont);
-          TextRenderer.DrawText(g!, model.HeroUnit, unitFont!,
-            new Point((int)(x + heroSize.Width + S(3)),
-              (int)(baseline - Theme.Ascent(unitFont!))),
-            theme.TextSecondary, Flags);
-          TextRenderer.DrawText(g!, model.HeroLabel, labelFont,
-            new Rectangle((int)x, (int)(y + heroFont.Height + S(2)),
-              (int)Math.Max(S(40), heroBlock.Width), labelFont.Height),
-            theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
+          Write(g!, model.HeroUnit, unitFont!, x + heroWidth + S(4),
+            baseline - Theme.Ascent(unitFont!), theme.TextTertiary);
+          Write(g!, Theme.Caption(model.HeroLabel), captionFont,
+            new RectangleF(x, y + heroFont.Height - S(2), Math.Max(S(40), heroBlock.Width), captionFont.Height),
+            theme.TextTertiary);
         }
 
-        if (drawing && trendWidth > 0 && Dirty(RectangleF.FromLTRB(area.Left - S(14),
-          area.Top - S(14), area.Right + S(14), y + heroHeight + S(2)))) {
-          Color trendColor = ColorMath.Lerp(TrendColor(previousSeverity),
-            TrendColor(model.HeroSeverity), mix);
-          DrawTrend(g!, area, model.Trend!, trendColor, MinimumTrendRange(),
-            trendReveal.Value);
+        if (drawing && trendWidth > 0 && Dirty(RectangleF.FromLTRB(area.Left - S(10),
+          area.Top - S(10), area.Right + S(10), y + heroHeight + S(2)))) {
+          Color trendColor = ColorMath.Lerp(theme.ForSeverity(previousSeverity),
+            theme.ForSeverity(model.HeroSeverity), mix);
+          DrawTrend(g!, area, model.Trend!, trendColor, MinimumTrendRange(), trendReveal.Value);
           bool opens = trendHover && TrendClickable;
-          TextRenderer.DrawText(g!, opens ? OpenHistoryText : model.TrendLabel, labelFont,
-            new Rectangle((int)area.Left, (int)(y + heroHeight - labelFont.Height),
-              (int)area.Width, labelFont.Height),
-            opens ? theme.Accent : theme.TextTertiary, Flags | TextFormatFlags.Right);
+          Write(g!, opens ? OpenHistoryText + "  ›" : Theme.Caption(model.TrendLabel), captionFont,
+            new RectangleF(area.Left, y + heroFont.Height - S(2), area.Width, captionFont.Height),
+            opens ? theme.Text : theme.TextTertiary, TextFormatFlags.Right);
         }
         y += heroHeight;
+
+        if (model.HasScale) {
+          y += S(10);
+          RectangleF scale = new RectangleF(x, y, inner, S(12));
+          if (drawing) {
+            scaleRegion = ToControl(RectangleF.Inflate(scale, S(4), S(4)));
+            if (Dirty(scale))
+              DrawScale(g!, scale);
+          }
+          y += scale.Height;
+        } else if (drawing) {
+          scaleRegion = RectangleF.Empty;
+        }
       } else if (drawing) {
         heroRegion = RectangleF.Empty;
         trendRegion = RectangleF.Empty;
         trendHitRegion = RectangleF.Empty;
+        scaleRegion = RectangleF.Empty;
       }
 
-      // Secondary readings in a grid.
+      // Secondary readings in a grid under a rule.
       if (drawing)
         metricBarRegions.Clear();
       if (model.Metrics.Count > 0) {
-        y += S(18);
+        y += S(14);
+        if (drawing && anything && Dirty(new RectangleF(0, y - S(1), width, S(2))))
+          Rule(g!, y, width);
+        y += anything ? S(14) : 0;
         anything = true;
         int count = model.Metrics.Count;
-        int columns = count % 3 == 0 && inner >= S(330) ? 3 : Math.Min(2, count);
-        float cellWidth = (inner - (columns - 1) * S(16)) / columns;
+        int columns = count % 3 == 0 && inner >= S(300) ? 3 : Math.Min(2, count);
+        float columnGap = S(16);
+        float cellWidth = (inner - (columns - 1) * columnGap) / columns;
         bool bars = model.Metrics.Exists(m => m.Fraction.HasValue);
-        float cellHeight = labelFont!.Height + S(3) + valueFont!.Height +
-          (bars ? S(10) : 0);
+        float cellHeight = captionFont.Height + S(3) + valueFont!.Height + (bars ? S(10) : 0);
         for (int i = 0; i < count; i++) {
           CardMetric metric = model.Metrics[i];
-          float cx = x + (i % columns) * (cellWidth + S(16));
-          float cy = y + (i / columns) * (cellHeight + S(14));
+          float cx = x + (i % columns) * (cellWidth + columnGap);
+          float cy = y + (i / columns) * (cellHeight + S(12));
           RectangleF barRect = new RectangleF(cx,
-            cy + labelFont.Height + S(3) + valueFont.Height + S(6), cellWidth, S(4));
+            cy + captionFont.Height + S(3) + valueFont.Height + S(5), cellWidth, S(4));
           if (!drawing)
             continue;
           metricBarRegions.Add(metric.Fraction.HasValue ? ToControl(barRect) : RectangleF.Empty);
           if (!Dirty(new RectangleF(cx, cy, cellWidth, cellHeight)))
             continue;
-          TextRenderer.DrawText(g!, metric.Label, labelFont,
-            new Rectangle((int)cx, (int)cy, (int)cellWidth, labelFont.Height),
-            theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
+          Write(g!, Theme.Caption(metric.Label), captionFont,
+            new RectangleF(cx, cy, cellWidth, captionFont.Height), theme.TextTertiary);
           Color valueColor = metric.Severity == Severity.Normal
             ? theme.Text : theme.ForSeverity(metric.Severity);
-          TextRenderer.DrawText(g!, metric.Value, valueFont,
-            new Rectangle((int)cx, (int)(cy + labelFont.Height + S(3)),
-              (int)cellWidth, valueFont.Height),
-            valueColor, Flags | TextFormatFlags.EndEllipsis);
+          Write(g!, metric.Value, valueFont,
+            new RectangleF(cx, cy + captionFont.Height + S(3), cellWidth, valueFont.Height), valueColor);
           if (metric.Fraction.HasValue && i < metricBars.Count)
-            DrawBar(g!, barRect, metricBars[i].Value, metric.Severity);
+            DrawMeter(g!, barRect, metricBars[i].Value, metric.Severity);
         }
         int rows = (count + columns - 1) / columns;
-        y += rows * cellHeight + (rows - 1) * S(14);
+        y += rows * cellHeight + (rows - 1) * S(12);
       }
 
       // List rows (fans, drives, rails).
       if (drawing)
         rowBarRegions.Clear();
       if (model.Rows.Count > 0) {
-        y += S(18);
+        y += S(14);
+        if (drawing && anything && Dirty(new RectangleF(0, y - S(1), width, S(2))))
+          Rule(g!, y, width);
+        y += anything ? S(12) : 0;
         anything = true;
         for (int i = 0; i < model.Rows.Count; i++) {
           CardMetric row = model.Rows[i];
-          float rowHeight = rowFont!.Height + (row.Fraction.HasValue ? S(8) : 0);
-          RectangleF barRect = new RectangleF(x, y + rowFont.Height + S(5), inner, S(3));
+          float lineHeight = Math.Max(rowFont!.Height, rowValueFont!.Height);
+          float rowHeight = lineHeight + (row.Fraction.HasValue ? S(7) : 0);
+          RectangleF barRect = new RectangleF(x, y + lineHeight + S(4), inner, S(3));
           if (drawing) {
             rowBarRegions.Add(row.Fraction.HasValue ? ToControl(barRect) : RectangleF.Empty);
             if (Dirty(new RectangleF(x, y, inner, rowHeight))) {
-              Size valueSize = TextRenderer.MeasureText(row.Value, rowValueFont!,
-                Size.Empty, Flags);
-              TextRenderer.DrawText(g!, row.Label, rowFont,
-                new Rectangle((int)x, (int)y,
-                  (int)(inner - valueSize.Width - S(12)), rowFont.Height),
-                theme.Text, Flags | TextFormatFlags.EndEllipsis);
+              Size valueSize = TextRenderer.MeasureText(row.Value, rowValueFont, Size.Empty, Flags);
+              Write(g!, row.Label, rowFont,
+                new RectangleF(x, y + (lineHeight - rowFont.Height) / 2,
+                  inner - valueSize.Width - S(12), rowFont.Height), theme.TextSecondary);
               Color valueColor = row.Severity == Severity.Normal
-                ? theme.TextSecondary : theme.ForSeverity(row.Severity);
-              TextRenderer.DrawText(g!, row.Value, rowValueFont!,
-                new Point((int)(x + inner - valueSize.Width), (int)y),
-                valueColor, Flags);
+                ? theme.Text : theme.ForSeverity(row.Severity);
+              Write(g!, row.Value, rowValueFont, x + inner - valueSize.Width,
+                y + (lineHeight - rowValueFont.Height) / 2, valueColor);
               if (row.Fraction.HasValue && i < rowBars.Count)
-                DrawBar(g!, barRect, rowBars[i].Value, row.Severity);
+                DrawMeter(g!, barRect, rowBars[i].Value, row.Severity);
             }
           }
-          y += rowHeight + S(10);
+          y += rowHeight + S(9);
         }
-        y -= S(10);
+        y -= S(9);
       }
 
       // Footnote.
       if (!string.IsNullOrEmpty(model.Note)) {
-        y += anything ? S(16) : S(14);
-        Size noteSize = TextRenderer.MeasureText(model.Note, labelFont!,
+        y += anything ? S(14) : S(12);
+        Size noteSize = TextRenderer.MeasureText(model.Note, noteFont!,
           new Size((int)inner, int.MaxValue),
           TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
         if (drawing && Dirty(new RectangleF(x, y, inner, noteSize.Height)))
-          TextRenderer.DrawText(g!, model.Note, labelFont!,
+          TextRenderer.DrawText(g!, model.Note, noteFont!,
             new Rectangle((int)x, (int)y, (int)inner, noteSize.Height),
             theme.TextSecondary, WrapFlags);
         y += noteSize.Height;
       }
 
+      // Spec sheet.
+      if (expanded) {
+        y = RenderSpecs(g, width, x, y, inner);
+      } else if (drawing) {
+        allSensorsHitRegion = RectangleF.Empty;
+      }
+
       return y + pad;
+    }
+
+    private void DrawDetailsToggle(Graphics g, RectangleF toggle) {
+      float h = Math.Max(detailsHover.Value, expanded ? 1 : 0);
+      if (h > 0.01f) {
+        using (GraphicsPath path = Theme.RoundedRect(toggle, S(Theme.RadiusSmall)))
+          g.FillPath(PaintCache.Brush(ColorMath.WithAlpha(theme.SurfaceSunken, h)), path);
+      }
+      Color color = ColorMath.Lerp(theme.TextSecondary, theme.Text, h);
+      Write(g!, DetailsText, captionFont!, toggle.X + S(6), toggle.Y + (toggle.Height - captionFont!.Height) / 2, color);
+      // Chevron: points down when closed, up when open, turned on a spring.
+      float cx = toggle.Right - S(9), cy = toggle.Y + toggle.Height / 2;
+      float t = chevron.Value;
+      float arm = S(3);
+      float dy = arm * (1 - 2 * t);
+      Pen pen = PaintCache.Pen(color, Math.Max(1f, S(1.25f)));
+      g.DrawLine(pen, cx - arm, cy - dy / 2, cx, cy + dy / 2);
+      g.DrawLine(pen, cx, cy + dy / 2, cx + arm, cy - dy / 2);
+    }
+
+    /// <summary>
+    /// The spec sheet: grouped label/value rows separated by hairlines, and
+    /// small tables right-aligned in figure type.
+    /// </summary>
+    private float RenderSpecs(Graphics? g, int width, float x, float y, float inner) {
+      bool drawing = g != null;
+      y += S(14);
+      if (drawing && Dirty(new RectangleF(0, y - S(1), width, S(2))))
+        Rule(g!, y, width);
+      y += S(4);
+      float rowHeight = Math.Max(specFont!.Height, specValueFont!.Height) + S(7);
+      Pen hairline = PaintCache.Pen(ColorMath.WithAlpha(theme.Border, 0.7f), Math.Max(1f, S(1)));
+      foreach (SpecGroup group in model.Specs) {
+        if (group.Heading) {
+          y += S(18);
+          if (drawing && Dirty(new RectangleF(x, y, inner, titleFont!.Height)))
+            Write(g!, group.Title, titleFont!, new RectangleF(x, y, inner, titleFont!.Height), theme.Text);
+          y += titleFont!.Height - S(4);
+          continue;
+        }
+        if (group.Rows.Count == 0)
+          continue;
+        y += S(12);
+        if (drawing && Dirty(new RectangleF(x, y, inner, captionFont!.Height)))
+          Write(g!, Theme.Caption(group.Title), captionFont!, new RectangleF(x, y, inner, captionFont!.Height),
+            theme.TextTertiary);
+        y += captionFont!.Height + S(4);
+        if (group.Columns != null) {
+          int n = group.Columns.Length;
+          float first = inner * (n > 3 ? 0.34f : 0.44f);
+          float column = n > 1 ? (inner - first) / (n - 1) : 0;
+          if (drawing && Dirty(new RectangleF(x, y, inner, rowHeight))) {
+            for (int c = 0; c < n; c++) {
+              RectangleF cell = c == 0 ? new RectangleF(x, y, first, rowHeight)
+                : new RectangleF(x + first + (c - 1) * column, y, column, rowHeight);
+              Write(g!, Theme.Caption(group.Columns[c]), captionFont, cell, theme.TextTertiary,
+                TextFormatFlags.VerticalCenter | (c == 0 ? TextFormatFlags.Left : TextFormatFlags.Right));
+            }
+            g!.DrawLine(hairline, x, (float)Math.Round(y + rowHeight) - 0.5f, x + inner, (float)Math.Round(y + rowHeight) - 0.5f);
+          }
+          y += rowHeight;
+          foreach (string[] row in group.Rows) {
+            if (drawing && Dirty(new RectangleF(x, y, inner, rowHeight))) {
+              for (int c = 0; c < n && c < row.Length; c++) {
+                RectangleF cell = c == 0 ? new RectangleF(x, y, first, rowHeight)
+                  : new RectangleF(x + first + (c - 1) * column, y, column, rowHeight);
+                Write(g!, row[c], c == 0 ? specFont : specValueFont, cell,
+                  c == 0 ? theme.TextSecondary : theme.Text,
+                  TextFormatFlags.VerticalCenter | (c == 0 ? TextFormatFlags.Left : TextFormatFlags.Right));
+              }
+            }
+            y += rowHeight;
+          }
+        } else {
+          foreach (string[] row in group.Rows) {
+            if (drawing && Dirty(new RectangleF(x, y, inner, rowHeight))) {
+              string value = row.Length > 1 ? row[1] : "";
+              bool mono = value.StartsWith("0x", StringComparison.Ordinal);
+              Font valueFont = mono ? monoFont! : specValueFont;
+              Size valueSize = TextRenderer.MeasureText(value, valueFont, Size.Empty, Flags);
+              float valueWidth = Math.Min(valueSize.Width, inner * 0.62f);
+              Write(g!, row[0], specFont, new RectangleF(x, y, inner - valueWidth - S(12), rowHeight),
+                theme.TextSecondary, TextFormatFlags.VerticalCenter);
+              Write(g!, value, valueFont, new RectangleF(x + inner - valueWidth, y, valueWidth, rowHeight),
+                theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+              g!.DrawLine(hairline, x, (float)Math.Round(y + rowHeight) - 0.5f, x + inner, (float)Math.Round(y + rowHeight) - 0.5f);
+            }
+            y += rowHeight;
+          }
+        }
+      }
+
+      // Footer link to the full list.
+      y += S(14);
+      Size linkSize = TextRenderer.MeasureText(AllSensorsText + "  ›", captionFont!, Size.Empty, Flags);
+      RectangleF link = new RectangleF(x, y, linkSize.Width, captionFont!.Height);
+      if (drawing) {
+        allSensorsHitRegion = ToControl(RectangleF.Inflate(link, S(6), S(6)));
+        if (Dirty(link))
+          Write(g!, AllSensorsText + "  ›", captionFont, x, y, allSensorsHover ? theme.Text : theme.TextSecondary);
+      }
+      return y + captionFont.Height;
     }
 
     /// <summary>
@@ -719,22 +874,70 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return 1f;
     }
 
-    private void DrawBar(Graphics g, RectangleF track, float fraction,
-      Severity severity) {
-      float radius = track.Height / 2;
-      using (GraphicsPath path = Theme.RoundedRect(track, radius))
-      using (SolidBrush brush = new SolidBrush(theme.SurfaceSunken))
-        g.FillPath(brush, path);
-      if (fraction <= 0.001f)
-        return;
-      RectangleF fill = new RectangleF(track.X, track.Y,
-        Math.Max(track.Height, track.Width * Math.Min(1, fraction)), track.Height);
-      Color color = theme.ForSeverity(severity);
-      using (GraphicsPath path = Theme.RoundedRect(fill, radius))
-      using (LinearGradientBrush brush = new LinearGradientBrush(
-        RectangleF.Inflate(fill, 1, 0),
-        Theme.Blend(color, theme.Surface, 0.25f), color, LinearGradientMode.Horizontal))
-        g.FillPath(brush, path);
+    /// <summary>
+    /// A segmented meter: lit segments in the state colour, unlit ones
+    /// sunken. A partly reached segment glows in proportion, so the meter
+    /// still moves smoothly between segments.
+    /// </summary>
+    private void DrawMeter(Graphics g, RectangleF track, float fraction, Severity severity) {
+      float gap = Math.Max(1f, S(2));
+      float segment = (track.Width - gap * (MeterSegments - 1)) / MeterSegments;
+      if (segment < S(2)) {
+        segment = S(4);
+      }
+      Color on = theme.ForSeverity(severity);
+      SolidBrush off = PaintCache.Brush(theme.SurfaceSunken);
+      float lit = Math.Max(0, Math.Min(1, fraction)) * MeterSegments;
+      g.SmoothingMode = SmoothingMode.None;
+      for (int i = 0; i < MeterSegments; i++) {
+        float sx = track.X + i * (segment + gap);
+        if (sx + segment > track.Right + 0.5f)
+          break;
+        RectangleF cell = new RectangleF((float)Math.Round(sx), (float)Math.Round(track.Y),
+          (float)Math.Max(1, Math.Round(segment)), (float)Math.Max(1, Math.Round(track.Height)));
+        float amount = Math.Max(0, Math.Min(1, lit - i));
+        if (amount >= 0.999f)
+          g.FillRectangle(PaintCache.Brush(on), cell);
+        else if (amount > 0.001f)
+          g.FillRectangle(PaintCache.Brush(ColorMath.Lerp(theme.SurfaceSunken, on, amount)), cell);
+        else
+          g.FillRectangle(off, cell);
+      }
+      g.SmoothingMode = SmoothingMode.AntiAlias;
+    }
+
+    /// <summary>
+    /// The instrument scale under a hero temperature: a hairline, ticks,
+    /// amber and red zones toward the limit, and a needle at the reading.
+    /// </summary>
+    private void DrawScale(Graphics g, RectangleF area) {
+      float min = model.ScaleMin!.Value, max = model.ScaleMax!.Value;
+      float span = max - min;
+      float X(float v) => area.X + (Math.Max(min, Math.Min(max, v)) - min) / span * area.Width;
+      float baseY = (float)Math.Round(area.Y + S(7)) + 0.5f;
+      float stroke = Math.Max(1f, S(1));
+      g.SmoothingMode = SmoothingMode.None;
+      g.DrawLine(PaintCache.Pen(theme.BorderStrong, stroke), area.X, baseY, area.Right, baseY);
+      if (model.ScaleWarm.HasValue)
+        g.FillRectangle(PaintCache.Brush(theme.Warm), RectangleF.FromLTRB(X(model.ScaleWarm.Value),
+          baseY - S(1), X(model.ScaleHot ?? max), baseY + S(1.5f)));
+      if (model.ScaleHot.HasValue)
+        g.FillRectangle(PaintCache.Brush(theme.Hot), RectangleF.FromLTRB(X(model.ScaleHot.Value),
+          baseY - S(1), X(max), baseY + S(1.5f)));
+      Pen tick = PaintCache.Pen(theme.BorderStrong, stroke);
+      float step = model.ScaleStep > 0 ? model.ScaleStep : 10;
+      for (float v = (float)Math.Ceiling(min / step) * step; v <= max + 0.01f; v += step) {
+        float tx = (float)Math.Round(X(v)) + 0.5f;
+        bool major = Math.Abs(v % (step * 5)) < 0.01f;
+        g.DrawLine(tick, tx, baseY + S(2), tx, baseY + S(major ? 6 : 4));
+      }
+      g.SmoothingMode = SmoothingMode.AntiAlias;
+      float nx = X(needle.Value);
+      Color color = HeroColor(model.HeroSeverity);
+      PointF[] triangle = {
+        new PointF(nx - S(4), area.Y), new PointF(nx + S(4), area.Y), new PointF(nx, baseY - S(1))
+      };
+      g.FillPolygon(PaintCache.Brush(color), triangle);
     }
 
     private void DrawTrend(Graphics g, RectangleF area, float[] values,
@@ -750,6 +953,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (finite < 2 || area.Width < 4 || area.Height < 4 || reveal <= 0)
         return;
+      float low = min, high = max;
       if (max - min < minimumRange) {
         float middle = (max + min) / 2;
         min = middle - minimumRange / 2;
@@ -760,57 +964,42 @@ namespace OpenHardwareMonitor.GUI.Modern {
         max += margin;
       }
 
-      List<PointF> points = new List<PointF>(values.Length);
+      if (trendPoints.Length != finite)
+        trendPoints = new PointF[finite];
       float step = area.Width / (values.Length - 1);
+      int n = 0;
       for (int i = 0; i < values.Length; i++) {
         float value = values[i];
         if (float.IsNaN(value) || float.IsInfinity(value))
           continue;
-        points.Add(new PointF(area.Left + i * step,
-          area.Bottom - (value - min) / (max - min) * area.Height));
+        trendPoints[n++] = new PointF(area.Left + i * step,
+          area.Bottom - (value - min) / (max - min) * area.Height);
       }
-      if (points.Count < 2)
-        return;
 
       GraphicsState state = g.Save();
-      g.SetClip(new RectangleF(area.Left - S(8), area.Top - S(12),
-        area.Width * reveal + S(16), area.Height + S(24)), CombineMode.Intersect);
+      g.SetClip(new RectangleF(area.Left - S(8), area.Top - S(10),
+        area.Width * reveal + S(16), area.Height + S(20)), CombineMode.Intersect);
 
-      PointF[] line = points.ToArray();
-      using (GraphicsPath fillPath = new GraphicsPath()) {
-        fillPath.AddLines(line);
-        PointF last = line[line.Length - 1];
-        fillPath.AddLine(last, new PointF(last.X, area.Bottom));
-        fillPath.AddLine(new PointF(last.X, area.Bottom), new PointF(line[0].X, area.Bottom));
-        fillPath.CloseFigure();
-        using (LinearGradientBrush brush = new LinearGradientBrush(
-          RectangleF.Inflate(area, 0, 1),
-          Color.FromArgb(theme.IsDark ? 90 : 64, color),
-          Color.FromArgb(0, color), LinearGradientMode.Vertical))
-          g.FillPath(brush, fillPath);
-      }
+      // The observed band, low to high, as a faint field behind the line.
+      float bandTop = area.Bottom - (high - min) / (max - min) * area.Height;
+      float bandBottom = area.Bottom - (low - min) / (max - min) * area.Height;
+      g.FillRectangle(PaintCache.Brush(ColorMath.WithAlpha(color, theme.IsDark ? 0.07f : 0.06f)),
+        RectangleF.FromLTRB(area.Left, bandTop, area.Right, Math.Max(bandTop + 1, bandBottom)));
 
-      using (Pen pen = new Pen(color, S(2))) {
+      using (Pen pen = new Pen(color, Math.Max(1f, S(1.25f)))) {
         pen.LineJoin = LineJoin.Round;
-        pen.StartCap = LineCap.Round;
-        pen.EndCap = LineCap.Round;
-        g.DrawLines(pen, line);
+        g.DrawLines(pen, trendPoints);
       }
 
-      PointF end = line[line.Length - 1];
-      float dot = S(3.5f);
+      PointF end = trendPoints[n - 1];
+      float dot = S(3f);
       if (ping.IsAnimating) {
         float p = ping.Value;
         float ring = dot + S(9) * p;
-        using (SolidBrush halo = new SolidBrush(
-          Color.FromArgb((int)Math.Round(90 * (1 - p)), color)))
-          g.FillEllipse(halo, end.X - ring, end.Y - ring, ring * 2, ring * 2);
+        g.FillEllipse(PaintCache.Brush(Color.FromArgb((int)Math.Round(90 * (1 - p)), color)),
+          end.X - ring, end.Y - ring, ring * 2, ring * 2);
       }
-      using (SolidBrush brush = new SolidBrush(theme.Surface))
-        g.FillEllipse(brush, end.X - dot - S(1.5f), end.Y - dot - S(1.5f),
-          (dot + S(1.5f)) * 2, (dot + S(1.5f)) * 2);
-      using (SolidBrush brush = new SolidBrush(color))
-        g.FillEllipse(brush, end.X - dot, end.Y - dot, dot * 2, dot * 2);
+      g.FillEllipse(PaintCache.Brush(color), end.X - dot, end.Y - dot, dot * 2, dot * 2);
 
       g.Restore(state);
     }
@@ -826,13 +1015,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       base.OnMouseLeave(e);
       hover.Set(0);
       press.Set(0);
+      detailsHover.Set(0);
       pointerDown = false;
       SetTrendHover(false);
+      SetAllSensorsHover(false);
     }
 
     protected override void OnMouseMove(MouseEventArgs e) {
       base.OnMouseMove(e);
       SetTrendHover(TrendClickable && trendHitRegion.Contains(e.Location));
+      detailsHover.Set(detailsHitRegion.Contains(e.Location) ? 1 : 0);
+      SetAllSensorsHover(!allSensorsHitRegion.IsEmpty && allSensorsHitRegion.Contains(e.Location));
     }
 
     private void SetTrendHover(bool value) {
@@ -843,13 +1036,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Invalidate(RegionFor(trendHitRegion));
     }
 
+    private void SetAllSensorsHover(bool value) {
+      if (value == allSensorsHover)
+        return;
+      allSensorsHover = value;
+      if (!allSensorsHitRegion.IsEmpty)
+        Invalidate(RegionFor(allSensorsHitRegion));
+    }
+
     protected override void OnMouseDown(MouseEventArgs e) {
       base.OnMouseDown(e);
       if (e.Button != MouseButtons.Left)
         return;
       pointerDown = true;
       pointerDownAt = e.Location;
-      press.Set(1);
+      if (!detailsHitRegion.Contains(e.Location))
+        press.Set(1);
     }
 
     protected override void OnMouseUp(MouseEventArgs e) {
@@ -859,18 +1061,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
       press.Set(0);
       bool click = pointerDown && ClientRectangle.Contains(e.Location);
       pointerDown = false;
-      if (click && TrendClickable && trendHitRegion.Contains(e.Location) &&
+      if (!click)
+        return;
+      if (detailsHitRegion.Contains(e.Location) && detailsHitRegion.Contains(pointerDownAt))
+        Expanded = !Expanded;
+      else if (TrendClickable && trendHitRegion.Contains(e.Location) &&
         trendHitRegion.Contains(pointerDownAt))
         TrendClicked?.Invoke(this, EventArgs.Empty);
-      else if (click)
+      else
         MoreInfoClicked?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnKeyDown(KeyEventArgs e) {
       base.OnKeyDown(e);
-      if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) {
+      if (e.KeyCode == Keys.Enter) {
         e.Handled = true;
         MoreInfoClicked?.Invoke(this, EventArgs.Empty);
+      } else if (e.KeyCode == Keys.Space) {
+        e.Handled = true;
+        Expanded = !Expanded;
       }
     }
 

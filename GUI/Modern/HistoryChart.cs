@@ -214,11 +214,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    /// <summary>The accent for the first series, violet for the second.</summary>
+    /// <summary>
+    /// The signal colour for the first series and ink for the comparison:
+    /// two lines stay distinct without inventing a hue that would read as a
+    /// state.
+    /// </summary>
     public Color SeriesColor(int index) {
       if (index == 0)
-        return theme.Accent;
-      return theme.IsDark ? Color.FromArgb(0xC0, 0x8C, 0xFF) : Color.FromArgb(0x7C, 0x3A, 0xED);
+        return theme.Signal;
+      return Theme.Blend(theme.Background, theme.Text, 0.78f);
     }
 
     /// <summary>Statistics of a series over the visible range, as of the last paint.</summary>

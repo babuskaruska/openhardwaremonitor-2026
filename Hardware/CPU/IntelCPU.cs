@@ -281,6 +281,16 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       }
     }
 
+    /// <summary>"RaptorLake" becomes "Raptor Lake".</summary>
+    protected override string MicroarchitectureName {
+      get {
+        if (microarchitecture == Microarchitecture.Unknown)
+          return null;
+        return System.Text.RegularExpressions.Regex.Replace(
+          microarchitecture.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
+      }
+    }
+
     public IntelCPU(int processorIndex, CPUID[][] cpuid, ISettings settings)
       : base(processorIndex, cpuid, settings) {
       // set tjMax

@@ -26,7 +26,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// readings that matter. Every sensor remains one click away in the
   /// detailed list ("More info").
   /// </summary>
-  public sealed class OverviewPanel : UserControl {
+  public sealed partial class OverviewPanel : UserControl {
 
     private const int TrendSamples = 300;
     private const float MoveSeconds = 0.38f;
@@ -45,15 +45,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool firstUpdate = true;
 
     private sealed class CardSlot {
-      public CardSlot(SensorCard card, Func<CardModel> build, IHardware? target) {
+      public CardSlot(SensorCard card, Func<CardModel> build, IHardware? target,
+        Func<IEnumerable<IHardware>> specSources) {
         Card = card;
         Build = build;
         Target = target;
+        SpecSources = specSources;
       }
 
       public SensorCard Card { get; }
       public Func<CardModel> Build { get; }
       public IHardware? Target { get; }
+      /// <summary>The hardware whose facts and sensors fill the spec sheet.</summary>
+      public Func<IEnumerable<IHardware>> SpecSources { get; }
       public bool Placed { get; set; }
     }
 
@@ -183,11 +187,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         header.Chip = alerts.Count == 1 ? "1 alert"
           : alerts.Count.ToString(CultureInfo.CurrentCulture) + " alerts";
         header.ChipSeverity = alerts.Severity;
+        header.NoteChipChanged();
         return;
       }
       bool deep = HardwareAccess.Tier == AccessTier.Deep;
       header.Chip = deep ? "Full sensor access" : "Basic sensor access";
       header.ChipSeverity = deep ? Severity.Normal : Severity.Warm;
+      header.NoteChipChanged();
     }
 
     protected override void OnVisibleChanged(EventArgs e) {
@@ -208,18 +214,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
       UpdateHeader();
       header.Invalidate();
 
-      foreach (CardSlot slot in slots) {
-        try {
-          slot.Card.Model = slot.Build();
-        } catch (Exception) {
-          // One misbehaving sensor must not blank the whole screen.
-        }
-      }
+      foreach (CardSlot slot in slots)
+        Refresh(slot);
       LayoutCards(!rebuilt);
 
       if (rebuilt)
         for (int i = 0; i < slots.Count; i++)
-          slots[i].Card.PlayEntrance(0.08f + 0.055f * i);
+          slots[i].Card.PlayEntrance(0.06f + Motion.Stagger * i);
+    }
+
+    private void Refresh(CardSlot slot) {
+      try {
+        CardModel model = slot.Build();
+        if (slot.Card.Expanded)
+          model.Specs.AddRange(BuildSpecs(slot.SpecSources()));
+        slot.Card.Model = model;
+      } catch (Exception) {
+        // One misbehaving sensor must not blank the whole screen.
+      }
     }
 
     // ---- history --------------------------------------------------------------
@@ -268,27 +280,35 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       IHardware[] all = computer.Hardware;
       foreach (IHardware cpu in all.Where(h => h.HardwareType == HardwareType.CPU))
-        Add(cpu, () => BuildCpu(cpu));
+        Add(cpu, () => BuildCpu(cpu), () => new[] { cpu });
       foreach (IHardware gpu in all.Where(h => h.HardwareType == HardwareType.GpuNvidia ||
         h.HardwareType == HardwareType.GpuAti))
-        Add(gpu, () => BuildGpu(gpu));
+        Add(gpu, () => BuildGpu(gpu), () => new[] { gpu });
       foreach (IHardware ram in all.Where(h => h.HardwareType == HardwareType.RAM))
-        Add(ram, () => BuildMemory(ram));
+        Add(ram, () => BuildMemory(ram), () => new[] { ram });
       foreach (IHardware board in all.Where(h => h.HardwareType == HardwareType.Mainboard))
-        Add(board, () => BuildMainboard(board));
+        Add(board, () => BuildMainboard(board), () => new[] { board }.Concat(board.SubHardware));
       IHardware? firstDrive = all.FirstOrDefault(h => h.HardwareType == HardwareType.HDD);
       if (firstDrive != null)
-        Add(firstDrive, BuildStorage);
+        Add(firstDrive, BuildStorage,
+          () => computer.Hardware.Where(h => h.HardwareType == HardwareType.HDD));
       foreach (IHardware other in all.Where(h => h.HardwareType == HardwareType.TBalancer ||
         h.HardwareType == HardwareType.Heatmaster))
-        Add(other, () => BuildGeneric(other));
+        Add(other, () => BuildGeneric(other), () => new[] { other });
 
       host.ResumeLayout(false);
     }
 
-    private void Add(IHardware? target, Func<CardModel> build) {
+    private void Add(IHardware? target, Func<CardModel> build,
+      Func<IEnumerable<IHardware>> specSources) {
       SensorCard card = new SensorCard { Theme = theme, TabIndex = slots.Count };
-      CardSlot slot = new CardSlot(card, build, target);
+      CardSlot slot = new CardSlot(card, build, target, specSources);
+      card.ExpandedChanged += delegate {
+        Refresh(slot);
+        LayoutCards(true);
+        if (card.Expanded)
+          host.ScrollControlIntoView(card);
+      };
       card.MoreInfoClicked += delegate { DetailsRequested?.Invoke(this, slot.Target); };
       card.TrendClicked += delegate {
         ISensor? sensor = card.Model.TrendSensor;
@@ -316,7 +336,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (!animate)
         moves.Clear();
 
-      int margin = S(24), gap = S(16), minimumWidth = S(330);
+      int margin = S(Theme.PageMargin), gap = S(Theme.Gutter), minimumWidth = S(320);
       int available = Math.Max(minimumWidth, host.ClientSize.Width - 2 * margin);
       int columns = Math.Max(1, Math.Min(3, (available + gap) / (minimumWidth + gap)));
       int width = (available - (columns - 1) * gap) / columns;
@@ -339,7 +359,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           width + shadow.Horizontal, height + shadow.Vertical);
 
         bool canGlide = animate && slot.Placed && Animator.Enabled &&
-          card.Width == target.Width;
+          Animator.IsOnScreen(this) && card.Width == target.Width;
         if (canGlide && card.Bounds != target)
           MoveTo(card, target);
         else if (!moves.ContainsKey(card) && card.Bounds != target)
@@ -507,6 +527,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       model.TrendLabel = "Last 5 minutes";
     }
 
+    /// <summary>A temperature scale under the hero, given in °C and shown in the display unit.</summary>
+    private void SetScale(CardModel model, float min, float max, float warm, float hot) {
+      model.ScaleMin = ToDisplayTemperature(min);
+      model.ScaleMax = ToDisplayTemperature(max);
+      model.ScaleWarm = ToDisplayTemperature(warm);
+      model.ScaleHot = ToDisplayTemperature(hot);
+      model.ScaleStep = Fahrenheit ? 18 : 10;
+    }
+
     private void SetHeroPercent(CardModel model, float? value, string label,
       Severity severity, ISensor? trend) {
       model.HeroNumber = value;
@@ -535,6 +564,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int cores = sensors.Count(s => s.SensorType == SensorType.Load &&
         !string.Equals(s.Name, "CPU Total", StringComparison.OrdinalIgnoreCase));
       model.Subtitle = cores > 0 ? "Processor  ·  " + cores + " cores" : "Processor";
+      if (cpu is IHardwareSpecs facts) {
+        try {
+          string? architecture = facts.GetSpecs()
+            .FirstOrDefault(s => s.Label == "Microarchitecture")?.Value;
+          if (architecture != null)
+            model.Subtitle += "  ·  " + architecture;
+        } catch (Exception) {
+          // Cosmetic.
+        }
+      }
 
       ISensor? total = Find(sensors, SensorType.Load, "CPU Total");
       List<ISensor> temperatures = sensors
@@ -555,6 +594,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         SetHero(model, hero.Value,
           package != null ? "Package temperature" : hero.Name + " temperature",
           Heat(hero.Value), hero);
+        SetScale(model, 20, tjMax, tjMax - 20, tjMax - 10);
         model.Metrics.Add(new CardMetric("Load", Percent(total?.Value),
           fraction: total?.Value / 100));
         model.Metrics.Add(new CardMetric("Power", Watts(power?.Value)));
@@ -596,9 +636,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ? "Graphics  ·  " + Megabytes(memoryTotal!.Value) : "Graphics";
 
       Severity Heat(float? value) => AtLeast(value, 75, 83);
-      if (HasValue(temperature))
+      if (HasValue(temperature)) {
         SetHero(model, temperature!.Value, "Core temperature", Heat(temperature.Value),
           temperature);
+        // Most GPUs begin to slow down in the low 90s; the zones follow Heat.
+        SetScale(model, 20, 95, 75, 83);
+      }
       else
         SetHeroPercent(model, load?.Value, "Core load", Severity.Normal, load);
 
@@ -804,10 +847,32 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.AllPaintingInWmPaint |
         ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
         ControlStyles.ResizeRedraw, true);
-      detailsHover = new AnimatedValue(this, 0.18f);
+      detailsHover = new AnimatedValue(this, Motion.Micro);
       detailsHover.Set(0);
-      exportHover = new AnimatedValue(this, 0.18f);
+      exportHover = new AnimatedValue(this, Motion.Micro);
       exportHover.Set(0);
+      chipPulse = new AnimatedValue(this, 1.8f, Easing.Linear) {
+        InvalidateRegion = () => Rectangle.Inflate(chipPulseBounds, 4, 4)
+      };
+      chipPulse.Set(1);
+    }
+
+    // Three soft pulses when an alert appears, then stillness: attention
+    // without a permanently moving element.
+    private readonly AnimatedValue chipPulse;
+    private Rectangle chipPulseBounds;
+    private string lastChip = "";
+
+    /// <summary>Call after changing <see cref="Chip"/>; pulses when a new alert appears.</summary>
+    public void NoteChipChanged() {
+      if (Chip == lastChip)
+        return;
+      bool alert = ChipClickable && ChipSeverity != Severity.Normal;
+      lastChip = Chip;
+      if (alert) {
+        chipPulse.Set(0, false);
+        chipPulse.Set(1);
+      }
     }
 
     public event EventHandler? DetailsClicked;
@@ -870,9 +935,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (Font? font in new[] { titleFont, subtitleFont, chipFont, buttonFont })
         font?.Dispose();
       fontDpi = DeviceDpi;
-      titleFont = Theme.CreateFont(Theme.DisplayFamily, 17f, FontStyle.Regular, DeviceDpi);
-      subtitleFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, DeviceDpi);
-      chipFont = Theme.CreateFont(Theme.SemiboldFamily, 8.5f, FontStyle.Regular, DeviceDpi);
+      titleFont = Theme.CreateFont(Theme.HeadingFamily, 17f, FontStyle.Regular, DeviceDpi);
+      subtitleFont = Theme.CaptionFont(DeviceDpi, 8f);
+      chipFont = Theme.CaptionFont(DeviceDpi, 8f);
       buttonFont = Theme.CreateFont(Theme.SemiboldFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       int height = (int)Math.Ceiling(S(22) + titleFont.Height + S(6) +
         Math.Max(subtitleFont.Height, chipFont.Height + S(6)) + S(12));
@@ -913,42 +978,41 @@ namespace OpenHardwareMonitor.GUI.Modern {
         theme.Text, Flags);
       float rowY = y + titleFont!.Height + S(6);
 
-      Size subtitleSize = TextRenderer.MeasureText(Subtitle, subtitleFont!, Size.Empty, Flags);
+      string subtitle = Theme.Caption(Subtitle);
+      Size subtitleSize = TextRenderer.MeasureText(subtitle, subtitleFont!, Size.Empty, Flags);
       float rowHeight = Math.Max(subtitleSize.Height, chipFont!.Height + S(6));
-      TextRenderer.DrawText(g, Subtitle, subtitleFont!,
+      TextRenderer.DrawText(g, subtitle, subtitleFont!,
         new Point((int)margin, (int)(rowY + (rowHeight - subtitleSize.Height) / 2)),
-        theme.TextSecondary, Flags);
+        theme.TextTertiary, Flags);
 
       chipBounds = Rectangle.Empty;
       if (!string.IsNullOrEmpty(Chip)) {
-        Size chipText = TextRenderer.MeasureText(Chip, chipFont, Size.Empty, Flags);
-        float dot = S(7);
-        RectangleF chip = new RectangleF(margin + subtitleSize.Width + S(12), rowY,
-          S(10) + dot + S(6) + chipText.Width + S(10), chipFont.Height + S(6));
+        // A status lamp: a hairline box in the state colour with a square
+        // indicator, like the legend of a front-panel LED.
+        string chipText = Theme.Caption(Chip) + (ChipClickable ? "  ›" : "");
+        Size chipSize = TextRenderer.MeasureText(chipText, chipFont, Size.Empty, Flags);
+        float dot = S(6);
+        RectangleF chip = new RectangleF(margin + subtitleSize.Width + S(14), rowY,
+          S(8) + dot + S(7) + chipSize.Width + S(9), chipFont.Height + S(8));
         Color tint = ChipSeverity == Severity.Hot ? theme.Hot
-          : ChipSeverity == Severity.Warm ? theme.Warm : theme.Good;
+          : ChipSeverity == Severity.Warm ? theme.Warm : theme.Signal;
         if (ChipClickable)
           chipBounds = Rectangle.Round(chip);
-        using (GraphicsPath path = Theme.RoundedRect(chip, chip.Height / 2))
-        using (SolidBrush fill = new SolidBrush(
-          Theme.Blend(theme.Background, tint, theme.IsDark ? 0.18f : 0.12f)))
-          g.FillPath(fill, path);
-
-        float dotX = chip.Left + S(10), dotY = chip.Top + (chip.Height - dot) / 2;
-        // Live indicator: a slow, soft breathing halo around the status dot.
-        float breath = (float)(0.5 + 0.5 * Math.Sin(Animator.Now * 2.2));
-        if (Animator.Enabled) {
-          float halo = S(2.5f) * breath;
-          using (SolidBrush glow = new SolidBrush(Color.FromArgb(
-            (int)Math.Round(70 * (1 - breath * 0.6f)), tint)))
-            g.FillEllipse(glow, dotX - halo, dotY - halo, dot + 2 * halo, dot + 2 * halo);
+        chipPulseBounds = Rectangle.Ceiling(chip);
+        float pulse = chipPulse.IsAnimating
+          ? (float)Math.Max(0, Math.Sin(chipPulse.Value * 3 * Math.PI)) : 0;
+        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
+          g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint,
+            (theme.IsDark ? 0.10f : 0.07f) + 0.22f * pulse)), path);
+          g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f),
+            Math.Max(1f, S(1))), path);
         }
-        using (SolidBrush dotBrush = new SolidBrush(tint))
-          g.FillEllipse(dotBrush, dotX, dotY, dot, dot);
-        TextRenderer.DrawText(g, Chip, chipFont,
-          new Point((int)(dotX + dot + S(6)),
-            (int)(chip.Top + (chip.Height - chipText.Height) / 2)),
-          Theme.Blend(tint, theme.Text, theme.IsDark ? 0.35f : 0.25f), Flags);
+        float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
+        g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
+        TextRenderer.DrawText(g, chipText, chipFont,
+          new Point((int)(dotX + dot + S(7)),
+            (int)(chip.Top + (chip.Height - chipSize.Height) / 2)),
+          Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
       }
 
       // Buttons, right-aligned and centred on the title block.
@@ -965,22 +1029,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float h = exportHover.Value;
         if (pressed == 2)
           export.Inflate(-S(1), -S(1));
-        Color fill = ColorMath.Lerp(theme.Accent,
-          Theme.Blend(theme.Accent, theme.IsDark ? Color.White : Color.Black, 0.12f), h);
-        // Soft accent glow under the primary action on hover.
-        if (h > 0.01f) {
-          RectangleF glow = RectangleF.Inflate(export, S(3) * h, S(3) * h);
-          glow.Offset(0, S(2) * h);
-          using (GraphicsPath path = Theme.RoundedRect(glow, S(10)))
-          using (SolidBrush brush = new SolidBrush(Color.FromArgb(
-            (int)Math.Round((theme.IsDark ? 60 : 45) * h), theme.Accent)))
-            g.FillPath(brush, path);
-        }
-        using (GraphicsPath path = Theme.RoundedRect(export, S(8)))
+        Color fill = ColorMath.Lerp(theme.Accent, Theme.Blend(theme.Accent, theme.Background, 0.16f), h);
+        using (GraphicsPath path = Theme.RoundedRect(export, S(Theme.RadiusControl)))
         using (SolidBrush brush = new SolidBrush(fill))
           g.FillPath(brush, path);
         TextRenderer.DrawText(g, ExportText, buttonFont, Rectangle.Round(export),
-          theme.IsDark ? Color.FromArgb(0x0B, 0x14, 0x24) : Color.White,
+          theme.OnAccent,
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         exportBounds = Rectangle.Round(export);
         right = export.Left - S(10);
@@ -994,11 +1048,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (pressed == 1)
           details.Inflate(-S(1), -S(1));
         float dh = detailsHover.Value;
-        using (GraphicsPath path = Theme.RoundedRect(details, S(8)))
+        using (GraphicsPath path = Theme.RoundedRect(details, S(Theme.RadiusControl)))
         using (SolidBrush brush = new SolidBrush(
-          ColorMath.Lerp(theme.Surface, theme.SurfaceSunken, dh)))
-        using (Pen pen = new Pen(ColorMath.Lerp(theme.Border,
-          Theme.Blend(theme.Border, theme.Text, 0.18f), dh), Math.Max(1f, S(1)))) {
+          ColorMath.Lerp(theme.Background, theme.SurfaceSunken, dh)))
+        using (Pen pen = new Pen(ColorMath.Lerp(theme.BorderStrong,
+          Theme.Blend(theme.BorderStrong, theme.Text, 0.35f), dh), Math.Max(1f, S(1)))) {
           g.FillPath(brush, path);
           g.DrawPath(pen, path);
         }
