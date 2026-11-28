@@ -51,6 +51,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         case SensorType.Factor:
           format = Math.Abs(value - Math.Round(value)) < 1e-6 ? "0" : "0.###";
           break;
+        case SensorType.Limit:
+          return value >= 0.5 ? "active" : "no";
         default: format = "0.0"; break;
       }
       return value.ToString(format, CultureInfo.InvariantCulture);

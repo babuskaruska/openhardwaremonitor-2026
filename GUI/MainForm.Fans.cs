@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
+using OpenHardwareMonitor.Hardware.Maintenance;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -45,8 +46,51 @@ namespace OpenHardwareMonitor.GUI {
       systemTray.AddMenuItem(CreateFanProfileMenu());
     }
 
+    /// <summary>
+    /// The master switch. Off hands every fan back to the motherboard and
+    /// graphics driver at once; on applies the active profile again.
+    /// </summary>
+    private bool FanControlEnabled {
+      get { return FanControlSettings.IsEnabled(settings); }
+      set {
+        if (value == FanControlEnabled)
+          return;
+        poller.RunLocked(() => {
+          if (!value)
+            fanCurves.Release();
+          computer.FanControlEnabled = value;
+        });
+        ApplicationLog.Info(value ? "Fan control turned on."
+          : "Fan control turned off; every fan is on automatic control.");
+        if (value && FanService.Profiles.Active is FanProfileKind active)
+          FanService.ApplyProfile(active);
+        if (fansPage != null && fansPage.Visible)
+          fansPage.UpdateValues();
+        if (settingsPage != null && settingsPage.Visible)
+          settingsPage.RefreshValues();
+      }
+    }
+
+    bool IFanControlHost.FanControlEnabled {
+      get { return FanControlEnabled; }
+      set { FanControlEnabled = value; }
+    }
+
+    private void BuildFanSettings(SettingsPanel page) {
+      SettingsSection fans = page.AddSection("Fans");
+      fans.AddToggle("Let Open Hardware Monitor control fans",
+        "When off, no fan speed is ever changed: fixed speeds, curves, profiles and " +
+        "detection stop, and every fan follows the motherboard and graphics driver. " +
+        "Your settings are kept for when you turn it back on.",
+        () => FanControlEnabled, value => FanControlEnabled = value);
+    }
+
     private ToolStripMenuItem CreateFanProfileMenu() {
       ToolStripMenuItem menu = new ToolStripMenuItem("Fan profile");
+      ToolStripMenuItem enable = new ToolStripMenuItem("Fan control");
+      enable.Click += delegate { FanControlEnabled = !FanControlEnabled; };
+      menu.DropDownItems.Add(enable);
+      menu.DropDownItems.Add(new ToolStripSeparator());
       List<ToolStripMenuItem> items = new List<ToolStripMenuItem>();
       foreach (FanProfileKind kind in FanProfileStore.All) {
         ToolStripMenuItem item = new ToolStripMenuItem(FanProfileStore.DisplayName(kind));
@@ -62,9 +106,11 @@ namespace OpenHardwareMonitor.GUI {
       menu.DropDownOpening += delegate {
         bool any = poller.RunLocked(() => FanService.GetControls().Count > 0);
         FanProfileKind? active = FanService.Profiles.Active;
+        bool enabled = FanControlEnabled;
+        enable.Checked = enabled;
         for (int i = 0; i < items.Count; i++) {
-          items[i].Checked = active == FanProfileStore.All[i];
-          items[i].Enabled = any;
+          items[i].Checked = enabled && active == FanProfileStore.All[i];
+          items[i].Enabled = any && enabled;
         }
         none.Visible = !any;
       };

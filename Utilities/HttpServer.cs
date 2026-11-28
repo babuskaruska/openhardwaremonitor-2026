@@ -578,7 +578,8 @@ namespace OpenHardwareMonitor.Utilities {
         case SensorType.Data: return "data.png";
         case SensorType.SmallData: return "data.png";
         case SensorType.Throughput: return "throughput.png";
-        case SensorType.Factor: return "factor.png";
+        case SensorType.Factor:
+        case SensorType.Limit: return "factor.png";
         default: return "power.png";
       }
     }

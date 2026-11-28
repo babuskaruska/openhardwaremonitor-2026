@@ -65,6 +65,37 @@ namespace OpenHardwareMonitor.GUI {
         StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>The previous target when startup was moved to this copy, else null.</summary>
+    public string Retargeted { get; private set; }
+
+    /// <summary>
+    /// True when startup should move from <paramref name="otherPath"/> to
+    /// this executable: the other is Open Hardware Monitor and either gone or
+    /// an older version. A development run through the dotnet host never
+    /// takes it over.
+    /// </summary>
+    private static bool ShouldFollow(string otherPath) {
+      try {
+        if (string.IsNullOrEmpty(otherPath) || PathsEqual(otherPath, ExecutablePath))
+          return false;
+        if (!string.Equals(Path.GetFileName(ExecutablePath), "OpenHardwareMonitor.exe",
+          StringComparison.OrdinalIgnoreCase) ||
+          !string.Equals(Path.GetFileName(otherPath), "OpenHardwareMonitor.exe",
+          StringComparison.OrdinalIgnoreCase))
+          return false;
+        if (!File.Exists(otherPath))
+          return true;
+        Version mine = typeof(StartupManager).Assembly.GetName().Version;
+        System.Diagnostics.FileVersionInfo info =
+          System.Diagnostics.FileVersionInfo.GetVersionInfo(otherPath);
+        Version theirs = new Version(info.FileMajorPart, info.FileMinorPart,
+          info.FileBuildPart, info.FilePrivatePart);
+        return mine != null && theirs < mine;
+      } catch (Exception) {
+        return false;
+      }
+    }
+
     private static bool IsAdministrator() {
       try {
         using (WindowsIdentity identity = WindowsIdentity.GetCurrent()) {
@@ -112,6 +143,20 @@ namespace OpenHardwareMonitor.GUI {
               PathsEqual((task.Definition.Actions[1] as IExecAction).Path,
                 ExecutablePath);
 
+            // The logon task can point at another copy, typically an older
+            // one left behind after downloading a new version. That copy kept
+            // starting with Windows and kept offering the update it lacked.
+            if (!startup && task != null &&
+              task.Definition.Triggers.Count > 0 &&
+              task.Definition.Triggers[1].Type == TASK_TRIGGER_TYPE2.TASK_TRIGGER_LOGON &&
+              task.Definition.Actions.Count > 0 &&
+              task.Definition.Actions[1] is IExecAction other &&
+              ShouldFollow(other.Path)) {
+              CreateSchedulerTask();
+              startup = true;
+              Retargeted = other.Path;
+            }
+
           } catch (IOException) {
             startup = false;
           } catch (UnauthorizedAccessException) {
@@ -134,6 +179,11 @@ namespace OpenHardwareMonitor.GUI {
             if (key != null) {
               string value = key.GetValue(RegistryValueName) as string;
               startup = PathsEqual(value, ExecutablePath);
+              if (!startup && value != null && ShouldFollow(value.Trim().Trim('"'))) {
+                CreateRegistryRun();
+                startup = true;
+                Retargeted = value;
+              }
             }
           }
           isAvailable = true;

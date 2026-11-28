@@ -1,0 +1,334 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+#nullable enable
+
+using System;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace OpenHardwareMonitor.Hardware.Maintenance {
+
+  public sealed class UpdateInstallException : Exception {
+    public UpdateInstallException(string message) : base(message) { }
+    public UpdateInstallException(string message, Exception inner) : base(message, inner) { }
+  }
+
+  /// <summary>
+  /// Installs a release in place of the running executable, only when the user
+  /// asks for it.
+  ///
+  /// The single-file executable is downloaded from the release, its SHA-256 is
+  /// checked against the release's SHA256SUMS.txt, and only then is it swapped
+  /// in: Windows allows renaming a running executable, so the current file
+  /// becomes OpenHardwareMonitor.exe.old and the new one takes its name. The
+  /// path stays the same, so shortcuts and the logon task start the new
+  /// version. Installing in place matters: a downloaded copy elsewhere left
+  /// the logon task starting the old one, which kept offering the update.
+  /// </summary>
+  public sealed class UpdateInstaller {
+
+    public const string ExecutableName = "OpenHardwareMonitor.exe";
+    public const string ChecksumsName = "SHA256SUMS.txt";
+    private const string ReleaseByTagApiUrl =
+      "https://api.github.com/repos/" + UpdateChecker.Repository + "/releases/tags/";
+    private const string DownloadPrefix =
+      "https://github.com/" + UpdateChecker.Repository + "/releases/download/";
+    internal const long MaxExecutableBytes = 300L * 1024 * 1024;
+    private const int MaxSmallBytes = 1024 * 1024;
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
+
+    private readonly HttpMessageHandler? handler;
+    private readonly string userAgent;
+
+    public UpdateInstaller(string? runningVersion = null, HttpMessageHandler? handler = null) {
+      this.handler = handler;
+      userAgent = "OpenHardwareMonitor/" + (runningVersion ?? "unknown") +
+        " (+https://github.com/" + UpdateChecker.Repository + ")";
+    }
+
+    /// <summary>The asset addresses of a release, as far as installing needs them.</summary>
+    internal sealed class ReleaseAssets {
+      public ReleaseAssets(string executableUrl, long executableSize, string checksumsUrl) {
+        ExecutableUrl = executableUrl;
+        ExecutableSize = executableSize;
+        ChecksumsUrl = checksumsUrl;
+      }
+      public string ExecutableUrl { get; }
+      public long ExecutableSize { get; }
+      public string ChecksumsUrl { get; }
+    }
+
+    /// <summary>
+    /// Downloads and verifies the release's executable next to
+    /// <paramref name="currentExecutable"/>. Returns the verified file, named
+    /// "OpenHardwareMonitor.exe.download". Progress is reported from 0 to 1.
+    /// </summary>
+    public async Task<string> DownloadAsync(ReleaseInfo release, string currentExecutable,
+      IProgress<double>? progress, CancellationToken cancellationToken) {
+      if (release == null)
+        throw new ArgumentNullException(nameof(release));
+      string directory = Path.GetDirectoryName(Path.GetFullPath(currentExecutable)) ??
+        throw new UpdateInstallException("The program folder could not be found.");
+      string target = Path.Combine(directory, ExecutableName + ".download");
+
+      using (CancellationTokenSource timeout =
+        CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)) {
+        timeout.CancelAfter(Timeout);
+        CancellationToken token = timeout.Token;
+        HttpMessageHandler messageHandler = handler ?? new SocketsHttpHandler {
+          AutomaticDecompression = DecompressionMethods.All,
+          AllowAutoRedirect = true
+        };
+        using (HttpClient client = new HttpClient(messageHandler, handler == null) {
+          Timeout = System.Threading.Timeout.InfiniteTimeSpan
+        }) {
+          try {
+            byte[] releaseJson = await GetSmallAsync(client,
+              ReleaseByTagApiUrl + Uri.EscapeDataString(release.Tag), true, token)
+              .ConfigureAwait(false);
+            ReleaseAssets assets = ParseAssets(releaseJson);
+            byte[] sums = await GetSmallAsync(client, assets.ChecksumsUrl, false, token)
+              .ConfigureAwait(false);
+            string expected = FindChecksum(Encoding.UTF8.GetString(sums), ExecutableName) ??
+              throw new UpdateInstallException("The release does not list a checksum for " +
+                ExecutableName + ".");
+            string actual = await DownloadFileAsync(client, assets, target, progress, token)
+              .ConfigureAwait(false);
+            if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) {
+              TryDelete(target);
+              throw new UpdateInstallException("The download did not match the release's " +
+                "checksum, so it was not installed.");
+            }
+            return target;
+          } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+            TryDelete(target);
+            throw new UpdateInstallException("The download took too long.");
+          } catch (HttpRequestException ex) {
+            TryDelete(target);
+            throw new UpdateInstallException("GitHub could not be reached: " + ex.Message, ex);
+          } catch (IOException ex) {
+            TryDelete(target);
+            throw new UpdateInstallException("The new version could not be saved: " + ex.Message, ex);
+          } catch (UnauthorizedAccessException ex) {
+            TryDelete(target);
+            throw new UpdateInstallException("Open Hardware Monitor may not write to its own " +
+              "folder. Download the new version from the release page instead.", ex);
+          }
+        }
+      }
+    }
+
+    private async Task<byte[]> GetSmallAsync(HttpClient client, string url, bool api,
+      CancellationToken token) {
+      using (HttpRequestMessage request = CreateRequest(url, api))
+      using (HttpResponseMessage response = await client.SendAsync(request,
+        HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false)) {
+        Check(response);
+        using (Stream stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
+        using (MemoryStream buffer = new MemoryStream()) {
+          byte[] chunk = new byte[16 * 1024];
+          int read;
+          while ((read = await stream.ReadAsync(chunk.AsMemory(), token).ConfigureAwait(false)) > 0) {
+            if (buffer.Length + read > MaxSmallBytes)
+              throw new UpdateInstallException("The answer from GitHub was unexpectedly large.");
+            buffer.Write(chunk, 0, read);
+          }
+          return buffer.ToArray();
+        }
+      }
+    }
+
+    private async Task<string> DownloadFileAsync(HttpClient client, ReleaseAssets assets,
+      string target, IProgress<double>? progress, CancellationToken token) {
+      using (HttpRequestMessage request = CreateRequest(assets.ExecutableUrl, false))
+      using (HttpResponseMessage response = await client.SendAsync(request,
+        HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false)) {
+        Check(response);
+        long expected = assets.ExecutableSize;
+        long? length = response.Content.Headers.ContentLength;
+        if (length.HasValue && expected > 0 && length.Value != expected)
+          throw new UpdateInstallException("The download has an unexpected size.");
+        using (SHA256 sha = SHA256.Create())
+        using (Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
+        using (FileStream output = new FileStream(target, FileMode.Create, FileAccess.Write,
+          FileShare.None)) {
+          byte[] chunk = new byte[256 * 1024];
+          long total = 0;
+          int read;
+          while ((read = await input.ReadAsync(chunk.AsMemory(), token).ConfigureAwait(false)) > 0) {
+            total += read;
+            if (total > MaxExecutableBytes || (expected > 0 && total > expected))
+              throw new UpdateInstallException("The download is larger than the release says.");
+            sha.TransformBlock(chunk, 0, read, null, 0);
+            await output.WriteAsync(chunk.AsMemory(0, read), token).ConfigureAwait(false);
+            if (expected > 0)
+              progress?.Report((double)total / expected);
+          }
+          sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+          if (expected > 0 && total != expected)
+            throw new UpdateInstallException("The download ended early.");
+          await output.FlushAsync(token).ConfigureAwait(false);
+          output.Flush(true);
+          return Convert.ToHexString(sha.Hash!).ToLowerInvariant();
+        }
+      }
+    }
+
+    private HttpRequestMessage CreateRequest(string url, bool api) {
+      HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
+      request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+      if (api) {
+        request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+        request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
+      }
+      return request;
+    }
+
+    private static void Check(HttpResponseMessage response) {
+      // Release assets redirect to GitHub's download servers; any hop off
+      // HTTPS is refused.
+      Uri? final = response.RequestMessage?.RequestUri;
+      if (final != null && final.Scheme != Uri.UriSchemeHttps)
+        throw new UpdateInstallException("The download was redirected to an insecure address.");
+      int status = (int)response.StatusCode;
+      if (status == 403 || status == 429)
+        throw new UpdateInstallException("GitHub is limiting requests from this network. " +
+          "Try again later, or download the new version from the release page.");
+      if (!response.IsSuccessStatusCode)
+        throw new UpdateInstallException("GitHub answered with an error (HTTP " +
+          status.ToString(CultureInfo.InvariantCulture) + ").");
+    }
+
+    /// <summary>
+    /// Finds the executable and the checksum list among the release's assets.
+    /// Both must be download addresses of this repository on github.com.
+    /// </summary>
+    internal static ReleaseAssets ParseAssets(byte[] json) {
+      try {
+        using (JsonDocument document = JsonDocument.Parse(json)) {
+          string? exe = null, sums = null;
+          long exeSize = 0;
+          if (document.RootElement.ValueKind == JsonValueKind.Object &&
+            document.RootElement.TryGetProperty("assets", out JsonElement assets) &&
+            assets.ValueKind == JsonValueKind.Array) {
+            foreach (JsonElement asset in assets.EnumerateArray()) {
+              if (asset.ValueKind != JsonValueKind.Object)
+                continue;
+              string? name = asset.TryGetProperty("name", out JsonElement n) &&
+                n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+              string? url = asset.TryGetProperty("browser_download_url", out JsonElement u) &&
+                u.ValueKind == JsonValueKind.String ? u.GetString() : null;
+              if (name == null || !IsTrustedDownload(url))
+                continue;
+              if (name == ExecutableName) {
+                exe = url;
+                exeSize = asset.TryGetProperty("size", out JsonElement s) &&
+                  s.ValueKind == JsonValueKind.Number && s.TryGetInt64(out long size) ? size : 0;
+              } else if (name == ChecksumsName) {
+                sums = url;
+              }
+            }
+          }
+          if (exe == null)
+            throw new UpdateInstallException("This release has no " + ExecutableName +
+              " to install. Download it from the release page instead.");
+          if (sums == null)
+            throw new UpdateInstallException("This release has no checksums, so it cannot " +
+              "be checked. Download it from the release page instead.");
+          if (exeSize <= 0 || exeSize > MaxExecutableBytes)
+            throw new UpdateInstallException("The release lists an unexpected file size.");
+          return new ReleaseAssets(exe, exeSize, sums);
+        }
+      } catch (JsonException) {
+        throw new UpdateInstallException("The answer from GitHub could not be read.");
+      }
+    }
+
+    internal static bool IsTrustedDownload(string? url) {
+      return Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) &&
+        uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort &&
+        string.IsNullOrEmpty(uri.UserInfo) &&
+        uri.AbsoluteUri.StartsWith(DownloadPrefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Reads "&lt;sha256&gt;  &lt;file&gt;" lines as written by the release workflow.</summary>
+    internal static string? FindChecksum(string sums, string fileName) {
+      foreach (string rawLine in sums.Split('\n')) {
+        string line = rawLine.Trim().TrimStart((char)0xFEFF);
+        int space = line.IndexOf(' ');
+        if (space != 64)
+          continue;
+        string hash = line.Substring(0, 64);
+        string name = line.Substring(space).Trim().TrimStart('*');
+        if (string.Equals(name, fileName, StringComparison.Ordinal) && IsHex(hash))
+          return hash.ToLowerInvariant();
+      }
+      return null;
+    }
+
+    private static bool IsHex(string text) {
+      foreach (char c in text)
+        if (!Uri.IsHexDigit(c))
+          return false;
+      return true;
+    }
+
+    /// <summary>
+    /// Puts the verified download in place of the running executable. The
+    /// running file is renamed, never deleted, and restored if anything fails.
+    /// </summary>
+    public static void Replace(string downloaded, string currentExecutable) {
+      string current = Path.GetFullPath(currentExecutable);
+      string old = current + ".old";
+      TryDelete(old);
+      try {
+        File.Move(current, old);
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        throw new UpdateInstallException("The running version could not be moved aside: " +
+          ex.Message, ex);
+      }
+      try {
+        File.Move(downloaded, current);
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        try {
+          File.Move(old, current);
+        } catch (Exception) {
+          // Nothing more can be done; the message below says what happened.
+        }
+        throw new UpdateInstallException("The new version could not be put in place: " +
+          ex.Message, ex);
+      }
+    }
+
+    /// <summary>Removes what an update left behind. Call at startup.</summary>
+    public static void CleanUp(string currentExecutable) {
+      string current = Path.GetFullPath(currentExecutable);
+      TryDelete(current + ".old");
+      TryDelete(current + ".download");
+    }
+
+    private static void TryDelete(string path) {
+      try {
+        if (File.Exists(path))
+          File.Delete(path);
+      } catch (Exception) {
+        // Still in use or not ours to delete; the next start tries again.
+      }
+    }
+  }
+}

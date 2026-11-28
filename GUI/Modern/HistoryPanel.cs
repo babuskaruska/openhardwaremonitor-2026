@@ -260,6 +260,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SensorType.Data: return "Data";
         case SensorType.SmallData: return plural ? "Memory" : "Memory";
         case SensorType.Throughput: return "Throughput";
+        case SensorType.Limit: return plural ? "Limits" : "Limit";
         default: return type.ToString();
       }
     }

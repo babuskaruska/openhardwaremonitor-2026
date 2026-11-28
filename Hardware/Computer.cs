@@ -208,6 +208,25 @@ namespace OpenHardwareMonitor.Hardware {
       }
     }
 
+    /// <summary>
+    /// The fan control master switch (see <see cref="FanControlSettings"/>).
+    /// Turning it off hands every fan this application set to a fixed speed
+    /// back to automatic control at once. Call under the hardware lock.
+    /// </summary>
+    public bool FanControlEnabled {
+      get { return FanControlSettings.IsEnabled(settings); }
+      set {
+        FanControlSettings.SetEnabled(settings, value);
+        if (value)
+          return;
+        Accept(new SensorVisitor(sensor => {
+          IControl control = sensor.Control;
+          if (control != null && control.ControlMode == ControlMode.Software)
+            control.SetDefault();
+        }));
+      }
+    }
+
     public IHardware[] Hardware {
       get {
         List<IHardware> list = new List<IHardware>();

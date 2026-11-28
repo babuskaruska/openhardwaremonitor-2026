@@ -11,7 +11,9 @@
 #nullable enable
 
 using System;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -81,11 +83,31 @@ namespace OpenHardwareMonitor.GUI {
       };
 
       // A newer release is announced once per session in the notification area;
-      // clicking the notification opens its release page.
+      // clicking the notification opens Settings, where it can be installed.
       UpdateAvailable += (sender, update) => systemTray.ShowNotification(
         "Open Hardware Monitor " + update.Tag + " is available",
-        "Click to open the release page. Nothing is downloaded automatically.",
-        ToolTipIcon.Info, OpenAvailableUpdate);
+        InstallableExecutable != null
+          ? "Click to install it from Settings › Updates."
+          : "Click to see it in Settings › Updates.",
+        ToolTipIcon.Info, ShowUpdateSettings);
+
+      if (startupManager.Retargeted != null)
+        ApplicationLog.Info("Starting with Windows now starts this copy instead of " +
+          startupManager.Retargeted + ".");
+
+      // Left behind by an update; its presence means this start is the new version.
+      string? executable = InstallableExecutable;
+      if (executable != null) {
+        bool updated = File.Exists(executable + ".old");
+        UpdateInstaller.CleanUp(executable);
+        if (updated) {
+          ApplicationLog.Info("Updated to " + Application.ProductVersion + ".");
+          SynchronizationContext.Current?.Post(_ => systemTray.ShowNotification(
+            "Open Hardware Monitor was updated",
+            "You now have version " + updateChecker.RunningVersion + ".",
+            ToolTipIcon.Info, null), null);
+        }
+      }
 
       // Announce an update found in an earlier session once subscribers exist.
       SynchronizationContext.Current?.Post(_ => OnUpdateStateChanged(), null);
@@ -107,14 +129,20 @@ namespace OpenHardwareMonitor.GUI {
 
     private void BuildUpdateSettings(SettingsPanel page) {
       SettingsSection updates = page.AddSection("Updates",
-        "Open Hardware Monitor never downloads or installs anything by itself.");
+        "Open Hardware Monitor only checks for new versions; it installs one only when you choose Install.");
       updates.AddToggle("Check for updates", "Looks for a new release on GitHub once a day.",
         () => updateChecker.AutomaticChecks, value => updateChecker.AutomaticChecks = value);
       updates.AddInfo("Status", DescribeUpdateStatus);
       updates.AddButton("Check for a new version", null, "Check now",
         () => { _ = updateChecker.CheckNowAsync(updateCancellation.Token); });
-      updates.AddButton("Get the new version", "Opens the release page in your browser.",
-        "Download", OpenAvailableUpdate, ButtonKind.Primary);
+      updates.AddButton("Install the new version",
+        "Downloads it from GitHub, checks it against the release's checksums, replaces " +
+        "this copy and restarts. Starting with Windows keeps working.",
+        "Install", InstallAvailableUpdate, ButtonKind.Primary);
+      updates.ShowLastRowWhen(() => AvailableUpdate != null && InstallableExecutable != null &&
+        !installingUpdate);
+      updates.AddButton("Release page", "What is new, and the files to download yourself.",
+        "Open", OpenAvailableUpdate);
       updates.ShowLastRowWhen(() => AvailableUpdate != null);
       updates.AddButton("Skip this version",
         "No more reminders about this version. A later version is still shown.",
@@ -124,6 +152,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private string DescribeUpdateStatus() {
       UpdateChecker checker = updateChecker;
+      if (installStatus != null)
+        return installStatus;
       if (checker.IsChecking)
         return "Checking…";
 
@@ -169,6 +199,91 @@ namespace OpenHardwareMonitor.GUI {
           update.PageUrl, "Updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
+    private bool installingUpdate;
+    private string? installStatus;
+
+    /// <summary>
+    /// The executable an update can replace: the published single-file build.
+    /// A development run through the dotnet host has none.
+    /// </summary>
+    private static string? InstallableExecutable {
+      get {
+        string? path = Environment.ProcessPath;
+        return path != null && string.Equals(Path.GetFileName(path),
+          UpdateInstaller.ExecutableName, StringComparison.OrdinalIgnoreCase) ? path : null;
+      }
+    }
+
+    private void ShowUpdateSettings() {
+      if (!Visible)
+        Visible = true;
+      if (WindowState == FormWindowState.Minimized)
+        WindowState = FormWindowState.Normal;
+      Activate();
+      ShowPage(3);
+    }
+
+    private void SetInstallStatus(string? status) {
+      installStatus = status;
+      if (settingsPage != null && settingsPage.Visible)
+        settingsPage.RefreshValues();
+    }
+
+    private async void InstallAvailableUpdate() {
+      ReleaseInfo? update = AvailableUpdate;
+      string? executable = InstallableExecutable;
+      if (update == null || installingUpdate)
+        return;
+      if (executable == null) {
+        OpenAvailableUpdate();
+        return;
+      }
+      if (MessageBox.Show(this, "Download version " + update.Version + " from GitHub, " +
+        "check it against the release's checksums, and restart Open Hardware Monitor " +
+        "with it?\n\nWhile it restarts, fans are on automatic control for a moment.",
+        "Install update", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) !=
+        DialogResult.OK)
+        return;
+
+      installingUpdate = true;
+      string version = update.Version.ToString();
+      SetInstallStatus("Downloading version " + version + "…");
+      try {
+        Progress<double> progress = new Progress<double>(share =>
+          SetInstallStatus("Downloading version " + version + "… " +
+            share.ToString("P0", CultureInfo.CurrentCulture)));
+        string downloaded = await new UpdateInstaller(Application.ProductVersion)
+          .DownloadAsync(update, executable, progress, updateCancellation.Token);
+        SetInstallStatus("Installing version " + version + "…");
+        UpdateInstaller.Replace(downloaded, executable);
+        ApplicationLog.Info("Installed version " + version + "; restarting.");
+        try {
+          // Started directly, so it keeps this process's rights. It waits
+          // for this one to close before taking over.
+          Process.Start(new ProcessStartInfo(executable, "--wait-for-pid " +
+            Environment.ProcessId.ToString(CultureInfo.InvariantCulture)) {
+            UseShellExecute = false,
+            WorkingDirectory = Path.GetDirectoryName(executable) ?? ""
+          });
+        } catch (Exception ex) {
+          MessageBox.Show(this, "Version " + version + " is installed, but it could not be " +
+            "started: " + ex.Message + "\n\nStart Open Hardware Monitor again yourself.",
+            "Install update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        Close();
+      } catch (UpdateInstallException ex) {
+        ApplicationLog.Warning("Update to " + version + " failed: " + ex.Message);
+        MessageBox.Show(this, ex.Message, "Install update", MessageBoxButtons.OK,
+          MessageBoxIcon.Warning);
+      } catch (OperationCanceledException) {
+        // Closing.
+      } finally {
+        installingUpdate = false;
+        if (!IsDisposed)
+          SetInstallStatus(null);
+      }
+    }
+
     private void SkipAvailableUpdate() {
       ReleaseInfo? update = AvailableUpdate;
       if (update != null)
@@ -183,8 +298,8 @@ namespace OpenHardwareMonitor.GUI {
       if (update == null)
         return;
       menu.Items.Add(new ToolStripMenuItem("Version " + update.Version + " is available",
-        null, delegate { OpenAvailableUpdate(); }) {
-        ToolTipText = "Opens the release page in your browser."
+        null, delegate { ShowUpdateSettings(); }) {
+        ToolTipText = "Shows it in Settings › Updates, where it can be installed."
       });
       menu.Items.Add(new ToolStripSeparator());
     }

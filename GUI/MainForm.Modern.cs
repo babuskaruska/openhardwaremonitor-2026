@@ -143,6 +143,7 @@ namespace OpenHardwareMonitor.GUI {
     private void PollOnSensorThread() {
       fanCurves.Update();
       alerts.Update();
+      recorder?.Tick();
       if (logSensors != null && logSensors.Value && delayCount >= 4)
         logger.Log();
       if (delayCount < 4)
@@ -167,6 +168,7 @@ namespace OpenHardwareMonitor.GUI {
       if (settingsPage != null && settingsPage.Visible)
         settingsPage.RefreshValues();
       UpdateHistoryPage();
+      UpdateRecordingState();
     }
 
     protected override void OnHandleCreated(EventArgs e) {
@@ -217,6 +219,12 @@ namespace OpenHardwareMonitor.GUI {
         case Keys.Control | Keys.D2: ShowPage(1); return true;
         case Keys.Control | Keys.D3: ShowPage(2); return true;
         case Keys.Control | Keys.D4: ShowPage(3); return true;
+        case Keys.Control | Keys.R:
+          ResetMinMax();
+          return true;
+        case Keys.Control | Keys.Shift | Keys.R:
+          ToggleRecording();
+          return true;
         case Keys.Control | Keys.E:
           exportDiagnosticsMenuItem_Click(this, EventArgs.Empty);
           return true;

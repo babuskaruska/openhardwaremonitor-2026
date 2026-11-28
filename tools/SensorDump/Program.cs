@@ -287,6 +287,8 @@ namespace OpenHardwareMonitor.Tools.SensorDump {
           return value.ToString("F2", CultureInfo.InvariantCulture) + " MB/s";
         case SensorType.Flow:
           return value.ToString("F0", CultureInfo.InvariantCulture) + " L/h";
+        case SensorType.Limit:
+          return value >= 0.5 ? "active" : "no";
         default:
           return value.ToString("F2", CultureInfo.InvariantCulture);
       }

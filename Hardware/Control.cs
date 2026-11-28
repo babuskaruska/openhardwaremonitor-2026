@@ -50,6 +50,11 @@ namespace OpenHardwareMonitor.Hardware {
       } else {
         this.mode = (ControlMode)mode;
       }
+
+      // With fan control off, a fixed speed saved in an earlier session is
+      // not applied when the hardware opens. The saved setting is kept.
+      if (this.mode == ControlMode.Software && !FanControlSettings.IsEnabled(settings))
+        this.mode = ControlMode.Undefined;
     }
 
     public Identifier Identifier {
@@ -106,6 +111,8 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     public void SetSoftware(float value) {
+      if (!FanControlSettings.IsEnabled(settings))
+        return;
       if (mode != ControlMode.Software) {
         // Store the value before switching mode. The mode change applies
         // SoftwareValue, so switching first briefly commanded the previous

@@ -78,6 +78,10 @@ namespace OpenHardwareMonitor.GUI {
           this.Image = Utilities.EmbeddedResources.GetImage("throughput.png");
           this.Text = "Throughput";
           break;
+        case SensorType.Limit:
+          this.Image = Utilities.EmbeddedResources.GetImage("factor.png");
+          this.Text = "Limits";
+          break;
       }
 
       // Crisp, theme-coloured vector icons instead of the 2013 bitmaps.

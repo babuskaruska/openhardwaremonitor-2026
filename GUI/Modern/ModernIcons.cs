@@ -71,6 +71,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SensorType.Data:
         case SensorType.SmallData: return Get("data", slate, DrawCylinder);
         case SensorType.Throughput: return Get("throughput", theme.Good, DrawArrows);
+        case SensorType.Limit: return Get("limit", theme.Warm, DrawGauge);
         default: return Get("generic", slate, DrawDevice);
       }
     }

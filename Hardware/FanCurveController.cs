@@ -151,6 +151,13 @@ namespace OpenHardwareMonitor.Hardware {
 
     /// <summary>Call after the sensors have been updated.</summary>
     public void Update() {
+      // Off: stop detection and hand every fan a curve drove back, every
+      // time, so nothing is left driven if the switch flips mid-update.
+      if (!FanControlSettings.IsEnabled(settings)) {
+        Release();
+        return;
+      }
+
       FanTuningSession? session;
       lock (sync)
         session = tuning;

@@ -57,6 +57,14 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     private readonly Sensor[] coreClocks;
     private readonly Sensor busClock;
     private readonly Sensor[] powerSensors;
+    private readonly Sensor[] limitPowerSensors;
+    private readonly Sensor[] coreVids;
+    private readonly Sensor highestVid;
+    private readonly Sensor[] limitSensors;
+    private readonly CpuPowerLimits powerLimits;
+    private uint raplUnits;
+    private uint limitFlags;
+    private float maxVid;
 
     private readonly Microarchitecture microarchitecture;
     private readonly double timeStampCounterMultiplier;
@@ -71,6 +79,23 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     private const uint MSR_DRAM_ENERGY_STATUS = 0x619;
     private const uint MSR_PP0_ENERY_STATUS = 0x639;
     private const uint MSR_PP1_ENERY_STATUS = 0x641;
+    private const uint MSR_VR_CURRENT_CONFIG = 0x601;
+    private const uint MSR_PKG_POWER_LIMIT = 0x610;
+    private const uint MSR_PKG_POWER_INFO = 0x614;
+
+    // Status bits shared by IA32_THERM_STATUS and IA32_PACKAGE_THERM_STATUS.
+    // MSR_CORE_PERF_LIMIT_REASONS would name the exact limit, but the signed
+    // PawnIO module does not allow reading it. The current limit bit (12) is
+    // left out: on Raptor Lake it read as active at idle, which it cannot be.
+    private const uint ThermalStatusBit = 1u << 0;
+    private const uint ProchotStatusBit = 1u << 2;
+    private const uint PowerLimitStatusBit = 1u << 10;
+    private const uint CurrentLimitStatusBit = 1u << 12;
+    private static readonly (string Name, uint Bit)[] limitKinds = {
+      ("Thermal Throttling", ThermalStatusBit),
+      ("Power Limit (PL1/PL2)", PowerLimitStatusBit),
+      ("PROCHOT", ProchotStatusBit)
+    };
 
     private readonly uint[] energyStatusMSRs = { MSR_PKG_ENERY_STATUS, 
       MSR_PP0_ENERY_STATUS, MSR_PP1_ENERY_STATUS, MSR_DRAM_ENERGY_STATUS };
@@ -360,6 +385,56 @@ namespace OpenHardwareMonitor.Hardware.CPU {
             ActivateSensor(powerSensors[i]);
           }
         }
+
+        // The configured limits. They are read again on every update: they
+        // are not locked on most boards, and tuning tools change them live.
+        if (Ring0.Rdmsr(MSR_RAPL_POWER_UNIT, out eax, out edx) &&
+          Ring0.Rdmsr(MSR_PKG_POWER_LIMIT, out _, out _)) {
+          raplUnits = eax;
+          powerLimits = new CpuPowerLimits();
+          limitPowerSensors = new[] {
+            new Sensor("CPU Power Limit PL1", energyStatusMSRs.Length,
+              SensorType.Power, this, settings),
+            new Sensor("CPU Power Limit PL2", energyStatusMSRs.Length + 1,
+              SensorType.Power, this, settings),
+            new Sensor("CPU TDP", energyStatusMSRs.Length + 2,
+              SensorType.Power, this, settings)
+          };
+          UpdatePowerLimits();
+          foreach (Sensor sensor in limitPowerSensors)
+            if (sensor.Value.HasValue)
+              ActivateSensor(sensor);
+        }
+      }
+
+      if (powerLimits != null || (Ring0.SupportsMsr && coreTemperatures.Length > 0)) {
+        powerLimits ??= new CpuPowerLimits();
+        powerLimits.TjMax = tjMax.Length > 0 ? tjMax[0] : null;
+        if (Ring0.Rdmsr(IA32_TEMPERATURE_TARGET, out uint target, out _))
+          powerLimits.TccOffset = (int)((target >> 24) & 0x3F);
+      }
+
+      // Requested core voltage (VID), from bits 47:32 of IA32_PERF_STATUS on
+      // Sandy Bridge and later. It is what the core asks the regulator for,
+      // not the voltage measured at the socket.
+      if (Ring0.SupportsMsr && UsesPlatformInfoMultiplier(microarchitecture)) {
+        highestVid = new Sensor("CPU Core VID (highest)", 0, SensorType.Voltage,
+          this, settings);
+        coreVids = new Sensor[coreCount];
+        for (int i = 0; i < coreVids.Length; i++)
+          coreVids[i] = new Sensor(CoreString(i) + " VID", i + 1, SensorType.Voltage,
+            this, settings);
+      }
+
+      // 1 while the processor is held back, from the status bits of the
+      // thermal status registers that are already read for temperatures.
+      if (coreTemperatures.Length > 0) {
+        limitSensors = new Sensor[limitKinds.Length];
+        for (int i = 0; i < limitKinds.Length; i++) {
+          limitSensors[i] = new Sensor(limitKinds[i].Name, i, SensorType.Limit,
+            this, settings);
+          ActivateSensor(limitSensors[i]);
+        }
       }
 
       Update();
@@ -376,7 +451,10 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         MSR_PKG_ENERY_STATUS,
         MSR_DRAM_ENERGY_STATUS,
         MSR_PP0_ENERY_STATUS,
-        MSR_PP1_ENERY_STATUS
+        MSR_PP1_ENERY_STATUS,
+        MSR_VR_CURRENT_CONFIG,
+        MSR_PKG_POWER_LIMIT,
+        MSR_PKG_POWER_INFO
       };
     }
 
@@ -401,6 +479,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       // Valid when bit 31 is set; bits 22:16 hold the distance from TjMax.
       if (Ring0.Rdmsr(IA32_THERM_STATUS_MSR, out uint eax, out _) &&
         (eax & 0x80000000) != 0) {
+        limitFlags |= eax;
         float deltaT = (eax & 0x007F0000) >> 16;
         float tjMax = coreTemperatures[core].Parameters[0].Value;
         float tSlope = coreTemperatures[core].Parameters[1].Value;
@@ -415,6 +494,8 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         return;
       if (Ring0.Rdmsr(IA32_PACKAGE_THERM_STATUS, out uint eax, out _) &&
         (eax & 0x80000000) != 0) {
+        // The package register has no current limit bit; bit 12 is reserved.
+        limitFlags |= eax & ~CurrentLimitStatusBit;
         float deltaT = (eax & 0x007F0000) >> 16;
         float tjMax = packageTemperature.Parameters[0].Value;
         float tSlope = packageTemperature.Parameters[1].Value;
@@ -426,7 +507,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
 
     /// <summary>Reads one core's clock; returns the bus clock it implies.</summary>
     private double UpdateCoreClock(int core, double previousBusClock) {
-      if (!Ring0.Rdmsr(IA32_PERF_STATUS, out uint eax, out _)) {
+      if (!Ring0.Rdmsr(IA32_PERF_STATUS, out uint eax, out uint edx)) {
         // if IA32_PERF_STATUS is not available, assume TSC frequency
         coreClocks[core].Value = (float)TimeStampCounterFrequency;
         return previousBusClock;
@@ -444,6 +525,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         // Sandy Bridge and everything since.
         uint multiplier = (eax >> 8) & 0xff;
         coreClocks[core].Value = (float)(multiplier * newBusClock);
+        UpdateCoreVid(core, edx);
       } else {
         double multiplier = ((eax >> 8) & 0x1f) + 0.5 * ((eax >> 14) & 1);
         coreClocks[core].Value = (float)(multiplier * newBusClock);
@@ -451,8 +533,43 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       return newBusClock;
     }
 
+    private void UpdateCoreVid(int core, uint edx) {
+      if (coreVids == null || core >= coreVids.Length)
+        return;
+      float vid = (edx & 0xFFFF) / 8192f;
+      // A sleeping core can report 0; anything outside this range is not a VID.
+      if (vid < 0.2f || vid > 2.0f) {
+        coreVids[core].Value = null;
+        return;
+      }
+      coreVids[core].Value = vid;
+      ActivateSensor(coreVids[core]);
+      maxVid = Math.Max(maxVid, vid);
+    }
+
+    private void UpdatePowerLimits() {
+      if (powerLimits == null || limitPowerSensors == null)
+        return;
+      if (Ring0.Rdmsr(MSR_PKG_POWER_LIMIT, out uint eax, out uint edx))
+        CpuPowerLimits.DecodePackageLimit(powerLimits, raplUnits, eax, edx);
+      double powerUnit = 1.0 / (1 << (int)(raplUnits & 0xF));
+      if (Ring0.Rdmsr(MSR_PKG_POWER_INFO, out eax, out _) && (eax & 0x7FFF) != 0)
+        powerLimits.TdpWatts = (float)((eax & 0x7FFF) * powerUnit);
+      if (Ring0.Rdmsr(MSR_VR_CURRENT_CONFIG, out eax, out _) && (eax & 0x1FFF) != 0)
+        powerLimits.CurrentLimitAmps = (eax & 0x1FFF) / 8f;
+      limitPowerSensors[0].Value = powerLimits.Pl1Watts;
+      limitPowerSensors[1].Value = powerLimits.Pl2Watts;
+      limitPowerSensors[2].Value = powerLimits.TdpWatts;
+    }
+
+    public override CpuPowerLimits PowerLimits {
+      get { return powerLimits?.Clone(); }
+    }
+
     public override void Update() {
       base.Update();
+      limitFlags = 0;
+      maxVid = 0;
 
       // Core temperatures and clocks come from per-core MSRs, so the reading
       // thread has to run on each core in turn. Move to each core once and
@@ -498,6 +615,16 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         if (pinned)
           ThreadAffinity.Set(original);
       }
+
+      if (limitSensors != null) {
+        for (int i = 0; i < limitKinds.Length; i++)
+          limitSensors[i].Value = (limitFlags & limitKinds[i].Bit) != 0 ? 1 : 0;
+      }
+      if (highestVid != null && maxVid > 0) {
+        highestVid.Value = maxVid;
+        ActivateSensor(highestVid);
+      }
+      UpdatePowerLimits();
 
       if (clocksFromMsr && newBusClock > 0) {
         this.busClock.Value = (float)newBusClock;

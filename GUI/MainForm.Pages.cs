@@ -79,6 +79,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeMaintenance();
       BuildSettings(settingsPage);
       InitializeFanControl();
+      InitializeRecording(); // MainForm.Recording.cs
 
       SuspendLayout();
       Controls.Add(fansPage);
@@ -261,6 +262,9 @@ namespace OpenHardwareMonitor.GUI {
         appearance.AddToggle("Desktop gadget", "A small window on the desktop showing chosen sensors.",
           () => showGadget.Value, value => showGadget.Value = value);
 
+      BuildRecordingSettings(page); // MainForm.Recording.cs
+      BuildFanSettings(page); // MainForm.Fans.cs
+
       SettingsSection sensors = page.AddSection("Sensors",
         "Turn off hardware you do not need; every update then does less work.");
       sensors.AddToggle("Processor", null, () => readCpuSensors.Value,
@@ -277,7 +281,7 @@ namespace OpenHardwareMonitor.GUI {
         () => readFanControllersSensors.Value, value => readFanControllersSensors.Value = value);
       sensors.AddToggle("Show hidden sensors", "Include sensors hidden by default or by you.",
         () => showHiddenSensors.Value, value => showHiddenSensors.Value = value);
-      sensors.AddButton("Minimum and maximum values", "Start recording lows and highs again.",
+      sensors.AddButton("Minimum and maximum values", "Start recording lows and highs again (Ctrl+R).",
         "Reset", () => resetMinMaxMenuItem_Click(this, EventArgs.Empty));
 
       BuildAlertSettings(page);

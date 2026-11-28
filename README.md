@@ -84,6 +84,14 @@ administrator rights).
   **P-cores and E-cores** using CPUID leaves 0x1A and 0x1F (0.9.6 put the
   threads under the wrong cores). Per-core clock speeds come from Windows
   performance counters, so they work without a driver.
+- Intel power and voltage details with PawnIO: the configured **PL1** and
+  **PL2** power limits, PL1's time window (tau), TDP, the current limit
+  (IccMax), the requested core voltage (**VID**) of every core, and
+  **Limits** sensors that show when thermal throttling, a power limit or
+  PROCHOT holds the processor back. The microcode revision is read from
+  Windows without a driver.
+- NVIDIA: the enforced **GPU power limit** and **Limits** sensors for
+  reaching the power limit, thermal slowdown and hardware slowdown (NVML).
 - AMD: family 0x1A (Zen 5) recognised.
 - Storage: a new **NVMe** path (Identify plus the SMART/Health log, read without
   administrator rights). In 0.9.6 NVMe drives appeared as "Generic Hard Disk".
@@ -173,11 +181,48 @@ What made the difference:
   being dragged.
 - The published executable is precompiled (ReadyToRun).
 
+## Recording a benchmark
+
+Press **Record** in the top bar (or Ctrl+Shift+R, or **Start recording** in the
+tray menu), run Cinebench, a game or anything else, then press **Stop**. By
+default the minimum and maximum values are reset when a recording starts, so
+the peaks belong to that run (Settings › Recording). Ctrl+R resets them at
+any time, as does **Reset minimum and maximum** in the tray menu.
+
+Stopping writes two files to `Documents\OpenHardwareMonitor\Recordings` and
+puts the report on the clipboard, ready to paste into an AI assistant:
+- **The report (`.md`)**:
+  - the processor's power configuration (PL1, PL2, tau, TDP, IccMax, TjMax)
+    with the microcode and BIOS versions;
+  - key results with minimum, average, 95th percentile, maximum and the
+    values under load, and when each peak happened;
+  - how long each limit held the hardware back;
+  - plain observations, for example thermal headroom or time spent at PL1
+    and PL2;
+  - questions for the assistant about throttling, cooling, undervolting,
+    power limits, overclocking and fan curves;
+  - every sensor's statistics.
+- **All samples (`.csv`)**, one row per update, for a spreadsheet.
+
+On 13th and 14th generation Intel Core desktop processors the report reminds
+the assistant not to suggest raising core voltage, and it notes whether
+Intel's Vmin shift microcode fixes (up to 0x12F) are loaded. A recording stops
+by itself after 20,000 samples (about 5.5 hours at one per second), and a
+recording in progress is saved when the application closes.
+
 ## Fan control
 
 Everything is on the **Fans** page. Each fan card shows the fan's speed and a
 choice of **Automatic** (the motherboard or graphics driver decides),
 **Fixed speed** or **Curve**.
+
+**Fan control switch.** To try fan control and turn it off again, use the
+**Fan control** switch at the top of the Fans page (also under Settings › Fans
+and in the tray icon's Fan profile menu). When it is off, Open Hardware
+Monitor never changes a fan speed: every fan it was driving goes back to
+automatic control at once, and saved fixed speeds, curves, profiles and
+detection are not applied, even after a restart. Your settings are kept;
+turning the switch on applies the active profile again.
 
 **Detect and calibrate.** Open Hardware Monitor can find out which speed
 sensor belongs to which fan output and how slowly each motherboard fan can
@@ -301,9 +346,16 @@ about 6 MB in the settings file.
 ## Long runs and problem reports
 
 - **Updates:** once a day, Open Hardware Monitor checks GitHub for a newer
-  release and shows a notification. It never downloads or installs anything.
-  Settings › Updates has **Check now**, **Get the new version** (opens the
-  release page) and **Skip this version**.
+  release and shows a notification. Nothing is installed until you choose
+  **Install** under Settings › Updates. Install then:
+  1. downloads the new `OpenHardwareMonitor.exe` from the GitHub release;
+  2. checks it against the release's `SHA256SUMS.txt`;
+  3. replaces the running copy in the same place, and restarts.
+
+  Shortcuts and Start with Windows therefore keep starting the new version.
+  If Start with Windows points at an older copy, the newer copy takes it over
+  when it starts. Settings › Updates also has **Check now**, **Release page**
+  and **Skip this version**.
 - **Crash reports:** an unexpected error is written to
   `%LOCALAPPDATA%\OpenHardwareMonitor\Crashes` before anything is shown. A dialog
   then offers to open the report or to report it on GitHub. The newest 20
@@ -412,6 +464,11 @@ was tested with no driver installed:
 | Update check against the real GitHub release | ✅ verified |
 | Alert engine: debounce, cooldown, recovery, media-error baseline, custom rules | ✅ unit tests |
 | Windows notifications, the history page, the alert and crash dialogs, Report a problem, fan profiles and the curve editor on screen | ⚠️ not yet tested on screen |
+| Intel PL1 150 W, tau 28 s, PL2 225 W, TDP 125 W, IccMax 380 A, per-core VIDs and limit flags read on the test PC; microcode 0x12F and BIOS F9 in the report | ✅ verified (requires administrator) |
+| RTX 3070 power limit (270 W) and NVML limit flags | ✅ verified |
+| Recording: Record and Stop in the running application, and a 40-second recording under real CPU load with Deep tier | ✅ verified |
+| Fan control switch: switching off in the running application handed control back and was logged | ✅ verified |
+| Installing an update in place: download, checksum and file swap | ✅ unit tests (a real update needs the next release) |
 | Remote web access with token; Run On Windows Startup | ⚠️ not yet tested |
 | AMD CPUs and GPUs, Intel Arc, NCT6799D, other Super I/O boards through PawnIO, ARM64 | ⚠️ written from documentation, untested |
 

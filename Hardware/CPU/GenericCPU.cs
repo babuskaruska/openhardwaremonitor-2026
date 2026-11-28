@@ -17,7 +17,7 @@ using System.Text;
 using System.Threading;
 
 namespace OpenHardwareMonitor.Hardware.CPU {
-  internal class GenericCPU : Hardware {
+  internal class GenericCPU : Hardware, ICpuDetails {
 
     protected readonly CPUID[][] cpuid;
    
@@ -38,6 +38,17 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     
 
     private readonly Vendor vendor;
+
+    private readonly Lazy<uint?> microcodeRevision = new Lazy<uint?>(Microcode.ReadRevision);
+
+    public uint? MicrocodeRevision {
+      get { return processorIndex == 0 ? microcodeRevision.Value : null; }
+    }
+
+    /// <summary>Null unless the processor family can report its limits.</summary>
+    public virtual CpuPowerLimits PowerLimits {
+      get { return null; }
+    }
 
     private readonly CPULoad cpuLoad;
     private readonly Sensor totalLoad;
@@ -236,6 +247,13 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         Environment.NewLine);
       r.AppendFormat("Threads per Core: {0}{1}", cpuid[0].Length,
         Environment.NewLine);
+      uint? microcode = MicrocodeRevision;
+      if (microcode.HasValue)
+        r.AppendFormat("Microcode Revision: {0}{1}", Microcode.Format(microcode.Value),
+          Environment.NewLine);
+      CpuPowerLimits limits = PowerLimits;
+      if (limits != null)
+        r.AppendFormat("Power Limits: {0}{1}", limits.Describe(), Environment.NewLine);
       r.AppendLine(string.Format(CultureInfo.InvariantCulture,
         "Timer Frequency: {0} MHz", Stopwatch.Frequency * 1e-6));
       r.AppendLine("Time Stamp Counter: " + (hasTimeStampCounter ? (

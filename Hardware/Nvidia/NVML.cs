@@ -43,6 +43,31 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     public static readonly nvmlDeviceGetPcieThroughputDelegate
       NvmlDeviceGetPcieThroughput;
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate NvmlReturn nvmlDeviceGetEnforcedPowerLimitDelegate(
+      NvmlDevice device, out uint milliwatts);
+    public static readonly nvmlDeviceGetEnforcedPowerLimitDelegate
+      NvmlDeviceGetEnforcedPowerLimit;
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate NvmlReturn nvmlDeviceGetClocksEventReasonsDelegate(
+      NvmlDevice device, out ulong reasons);
+    /// <summary>
+    /// nvmlDeviceGetCurrentClocksEventReasons, called ...ThrottleReasons
+    /// before driver 535. Both names share one signature and bit layout.
+    /// </summary>
+    public static readonly nvmlDeviceGetClocksEventReasonsDelegate
+      NvmlDeviceGetClocksEventReasons;
+    public static readonly nvmlDeviceGetClocksEventReasonsDelegate
+      NvmlDeviceGetClocksThrottleReasons;
+
+    // Bits of the clocks event (throttle) reasons.
+    public const ulong ReasonSoftwarePowerCap = 0x4;
+    public const ulong ReasonHardwareSlowdown = 0x8;
+    public const ulong ReasonSoftwareThermalSlowdown = 0x20;
+    public const ulong ReasonHardwareThermalSlowdown = 0x40;
+    public const ulong ReasonHardwarePowerBrakeSlowdown = 0x80;
+
 
     public static NvmlReturn NvmlInit() {
       try {
@@ -96,6 +121,15 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       NvmlDeviceGetPcieThroughput =
         CreateDelegate<nvmlDeviceGetPcieThroughputDelegate>(
         "nvmlDeviceGetPcieThroughput");
+      NvmlDeviceGetEnforcedPowerLimit =
+        CreateDelegate<nvmlDeviceGetEnforcedPowerLimitDelegate>(
+        "nvmlDeviceGetEnforcedPowerLimit");
+      NvmlDeviceGetClocksEventReasons =
+        CreateDelegate<nvmlDeviceGetClocksEventReasonsDelegate>(
+        "nvmlDeviceGetCurrentClocksEventReasons");
+      NvmlDeviceGetClocksThrottleReasons =
+        CreateDelegate<nvmlDeviceGetClocksEventReasonsDelegate>(
+        "nvmlDeviceGetCurrentClocksThrottleReasons");
     }
 
     private static bool initialized;

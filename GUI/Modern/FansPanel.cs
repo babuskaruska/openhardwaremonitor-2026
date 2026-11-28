@@ -34,6 +34,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>A sentence about missing access, or null when all is well.</summary>
     string? AccessNote { get; }
 
+    /// <summary>The fan control master switch. Off means no fan is ever driven.</summary>
+    bool FanControlEnabled { get; set; }
+
     FanMode GetMode(ISensor control);
 
     /// <summary>For example "CPU Package · 5 points".</summary>
@@ -120,6 +123,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       toolbar.ProfileSelected += OnProfileSelected;
       toolbar.SaveRequested += OnSaveProfile;
       toolbar.DetectAllClicked += OnDetectAll;
+      toolbar.SwitchChanged += OnFanControlSwitched;
       scroller = new BufferedScrollPanel { Dock = DockStyle.Fill, AutoScroll = true };
       scroller.Resize += delegate { LayoutCards(false); };
       Controls.Add(scroller);
@@ -166,10 +170,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Rebuild(controls);
       }
 
-      header.Note = host.AccessNote;
+      bool enabled = host.FanControlEnabled;
+      header.Note = enabled ? host.AccessNote
+        : "Fan control is off. Every fan follows the motherboard and graphics driver; nothing is changed.";
       header.Invalidate();
       FanTuningProgress? progress = host.TuningProgress;
-      toolbar.Sync(host.ActiveProfile, progress?.IsRunning == true, cards.Count > 0);
+      toolbar.Sync(host.ActiveProfile, progress?.IsRunning == true, cards.Count > 0, enabled);
       foreach (FanCard card in cards)
         card.RefreshValues(progress);
     }
@@ -253,6 +259,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       UpdateValues();
     }
 
+    private void OnFanControlSwitched(object? sender, bool enabled) {
+      if (!enabled && host.TuningProgress?.IsRunning == true &&
+        Ask("Turning fan control off stops fan detection. The fan being tested returns to " +
+          "automatic control first.", "Fan control") != DialogResult.OK) {
+        UpdateValues();
+        return;
+      }
+      host.FanControlEnabled = enabled;
+      toolbar.Status = null;
+      UpdateValues();
+    }
+
     private void OnSaveProfile(object? sender, FanProfileKind profile) {
       host.SaveProfile(profile);
       toolbar.Status = "Saved as " + FanProfileStore.DisplayName(profile) + ".";
@@ -328,18 +346,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
+    private readonly ToggleSwitch enabledSwitch;
     private readonly SegmentedControl profiles;
     private readonly ModernButton save;
     private readonly ModernButton detectAll;
     private Theme theme = Theme.Current;
     private bool syncing;
     private string? status;
+    private int profileLabelX;
     private int fontDpi;
     private Font? labelFont;
 
     public FansToolbar() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+      enabledSwitch = new ToggleSwitch { AccessibleName = "Fan control" };
+      enabledSwitch.CheckedChanged += delegate {
+        if (!syncing)
+          SwitchChanged?.Invoke(this, enabledSwitch.Checked);
+      };
       profiles = new SegmentedControl {
         Items = FanProfileStore.All.Select(FanProfileStore.DisplayName).ToArray(),
         AccessibleName = "Fan profile"
@@ -354,6 +379,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       save.Click += delegate { ShowSaveMenu(); };
       detectAll.Click += delegate { DetectAllClicked?.Invoke(this, EventArgs.Empty); };
 
+      Controls.Add(enabledSwitch);
       Controls.Add(profiles);
       Controls.Add(save);
       Controls.Add(detectAll);
@@ -362,13 +388,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public event EventHandler<FanProfileKind>? ProfileSelected;
     public event EventHandler<FanProfileKind>? SaveRequested;
     public event EventHandler? DetectAllClicked;
+    public event EventHandler<bool>? SwitchChanged;
 
     public Theme Theme {
       get { return theme; }
       set {
         theme = value;
         BackColor = theme.Background;
-        foreach (ModernControl child in new ModernControl[] { profiles, save, detectAll }) {
+        foreach (ModernControl child in new ModernControl[] { enabledSwitch, profiles, save, detectAll }) {
           child.Theme = value;
           child.SurfaceColor = theme.Background;
         }
@@ -388,10 +415,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return logical * DeviceDpi / 96f;
     }
 
-    public void Sync(FanProfileKind? active, bool detecting, bool anyFans) {
+    public void Sync(FanProfileKind? active, bool detecting, bool anyFans, bool enabled) {
       syncing = true;
       try {
-        profiles.SelectedIndex = active.HasValue ? (int)active.Value : -1;
+        enabledSwitch.Checked = enabled;
+        profiles.SelectedIndex = active.HasValue && enabled ? (int)active.Value : -1;
+        profiles.Enabled = enabled;
+        detectAll.Enabled = enabled;
       } finally {
         syncing = false;
       }
@@ -400,7 +430,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         detectAll.Text = text;
         PerformLayout();
       }
-      save.Enabled = !detecting;
+      save.Enabled = !detecting && enabled;
       if (Visible != anyFans) {
         Visible = anyFans;
         // The height follows the layout, which does not run while hidden.
@@ -434,6 +464,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    private int SwitchLabelWidth {
+      get {
+        EnsureFonts();
+        return TextRenderer.MeasureText("Fan control", labelFont!, Size.Empty, Flags).Width;
+      }
+    }
+
     // Items flow left to right and wrap on narrow windows; detection sits at
     // the right end of whichever row it lands on.
     protected override void OnLayout(LayoutEventArgs levent) {
@@ -445,7 +482,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Size detectSize = detectAll.GetPreferredSize(Size.Empty);
       int rowHeight = Math.Max(profileSize.Height, saveSize.Height);
 
-      int x = margin + LabelWidth + gap, y = 0;
+      Size switchSize = enabledSwitch.GetPreferredSize(Size.Empty);
+      int x = margin + SwitchLabelWidth + gap, y = 0;
+      enabledSwitch.Bounds = new Rectangle(new Point(x, y + (rowHeight - switchSize.Height) / 2),
+        switchSize);
+      x = enabledSwitch.Right + gap * 3;
+      if (x + LabelWidth + gap + profileSize.Width > right) {
+        x = margin;
+        y += rowHeight + rowGap;
+      }
+      profileLabelX = x;
+      x += LabelWidth + gap;
       profiles.Bounds = new Rectangle(new Point(x, y), profileSize);
       x = profiles.Right + gap;
       if (x + saveSize.Width > right) {
@@ -470,8 +517,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Graphics g = e.Graphics;
       g.Clear(theme.Background);
       int margin = (int)S(24);
+      TextRenderer.DrawText(g, "Fan control", labelFont!,
+        new Rectangle(margin, enabledSwitch.Top - (int)S(10), SwitchLabelWidth,
+          enabledSwitch.Height + (int)S(20)), theme.Text,
+        Flags | TextFormatFlags.VerticalCenter);
       TextRenderer.DrawText(g, "Profile", labelFont!,
-        new Rectangle(margin, profiles.Top, LabelWidth, profiles.Height), theme.TextSecondary,
+        new Rectangle(profileLabelX, profiles.Top, LabelWidth, profiles.Height),
+        profiles.Enabled ? theme.TextSecondary : theme.TextTertiary,
         Flags | TextFormatFlags.VerticalCenter);
       if (!string.IsNullOrEmpty(status)) {
         int left = save.Right + (int)S(8);
@@ -670,9 +722,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       try {
         mode.SelectedIndex = (int)current;
         // Detection reads every fan; changes elsewhere would disturb it.
-        mode.Enabled = !detecting;
-        slider.Enabled = !detecting;
-        editor.Enabled = !detecting;
+        bool allowed = host.FanControlEnabled;
+        mode.Enabled = !detecting && allowed;
+        slider.Enabled = !detecting && allowed;
+        editor.Enabled = !detecting && allowed;
         slider.Visible = current == FanMode.Fixed;
         editor.Visible = current == FanMode.Curve;
 
@@ -705,7 +758,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           detect.Kind = tuningState == FanTuningState.Active ? ButtonKind.Secondary : ButtonKind.Subtle;
           PerformLayout();
         }
-        detect.Enabled = tuningState == FanTuningState.Active || !detecting;
+        detect.Enabled = tuningState == FanTuningState.Active || (!detecting && allowed);
       } finally {
         syncing = false;
       }

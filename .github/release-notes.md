@@ -1,57 +1,37 @@
-The final big update before a long soak test: everything in 0.10.0, plus the features below.
+Recording for benchmarks, a fan control on/off switch, much more processor data, and updates that install themselves when you choose to.
 
 ## Download
 
-- **OpenHardwareMonitor.exe**: Windows 10 and 11, x64. One self-contained file with no installer and no .NET runtime to install. Download it and run it.
+- **OpenHardwareMonitor.exe**: Windows 10 and 11, x64. One self-contained file with no installer and no .NET runtime to install.
 - **OpenHardwareMonitor-win-x64.zip**: the same executable with its licence file.
 - **OpenHardwareMonitor-win-arm64-experimental.zip**: Windows on ARM. Untested.
 - **SHA256SUMS.txt**: checksums for the files above.
 
-Like the original, it asks for administrator permission when it starts, because SATA SMART data, CPU and motherboard temperatures, and fan control need it. The executable is not code-signed, so SmartScreen may say "Windows protected your PC"; choose **More info**, then **Run anyway**.
+From 0.11.0, choose **Install** under Settings › Updates. From 0.10.0, download the exe once and put it where your old copy is, or just run it: the newer copy takes over Start with Windows.
 
-## New in 0.11.0
+The executable is not code-signed, so SmartScreen may say "Windows protected your PC"; choose **More info**, then **Run anyway**.
 
-- **Full sensor access in a few clicks.** Settings › Hardware access › Full sensor access › **Set up** installs the PawnIO driver with winget, downloads its signed modules and restarts Open Hardware Monitor as administrator, asking for permission along the way.
-- **Fan control, finished.** The Fans page now:
-  - finds which speed sensor belongs to which fan;
-  - calibrates the minimum speed of each motherboard fan;
-  - edits curves inline: drag points, see a live marker, and see a band for speeds too slow to keep the fan turning;
-  - switches Silent, Balanced and Performance profiles, also from the tray.
+## New in 0.12.0
 
-  Detection hands a fan back to automatic control on Cancel, above 80 °C, when a reading goes missing, or when the app closes.
-- **Alerts.** Windows notifications when:
-  - a processor nears its temperature limit;
-  - a graphics card or drive runs hot;
-  - a fan stops while hot;
-  - a supply voltage leaves its range;
-  - the CMOS battery is low;
-  - SSD spare runs low;
-  - a new drive media error appears.
+- **Record a benchmark.** Press **Record** in the top bar (or Ctrl+Shift+R, or the tray menu), run Cinebench or a game, press **Stop**. You get a report on the clipboard for an AI assistant and a CSV of every sample. The report has:
+  - power limits and microcode;
+  - peaks and when they happened, and values under load;
+  - how long each limit held the hardware back;
+  - questions about throttling, cooling, undervolting, power limits and overclocking.
 
-  You can also add custom rules for any sensor.
-- **24-hour sensor history.** Graphs from 10 minutes to 24 hours with lows, peaks and averages. Open them by clicking a card's trend line, double-clicking a sensor, or from ⋯ › Sensor history. History is saved every 10 minutes, so a crash loses little.
-- **Ready for long runs:**
-  - a daily update check with a notification; nothing is downloaded automatically;
-  - crash reports saved to disk before anything is shown;
-  - an application log;
-  - **Report a problem**, which exports diagnostics and opens a prefilled GitHub issue.
+  Minimum and maximum values reset when a recording starts; Ctrl+R resets them at any time.
+- **Fan control switch.** One switch on the Fans page, in Settings › Fans and in the tray menu turns fan control off completely. Every fan goes back to the motherboard and graphics driver, and nothing is applied, even after a restart. Turn it back on to restore your profile.
+- **More processor data (Intel, with PawnIO):**
+  - PL1 and PL2 power limits, tau, TDP and the current limit (IccMax);
+  - the requested voltage (VID) of every core;
+  - **Limits** sensors for thermal throttling, power limits and PROCHOT.
+
+  The microcode revision is shown without a driver.
+- **More graphics card data (NVIDIA):** the power limit, and Limits sensors for reaching the power limit, thermal slowdown and hardware slowdown.
+- **Updates install in place.** **Install** downloads the new exe from this release, checks it against SHA256SUMS.txt, replaces the running copy and restarts, so Start with Windows keeps working.
 
 ## Fixes
 
-- The installed PawnIO version is shown correctly (2.2.0 instead of 2.0.0).
-- The application log records the real uptime when the app stops.
+- Starting with Windows kept launching an older copy, which kept asking to be updated. A newer copy now takes over Start with Windows when it starts.
 
-## Verified on real hardware
-
-- The RTX 3070 fan was paired with its speed sensor.
-- The ITE IT8689E CPU fan was paired and calibrated from 100 % down to 0 %.
-- Cancelling part-way handed the fan back to automatic control.
-- The window opens in under half a second, and idle CPU use is 1–5 % of one core.
-
-## Known limitations
-
-- Finding the restart speed of a fan that stops at low duty is covered by unit tests only, because the test PC's CPU fan never stops.
-- Not yet checked on screen: Windows notifications, the history page, the alert and crash dialogs, and switching fan profiles.
-- Untested, written from documentation: AMD CPUs and GPUs, Intel Arc, the Nuvoton NCT6799D and ARM64.
-
-The README has full details, the verification status and build instructions.
+The README has full details and the verification status.

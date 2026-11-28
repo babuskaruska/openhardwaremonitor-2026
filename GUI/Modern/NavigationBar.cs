@@ -39,7 +39,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly AnimatedValue indicatorWidth;
     private readonly AnimatedValue exportHover;
     private readonly AnimatedValue moreHover;
-    private Rectangle exportBounds, moreBounds;
+    private readonly AnimatedValue recordHover;
+    private Rectangle exportBounds, moreBounds, recordBounds;
+    private string? recordingTime;
     private Theme theme = Theme.Current;
     private int fontDpi;
     private Font? appFont, tabFont, tabSelectedFont, buttonFont;
@@ -54,11 +56,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
       exportHover.Set(0);
       moreHover = new AnimatedValue(this, 0.16f);
       moreHover.Set(0);
+      recordHover = new AnimatedValue(this, 0.16f);
+      recordHover.Set(0);
       AccessibleRole = AccessibleRole.PageTabList;
     }
 
     public event EventHandler? SelectedIndexChanged;
     public event EventHandler? ExportClicked;
+    public event EventHandler? RecordClicked;
+
+    /// <summary>The elapsed time while recording, for example "02:15"; null when not recording.</summary>
+    public string? RecordingTime {
+      get { return recordingTime; }
+      set {
+        if (recordingTime == value)
+          return;
+        recordingTime = value;
+        Invalidate();
+      }
+    }
 
     /// <summary>Raised with the screen point where a menu should open.</summary>
     public event EventHandler<Point>? MoreClicked;
@@ -232,6 +248,40 @@ namespace OpenHardwareMonitor.GUI.Modern {
         theme.IsDark ? Color.FromArgb(0x0B, 0x14, 0x24) : Color.White,
         Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       exportBounds = Rectangle.Round(export);
+
+      // Record: a quiet button, red while a recording runs.
+      bool recording = recordingTime != null;
+      string recordText = !recording ? "Record"
+        : recordingTime!.EndsWith("…", StringComparison.Ordinal) ? recordingTime : "Stop  " + recordingTime;
+      Size recordSize = TextRenderer.MeasureText(recordText, buttonFont!, Size.Empty, Flags);
+      float dotSize = S(9);
+      RectangleF record = new RectangleF(export.Left - S(8) - recordSize.Width - dotSize - S(38),
+        top, recordSize.Width + dotSize + S(38), buttonHeight);
+      if (pressedTarget == 102)
+        record.Inflate(-S(1), -S(1));
+      float rh = recordHover.Value;
+      Color fill = recording
+        ? Theme.Blend(theme.Background, theme.Hot, (theme.IsDark ? 0.18f : 0.12f) + 0.08f * rh)
+        : ColorMath.Lerp(theme.Surface, theme.SurfaceSunken, rh);
+      using (GraphicsPath path = Theme.RoundedRect(record, S(8)))
+      using (SolidBrush brush = new SolidBrush(fill))
+      using (Pen border = new Pen(recording ? Theme.Blend(theme.Border, theme.Hot, 0.5f) : theme.Border,
+        Math.Max(1f, S(1)))) {
+        g.FillPath(brush, path);
+        g.DrawPath(border, path);
+      }
+      RectangleF dot = new RectangleF(record.Left + S(14), record.Top + (record.Height - dotSize) / 2,
+        dotSize, dotSize);
+      using (SolidBrush brush = new SolidBrush(theme.Hot)) {
+        if (recording)
+          g.FillRectangle(brush, RectangleF.Inflate(dot, -S(0.5f), -S(0.5f)));
+        else
+          g.FillEllipse(brush, dot);
+      }
+      TextRenderer.DrawText(g, recordText, buttonFont!,
+        new Rectangle((int)(dot.Right + S(8)), (int)record.Top, recordSize.Width + (int)S(4),
+          (int)record.Height), theme.Text, Flags | TextFormatFlags.VerticalCenter);
+      recordBounds = Rectangle.Round(record);
     }
 
     private int HitTab(Point location) {
@@ -246,9 +296,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int tab = HitTab(e.Location);
       bool overExport = exportBounds.Contains(e.Location);
       bool overMore = moreBounds.Contains(e.Location);
+      bool overRecord = recordBounds.Contains(e.Location);
       exportHover.Set(overExport ? 1 : 0);
       moreHover.Set(overMore ? 1 : 0);
-      Cursor = tab >= 0 || overExport || overMore ? Cursors.Hand : Cursors.Default;
+      recordHover.Set(overRecord ? 1 : 0);
+      Cursor = tab >= 0 || overExport || overMore || overRecord ? Cursors.Hand : Cursors.Default;
       if (tab != hoverTab) {
         hoverTab = tab;
         Invalidate();
@@ -261,6 +313,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       pressedTarget = -1;
       exportHover.Set(0);
       moreHover.Set(0);
+      recordHover.Set(0);
       Cursor = Cursors.Default;
       Invalidate();
     }
@@ -270,7 +323,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (e.Button != MouseButtons.Left)
         return;
       pressedTarget = exportBounds.Contains(e.Location) ? 100
-        : moreBounds.Contains(e.Location) ? 101 : HitTab(e.Location);
+        : moreBounds.Contains(e.Location) ? 101
+        : recordBounds.Contains(e.Location) ? 102 : HitTab(e.Location);
       Invalidate();
     }
 
@@ -283,6 +337,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Invalidate();
       if (was == 100 && exportBounds.Contains(e.Location))
         ExportClicked?.Invoke(this, EventArgs.Empty);
+      else if (was == 102 && recordBounds.Contains(e.Location))
+        RecordClicked?.Invoke(this, EventArgs.Empty);
       else if (was == 101 && moreBounds.Contains(e.Location))
         MoreClicked?.Invoke(this, PointToScreen(new Point(moreBounds.Right, moreBounds.Bottom + (int)S(4))));
       else if (was >= 0 && was < tabs.Length && HitTab(e.Location) == was)

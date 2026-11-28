@@ -593,6 +593,9 @@ namespace OpenHardwareMonitor.GUI {
                     formatted = string.Format("{0:F1} °C", sensor.Value);
                   }
                   break;
+                case SensorType.Limit:
+                  formatted = sensor.Value >= 0.5f ? "Active" : "No";
+                  break;
                 case SensorType.Throughput:
                   if (sensor.Value < 1) {
                     formatted =

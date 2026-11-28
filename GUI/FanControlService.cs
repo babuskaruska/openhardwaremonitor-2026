@@ -38,12 +38,15 @@ namespace OpenHardwareMonitor.GUI {
     private readonly SensorPoller poller;
     private int restoreInterval;
 
+    private readonly ISettings settings;
+
     public FanControlService(Control owner, IComputer computer, ISettings settings,
       FanCurveController curves, SensorPoller poller) {
       this.owner = owner;
       this.computer = computer;
       this.curves = curves;
       this.poller = poller;
+      this.settings = settings;
       Profiles = new FanProfileStore(settings);
     }
 
@@ -149,6 +152,8 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     public bool StartTuning(IEnumerable<ISensor> controls) {
+      if (!FanControlSettings.IsEnabled(settings))
+        return false;
       List<FanTuningTarget> targets = controls.Where(c => c.Control != null)
         .Select(c => new FanTuningTarget(c.Identifier.ToString(), FanCurveEditor.SensorName(c),
           c.Control, !IsGraphicsCard(c)))
@@ -198,6 +203,8 @@ namespace OpenHardwareMonitor.GUI {
     /// from calibration. Stops a running detection first.
     /// </summary>
     public void ApplyProfile(FanProfileKind kind) {
+      if (!FanControlSettings.IsEnabled(settings))
+        return;
       poller.RunLocked(() => {
         FanTuningSession? session = curves.Tuning;
         if (session != null && session.IsRunning)

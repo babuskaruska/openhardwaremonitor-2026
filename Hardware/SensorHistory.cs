@@ -306,6 +306,7 @@ namespace OpenHardwareMonitor.Hardware {
         case SensorType.Fan:
         case SensorType.Flow:
         case SensorType.Clock:
+        case SensorType.Limit:
           return 0;
         default:
           return 1;

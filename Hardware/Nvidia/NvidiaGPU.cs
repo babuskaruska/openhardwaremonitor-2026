@@ -33,6 +33,16 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     private readonly Sensor power;
     private readonly Sensor pcieThroughputRx;
     private readonly Sensor pcieThroughputTx;
+    private readonly Sensor powerLimit;
+    private readonly Sensor[] limits;
+    private bool limitsUnsupported;
+    private static readonly (string Name, ulong Bits)[] limitKinds = {
+      ("GPU Power Limit Reached", NVML.ReasonSoftwarePowerCap),
+      ("GPU Thermal Slowdown", NVML.ReasonSoftwareThermalSlowdown |
+        NVML.ReasonHardwareThermalSlowdown),
+      ("GPU Hardware Slowdown", NVML.ReasonHardwareSlowdown |
+        NVML.ReasonHardwarePowerBrakeSlowdown)
+    };
     private readonly Control fanControl;
     private readonly bool useClientFanCoolers;
 
@@ -136,6 +146,12 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
               SensorType.Throughput, this, settings);
             pcieThroughputTx = new Sensor("GPU PCIE Tx", 1, 
               SensorType.Throughput, this, settings);
+            powerLimit = new Sensor("GPU Power Limit", 1, SensorType.Power, this,
+              settings);
+            limits = new Sensor[limitKinds.Length];
+            for (int i = 0; i < limits.Length; i++)
+              limits[i] = new Sensor(limitKinds[i].Name, i, SensorType.Limit, this,
+                settings);
           }
         }
       }
@@ -356,6 +372,9 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
           ActivateSensor(power);
         }
       }
+
+      UpdatePowerLimit();
+      UpdateLimits();
 
       bool samplePcie = pcieThroughputPolls++ % PcieThroughputPollInterval == 0;
       if (samplePcie && pcieThroughputRx != null) {
@@ -628,6 +647,49 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       }
 
       return r.ToString();
+    }
+
+    private void UpdatePowerLimit() {
+      if (powerLimit == null)
+        return;
+      try {
+        if (NVML.NvmlDeviceGetEnforcedPowerLimit(device.Value, out uint milliwatts)
+          == NVML.NvmlReturn.Success && milliwatts > 0) {
+          powerLimit.Value = milliwatts * 0.001f;
+          ActivateSensor(powerLimit);
+        }
+      } catch (Exception) {
+        // Older drivers do not export it.
+      }
+    }
+
+    /// <summary>What is holding the clocks back right now, from NVML.</summary>
+    private void UpdateLimits() {
+      if (limits == null || limitsUnsupported)
+        return;
+      ulong reasons = 0;
+      bool read = false;
+      foreach (NVML.nvmlDeviceGetClocksEventReasonsDelegate query in new[] {
+        NVML.NvmlDeviceGetClocksEventReasons, NVML.NvmlDeviceGetClocksThrottleReasons }) {
+        if (query == null)
+          continue;
+        try {
+          if (query(device.Value, out reasons) == NVML.NvmlReturn.Success) {
+            read = true;
+            break;
+          }
+        } catch (Exception) {
+          // Not exported by this driver; try the older name.
+        }
+      }
+      if (!read) {
+        limitsUnsupported = true;
+        return;
+      }
+      for (int i = 0; i < limits.Length; i++) {
+        limits[i].Value = (reasons & limitKinds[i].Bits) != 0 ? 1 : 0;
+        ActivateSensor(limits[i]);
+      }
     }
 
     private void SoftwareControlValueChanged(IControl control) {
