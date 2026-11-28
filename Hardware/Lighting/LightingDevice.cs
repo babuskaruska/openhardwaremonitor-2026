@@ -72,8 +72,17 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
     /// <summary>Layout column, for drawing a grid preview.</summary>
     public float Column { get; internal set; }
 
-    /// <summary>Layout row, for drawing a grid preview.</summary>
-    public int Row { get; internal set; }
+    /// <summary>Layout row, for drawing a grid preview; fractional on rings.</summary>
+    public float Row { get; internal set; }
+
+    /// <summary>
+    /// Position around a ring, 0 (top) going clockwise to just under 1, or -1
+    /// when the LED is not on a ring. Lets effects run around fans.
+    /// </summary>
+    public float RingPosition { get; internal set; } = -1;
+
+    /// <summary>Number of LEDs on this LED's ring, or 0.</summary>
+    public int RingCount { get; internal set; }
   }
 
   /// <summary>A named group of consecutive LEDs.</summary>
@@ -95,7 +104,23 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
         // A matrix without a usable map is drawn as a row.
         Shape = LightingZoneShape.Linear;
       }
+      // Fans and pump heads carry their LEDs in a circle. Backends describe
+      // them as plain rows, so the name is the only hint; a wrong guess
+      // only changes how the preview is drawn.
+      IsRing = Shape == LightingZoneShape.Linear && ledCount >= 6 && ledCount <= 64 &&
+        (Contains(name, "fan") || Contains(name, "ring") || Contains(name, "pump"));
+      RingDiameter = IsRing ? Math.Max(3, (int)Math.Ceiling(ledCount * 0.8 / Math.PI) + 1) : 0;
     }
+
+    private static bool Contains(string text, string word) {
+      return text.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    /// <summary>The LEDs form a circle (a fan or pump head), laid out as one.</summary>
+    public bool IsRing { get; }
+
+    /// <summary>Diameter of a ring in layout cells, so neighbouring LEDs do not overlap.</summary>
+    internal int RingDiameter { get; }
 
     public string Name { get; }
 
@@ -133,10 +158,13 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
       Kind = kind;
       Zones = zones;
 
+      // Consecutive rings (the fans on one controller) share a band side
+      // by side, with one empty cell between them.
       int count = 0;
       int columns = 1;
       int rows = 0;
-      foreach (LightingZone zone in zones) {
+      for (int z = 0; z < zones.Count; z++) {
+        LightingZone zone = zones[z];
         zone.StartIndex = count;
         count += zone.LedCount;
         if (zone.LedCount == 0)
@@ -144,6 +172,17 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
         if (zone.Shape == LightingZoneShape.Matrix) {
           columns = Math.Max(columns, zone.MatrixWidth);
           rows += zone.MatrixHeight;
+        } else if (zone.IsRing) {
+          int width = zone.RingDiameter, height = zone.RingDiameter;
+          while (z + 1 < zones.Count && zones[z + 1].IsRing) {
+            z++;
+            zones[z].StartIndex = count;
+            count += zones[z].LedCount;
+            width += 1 + zones[z].RingDiameter;
+            height = Math.Max(height, zones[z].RingDiameter);
+          }
+          columns = Math.Max(columns, width);
+          rows += height;
         } else {
           columns = Math.Max(columns, zone.LedCount);
           rows += 1;
@@ -154,12 +193,23 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
 
       leds = new LightingLed[count];
       int row = 0;
-      foreach (LightingZone zone in zones) {
+      for (int z = 0; z < zones.Count; z++) {
+        LightingZone zone = zones[z];
         if (zone.LedCount == 0)
           continue;
         if (zone.Shape == LightingZoneShape.Matrix) {
           LayoutMatrix(zone, row, ledNames);
           row += zone.MatrixHeight;
+        } else if (zone.IsRing) {
+          int height = 0;
+          float left = 0;
+          for (; z < zones.Count && zones[z].IsRing; z++) {
+            LayoutRing(zones[z], left, row, ledNames);
+            left += zones[z].RingDiameter + 1;
+            height = Math.Max(height, zones[z].RingDiameter);
+          }
+          z--;
+          row += height;
         } else {
           for (int i = 0; i < zone.LedCount; i++) {
             float column = zone.LedCount == 1 ? (columns - 1) / 2f
@@ -168,6 +218,18 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
           }
           row += 1;
         }
+      }
+    }
+
+    /// <summary>LEDs around a circle, the first at the top, going clockwise.</summary>
+    private void LayoutRing(LightingZone zone, float left, int top, IReadOnlyList<string>? ledNames) {
+      float radius = (zone.RingDiameter - 1) / 2f;
+      for (int i = 0; i < zone.LedCount; i++) {
+        double angle = -Math.PI / 2 + 2 * Math.PI * i / zone.LedCount;
+        Place(zone.StartIndex + i, left + radius + radius * (float)Math.Cos(angle),
+          top + radius + radius * (float)Math.Sin(angle), ledNames);
+        leds[zone.StartIndex + i].RingPosition = i / (float)zone.LedCount;
+        leds[zone.StartIndex + i].RingCount = zone.LedCount;
       }
     }
 
@@ -188,9 +250,9 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
           Place(zone.StartIndex + i, Math.Min(width - 1, spare++), firstRow + height - 1, ledNames);
     }
 
-    private void Place(int index, float column, int row, IReadOnlyList<string>? ledNames) {
+    private void Place(int index, float column, float row, IReadOnlyList<string>? ledNames) {
       float x = GridColumns > 1 ? column / (GridColumns - 1) : 0.5f;
-      float y = GridRows > 1 ? row / (float)(GridRows - 1) : 0.5f;
+      float y = GridRows > 1 ? row / (GridRows - 1) : 0.5f;
       string name = ledNames != null && index < ledNames.Count ? ledNames[index] : "LED " + (index + 1);
       leds[index] = new LightingLed(index, name, x, y) { Column = column, Row = row };
     }

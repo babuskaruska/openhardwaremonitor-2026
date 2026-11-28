@@ -185,6 +185,40 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void FansAreLaidOutAsRingsSideBySide() {
+      LightingDevice hub = new LightingDevice("h", "Hub", "", LightingDeviceKind.Cooler, new[] {
+        new LightingZone("Fan 1", LightingZoneShape.Linear, 16),
+        new LightingZone("Fan 2", LightingZoneShape.Linear, 16),
+        new LightingZone("Strip", LightingZoneShape.Linear, 10)
+      });
+      Assert.True(hub.Zones[0].IsRing);
+      Assert.False(hub.Zones[2].IsRing);
+      Assert.Equal(16, hub.Zones[1].StartIndex);
+      Assert.Equal(32, hub.Zones[2].StartIndex);
+      // Two rings of diameter 6 with a gap, then the strip row.
+      Assert.Equal(13, hub.GridColumns);
+      Assert.Equal(7, hub.GridRows);
+      LightingLed top = hub.Leds[0], bottom = hub.Leds[8];
+      Assert.Equal(2.5f, top.Column, 3);
+      Assert.Equal(0f, top.Row, 3);
+      Assert.Equal(5f, bottom.Row, 3);
+      Assert.True(hub.Leds[16].Column > 6);   // the second fan sits to the right
+      Assert.Equal(6f, hub.Leds[40].Row, 3);   // the strip below
+      Assert.All(hub.Leds, led => Assert.InRange(led.X, 0f, 1f));
+      Assert.All(hub.Leds, led => Assert.InRange(led.Y, 0f, 1f));
+      Assert.Equal(0.5f, hub.Leds[24].RingPosition, 3);
+      Assert.Equal(-1f, hub.Leds[40].RingPosition);
+
+      // Load fills each ring clockwise: at 50 % the first half of each fan is lit.
+      LightingSensorSnapshot half = new LightingSensorSnapshot(
+        new Dictionary<string, float> { ["load"] = 50 }, null, "load");
+      RgbColor[] colors = Render(new LightingEffect(LightingEffectKind.Load), hub, 0, half);
+      Func<RgbColor, bool> isLit = c => Math.Max(c.R, Math.Max(c.G, c.B)) > 60;
+      Assert.Equal(8, colors.Take(16).Count(isLit));
+      Assert.True(isLit(colors[0]) && !isLit(colors[15]));
+    }
+
+    [Fact]
     public void SettingsRoundTripAndDefaultToOff() {
       MemorySettings store = new MemorySettings();
       LightingSettings settings = new LightingSettings(store);

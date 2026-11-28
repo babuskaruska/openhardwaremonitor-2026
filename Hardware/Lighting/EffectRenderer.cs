@@ -156,7 +156,9 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
           IReadOnlyList<LightingLed> leds = device.Leds;
           for (int i = 0; i < count; i++) {
             LightingLed led = leds[i];
-            double phase = led.X * 0.8 + led.Y * 0.2 - shift;
+            // Across the device, or around a fan ring so the fan seems to spin.
+            double place = led.RingPosition >= 0 ? led.RingPosition : led.X * 0.8 + led.Y * 0.2;
+            double phase = place - shift;
             output[i] = RgbColor.FromHsv((float)(360 * (phase - Math.Floor(phase))), 1, brightness);
           }
           return true;
@@ -222,8 +224,16 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
       float filled = fraction * device.GridColumns;
       for (int i = 0; i < output.Length; i++) {
         LightingLed led = leds[i];
-        float lit = Math.Clamp(filled - led.Column, 0f, 1f);
-        output[i] = Sample(effect.Gradient, led.X).Scale(brightness * (0.07f + 0.93f * lit));
+        // Rings fill clockwise from the top, everything else left to right.
+        float lit, place;
+        if (led.RingPosition >= 0) {
+          place = led.RingPosition;
+          lit = Math.Clamp(fraction * led.RingCount - led.RingPosition * led.RingCount, 0f, 1f);
+        } else {
+          place = led.X;
+          lit = Math.Clamp(filled - led.Column, 0f, 1f);
+        }
+        output[i] = Sample(effect.Gradient, place).Scale(brightness * (0.07f + 0.93f * lit));
       }
       return settling;
     }
