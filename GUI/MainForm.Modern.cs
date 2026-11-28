@@ -105,6 +105,8 @@ namespace OpenHardwareMonitor.GUI {
         new[] { nodeTextBoxValue, nodeTextBoxMin, nodeTextBoxMax });
       root.Image = ModernIcons.Computer();
 
+      // The lower pane held the plot window, which the history page replaced.
+      splitContainer.Panel2Collapsed = true;
       splitContainer.Visible = false;
       overview.Visible = true;
     }
@@ -151,8 +153,6 @@ namespace OpenHardwareMonitor.GUI {
       overview.UpdateValues();
       if (splitContainer.Visible)
         treeView.Invalidate();
-      if (showPlot != null && showPlot.Value)
-        plotPanel.InvalidatePlot();
       systemTray.Redraw();
       gadget?.Redraw();
       if (fansPage != null && fansPage.Visible)

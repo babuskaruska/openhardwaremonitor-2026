@@ -65,11 +65,6 @@ namespace OpenHardwareMonitor.GUI {
         ShowHistory(sensor);
       };
 
-      // The history page replaces the old plot, which the interface no longer
-      // offers. Do not leave it open from an earlier session with no way to
-      // close it.
-      if (showPlot.Value)
-        showPlot.Value = false;
     }
 
     /// <summary>The history page while it is showing, for ShowPage to leave from.</summary>
