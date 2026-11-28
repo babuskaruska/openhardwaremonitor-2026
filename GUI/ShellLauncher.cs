@@ -43,6 +43,14 @@ namespace OpenHardwareMonitor.GUI {
       return Open(uri.AbsoluteUri, "the browser");
     }
 
+    /// <summary>Opens a page of Windows Settings, for example "ms-settings:personalization-lighting".</summary>
+    public static bool OpenWindowsSettings(string page) {
+      if (!page.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase) ||
+        page.IndexOfAny(new[] { '"', ' ', '&', '|' }) >= 0)
+        return false;
+      return Open(page, "Windows Settings");
+    }
+
     /// <summary>Opens a file with its default application.</summary>
     public static bool OpenFile(string path) {
       if (!File.Exists(path))

@@ -52,6 +52,8 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
     private IReadOnlyList<LightingDevice> devices = Array.Empty<LightingDevice>();
     private string host = "127.0.0.1";
     private int port = OpenRgbClient.DefaultPort;
+    private bool enabled = true;
+    private bool wanted;
 
     public OpenRgbBackend() : this(() => new OpenRgbClient()) {
     }
@@ -93,8 +95,8 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
         restart = supervisor != null;
       }
       if (restart) {
-        Stop();
-        Start();
+        StopSupervisor();
+        StartSupervisor();
       }
     }
 
@@ -105,20 +107,68 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
       }
     }
 
+    /// <summary>
+    /// Off keeps the backend stopped even while the engine wants devices
+    /// (the "Use OpenRGB" setting); on again resumes if it was wanted.
+    /// </summary>
+    public bool Enabled {
+      get { lock (sync) return enabled; }
+      set {
+        bool start;
+        lock (sync) {
+          if (enabled == value)
+            return;
+          enabled = value;
+          start = value && wanted;
+        }
+        if (value) {
+          if (start)
+            StartSupervisor();
+        } else {
+          StopSupervisor();
+        }
+      }
+    }
+
+    /// <summary>Connects again at once instead of waiting for the next retry.</summary>
+    public void Reconnect() {
+      bool running;
+      lock (sync)
+        running = supervisor != null;
+      if (!running)
+        return;
+      StopSupervisor();
+      StartSupervisor();
+    }
+
     public void Start() {
+      lock (sync)
+        wanted = true;
+      StartSupervisor();
+    }
+
+    public void Stop() {
+      lock (sync)
+        wanted = false;
+      StopSupervisor();
+    }
+
+    private void StartSupervisor() {
       lock (sync) {
-        if (supervisor != null)
+        if (supervisor != null || !enabled)
           return;
         stop = new CancellationTokenSource();
         wake = new SemaphoreSlim(0);
         CancellationToken token = stop.Token;
         SemaphoreSlim signal = wake;
+        // The state is set before the supervisor runs so a fast connection
+        // cannot be overwritten by "Looking for OpenRGB".
+        SetState(LightingBackendState.Connecting, "Looking for OpenRGB…");
         supervisor = Task.Run(() => SuperviseAsync(signal, token));
       }
-      SetState(LightingBackendState.Connecting, "Looking for OpenRGB…");
     }
 
-    public void Stop() {
+    private void StopSupervisor() {
       Task? running;
       lock (sync) {
         if (supervisor == null)
