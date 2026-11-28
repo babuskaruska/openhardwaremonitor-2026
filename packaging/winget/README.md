@@ -24,15 +24,15 @@ removes the file. Settings, logs and crash reports in
 
 ## 1. Fill in the hash
 
-The 0.10.0 installer manifest contains a placeholder instead of
-`InstallerSha256`. `winget validate` rejects it, so it cannot be submitted
-by accident.
+The 0.12.0 manifests are complete: the hash of `OpenHardwareMonitor.exe`
+comes from the v0.12.0 release (GitHub reports it as the asset's
+`sha256` digest, and it matches `SHA256SUMS.txt`).
 
-After a release has been published by the release workflow, run from this
-folder:
+For a later release, after the release workflow has published it, run from
+this folder:
 
 ```powershell
-./update-manifest.ps1 -Version 0.10.0
+./update-manifest.ps1 -Version 0.13.0
 ```
 
 The script downloads that release's `SHA256SUMS.txt` (not the executable),
