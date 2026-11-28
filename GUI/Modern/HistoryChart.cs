@@ -330,12 +330,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       DisposeFonts();
       fontDpi = DeviceDpi;
-      labelFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
-      valueFont = Theme.CreateFont(Theme.SemiboldFamily, 11f, FontStyle.Regular, DeviceDpi);
+      labelFont = Theme.CaptionFont(DeviceDpi, 8f);
+      valueFont = Theme.FigureFont(DeviceDpi, 12f);
       nameFont = Theme.CreateFont(Theme.SemiboldFamily, 9.5f, FontStyle.Regular, DeviceDpi);
-      axisFont = Theme.CreateFont(Theme.TextFamily, 8f, FontStyle.Regular, DeviceDpi);
+      axisFont = Theme.CaptionFont(DeviceDpi, 7.5f);
       tipFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
-      tipBoldFont = Theme.CreateFont(Theme.SemiboldFamily, 9f, FontStyle.Regular, DeviceDpi);
+      tipBoldFont = Theme.FigureFont(DeviceDpi, 10f);
       cacheValid = false;
     }
 
