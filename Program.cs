@@ -52,8 +52,10 @@ namespace OpenHardwareMonitor {
       // Neither is meaningful on .NET 10, and the second one broke single-file
       // publishing, where those DLLs are bundled into the executable.
 
-      using (Mutex mutex = new Mutex(true, SingleInstanceMutexName,
-        out bool createdNew)) {
+      // A copy with its own data folder (OHM_DATA_DIR, used by tests) is a
+      // separate instance.
+      using (Mutex mutex = new Mutex(true,
+        SingleInstanceMutexName + AppDataPaths.InstanceSuffix, out bool createdNew)) {
         // A restart (for example as administrator) waits for the previous
         // instance to finish closing instead of giving up straight away.
         if (!createdNew && !WaitForPreviousInstance(args, mutex)) {

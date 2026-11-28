@@ -39,9 +39,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     public static string DefaultDirectory {
       get {
-        return Path.Combine(Environment.GetFolderPath(
-          Environment.SpecialFolder.LocalApplicationData),
-          "OpenHardwareMonitor", "Logs");
+        return AppDataPaths.Combine("Logs");
       }
     }
 

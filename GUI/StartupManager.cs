@@ -76,6 +76,10 @@ namespace OpenHardwareMonitor.GUI {
     /// </summary>
     private static bool ShouldFollow(string otherPath) {
       try {
+        // A copy with its own data folder is a test run; it must never take
+        // Windows startup away from the copy the user installed.
+        if (Hardware.Maintenance.AppDataPaths.IsOverridden)
+          return false;
         if (string.IsNullOrEmpty(otherPath) || PathsEqual(otherPath, ExecutablePath))
           return false;
         if (!string.Equals(Path.GetFileName(ExecutablePath), "OpenHardwareMonitor.exe",

@@ -689,8 +689,7 @@ namespace OpenHardwareMonitor.GUI {
     /// users keep their configuration.
     /// </summary>
     internal static string GetConfigurationPath() {
-      string directory = Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "OpenHardwareMonitor");
+      string directory = Hardware.Maintenance.AppDataPaths.Root;
       string path = Path.Combine(directory, "OpenHardwareMonitor.config");
       try {
         Directory.CreateDirectory(directory);
