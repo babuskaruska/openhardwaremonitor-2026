@@ -8,7 +8,7 @@
   takes the hash of OpenHardwareMonitor.exe, and writes the three manifest
   files to manifests/b/babuskaruska/OpenHardwareMonitor2026/<Version>.
 
-  If that folder already exists (for example 0.10.0 with its placeholder
+  If that folder already exists (for example a version with a placeholder
   hash), it is updated in place. Otherwise the newest existing version is
   copied and the version, installer URL, hash and release notes URL are
   replaced.
@@ -17,10 +17,10 @@
   It does not validate or submit anything; see README.md for those steps.
 
 .PARAMETER Version
-  The release version without the leading "v", for example 0.11.0.
+  The release version without the leading "v", for example 0.13.0.
 
 .EXAMPLE
-  ./update-manifest.ps1 -Version 0.10.0
+  ./update-manifest.ps1 -Version 0.13.0
 #>
 
 [CmdletBinding()]

@@ -24,20 +24,20 @@ removes the file. Settings, logs and crash reports in
 
 ## 1. Fill in the hash
 
-The 0.10.0 installer manifest contains a placeholder instead of
-`InstallerSha256`. `winget validate` rejects it, so it cannot be submitted
-by accident.
+The 0.12.0 manifests are complete: the hash of `OpenHardwareMonitor.exe`
+comes from the v0.12.0 release (GitHub reports it as the asset's
+`sha256` digest, and it matches `SHA256SUMS.txt`).
 
-After a release has been published by the release workflow, run from this
-folder:
+For a later release, after the release workflow has published it, run from
+this folder:
 
 ```powershell
-./update-manifest.ps1 -Version 0.10.0
+./update-manifest.ps1 -Version 0.13.0
 ```
 
 The script downloads that release's `SHA256SUMS.txt` (not the executable),
 takes the hash of `OpenHardwareMonitor.exe` and writes it into the manifest.
-For a new version, for example `-Version 0.11.0`, it copies the newest
+For a new version, for example `-Version 0.13.0`, it copies the newest
 existing version folder and updates the version, download URL, hash and
 release notes link. Check the description and tags by hand if the release
 changed what the app does.
@@ -47,7 +47,7 @@ changed what the app does.
 With winget installed (it ships with Windows 10 and 11 as App Installer):
 
 ```powershell
-winget validate --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.10.0
+winget validate --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
 ```
 
 To try the package locally before submitting, allow local manifests once
@@ -55,7 +55,7 @@ To try the package locally before submitting, allow local manifests once
 
 ```powershell
 winget settings --enable LocalManifestFiles
-winget install --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.10.0
+winget install --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
 openhardwaremonitor
 winget uninstall babuskaruska.OpenHardwareMonitor2026
 ```
@@ -71,7 +71,7 @@ The simplest way is [wingetcreate](https://github.com/microsoft/winget-create)
 pull request with a GitHub token that has the `public_repo` scope:
 
 ```powershell
-wingetcreate submit --token <github-token> manifests\b\babuskaruska\OpenHardwareMonitor2026\0.10.0
+wingetcreate submit --token <github-token> manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
 ```
 
 Alternatively, copy the version folder to the same path in a fork of
@@ -83,5 +83,5 @@ moderator then merges it. For later releases, either run
 published package directly:
 
 ```powershell
-wingetcreate update babuskaruska.OpenHardwareMonitor2026 --version 0.11.0 --urls https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v0.11.0/OpenHardwareMonitor.exe --submit --token <github-token>
+wingetcreate update babuskaruska.OpenHardwareMonitor2026 --version 0.13.0 --urls https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v0.13.0/OpenHardwareMonitor.exe --submit --token <github-token>
 ```

@@ -138,6 +138,7 @@ namespace OpenHardwareMonitor.GUI {
       fanCurves.Update();
       alerts.Update();
       recorder?.Tick();
+      lighting?.OnSensorThread();
       if (logSensors != null && logSensors.Value && delayCount >= 4)
         logger.Log();
       if (delayCount < 4)
@@ -159,6 +160,8 @@ namespace OpenHardwareMonitor.GUI {
         fansPage.UpdateValues();
       if (settingsPage != null && settingsPage.Visible)
         settingsPage.RefreshValues();
+      if (lightingPage != null && lightingPage.Visible)
+        lightingPage.UpdateValues();
       UpdateHistoryPage();
       UpdateRecordingState();
     }

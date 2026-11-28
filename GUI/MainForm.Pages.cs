@@ -25,7 +25,7 @@ using OpenHardwareMonitor.Utilities;
 namespace OpenHardwareMonitor.GUI {
 
   /// <summary>
-  /// Page navigation (Overview, Sensors, Fans, Settings), the Fans page's
+  /// Page navigation (Overview, Sensors, Fans, Lighting, Settings), the Fans page's
   /// connection to the hardware, and every setting in one place. Replaces the
   /// classic menu bar, whose items remain as the backing options.
   /// </summary>
@@ -60,7 +60,7 @@ namespace OpenHardwareMonitor.GUI {
       navigation = new NavigationBar {
         Dock = DockStyle.Top,
         Theme = uiTheme,
-        Tabs = new[] { "Overview", "Sensors", "Fans", "Settings" }
+        Tabs = new[] { "Overview", "Sensors", "Fans", "Lighting", "Settings" }
       };
       navigation.SelectedIndexChanged += delegate { ShowPage(navigation.SelectedIndex); };
       navigation.ExportClicked += delegate { exportDiagnosticsMenuItem_Click(this, EventArgs.Empty); };
@@ -77,6 +77,7 @@ namespace OpenHardwareMonitor.GUI {
         Visible = false
       };
       InitializeMaintenance();
+      InitializeLighting(); // MainForm.Lighting.cs
       BuildSettings(settingsPage);
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
@@ -84,6 +85,8 @@ namespace OpenHardwareMonitor.GUI {
       SuspendLayout();
       Controls.Add(fansPage);
       Controls.SetChildIndex(fansPage, 0);
+      Controls.Add(lightingPage!);
+      Controls.SetChildIndex(lightingPage!, 0);
       Controls.Add(settingsPage);
       Controls.SetChildIndex(settingsPage, 0);
       // The last child docks first, so the bar sits above every page.
@@ -97,9 +100,14 @@ namespace OpenHardwareMonitor.GUI {
       overview.ShowDetailsButton = false;
       detailsHeader.Visible = false;
 
-      pages = new Control[] { overview, splitContainer, fansPage, settingsPage };
+      pages = new Control[] { overview, splitContainer, fansPage, lightingPage!, settingsPage };
       currentPage = splitContainer.Visible ? 1 : 0;
       navigation.SelectedIndex = currentPage;
+    }
+
+    /// <summary>Index of the Settings page in <see cref="pages"/>.</summary>
+    private int SettingsPageIndex {
+      get { return Math.Max(0, Array.IndexOf(pages, settingsPage)); }
     }
 
     private void ShowPage(int index) {
@@ -264,6 +272,7 @@ namespace OpenHardwareMonitor.GUI {
 
       BuildRecordingSettings(page); // MainForm.Recording.cs
       BuildFanSettings(page); // MainForm.Fans.cs
+      BuildLightingSettings(page); // MainForm.Lighting.cs
 
       SettingsSection sensors = page.AddSection("Sensors",
         "Turn off hardware you do not need; every update then does less work.");
