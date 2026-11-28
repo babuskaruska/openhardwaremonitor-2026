@@ -64,6 +64,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return (int)Math.Round(logical * DeviceDpi / 96f);
     }
 
+    /// <summary>Hides the page title, for dialogs that have their own.</summary>
+    public bool ShowHeader {
+      get { return header.Visible; }
+      set { header.Visible = value; }
+    }
+
     public SettingsSection AddSection(string title, string? description = null) {
       SettingsSection section = new SettingsSection(title, description) { Theme = theme };
       section.HeightChanged += delegate { LayoutSections(); };
@@ -191,6 +197,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       row.DescriptionProvider = describe;
       button.Click += delegate { action(); };
       row.RefreshValues();
+    }
+
+    /// <summary>A row with any shared control as its editor, such as a text field.</summary>
+    public void AddEditor(string title, string? description, ModernControl editor) {
+      AddRow(title, description, editor, null);
     }
 
     public void AddInfo(string title, Func<string> text) {

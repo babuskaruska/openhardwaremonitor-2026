@@ -20,6 +20,7 @@ using System.Reflection;
 using System.Windows.Forms;
 using Aga.Controls.Tree;
 using Aga.Controls.Tree.NodeControls;
+using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Utilities;
 
@@ -596,7 +597,8 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void aboutMenuItem_Click(object sender, EventArgs e) {
-      new AboutBox().ShowDialog();
+      using (AboutDialog dialog = new AboutDialog(uiTheme))
+        dialog.ShowDialog(this);
     }
 
     private void treeView_Click(object sender, EventArgs e) {
@@ -748,12 +750,8 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void saveReportMenuItem_Click(object sender, EventArgs e) {
-      string report = poller.RunLocked(() => computer.GetReport());
-      if (saveFileDialog.ShowDialog() == DialogResult.OK) {
-        using (TextWriter w = new StreamWriter(saveFileDialog.FileName)) {
-          w.Write(report);
-        }
-      }
+      // The report opens for reading first; saving and copying are there.
+      ShowReport();
     }
 
     private void SysTrayHideShow() {
@@ -803,8 +801,10 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void ShowFanCurveForm(ISensor controlSensor) {
-      using (FanCurveForm form = new FanCurveForm(computer, controlSensor,
-        fanCurves.GetCurve(controlSensor))) {
+      IFanControlHost host = this;
+      using (FanCurveDialog form = new FanCurveDialog(uiTheme, controlSensor,
+        fanCurves.GetCurve(controlSensor), host.CreateDefaultCurve(controlSensor),
+        host.GetTemperatureSensors, FindSensorName)) {
         if (form.ShowDialog(this) != DialogResult.OK)
           return;
         if (form.Curve != null) {
@@ -817,10 +817,9 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void ShowParameterForm(ISensor sensor) {
-      ParameterForm form = new ParameterForm();
-      form.Parameters = sensor.Parameters;
-      form.captionLabel.Text = sensor.Name;
-      form.ShowDialog();
+      using (ParametersDialog dialog = new ParametersDialog(uiTheme, sensor,
+        apply => poller.RunLocked(apply)))
+        dialog.ShowDialog(this);
     }
 
     private void treeView_NodeMouseDoubleClick(object sender, 
@@ -843,11 +842,15 @@ namespace OpenHardwareMonitor.GUI {
       unitManager.TemperatureUnit = TemperatureUnit.Fahrenheit;
     }
 
-    private void sumbitReportMenuItem_Click(object sender, EventArgs e) 
+    private void sumbitReportMenuItem_Click(object sender, EventArgs e)
     {
-      ReportForm form = new ReportForm();
-      form.Report = poller.RunLocked(() => computer.GetReport());
-      form.ShowDialog();      
+      ShowReport();
+    }
+
+    private void ShowReport() {
+      string report = poller.RunLocked(() => computer.GetReport());
+      using (ReportDialog dialog = new ReportDialog(uiTheme, report))
+        dialog.ShowDialog(this);
     }
 
     /// <summary>
@@ -902,7 +905,8 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void serverPortMenuItem_Click(object sender, EventArgs e) {
-      new PortForm(this).ShowDialog();
+      using (WebServerDialog dialog = new WebServerDialog(uiTheme, server))
+        dialog.ShowDialog(this);
     }
 
     public HttpServer Server {

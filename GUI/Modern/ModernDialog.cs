@@ -52,9 +52,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       footer = new Panel {
         Dock = DockStyle.Bottom,
         BackColor = theme.Background,
-        Height = Px(68)
+        Height = Px(64)
       };
       footer.Resize += delegate { LayoutFooter(); };
+      // A hairline separates the actions from the content, like the edge of
+      // an instrument's control strip.
+      footer.Paint += delegate(object? sender, PaintEventArgs e) {
+        e.Graphics.DrawLine(PaintCache.Pen(theme.Border, 1), 0, 0, footer.Width, 0);
+      };
+      theme.Attach(this);
 
       // Docking resolves from the last-added control, so the header claims
       // the top first; content set later docks last into what remains.
@@ -101,11 +107,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
           size.Width, size.Height);
         x -= Px(10);
       }
-    }
-
-    protected override void OnHandleCreated(EventArgs e) {
-      base.OnHandleCreated(e);
-      UiTheme.ApplyWindowChrome(this);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {

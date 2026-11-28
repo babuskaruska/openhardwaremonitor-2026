@@ -621,6 +621,88 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
   }
 
+  /// <summary>
+  /// A single-line input in a sunken, hairlined well. The text box inside is
+  /// borderless and takes the well's colours, so it matches in both modes.
+  /// </summary>
+  public sealed class ModernTextField : ModernControl {
+
+    private readonly TextBox box;
+
+    public ModernTextField() {
+      box = new TextBox {
+        BorderStyle = BorderStyle.None,
+        TextAlign = HorizontalAlignment.Right
+      };
+      box.TextChanged += delegate { OnTextChanged(EventArgs.Empty); };
+      box.GotFocus += delegate { Invalidate(); };
+      box.LostFocus += delegate { Invalidate(); };
+      Controls.Add(box);
+      Cursor = Cursors.IBeam;
+      TabStop = false;
+      ApplyColors();
+    }
+
+    /// <summary>Width of the well at 96 DPI.</summary>
+    public float LogicalWidth { get; set; } = 120;
+
+    [System.Diagnostics.CodeAnalysis.AllowNull]
+    public override string Text {
+      get { return box.Text; }
+      set { box.Text = value ?? ""; }
+    }
+
+    public HorizontalAlignment TextAlign {
+      get { return box.TextAlign; }
+      set { box.TextAlign = value; }
+    }
+
+    public bool ReadOnly {
+      get { return box.ReadOnly; }
+      set { box.ReadOnly = value; }
+    }
+
+    private void ApplyColors() {
+      box.BackColor = Theme.SurfaceSunken;
+      box.ForeColor = Theme.Text;
+    }
+
+    protected override void OnFontsChanged() {
+      box.Font = Theme.FigureFont(DeviceDpi, 10.5f);
+      PerformLayout();
+    }
+
+    public override Size GetPreferredSize(Size proposedSize) {
+      return new Size((int)Math.Round(S(LogicalWidth)), (int)Math.Round(S(32)));
+    }
+
+    protected override void OnLayout(LayoutEventArgs levent) {
+      base.OnLayout(levent);
+      _ = RegularFont; // creates the box font for this DPI
+      int pad = (int)Math.Round(S(10));
+      int height = box.PreferredHeight;
+      box.Bounds = new Rectangle(pad, (Height - height) / 2, Math.Max(10, Width - 2 * pad), height);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e) {
+      base.OnMouseDown(e);
+      box.Focus();
+    }
+
+    protected override void OnPaint(PaintEventArgs e) {
+      Graphics g = e.Graphics;
+      PaintBackground(g);
+      ApplyColors();
+      RectangleF bounds = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
+      Color border = box.Focused ? Theme.Accent
+        : ColorMath.Lerp(Theme.BorderStrong, Theme.Blend(Theme.BorderStrong, Theme.Text, 0.3f), Hover.Value);
+      using (GraphicsPath path = Theme.RoundedRect(bounds, S(Theme.RadiusControl))) {
+        g.FillPath(PaintCache.Brush(Theme.SurfaceSunken), path);
+        g.DrawPath(PaintCache.Pen(border, Math.Max(1f, S(box.Focused ? 1.5f : 1))), path);
+      }
+    }
+  }
+
   public enum ButtonKind {
     Primary,
     Secondary,
