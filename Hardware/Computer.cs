@@ -30,7 +30,8 @@ namespace OpenHardwareMonitor.Hardware {
     private bool ramEnabled;
     private bool gpuEnabled;
     private bool fanControllerEnabled;
-    private bool hddEnabled;    
+    private bool hddEnabled;
+    private bool networkEnabled;
 
     public Computer() {
       this.settings = new Settings();
@@ -110,6 +111,9 @@ namespace OpenHardwareMonitor.Hardware {
 
       if (hddEnabled)
         Add(new HDD.HarddriveGroup(settings));
+
+      if (networkEnabled)
+        Add(new Network.NetworkGroup(settings));
     }
 
     public void Reset() {
@@ -207,6 +211,23 @@ namespace OpenHardwareMonitor.Hardware {
             RemoveType<HDD.HarddriveGroup>();
         }
         hddEnabled = value;
+      }
+    }
+
+    /// <summary>
+    /// Network adapters: throughput, data moved and link utilization.
+    /// </summary>
+    public bool NetworkEnabled {
+      get { return networkEnabled; }
+
+      set {
+        if (open && value != networkEnabled) {
+          if (value)
+            Add(new Network.NetworkGroup(settings));
+          else
+            RemoveType<Network.NetworkGroup>();
+        }
+        networkEnabled = value;
       }
     }
 
