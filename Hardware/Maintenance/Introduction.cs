@@ -36,6 +36,20 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     private static readonly Dictionary<string, ReleaseHighlight[]> highlights =
       new Dictionary<string, ReleaseHighlight[]>(StringComparer.Ordinal) {
+        ["0.16"] = new[] {
+          new ReleaseHighlight("Cooling health",
+            "Learns how warm each part runs at each load and tells you when cooling gets worse: " +
+            "dust, dried thermal paste, a weaker fan or pump. Open the new Health page (Ctrl+4)."),
+          new ReleaseHighlight("Measured above room temperature",
+            "Steady minutes only, compared above room temperature and per watt, so summer or a " +
+            "heavier game is not mistaken for worse cooling."),
+          new ReleaseHighlight("Cleaned it? See the difference",
+            "After cleaning or new paste, set a new baseline. The trend marks the day, and the " +
+            "page shows how much cooler each part runs."),
+          new ReleaseHighlight("Told once, not nagged",
+            "When a part gets clearly worse, one notification a week at most, and a small chip " +
+            "on the overview. Everything learned stays on this PC.")
+        },
         ["0.15"] = new[] {
           new ReleaseHighlight("A new look for the icon",
             "One mark everywhere: the window, taskbar, notification area, About and the web " +

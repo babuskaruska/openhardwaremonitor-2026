@@ -134,6 +134,9 @@ RTX 3070 PC, with the computer name replaced.
 - **Export for AI**: a one-click diagnostics snapshot with automatic findings.
 - **Alerts** with Windows notifications: a CPU near TjMax, a hot GPU or drive,
   a stopped fan, a voltage out of range, NVMe errors.
+- **Cooling health**: learns over months how warm each part runs at each load
+  and tells you when cooling gets worse (dust, dried thermal paste, a weaker
+  fan or pump). See [Cooling health](#cooling-health).
 - **24-hour sensor history**, with a second sensor for comparison.
 - **Web dashboard and JSON API** for Home Assistant, Grafana or Rainmeter.
 
@@ -203,6 +206,18 @@ Mozilla Public License). This edition focuses on:
 - running with no driver by default;
 - fan curves and RGB lighting in the same application;
 - reports for AI assistants.
+
+**How do I know if my PC needs cleaning or new thermal paste?**
+Open the **Health** page (Ctrl+4). Open Hardware Monitor learns, in the
+background and on this PC only, how warm each part runs above room
+temperature at idle and under load in its first week. When the same work
+later runs clearly warmer, the part turns **Watch** or **Worse**, with a
+sentence that says by how much and what usually causes it. Dust shows as a
+slow rise over weeks; drying paste or a failing fan more suddenly; a growing
+gap between a graphics card's hot spot and its core points to paste or pads.
+After cleaning or repasting, choose **I cleaned / repasted it** so the
+improvement is shown and later weeks are compared with the new state. See
+[Cooling health](#cooling-health).
 
 **Is it free?**
 Yes. It is open source under the Mozilla Public License 2.0, with no ads,
@@ -315,7 +330,7 @@ administrator rights).
     fan controller and the ASUS embedded controller sensors.
 
 **Application**
-- **A new interface** with five pages along the top (Ctrl+1 to Ctrl+5),
+- **A new interface** with six pages along the top (Ctrl+1 to Ctrl+6),
   drawn in its own design language, "Bench" (see
   [docs/design-language.md](docs/design-language.md)). It is modelled on
   measuring instruments rather than web dashboards: graphite or paper
@@ -611,6 +626,69 @@ value for a chosen time. While an alert is active, the overview's status chip
 shows it; click the chip for the recent alerts. Export for AI includes the last
 100 alerts.
 
+## Cooling health
+
+Open Hardware Monitor usually runs all day, so it can remember how warm your
+PC runs and notice when that changes. The **Health** page (between Fans and
+Lighting, Ctrl+4) shows one module per part: the processor, the graphics card
+(core and hot spot), each drive, the motherboard's power stage (VRM) and
+chipset, and memory modules with a sensor.
+
+What it learns:
+- **Per load band.** Every part's readings are sorted into Idle, Light,
+  Medium and Heavy load, so a gaming evening is never compared with a quiet
+  afternoon.
+- **Steady state only.** Only minutes when the load and temperature have
+  settled count; warm-up, spikes and the minutes after a game are left out.
+- **Above room temperature.** Temperatures are measured against a motherboard
+  sensor that follows the room (for example System 1), so summer and winter
+  do not look like a cooling change. Under medium and heavy load the
+  processor and graphics card are also compared per watt, so a heavier game
+  is not mistaken for worse cooling. Boards without such a sensor compare the
+  parts with each other's idle temperatures instead, with wider margins; the
+  page says so.
+- **The first week is the baseline.** A day counts once a band has 20 minutes
+  of steady use (10 for medium and heavy). After 7 such days, the last 7 days
+  of use (within a month) are compared with the baseline. Heavy load only
+  appears after a game or a benchmark.
+- **A new baseline after cleaning.** **I cleaned / repasted it: set new
+  baseline** on a module (or for all parts at the bottom of the page, or in
+  Settings › Cooling health) starts a new baseline from the next day. The
+  history is kept: the trend marks the day, and the module shows what the
+  cleaning changed once a few days are learned.
+
+What the verdicts mean:
+- **Learning**: fewer than 7 days so far; the page shows how far each band
+  is.
+- **Good**: as cool as in the baseline, or cooler.
+- **Watch**: a moderate change on at least 3 of the recent days, for example
+  idle 4 °C warmer above room temperature, 8 % more heat per watt under load,
+  a fan turning 15 % faster for the same temperature, or a hot spot gap 5 °C
+  wider. Worth keeping an eye on.
+- **Worse**: a clear change, for example idle 7 °C warmer above room
+  temperature, 15 % more heat per watt, or a hot spot gap 10 °C wider. A
+  Windows notification says so, at most once a week per part (Settings ›
+  Alerts › Cooling got worse); clicking it opens the part on the Health page,
+  and the overview shows a small "Cooling: CPU worse" chip.
+
+Each module shows the main change, a table of the four bands (baseline, now,
+change), up to two sentences with the numbers and the usual causes, and a
+weekly trend over the months with the baseline and every new start marked.
+**Details** adds °C per watt, fan speeds, days and steady hours per band, and
+which sensors were used.
+
+The thresholds were tuned on simulated months of use (seasons, weather,
+changing games, fan curves, sleep and clock changes, and slowly or suddenly
+failing coolers), not yet on many real PCs over many months. Reports of false
+alarms, or of problems it missed, are welcome.
+
+Data: daily statistics in `cooling-history.json` in the data folder
+(`%LOCALAPPDATA%\OpenHardwareMonitor`, or `OHM_DATA_DIR`), about 2 MB a year,
+kept for two years. Nothing leaves the PC. Settings › Cooling health turns
+learning off (what was learned is kept) or deletes everything learned. Export
+for AI includes a Cooling health section, and the web server offers the
+report at `/api/v1/cooling`.
+
 ## Sensor history
 
 Every sensor keeps 24 hours of readings. Open a sensor's history by clicking the
@@ -684,6 +762,7 @@ Settings → Web server → Port and connection link.
 | `GET /data.json` | The 0.9.6 format, for existing integrations |
 | `GET /api/v1/diagnostics` | The Export for AI snapshot as JSON |
 | `GET /api/v1/diagnostics.md` | The same snapshot as Markdown |
+| `GET /api/v1/cooling` | The cooling health report: verdicts, bands, findings and weekly trends (see [Cooling health](#cooling-health)) |
 | `GET /metrics` | Prometheus metrics, when turned on (see [Integrations](#integrations)) |
 
 Security defaults:

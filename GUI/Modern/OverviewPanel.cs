@@ -94,6 +94,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       header.DetailsClicked += delegate { DetailsRequested?.Invoke(this, null); };
       header.ExportClicked += delegate { ExportRequested?.Invoke(this, EventArgs.Empty); };
       header.ChipClicked += delegate { AlertsRequested?.Invoke(this, EventArgs.Empty); };
+      header.CoolingClicked += delegate { CoolingRequested?.Invoke(this, EventArgs.Empty); };
 
       host = new BufferedPanel { Dock = DockStyle.Fill, AutoScroll = true };
       host.Resize += delegate { LayoutCards(false); };
@@ -130,6 +131,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// there are any, the header chip shows them instead of the access tier.
     /// </summary>
     public Func<(int Count, Severity Severity)>? AlertStatus { get; set; }
+
+    /// <summary>
+    /// A short cooling health status, such as "Cooling: CPU worse", or null
+    /// when every part is fine. Read after each update, so it must be cheap.
+    /// </summary>
+    public Func<(string? Text, Severity Severity)>? CoolingStatus { get; set; }
+
+    /// <summary>Raised when the cooling chip in the header is clicked.</summary>
+    public event EventHandler? CoolingRequested;
 
     /// <summary>Raised with the sensor behind a card's trend when the trend is clicked.</summary>
     public event EventHandler<ISensor>? HistoryRequested;
@@ -187,6 +197,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void UpdateHeader() {
       header.Title = Environment.MachineName;
       header.Subtitle = SystemSummary();
+      // Cooling that got worse sits beside the access or alert chip: quiet,
+      // and one click from the Health page.
+      (string? Text, Severity Severity) cooling = CoolingStatus?.Invoke() ?? (null, Severity.Normal);
+      header.Cooling = cooling.Text ?? "";
+      header.CoolingSeverity = cooling.Severity;
       // Active alerts take the chip over from the access tier until they clear.
       (int Count, Severity Severity) alerts = AlertStatus?.Invoke() ?? (0, Severity.Normal);
       header.ChipClickable = alerts.Count > 0;
@@ -235,12 +250,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Rebuild();
 
       // The header repaints only when its text or state changed.
-      string title = header.Title, subtitle = header.Subtitle, chip = header.Chip;
-      Severity chipSeverity = header.ChipSeverity;
+      string title = header.Title, subtitle = header.Subtitle, chip = header.Chip, cooling = header.Cooling;
+      Severity chipSeverity = header.ChipSeverity, coolingSeverity = header.CoolingSeverity;
       bool chipClickable = header.ChipClickable;
       UpdateHeader();
       if (header.Title != title || header.Subtitle != subtitle || header.Chip != chip ||
-        header.ChipSeverity != chipSeverity || header.ChipClickable != chipClickable)
+        header.ChipSeverity != chipSeverity || header.ChipClickable != chipClickable ||
+        header.Cooling != cooling || header.CoolingSeverity != coolingSeverity)
         header.Invalidate();
 
       foreach (CardSlot slot in slots)
@@ -915,9 +931,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const float EntranceSeconds = 0.55f;
 
     private Theme theme = Theme.Current;
-    private Rectangle detailsBounds, exportBounds, chipBounds;
+    private Rectangle detailsBounds, exportBounds, chipBounds, coolingBounds;
     private readonly AnimatedValue detailsHover, exportHover;
-    private int pressed; // 0 none, 1 details, 2 export, 3 chip
+    private int pressed; // 0 none, 1 details, 2 export, 3 chip, 4 cooling
     private double entranceStart = double.NaN;
     private int fontDpi;
     private Font? titleFont, subtitleFont, chipFont, buttonFont;
@@ -958,6 +974,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public event EventHandler? DetailsClicked;
     public event EventHandler? ExportClicked;
     public event EventHandler? ChipClicked;
+    public event EventHandler? CoolingClicked;
+
+    /// <summary>A second, clickable chip for cooling health ("Cooling: CPU worse"); empty hides it.</summary>
+    public string Cooling { get; set; } = "";
+    public Severity CoolingSeverity { get; set; }
 
     public string Title { get; set; } = "";
     public string Subtitle { get; set; } = "";
@@ -1066,6 +1087,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         theme.TextTertiary, Flags);
 
       chipBounds = Rectangle.Empty;
+      float chipRight = 0;
       if (!string.IsNullOrEmpty(Chip)) {
         // A status lamp: a hairline box in the state colour with a square
         // indicator, like the legend of a front-panel LED.
@@ -1092,6 +1114,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, chipText, chipFont,
           new Point((int)(dotX + dot + S(7)),
             (int)(chip.Top + (chip.Height - chipSize.Height) / 2)),
+          Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
+        chipRight = chip.Right;
+      }
+
+      coolingBounds = Rectangle.Empty;
+      if (!string.IsNullOrEmpty(Cooling)) {
+        string text = Theme.Caption(Cooling) + "  ›";
+        Size size = TextRenderer.MeasureText(text, chipFont, Size.Empty, Flags);
+        float dot = S(6);
+        float left = chipRight > 0 ? chipRight + S(8) : margin + subtitleSize.Width + S(14);
+        RectangleF chip = new RectangleF(left, rowY, S(8) + dot + S(7) + size.Width + S(9), chipFont.Height + S(8));
+        Color tint = CoolingSeverity == Severity.Hot ? theme.Hot : theme.Warm;
+        coolingBounds = Rectangle.Round(chip);
+        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
+          g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint, theme.IsDark ? 0.10f : 0.07f)), path);
+          g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f), Math.Max(1f, S(1))), path);
+        }
+        float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
+        g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
+        TextRenderer.DrawText(g, text, chipFont,
+          new Point((int)(dotX + dot + S(7)), (int)(chip.Top + (chip.Height - size.Height) / 2)),
           Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
       }
 
@@ -1152,7 +1195,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       base.OnMouseMove(e);
       bool overDetails = detailsBounds.Contains(e.Location);
       bool overExport = exportBounds.Contains(e.Location);
-      bool overChip = chipBounds.Contains(e.Location);
+      bool overChip = chipBounds.Contains(e.Location) || coolingBounds.Contains(e.Location);
       detailsHover.Set(overDetails ? 1 : 0);
       exportHover.Set(overExport ? 1 : 0);
       Cursor = overDetails || overExport || overChip ? Cursors.Hand : Cursors.Default;
@@ -1173,7 +1216,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       pressed = detailsBounds.Contains(e.Location) ? 1
         : exportBounds.Contains(e.Location) ? 2
-        : chipBounds.Contains(e.Location) ? 3 : 0;
+        : chipBounds.Contains(e.Location) ? 3
+        : coolingBounds.Contains(e.Location) ? 4 : 0;
       Invalidate();
     }
 
@@ -1190,6 +1234,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ExportClicked?.Invoke(this, EventArgs.Empty);
       else if (was == 3 && chipBounds.Contains(e.Location))
         ChipClicked?.Invoke(this, EventArgs.Empty);
+      else if (was == 4 && coolingBounds.Contains(e.Location))
+        CoolingClicked?.Invoke(this, EventArgs.Empty);
     }
   }
 }

@@ -27,7 +27,7 @@ namespace OpenHardwareMonitor.GUI {
   /// </summary>
   partial class MainForm {
 
-    private static readonly string[] PageNames = { "Overview", "All sensors", "Fans", "Lighting", "Settings" };
+    private static readonly string[] PageNames = { "Overview", "All sensors", "Fans", "Health", "Lighting", "Settings" };
 
     /// <summary>Called from InitializeMaintenance.</summary>
     private void InitializeCrashContext() {

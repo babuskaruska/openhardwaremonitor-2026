@@ -57,9 +57,14 @@ namespace OpenHardwareMonitor.GUI {
     private void OnAlertRaised(object? sender, AlertRecord record) {
       if (!record.Notify || !settings.GetValue(AlertNotificationsSetting, true))
         return;
+      // Cooling notifications open the Health page on the component they are about.
+      string? cooling = record.RuleId == DiagnosticRules.CoolingWorse ? record.SensorIdentifier : null;
       systemTray.ShowNotification(record.Title, record.Message,
         record.Severity == DiagnosticSeverity.Critical ? ToolTipIcon.Error : ToolTipIcon.Warning,
-        BringWindowForward);
+        cooling == null ? BringWindowForward : () => {
+          BringWindowForward();
+          ShowHealthPage(cooling);
+        });
     }
 
     private void BringWindowForward() {

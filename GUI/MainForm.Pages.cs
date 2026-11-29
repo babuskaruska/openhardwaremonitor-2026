@@ -25,7 +25,7 @@ using OpenHardwareMonitor.Utilities;
 namespace OpenHardwareMonitor.GUI {
 
   /// <summary>
-  /// Page navigation (Overview, Sensors, Fans, Lighting, Settings), the Fans page's
+  /// Page navigation (Overview, Sensors, Fans, Health, Lighting, Settings), the Fans page's
   /// connection to the hardware, and every setting in one place. Replaces the
   /// classic menu bar, whose items remain as the backing options.
   /// </summary>
@@ -60,7 +60,7 @@ namespace OpenHardwareMonitor.GUI {
       navigation = new NavigationBar {
         Dock = DockStyle.Top,
         Theme = uiTheme,
-        Tabs = new[] { "Overview", "Sensors", "Fans", "Lighting", "Settings" }
+        Tabs = new[] { "Overview", "Sensors", "Fans", "Health", "Lighting", "Settings" }
       };
       navigation.SelectedIndexChanged += delegate { ShowPage(navigation.SelectedIndex); };
       navigation.ExportClicked += delegate { exportDiagnosticsMenuItem_Click(this, EventArgs.Empty); };
@@ -88,6 +88,8 @@ namespace OpenHardwareMonitor.GUI {
       SuspendLayout();
       Controls.Add(fansPage);
       Controls.SetChildIndex(fansPage, 0);
+      Controls.Add(healthPage!);
+      Controls.SetChildIndex(healthPage!, 0);
       Controls.Add(lightingPage!);
       Controls.SetChildIndex(lightingPage!, 0);
       Controls.Add(settingsPage);
@@ -103,7 +105,7 @@ namespace OpenHardwareMonitor.GUI {
       overview.ShowDetailsButton = false;
       detailsHeader.Visible = false;
 
-      pages = new Control[] { overview, splitContainer, fansPage, lightingPage!, settingsPage };
+      pages = new Control[] { overview, splitContainer, fansPage, healthPage!, lightingPage!, settingsPage };
       currentPage = splitContainer.Visible ? 1 : 0;
       navigation.SelectedIndex = currentPage;
     }
@@ -129,6 +131,8 @@ namespace OpenHardwareMonitor.GUI {
         RefreshOverviewIfStale(true);
       if (to == fansPage)
         fansPage.UpdateValues();
+      if (to == healthPage)
+        RefreshHealthPage(); // MainForm.Health.cs
       if (to == settingsPage) {
         EnsureSettingsBuilt();
         settingsPage.RefreshValues();
