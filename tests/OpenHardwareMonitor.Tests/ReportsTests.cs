@@ -436,7 +436,7 @@ namespace OpenHardwareMonitor.Tests {
         SensorSourceAdapter.Resolve = x => null;
         Assert.Equal(ReportSensorSource.Measured, SensorSourceAdapter.Of(s, null));
       } finally {
-        SensorSourceAdapter.Resolve = null;
+        SensorSourceAdapter.Resolve = SensorSourceAdapter.FromSensor;
       }
     }
 

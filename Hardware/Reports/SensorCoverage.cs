@@ -38,7 +38,22 @@ namespace OpenHardwareMonitor.Hardware.Reports {
   public static class SensorSourceAdapter {
 
     /// <summary>The sensor's own source, when the application knows it. Null falls back to the rules below.</summary>
-    public static Func<ISensor, ReportSensorSource?>? Resolve { get; set; }
+    public static Func<ISensor, ReportSensorSource?>? Resolve { get; set; } = FromSensor;
+
+    /// <summary>The sensor model's own source: an exact computation from measured readings counts as measured.</summary>
+    public static ReportSensorSource? FromSensor(ISensor sensor) {
+      switch (sensor.Source) {
+        case SensorSource.Measured:
+        case SensorSource.Computed:
+          return ReportSensorSource.Measured;
+        case SensorSource.Estimated:
+          return ReportSensorSource.Estimated;
+        case SensorSource.Calibrated:
+          return ReportSensorSource.Calibrated;
+        default:
+          return ReportSensorSource.Unsupported;
+      }
+    }
 
     /// <summary>The source of a reading, given what the energy engine reported.</summary>
     public static ReportSensorSource Of(ISensor sensor, Energy.EnergyReport? energy) {
