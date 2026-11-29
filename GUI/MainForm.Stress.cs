@@ -131,7 +131,7 @@ namespace OpenHardwareMonitor.GUI {
         testPage.ShowCertificates(service.Certificates);
         testPage.ShowHistory(TestRunHistory(service));
         if (service.IsRunning)
-          UpdateStressRun();
+          UpdateStressRun(true);
       } catch (NotSupportedException) {
         SetStressUnavailable();
       } catch (Exception ex) {
@@ -282,7 +282,7 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     /// <summary>Once a second while a test runs: the page (when it shows), the tab mark and the tray.</summary>
-    private void UpdateStressRun() {
+    private void UpdateStressRun(bool force = false) {
       StressService? service = stress;
       if (service == null || testPage == null) {
         stressTimer?.Stop();
@@ -305,7 +305,8 @@ namespace OpenHardwareMonitor.GUI {
       int index = Array.IndexOf(pages, testPage);
       navigation.SetTabMark(index, status.Errors > 0 || status.WheaErrors > 0 ? Severity.Hot : Severity.Normal);
       systemTray.MainIconText = "Open Hardware Monitor · Testing… " + TestText.Clock(status.Elapsed);
-      if (!stressShownRunning || Animator.IsOnScreen(testPage)) {
+      // The page is filled only while it can be seen (and once at the start, and when it opens).
+      if (force || !stressShownRunning || Animator.IsOnScreen(testPage)) {
         stressShownRunning = true;
         try {
           testPage.ShowRun(status);
