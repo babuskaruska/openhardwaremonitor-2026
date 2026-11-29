@@ -67,6 +67,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>The network module, for its data usage table while its sheet is open.</summary>
     private SensorCard? networkCard;
+    private Hardware.Network.NetworkUsageReport? usageShown;
+    private string usageLine = "", usageLabel = "";
 
     /// <summary>
     /// This month's data usage as a row ("412 GB ↓ · 38 GB ↑", with the cap
@@ -77,7 +79,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (usage == null || !usage.Enabled || !usage.FirstDate.HasValue)
         return;
       Hardware.Network.DataCapState cap = usage.CapState;
-      model.Rows.Add(new CardMetric(usage.CycleLabel, Hardware.Network.NetworkUsageFormat.DownUp(usage.Cycle),
+      // The report changes once a minute at most; its line is worded once.
+      if (!ReferenceEquals(usage, usageShown)) {
+        usageShown = usage;
+        usageLine = Hardware.Network.NetworkUsageFormat.DownUp(usage.Cycle);
+        usageLabel = usage.CycleLabel;
+      }
+      model.Rows.Add(new CardMetric(usageLabel, usageLine,
         cap == Hardware.Network.DataCapState.Over ? Severity.Hot
           : cap == Hardware.Network.DataCapState.Near ? Severity.Warm : Severity.Normal,
         cap == Hardware.Network.DataCapState.None ? (float?)null : (float)usage.CapUsed));
