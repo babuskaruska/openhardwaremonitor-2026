@@ -414,6 +414,9 @@ namespace OpenHardwareMonitor.GUI {
 
       // Make sure the settings are saved when the user logs off
       Microsoft.Win32.SystemEvents.SessionEnded += delegate {
+        // A running stress test stops before the sensors it watches close,
+        // as on a normal exit (OnFormClosing).
+        DisposeStress();
         StopSensorPolling();
         // Waits for the sensor thread if it is still opening the hardware.
         poller.RunLocked(() => {
