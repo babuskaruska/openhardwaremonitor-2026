@@ -316,8 +316,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float h = (float)(total / top * plot.Height);
         g.FillRectangle(PaintCache.Brush(bar), x, plot.Bottom - h, barWidth, Math.Max(1, h));
         if (share > 0) {
-          float hp = (float)(Math.Min(share, total) / top * plot.Height);
-          g.FillRectangle(PaintCache.Brush(part), x, plot.Bottom - hp, barWidth, Math.Max(1, hp));
+          // The highlighted share sits on top of the bar.
+          float hp = Math.Max(1, (float)(Math.Min(share, total) / top * plot.Height));
+          g.FillRectangle(PaintCache.Brush(part), x, plot.Bottom - h, barWidth, Math.Min(hp, Math.Max(1, h)));
         }
       }
       if (!double.IsNaN(average) && average > 0 && average <= top) {

@@ -279,11 +279,57 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return true;
     }
 
+    private readonly HealthSectionHeading drivesHeading = new HealthSectionHeading();
+    private readonly HealthSectionHeading throttleHeading = new HealthSectionHeading();
+    private readonly ThrottleCard throttleCard = new ThrottleCard();
+    private readonly List<DriveWearCard> driveCards = new List<DriveWearCard>();
+
     /// <summary>
-    /// The blocks below the cooling modules (drive wear, throttling), in
-    /// order. The owner keeps them and binds their data; the page places them.
+    /// Shows the drive wear forecast and the throttling log below the
+    /// cooling modules: a heading and a module per drive (present, or seen in
+    /// the last 30 days), then a heading and the throttling module. Null or
+    /// switched off leaves a part out. Modules are reused and repaint only
+    /// when what they show changed.
     /// </summary>
-    internal void SetExtras(IReadOnlyList<HealthBlock> blocks) {
+    public void ShowExtras(DriveWearReport? drives, ThrottleReport? throttling, bool fullAccess) {
+      drivesHeading.Set("Drives", "Learns how much you write to each SSD a day and forecasts how long its rated " +
+        "endurance lasts. Warns when media errors appear or spare blocks run low.");
+      throttleHeading.Set("Throttling", "Notes every time the processor or graphics card is held back: by heat, " +
+        "a power or current limit, or the motherboard, with the program that was running.");
+      List<HealthBlock> blocks = new List<HealthBlock>();
+      List<DriveWear> shownDrives = new List<DriveWear>();
+      if (drives != null && drives.Enabled)
+        foreach (DriveWear d in drives.Drives)
+          if (d.IsPresent || d.LastSeenUtc > drives.GeneratedUtc.AddDays(-30))
+            shownDrives.Add(d);
+      if (shownDrives.Count > 0) {
+        blocks.Add(drivesHeading);
+        for (int i = 0; i < shownDrives.Count; i++) {
+          if (i >= driveCards.Count)
+            driveCards.Add(new DriveWearCard());
+          driveCards[i].Bind(shownDrives[i]);
+          blocks.Add(driveCards[i]);
+        }
+      }
+      if (throttling != null && throttling.Enabled) {
+        blocks.Add(throttleHeading);
+        throttleCard.Bind(throttling, fullAccess);
+        blocks.Add(throttleCard);
+      }
+      SetExtras(blocks);
+      for (int i = driveCards.Count - 1; i >= shownDrives.Count; i--) {
+        driveCards[i].Dispose();
+        driveCards.RemoveAt(i);
+      }
+    }
+
+    /// <summary>Scrolls to the drives, or the throttling log when there are none.</summary>
+    public void RevealDrives() {
+      Reveal(extras.Contains(drivesHeading) ? drivesHeading : throttleHeading);
+    }
+
+    /// <summary>The blocks below the cooling modules, in order; the page places them.</summary>
+    private void SetExtras(IReadOnlyList<HealthBlock> blocks) {
       bool same = blocks.Count == extras.Count;
       for (int i = 0; same && i < blocks.Count; i++)
         same = ReferenceEquals(blocks[i], extras[i]);
@@ -313,8 +359,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return false;
     }
 
-    /// <summary>Scrolls to a block below the cooling modules.</summary>
-    internal void Reveal(HealthBlock block) {
+    private void Reveal(HealthBlock block) {
       if (!extras.Contains(block))
         return;
       Point scroll = scroller.AutoScrollPosition;
@@ -422,8 +467,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     protected override void Dispose(bool disposing) {
-      if (disposing)
+      if (disposing) {
         highlightTimer.Dispose();
+        foreach (HealthBlock block in new HealthBlock[] { drivesHeading, throttleHeading, throttleCard })
+          if (block.Parent == null)
+            block.Dispose();
+      }
       base.Dispose(disposing);
     }
   }

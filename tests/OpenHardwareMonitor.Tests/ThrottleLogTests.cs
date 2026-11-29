@@ -305,7 +305,7 @@ namespace OpenHardwareMonitor.Tests {
           Assert.Equal("gpu", today.GetProperty("device").GetString());
           Assert.Equal("thermal", today.GetProperty("reason").GetString());
           Assert.Equal("game.exe", today.GetProperty("app").GetString());
-          Assert.True(doc.RootElement.GetProperty("watched").GetArrayLength() >= 5);
+          Assert.Equal(2, doc.RootElement.GetProperty("watched").GetArrayLength());
         }
         string md = ThrottleFormat.ToMarkdown(report);
         Assert.Contains("## Throttling log", md);

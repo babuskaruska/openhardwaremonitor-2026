@@ -494,7 +494,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
       double tb = gigabytes / DriveWearEvaluator.GigabytesPerTerabyte;
       if (tb < 1)
         return gigabytes.ToString("0", C) + " GB";
-      return tb.ToString(tb < 10 ? "0.0" : "0", C) + " TB";
+      return tb.ToString(tb < 10 ? "0.0" : "#,0", C) + " TB";
     }
 
     /// <summary>A decimal capacity as sold: "1 TB", "512 GB".</summary>

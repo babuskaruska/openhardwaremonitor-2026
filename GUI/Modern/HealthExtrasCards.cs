@@ -149,10 +149,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         d.Verdict == DriveWearVerdict.Learning) + S(16);
 
       (string number, string unit, string caption) = HeroText(d);
-      Color heroColor = d.Verdict == DriveWearVerdict.Worse ? T.Hot : d.Verdict == DriveWearVerdict.Watch ? T.Warm : T.Text;
+      // The figure is about endurance: coloured only when endurance itself is the finding.
+      Color heroColor = T.Text;
+      foreach (DriveWearFinding f in d.Findings)
+        if (f.Key == "life-low" || f.Key == "endurance-soon")
+          heroColor = f.Kind == DriveFindingKind.Worse ? T.Hot : f.Kind == DriveFindingKind.Watch ? T.Warm : heroColor;
       var facts = Facts(d);
-      bool twoColumns = inner >= S(760);
       bool chart = d.Daily.Count >= 3;
+      // Without bars yet (the first days) the table keeps a readable width.
+      bool twoColumns = inner >= S(760) && chart;
       int factsHeight = facts.Count * RowHeight;
 
       if (twoColumns) {
@@ -167,7 +172,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y = columnBottom;
       } else {
         y += Hero(g, pad, y, inner, number, unit, caption, heroColor) + S(14);
-        DrawFacts(g, facts, pad, y, inner);
+        DrawFacts(g, facts, pad, y, chart ? inner : Math.Min(inner, S(440)));
         y += factsHeight;
         if (chart) {
           y += S(18);
@@ -309,7 +314,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int left = twoColumns ? Math.Max(S(330), Math.Min(S(440), (int)(inner * 0.4))) : inner;
       int gap = S(32);
       int top = y;
-      y += Hero(g, pad, y, left, number, unit, "held back today", concernToday ? T.Warm : T.Text) + S(14);
+      y += Hero(g, pad, y, left, number, unit, "held back today", T.Text) + S(14);
 
       // Today's sentences.
       if (r.TodaySummary.Count == 0) {
@@ -367,7 +372,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       // What is watched, and the reasons in a sentence.
       y += S(16);
-      string watched = "Watched: " + string.Join("; ", r.Watched) + ". Power and current limits are designed " +
+      string watched = "Watched: " + string.Join("  ·  ", r.Watched) + ". Power and current limits are designed " +
         "behaviour under full load; heat and board slowdowns point at cooling. Stays on this PC, in throttle-log.json.";
       y += Paragraph(g, watched, CaptionFont!, pad, y, inner, T.TextTertiary);
       return y + pad;

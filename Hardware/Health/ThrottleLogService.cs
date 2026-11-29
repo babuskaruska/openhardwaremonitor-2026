@@ -429,11 +429,16 @@ namespace OpenHardwareMonitor.Hardware.Health {
             if (e != null)
               copy.Episodes.Add(e);
           }
-          string what = (b.Device == ThrottleDevice.Cpu ? "CPU" : "GPU") + ": " + ThrottleText.Noun(b.Reason) +
+          // "CPU: heat, power limit, PROCHOT": one entry per device.
+          string device = b.Device == ThrottleDevice.Cpu ? "CPU" : "GPU";
+          string what = ThrottleText.Noun(b.Reason) +
             (b.Detail != null && b.Reason != ThrottleReason.Other ? " (" + b.Detail + ")" : "") +
             (b.Threshold > 1 ? " (from its temperature limit)" : "");
-          if (!watched.Contains(what))
-            watched.Add(what);
+          int at = watched.FindIndex(w => w.StartsWith(device + ": ", StringComparison.Ordinal));
+          if (at < 0)
+            watched.Add(device + ": " + what);
+          else if (!(", " + watched[at].Substring(device.Length + 2) + ",").Contains(", " + what + ",", StringComparison.Ordinal))
+            watched[at] += ", " + what;
         }
       }
       ThrottleReport report = ThrottleEvaluator.Build(copy, watched, HealthFile.LocalDate(now, zone), now, zone,

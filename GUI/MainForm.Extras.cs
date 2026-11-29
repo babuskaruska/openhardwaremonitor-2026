@@ -11,7 +11,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,10 +42,6 @@ namespace OpenHardwareMonitor.GUI {
     private System.Windows.Forms.Timer? extrasTimer;
     private System.Windows.Forms.Timer? extrasViewTimer;
     private int extrasChangeQueued;
-    private readonly HealthSectionHeading drivesHeading = new HealthSectionHeading();
-    private readonly HealthSectionHeading throttleHeading = new HealthSectionHeading();
-    private readonly ThrottleCard throttleCard = new ThrottleCard();
-    private readonly List<DriveWearCard> driveCards = new List<DriveWearCard>();
 
     /// <summary>Called from InitializePages after InitializeCoolingHealth, before sensor polling starts.</summary>
     private void InitializeExtras() {
@@ -90,10 +85,6 @@ namespace OpenHardwareMonitor.GUI {
       DiagnosticsExport.NetworkUsageReport = () => Fresh(usage.LatestReport, usage.Evaluate);
       overview.NetworkUsage = () => usage.LatestReport;
 
-      drivesHeading.Set("Drives", "Learns how much you write to each SSD a day and forecasts how long its rated " +
-        "endurance lasts. Warns when media errors appear or spare blocks run low.");
-      throttleHeading.Set("Throttling", "Notes every time the processor or graphics card is held back: by heat, " +
-        "a power or current limit, or the motherboard, with the program that was running.");
       if (healthPage != null) {
         healthPage.VisibleChanged += delegate {
           if (healthPage.Visible)
@@ -205,7 +196,7 @@ namespace OpenHardwareMonitor.GUI {
       if (page == null || drives == null || throttling == null)
         return;
       if (extrasLoad != null && !extrasLoad.IsCompleted) {
-        page.SetExtras(Array.Empty<HealthBlock>());
+        page.ShowExtras(null, null, true);
         return;
       }
       try {
@@ -214,38 +205,10 @@ namespace OpenHardwareMonitor.GUI {
           : throttling.LatestReport;
         driveReport ??= drives.Evaluate();
         throttleReport ??= throttling.Evaluate();
-        BindExtras(page, driveReport, throttleReport, HardwareAccess.Tier == AccessTier.Deep);
+        page.ShowExtras(driveReport, throttleReport, HardwareAccess.Tier == AccessTier.Deep);
       } catch (Exception ex) {
         NonFatalErrors.Report("Health page", ex);
       }
-    }
-
-    /// <summary>Matches the drive modules to the report and hands the blocks to the page.</summary>
-    internal void BindExtras(HealthPanel page, DriveWearReport drives, ThrottleReport throttling, bool fullAccess) {
-      List<HealthBlock> blocks = new List<HealthBlock>();
-      List<DriveWear> present = new List<DriveWear>();
-      foreach (DriveWear d in drives.Drives)
-        if (d.IsPresent || d.LastSeenUtc > DateTime.UtcNow.AddDays(-30))
-          present.Add(d);
-      if (drives.Enabled && present.Count > 0) {
-        blocks.Add(drivesHeading);
-        for (int i = 0; i < present.Count; i++) {
-          if (i >= driveCards.Count)
-            driveCards.Add(new DriveWearCard());
-          driveCards[i].Bind(present[i]);
-          blocks.Add(driveCards[i]);
-        }
-      }
-      for (int i = driveCards.Count - 1; i >= present.Count; i--) {
-        driveCards[i].Dispose();
-        driveCards.RemoveAt(i);
-      }
-      if (throttling.Enabled) {
-        blocks.Add(throttleHeading);
-        throttleCard.Bind(throttling, fullAccess);
-        blocks.Add(throttleCard);
-      }
-      page.SetExtras(blocks);
     }
 
     // ---- network data usage -------------------------------------------------------------
@@ -310,8 +273,7 @@ namespace OpenHardwareMonitor.GUI {
       health.AddButton("Health page", "Drives and throttling are below the cooling modules.", "Open",
         () => {
           ShowHealthPage(null);
-          if (healthPage != null && driveCards.Count > 0)
-            healthPage.Reveal(drivesHeading);
+          healthPage?.RevealDrives();
         });
     }
 

@@ -81,7 +81,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Point scroll = content.AutoScrollPosition;
       int viewHeight = view.MeasureHeight(width - 2 * margin);
       view.Bounds = new Rectangle(margin + scroll.X, Px(4) + scroll.Y, width - 2 * margin, viewHeight);
-      sheet.Bounds = new Rectangle(scroll.X, view.Bottom + Px(4), width, Px(380));
+      sheet.Bounds = new Rectangle(scroll.X, view.Bottom + Px(4), width, Px(440));
     }
 
     private bool Apply() {
@@ -182,7 +182,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         foreach (UsagePoint p in r.Daily)
           days.Add((p.Date, (p.Down + p.Up) / 1e9, p.Up / 1e9));
         Bars(g, new Rectangle(0, y, width, chart), "Per day  ·  GB, uploads on top", days,
-          Theme.Blend(T.Background, T.Text, T.IsDark ? 0.36f : 0.30f), T.Accent,
+          Theme.Blend(T.Background, T.Text, T.IsDark ? 0.30f : 0.26f), Theme.Blend(T.Background, T.Text, 0.78f),
           v => v.ToString(v < 10 ? "0.#" : "0", CultureInfo.CurrentCulture));
       }
       y += chart;
