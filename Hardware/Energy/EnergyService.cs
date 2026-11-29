@@ -762,10 +762,13 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       DateTime tomorrowStart = EnergyTime.DayStartUtc(today.AddDays(1), zone);
       DateTime dayAfterStart = EnergyTime.DayStartUtc(today.AddDays(2), zone);
       bool sameArea = table.Area == cfg.SpotArea;
-      bool todayKnown = sameArea && Covered(table, todayStart, tomorrowStart);
-      bool tomorrowKnown = sameArea && Covered(table, tomorrowStart, dayAfterStart);
-      bool tomorrowDue = TomorrowPublished(now);
-      if (todayKnown && (tomorrowKnown || !tomorrowDue)) {
+      // What the exchange has published: today's prices, and from 14:00
+      // Central European time tomorrow's. West of that zone the local
+      // tomorrow ends after the exchange day, so only the published part counts.
+      DateTime published = PublishedUntil(now);
+      bool todayKnown = sameArea && KnownUntil(table, todayStart, tomorrowStart, published);
+      bool tomorrowKnown = sameArea && KnownUntil(table, tomorrowStart, dayAfterStart, published);
+      if (todayKnown && tomorrowKnown) {
         priceProblem = null;
         return;
       }
@@ -781,8 +784,8 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         SpotPriceTable fetched = await FetchAsync(area, from, dayAfterStart, now, cancellation).ConfigureAwait(false);
         SpotPriceTable merged = sameArea ? table.Merge(fetched, now - PriceRetention)
           : fetched.Prune(now - PriceRetention);
-        bool gotToday = Covered(merged, todayStart, tomorrowStart);
-        bool gotTomorrow = Covered(merged, tomorrowStart, dayAfterStart);
+        bool gotToday = KnownUntil(merged, todayStart, tomorrowStart, published);
+        bool gotTomorrow = KnownUntil(merged, tomorrowStart, dayAfterStart, published);
         lock (sync) {
           prices = merged;
           pricesVersion++;
@@ -790,7 +793,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
           fetchedArea = area.Code;
           failures = 0;
           // Not published yet: ask again in a quarter of an hour, not at every call.
-          nextAttemptUtc = now + (gotToday && (gotTomorrow || !tomorrowDue) ? TimeSpan.FromHours(1)
+          nextAttemptUtc = now + (gotToday && gotTomorrow ? TimeSpan.FromHours(1)
             : TimeSpan.FromMinutes(15));
           InvalidatePrice();
           PriceUnpriced(config);
@@ -818,10 +821,22 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       return table.CoveredSeconds(from, to) >= (to - from).TotalSeconds - 1;
     }
 
-    /// <summary>Whether tomorrow's day-ahead prices should be out (after 14:00 Central European time).</summary>
-    private bool TomorrowPublished(DateTime utc) {
-      DateTime cet = TimeZoneInfo.ConvertTimeFromUtc(utc, exchangeZone);
-      return cet.Hour >= 14;
+    /// <summary>Whether [from, to) has prices as far as the exchange has published them.</summary>
+    private static bool KnownUntil(SpotPriceTable table, DateTime from, DateTime to, DateTime published) {
+      if (to > published)
+        to = published;
+      return to <= from || Covered(table, from, to);
+    }
+
+    /// <summary>
+    /// The end of the last exchange day with published prices: the end of
+    /// today (Central European time), or of tomorrow from 14:00, when the
+    /// day-ahead auction's results are out (about 13:00) and have reached the services.
+    /// </summary>
+    internal DateTime PublishedUntil(DateTime utc) {
+      DateTime cet = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), exchangeZone);
+      DateTime endDate = cet.Date.AddDays(cet.Hour >= 14 ? 2 : 1);
+      return EnergyTime.DayStartUtc(endDate, exchangeZone);
     }
 
     private static TimeZoneInfo FindExchangeZone() {

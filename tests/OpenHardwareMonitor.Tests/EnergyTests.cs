@@ -700,7 +700,7 @@ namespace OpenHardwareMonitor.Tests {
       using EnergyRig rig = new EnergyRig(EnergyRig.Local(2026, 11, 3, 10));
       rig.Settings.SetValue(EnergyService.PriceModeSetting, "Spot");
       DateTime today = EnergyRig.Local(2026, 11, 3);
-      rig.Answer = uri => Elering(today, today.AddDays(1), 900, i => 80);
+      rig.Answer = uri => Elering(today, CetDayEnd(today), 900, i => 80);
       rig.Service.ReloadSettings();
       await rig.Service.RefreshPricesAsync(CancellationToken.None);
       Assert.Single(rig.Requests);
@@ -723,6 +723,14 @@ namespace OpenHardwareMonitor.Tests {
       rig.Now = rig.Now.AddMinutes(30);
       await rig.Service.RefreshPricesAsync(CancellationToken.None);
       Assert.Equal(3, rig.Requests.Count);
+    }
+
+    [Fact]
+    public void TomorrowCountsAsPublishedFromTwoInTheAfternoonCentralEuropeanTime() {
+      using EnergyRig rig = new EnergyRig(EnergyRig.Local(2026, 11, 3, 10));
+      // 13:59 CET on 3 November is 12:59 UTC; the exchange day ends at 23:00 UTC.
+      Assert.Equal(new DateTime(2026, 11, 3, 23, 0, 0), rig.Service.PublishedUntil(new DateTime(2026, 11, 3, 12, 59, 0)));
+      Assert.Equal(new DateTime(2026, 11, 4, 23, 0, 0), rig.Service.PublishedUntil(new DateTime(2026, 11, 3, 13, 0, 0)));
     }
 
     [Fact]
@@ -765,7 +773,7 @@ namespace OpenHardwareMonitor.Tests {
       using EnergyRig rig = new EnergyRig(EnergyRig.Local(2026, 11, 3, 10));
       rig.Settings.SetValue(EnergyService.PriceModeSetting, "Spot");
       DateTime today = EnergyRig.Local(2026, 11, 3);
-      rig.Answer = uri => Elering(today, today.AddDays(1), 900, i => 80);
+      rig.Answer = uri => Elering(today, CetDayEnd(today), 900, i => 80);
       rig.Service.ReloadSettings();
       await rig.Service.RefreshPricesAsync(CancellationToken.None);
       Assert.True(File.Exists(rig.Service.PricesFilePath));
@@ -773,7 +781,7 @@ namespace OpenHardwareMonitor.Tests {
       rig.Service.Load();
       await rig.Service.RefreshPricesAsync(CancellationToken.None);
       Assert.Single(rig.Requests);
-      Assert.Equal(96, rig.Service.Report().Prices.Count);
+      Assert.Equal(100, rig.Service.Report().Prices.Count);   // today and the first hour of tomorrow
     }
 
     [Fact]
@@ -894,6 +902,11 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Contains(areas, a => a.Code == "DE-LU");
       Assert.Equal(areas.Length, areas.Select(a => a.Code).Distinct().Count());
       Assert.Equal(24, EnergyService.DefaultVatPercent("EE"));
+    }
+
+    /// <summary>The end of the exchange day (Central European time) that contains a Tallinn midnight: an hour later.</summary>
+    private static DateTime CetDayEnd(DateTime tallinnMidnightUtc) {
+      return tallinnMidnightUtc.AddDays(1).AddHours(1);
     }
 
     internal static string Elering(DateTime fromUtc, DateTime toUtc, int step, Func<int, double> price) {
