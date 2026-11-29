@@ -135,7 +135,7 @@ namespace OpenHardwareMonitor.GUI {
         // Analysing hours of samples takes a moment; keep the window responsive.
         RecordingReport.Analysis analysis = null!;
         Func<string> save = () => {
-          analysis = RecordingReport.Analyze(recording);
+          analysis = RecordingReport.Analyze(recording, coolingHealth?.LatestReport);
           string text = RecordingReport.ToMarkdown(analysis, facts.ApplicationVersion,
             facts.Windows, facts.AccessTier);
           Directory.CreateDirectory(folder);

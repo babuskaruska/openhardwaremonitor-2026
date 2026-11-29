@@ -91,6 +91,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     public const string CaptureIncomplete = "capture-incomplete";
     public const string BatteryWearHigh = "battery-wear-high";
     public const string CoolantTemperatureHigh = "coolant-temperature-high";
+    public const string CoolingWorse = "cooling-worse";
+    public const string CoolingWatch = "cooling-watch";
   }
 
   /// <summary>Every limit the analyzer uses, in the sensor's canonical unit.</summary>
@@ -173,6 +175,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       }
       CheckAccess(snapshot, findings);
       CheckCaptureErrors(snapshot, findings);
+      CheckCooling(snapshot, findings);
 
       // OrderBy is stable, so rules keep their evaluation order within a severity.
       return findings.OrderByDescending(f => f.Severity).ToList();
@@ -864,6 +867,48 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
           "is not clogged with dust and that the pump runs.",
           hardware, new[] { Evidence(sensor, DiagnosticThresholds.CoolantWarning, null) }));
         return;
+      }
+    }
+
+    // ---- long-term cooling health -------------------------------------------
+
+    /// <summary>
+    /// Components whose cooling got worse over weeks, from the learned
+    /// history (not this snapshot): Worse is a warning, Watch a note.
+    /// </summary>
+    private static void CheckCooling(DiagnosticSnapshot snapshot, List<DiagnosticFinding> findings) {
+      Health.CoolingReport? cooling = snapshot.Cooling;
+      if (cooling == null)
+        return;
+      foreach (Health.ComponentHealth component in cooling.Components) {
+        if (!component.IsPresent || component.Verdict < Health.CoolingVerdict.Watch)
+          continue;
+        bool worse = component.Verdict == Health.CoolingVerdict.Worse;
+        List<DiagnosticEvidence> evidence = new List<DiagnosticEvidence>();
+        foreach (Health.CoolingFinding f in component.Findings) {
+          if (f.Verdict < Health.CoolingVerdict.Watch)
+            continue;
+          evidence.Add(new DiagnosticEvidence {
+            HardwareName = component.HardwareName,
+            SensorName = component.SensorName,
+            Type = f.Unit == "°C" ? SensorType.Temperature : (SensorType?)null,
+            Value = double.IsNaN(f.RecentValue) ? (float?)null : (float)f.RecentValue,
+            Threshold = double.IsNaN(f.BaselineValue) ? (float?)null : (float)f.BaselineValue,
+            Note = f.Message
+          });
+        }
+        findings.Add(new DiagnosticFinding {
+          Severity = worse ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
+          RuleId = worse ? DiagnosticRules.CoolingWorse : DiagnosticRules.CoolingWatch,
+          Title = worse ? component.Name + " cooling has got worse" : component.Name + " cooling: worth watching",
+          Explanation = component.Summary + " This compares weeks of learned steady-state temperatures " +
+            "with a baseline, above the room temperature, so it is not a one-off reading. Cleaning dust " +
+            "from the cooler and filters, checking the fans and renewing old thermal paste usually " +
+            "restores it; afterwards, set a new cooling baseline.",
+          HardwareName = component.HardwareName,
+          HardwareIdentifier = component.Id,
+          Evidence = evidence
+        });
       }
     }
 

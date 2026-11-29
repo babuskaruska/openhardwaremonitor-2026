@@ -301,6 +301,41 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
       dirty = true;
     }
 
+    /// <summary>
+    /// Logs an alert that was found outside the sensor rules, such as cooling
+    /// health, which compares weeks of history, and raises
+    /// <see cref="AlertRaised"/> with a notification. Does nothing (and
+    /// returns null) while alerts or the rule are switched off. The caller
+    /// decides how often to report; there is no cooldown here.
+    /// </summary>
+    public AlertRecord? Report(string ruleId, DiagnosticSeverity severity, string title, string message,
+      string? hardwareName = null, string? sensorIdentifier = null) {
+      if (title == null)
+        throw new ArgumentNullException(nameof(title));
+      AlertRecord record;
+      lock (sync) {
+        if (!enabled || !switches.TryGetValue(ruleId, out RuleSwitch? rule) || !rule.Enabled)
+          return null;
+        record = new AlertRecord {
+          Time = DateTimeOffset.Now,
+          Kind = AlertKind.Raised,
+          Severity = severity,
+          RuleId = ruleId,
+          Title = title,
+          Message = message ?? "",
+          HardwareName = hardwareName,
+          SensorIdentifier = sensorIdentifier,
+          Notify = true
+        };
+        log.Enqueue(record);
+        while (log.Count > MaxRecentAlerts)
+          log.Dequeue();
+        latest = record;
+      }
+      AlertRaised?.Invoke(this, record);
+      return record;
+    }
+
     // ---- evaluation ---------------------------------------------------------------
 
     /// <summary>Call after the sensors have been updated.</summary>

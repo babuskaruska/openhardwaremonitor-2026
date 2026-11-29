@@ -102,7 +102,9 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       public bool CpuUnderpowered { get; internal set; }
     }
 
-    public static Analysis Analyze(SensorRecording recording) {
+    /// <param name="cooling">What cooling health learned, for a line comparing
+    /// this run's heavy-load temperatures with the baseline; null leaves it out.</param>
+    public static Analysis Analyze(SensorRecording recording, Health.CoolingReport? cooling = null) {
       Analysis a = new Analysis(recording);
       int n = recording.Times.Count;
       a.CpuLoad = LoadMask(Find(recording, HardwareType.CPU, SensorType.Load, "CPU Total") ??
@@ -128,6 +130,8 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       a.HottestCore = hottest;
       FindDuplicates(a);
       Observe(a);
+      if (cooling != null)
+        a.Observations.AddRange(Health.CoolingRecordingComparison.Describe(recording, a.CpuLoad, a.GpuLoad, cooling));
       Summarize(a);
       return a;
     }

@@ -82,6 +82,7 @@ namespace OpenHardwareMonitor.GUI {
       ScheduleSettingsBuild();
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
+      InitializeCoolingHealth(); // MainForm.Health.cs
       InitializeIntroduction(); // MainForm.Welcome.cs
 
       SuspendLayout();
@@ -329,6 +330,7 @@ namespace OpenHardwareMonitor.GUI {
         "Reset", () => resetMinMaxMenuItem_Click(this, EventArgs.Empty));
 
       BuildAlertSettings(page);
+      BuildCoolingHealthSettings(page); // MainForm.Health.cs
 
       SettingsSection logging = page.AddSection("Logging");
       logging.AddToggle("Log sensors to a file", "Writes sensors (all, or the ones you choose) to a CSV file in the log folder.",

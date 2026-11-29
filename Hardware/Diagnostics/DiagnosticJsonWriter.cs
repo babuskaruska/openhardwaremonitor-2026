@@ -69,6 +69,11 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
         WriteRecentAlerts(w, snapshot.RecentAlerts);
 
+        if (snapshot.Cooling != null) {
+          w.WritePropertyName("cooling");
+          Health.CoolingFormat.Write(w, snapshot.Cooling, false);
+        }
+
         w.WriteStartArray("hardware");
         foreach (DiagnosticHardware hardware in snapshot.Hardware)
           WriteHardware(w, hardware);
