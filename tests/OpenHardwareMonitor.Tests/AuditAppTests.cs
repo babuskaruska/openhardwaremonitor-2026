@@ -131,6 +131,44 @@ namespace OpenHardwareMonitor.Tests {
       Assert.True(Hardware.Integrations.IntegrationDefaults.IsMqttDefault(load));
     }
 
+    // ---- drive benchmark folder ---------------------------------------------------
+
+    [Fact]
+    public async System.Threading.Tasks.Task TheDriveBenchmarkRefusesAJunctionedFolder() {
+      string folder = TempFolder();
+      string target = System.IO.Path.Combine(folder, "elsewhere");
+      string link = System.IO.Path.Combine(folder, Hardware.Stress.DriveBenchmark.FolderName);
+      try {
+        System.IO.Directory.CreateDirectory(target);
+        string planted = System.IO.Path.Combine(target, Hardware.Stress.DriveBenchmark.FilePrefix + "keep.tmp");
+        System.IO.File.WriteAllText(planted, "not ours");
+        using (System.Diagnostics.Process mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+          System.IO.Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+          "/c mklink /J \"" + link + "\" \"" + target + "\"") {
+          UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true
+        })!) {
+          mklink.WaitForExit(10000);
+        }
+        Assert.True(System.IO.Directory.Exists(link), "the junction was not created");
+
+        Assert.True(Hardware.Stress.DriveBenchmark.IsRedirected(link));
+        Assert.Equal(0, Hardware.Stress.DriveBenchmark.CleanUp(link));
+        Assert.True(System.IO.File.Exists(planted));
+
+        Hardware.Stress.DriveBenchmarkResult result = await new Hardware.Stress.DriveBenchmark()
+          .RunAsync(System.IO.Path.GetPathRoot(folder)!, link, 1 << 20, null, CancellationToken.None);
+        Assert.NotNull(result.Problem);
+        Assert.Single(System.IO.Directory.GetFiles(target));
+      } finally {
+        try {
+          if (System.IO.Directory.Exists(link))
+            System.IO.Directory.Delete(link);     // the junction only
+          System.IO.Directory.Delete(folder, true);
+        } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) {
+        }
+      }
+    }
+
     // ---- exchange prices ------------------------------------------------------
 
     [Fact]
