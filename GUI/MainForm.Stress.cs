@@ -214,7 +214,7 @@ namespace OpenHardwareMonitor.GUI {
           kinds.AddRange(cores.Values);
           break;
         }
-        // TjMax − 5 when the processor reports it; read with the sensors.
+        // TjMax + 1 when the processor reports it, else 95; read with the sensors.
         cpuLimit = service.DefaultCpuTemperatureLimit;
       });
       return new TestEnvironment {

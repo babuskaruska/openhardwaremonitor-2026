@@ -117,6 +117,11 @@ namespace OpenHardwareMonitor.GUI {
           energyLoad?.Wait(TimeSpan.FromSeconds(5));
         } catch (AggregateException) {
         }
+        // Not loaded yet: saving would write a nearly empty history over the file.
+        if (energyLoad != null && !energyLoad.IsCompleted) {
+          ApplicationLog.Warning("Energy: the history was not saved; it was still loading when the application closed.");
+          return;
+        }
         try {
           if (!service.Save())
             ApplicationLog.Warning("Energy: the history could not be saved.");

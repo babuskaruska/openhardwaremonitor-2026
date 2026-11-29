@@ -61,6 +61,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     private const int DeviceCreateBuffer = 3;
     private const int DeviceCreateUnorderedAccessView = 8;
     private const int DeviceCreateComputeShader = 18;
+    private const int DeviceCheckFeatureSupport = 33;
+    private const int FeatureD3D11Options2 = 14;
     private const int DeviceGetDeviceRemovedReason = 39;
     private const int ContextMap = 14;
     private const int ContextUnmap = 15;
@@ -221,6 +223,22 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       device = dev;
       context = ctx;
       FeatureLevel = level;
+      IsUnifiedMemory = IsWarp || QueryUnifiedMemory();
+    }
+
+    /// <summary>
+    /// True when the graphics processor shares the system memory (integrated
+    /// graphics, WARP): its video memory budget is the computer's RAM.
+    /// </summary>
+    public bool IsUnifiedMemory { get; private set; }
+
+    private bool QueryUnifiedMemory() {
+      // D3D11_FEATURE_DATA_D3D11_OPTIONS2: eight 4-byte fields, UnifiedMemoryArchitecture last (offset 28).
+      int* options = stackalloc int[8];
+      new Span<int>(options, 8).Clear();
+      int hr = ((delegate* unmanaged[Stdcall]<void*, int, void*, uint, int>)Slot(device, DeviceCheckFeatureSupport))(
+        device, FeatureD3D11Options2, options, 32);
+      return hr >= 0 && options[7] != 0;
     }
 
     public int FeatureLevel { get; private set; }

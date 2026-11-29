@@ -52,6 +52,9 @@ namespace OpenHardwareMonitor.Hardware.Network {
     /// <summary>When the computer started, as of the last reading: tells a restart of the app from a reboot.</summary>
     public DateTime CounterBootUtc;
 
+    /// <summary>Windows' boot counter at the last reading (it goes up by one at every boot); null when unknown.</summary>
+    public long? CounterBootId;
+
     public readonly List<UsageDay> Days = new List<UsageDay>();
   }
 
@@ -81,7 +84,7 @@ namespace OpenHardwareMonitor.Hardware.Network {
       foreach (AdapterRecord a in Adapters) {
         AdapterRecord c = new AdapterRecord(a.Id, a.Name) {
           FirstSeen = a.FirstSeen, LastSeenUtc = a.LastSeenUtc, CounterDown = a.CounterDown,
-          CounterUp = a.CounterUp, CounterBootUtc = a.CounterBootUtc
+          CounterUp = a.CounterUp, CounterBootUtc = a.CounterBootUtc, CounterBootId = a.CounterBootId
         };
         c.Days.AddRange(a.Days);
         copy.Adapters.Add(c);
@@ -112,6 +115,8 @@ namespace OpenHardwareMonitor.Hardware.Network {
           HealthFile.WriteNumber(w, "down", a.CounterDown, 9);
           HealthFile.WriteNumber(w, "up", a.CounterUp, 9);
           w.WriteString("boot", HealthFile.Utc(a.CounterBootUtc));
+          if (a.CounterBootId.HasValue)
+            w.WriteNumber("bootId", a.CounterBootId.Value);
           w.WriteEndObject();
           // [date, bytes down, bytes up]
           w.WriteStartArray("days");
@@ -152,6 +157,9 @@ namespace OpenHardwareMonitor.Hardware.Network {
             record.CounterDown = HealthFile.ReadDouble(counters, "down");
             record.CounterUp = HealthFile.ReadDouble(counters, "up");
             record.CounterBootUtc = HealthFile.ReadUtc(counters, "boot") ?? default;
+            if (counters.TryGetProperty("bootId", out JsonElement bootId) && bootId.ValueKind == JsonValueKind.Number &&
+              bootId.TryGetInt64(out long id64) && id64 >= 0)
+              record.CounterBootId = id64;
           }
           if (a.TryGetProperty("days", out JsonElement days) && days.ValueKind == JsonValueKind.Array)
             foreach (JsonElement row in days.EnumerateArray()) {

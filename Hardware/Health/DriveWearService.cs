@@ -143,6 +143,12 @@ namespace OpenHardwareMonitor.Hardware.Health {
         return;   // nothing read yet (the drive polls its health log every 30 s)
       r.LastSeenUtc = utc;
       List<DriveDay> days = r.Days;
+      // Rows more than a day ahead come from a clock set far forward and
+      // corrected; kept, they would stop all recording until that date.
+      while (days.Count > 0 && days[days.Count - 1].Date > today.AddDays(1)) {
+        days.RemoveAt(days.Count - 1);
+        dirty = true;
+      }
       if (days.Count == 0 || days[days.Count - 1].Date < today) {
         days.Add(DriveDay.Empty(today));
         dirty = true;

@@ -157,6 +157,10 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         throw new FormatException("The certificate file is damaged: " + ex.Message, ex);
       } catch (KeyNotFoundException ex) {
         throw new FormatException("The certificate file is incomplete: " + ex.Message, ex);
+      } catch (Exception ex) when (ex is IndexOutOfRangeException || ex is ArgumentException || ex is OverflowException) {
+        // A pair with one element, an unknown kind or an out-of-range number
+        // is damage like any other: Load skips the file, Verify says no.
+        throw new FormatException("The certificate file is damaged: " + ex.Message, ex);
       }
     }
 

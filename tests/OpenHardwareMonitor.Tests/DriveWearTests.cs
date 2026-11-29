@@ -296,6 +296,19 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void AClockSetFarForwardAndCorrectedDoesNotStopRecording() {
+      using (Rig rig = new Rig()) {
+        rig.Run(3);
+        DateTime real = rig.Now;
+        rig.Now = real.AddDays(300);   // one wrong day
+        rig.Run(1);
+        rig.Now = real;                 // corrected
+        rig.Run(2);
+        Assert.Equal(5, rig.Service.Evaluate().Drives.Single().DaysRecorded);
+      }
+    }
+
+    [Fact]
     public void TheHistorySurvivesARestart() {
       using (Rig rig = new Rig()) {
         rig.Run(5);

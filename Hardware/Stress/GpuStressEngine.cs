@@ -242,6 +242,8 @@ void check(uint3 id : SV_DispatchThreadID) {
 }";
 
     internal const int ErrorWords = 1 + 32 * 3;
+    /// <summary>The most the video memory check takes on integrated graphics (which uses the computer's RAM).</summary>
+    internal const long UnifiedMemoryCapBytes = 2L << 30;
     internal const int BlockWords = 32 << 20;   // 128 MiB, under every Direct3D 11 resource limit
 
     /// <summary>Sizes; the defaults suit real cards, the tests use tiny ones on WARP.</summary>
@@ -314,13 +316,7 @@ void check(uint3 id : SV_DispatchThreadID) {
       checkShader = d.CreateComputeShader(MemoryShader, "check");
       (errorBuffer, errorView) = d.CreateUavBuffer(ErrorWords);
       errorStaging = d.CreateStagingBuffer(ErrorWords);
-      long free;
-      (long Budget, long Usage)? memory = d.QueryVideoMemory();
-      if (memory.HasValue)
-        free = memory.Value.Budget - memory.Value.Usage - settings.VideoMemoryReserveBytes;
-      else
-        free = 256L << 20;
-      long target = Math.Min(settings.VideoMemoryMaxBytes, (long)(Math.Max(0, free) * settings.VideoMemoryShare));
+      long target = VideoMemoryTarget(settings, d.QueryVideoMemory(), d.IsUnifiedMemory);
       long offset = 0;
       while (offset < target) {
         int words = (int)Math.Min(BlockWords, (target - offset) / 4);
@@ -338,6 +334,23 @@ void check(uint3 id : SV_DispatchThreadID) {
       }
       VideoMemoryTestedBytes = offset;
       return offset;
+    }
+
+    /// <summary>
+    /// How much video memory to check: a share of what is free; on
+    /// integrated graphics, whose budget is the computer's RAM, at most a
+    /// quarter of the budget and 2 GiB.
+    /// </summary>
+    internal static long VideoMemoryTarget(Settings settings, (long Budget, long Usage)? memory, bool unified) {
+      long free = memory.HasValue ? memory.Value.Budget - memory.Value.Usage - settings.VideoMemoryReserveBytes : 256L << 20;
+      long target = Math.Min(settings.VideoMemoryMaxBytes, (long)(Math.Max(0, free) * settings.VideoMemoryShare));
+      if (unified) {
+        long cap = UnifiedMemoryCapBytes;
+        if (memory.HasValue)
+          cap = Math.Min(cap, memory.Value.Budget / 4);
+        target = Math.Min(target, cap);
+      }
+      return Math.Max(0, target);
     }
 
     /// <summary>
@@ -475,15 +488,34 @@ void check(uint3 id : SV_DispatchThreadID) {
           }
         }
       } catch (D3D11Exception ex) when (ex.DeviceLost) {
-        run.Error("The graphics driver stopped responding and reset the card: the graphics card is not stable at these settings (" +
-          ex.Message + ")");
-        run.RequestStop(StressOutcome.Failed, "The graphics driver reset the card.");
+        // Windows resets the driver for every program when one of them hangs
+        // the card, and also for a driver update; which one did it cannot be
+        // told from here, so this is no verdict on the card.
+        string text = DeviceResetMessage(ex.Message);
+        run.AddEvent("warning", text);
+        run.RequestStop(StressOutcome.CouldNotRun, text);
       } catch (D3D11Exception ex) {
         run.CouldNotRun("The graphics card test stopped: " + ex.Message);
       }
     }
 
     public string Detail { get; private set; } = "";
+
+    /// <summary>The result when the graphics driver was reset during the test.</summary>
+    internal static string DeviceResetMessage(string detail) {
+      return "The graphics driver was reset during the test (by this test or another program; " + detail.TrimEnd('.') +
+        "). This is not proof that the graphics card is unstable: run the test again with other programs closed. " +
+        "If the reset happens again during the test, the card is not stable at these settings.";
+    }
+
+    /// <summary>The adapter a benchmark measures: the one with the most dedicated video memory (a discrete card before integrated graphics).</summary>
+    internal static GpuAdapterInfo? ChooseBenchmarkAdapter(IReadOnlyList<GpuAdapterInfo> adapters) {
+      GpuAdapterInfo? best = null;
+      foreach (GpuAdapterInfo a in adapters)
+        if (!a.IsSoftware && (best == null || a.DedicatedVideoMemory > best.DedicatedVideoMemory))
+          best = a;
+      return best;
+    }
 
     /// <summary>Measures FP32 throughput for <paramref name="duration"/>; null when the results were wrong.</summary>
     public double? MeasureGflops(TimeSpan duration, System.Threading.CancellationToken cancellation) {

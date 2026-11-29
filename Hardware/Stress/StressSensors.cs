@@ -296,6 +296,12 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         cpuThermalFlag |= l.Item1 == ThrottleDevice.Cpu && ThrottleLogService.Classify(l.Item2).Reason == ThrottleReason.Thermal;
       if (!cpuThermalFlag && cpuThermalLimit.HasValue && !float.IsNaN(r.CpuTemperature) && r.CpuTemperature >= cpuThermalLimit.Value)
         now.Add((ThrottleDevice.Cpu, "Thermal (temperature limit)"));
+      foreach (var l in now) {
+        if (l.Item1 == ThrottleDevice.Cpu && ThrottleLogService.Classify(l.Item2).Reason == ThrottleReason.Thermal) {
+          CpuThermalSeconds += dt;
+          break;
+        }
+      }
       var started = new List<(ThrottleDevice, string)>();
       foreach (var l in now) {
         seconds.TryGetValue(l, out double s);
@@ -307,6 +313,39 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       foreach (var l in now)
         active.Add(l);
       return started;
+    }
+
+    /// <summary>
+    /// Seconds the processor spent at its thermal limit: at or above
+    /// TjMax − 1, or with its thermal throttling flag on (counted once
+    /// however many flags were on).
+    /// </summary>
+    public double CpuThermalSeconds { get; private set; }
+
+    /// <summary>
+    /// The plain account of the time at the thermal limit, or null when the
+    /// processor never reached it: "The processor ran at its thermal limit
+    /// (100 °C) for 38 % of the test and slowed itself to stay there; the
+    /// cooling is at its limit."
+    /// </summary>
+    public static string? ThermalSentence(double seconds, double runSeconds, double? tjMax) {
+      if (seconds < 1 || runSeconds <= 0)
+        return null;
+      CultureInfo c = CultureInfo.InvariantCulture;
+      double share = Math.Min(1, seconds / runSeconds);
+      string limit = tjMax.HasValue ? " (" + tjMax.Value.ToString("0", c) + " °C)" : "";
+      if (share >= 0.1)
+        return "The processor ran at its thermal limit" + limit + " for " + Math.Round(100 * share).ToString("0", c) +
+          " % of the test and slowed itself to stay there; the cooling is at its limit.";
+      return "The processor reached its thermal limit" + limit + " for " + StressText.Duration(seconds) +
+        " and slowed itself briefly to stay there.";
+    }
+
+    /// <summary>"12 min 30 s (21 % of the test)", for the results.</summary>
+    public static string ThermalShare(double seconds, double runSeconds) {
+      string share = runSeconds > 0
+        ? " (" + Math.Round(100 * Math.Min(1, seconds / runSeconds)).ToString("0", CultureInfo.InvariantCulture) + " % of the test)" : "";
+      return StressText.Duration(seconds) + share;
     }
 
     /// <summary>Seconds held back by each limit, longest first.</summary>

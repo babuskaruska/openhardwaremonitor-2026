@@ -32,6 +32,14 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public uint? ApicId;
   }
 
+  /// <summary>What a hardware error record means for a stability test.</summary>
+  internal enum WheaClass {
+    /// <summary>A processor, cache, memory or machine-check error, or any uncorrected error: the run fails.</summary>
+    Failing,
+    /// <summary>A corrected error reported by a device (PCI Express and the like): a note, not a failure.</summary>
+    DeviceCorrected
+  }
+
   /// <summary>
   /// Watches the System event log for records from
   /// Microsoft-Windows-WHEA-Logger written since the run started. Windows
@@ -45,12 +53,17 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     public const string Provider = "Microsoft-Windows-WHEA-Logger";
 
+    /// <summary>Records one read of the log returns at most (see <see cref="ReadLog"/>); a full page is followed by the next.</summary>
+    internal const int PageSize = 200;
+
     private readonly DateTime sinceUtc;
+    private DateTime cursorUtc;
     private readonly HashSet<long> seen = new HashSet<long>();
     private readonly Func<string, IEnumerable<WheaRecord>> source;
 
     public WheaWatcher(DateTime sinceUtc, Func<string, IEnumerable<WheaRecord>>? source = null) {
       this.sinceUtc = sinceUtc;
+      cursorUtc = sinceUtc;
       this.source = source ?? (query => ReadLog(query));
     }
 
@@ -59,19 +72,39 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     /// <summary>The XPath query for WHEA records at or after <paramref name="sinceUtc"/>.</summary>
     public static string BuildQuery(DateTime sinceUtc) {
-      string time = sinceUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
-      return "*[System[Provider[@Name='" + Provider + "'] and TimeCreated[@SystemTime>='" + time + "']]]";
+      return "*[System[Provider[@Name='" + Provider + "'] and TimeCreated[@SystemTime>='" + XmlTimeOf(sinceUtc) + "']]]";
+    }
+
+    /// <summary>The query for WHEA records from <paramref name="fromUtc"/> up to (not including) <paramref name="untilUtc"/>.</summary>
+    public static string BuildQuery(DateTime fromUtc, DateTime untilUtc) {
+      return "*[System[Provider[@Name='" + Provider + "'] and TimeCreated[@SystemTime>='" + XmlTimeOf(fromUtc) +
+        "' and @SystemTime<'" + XmlTimeOf(untilUtc) + "']]]";
+    }
+
+    private static string XmlTimeOf(DateTime utc) {
+      return utc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
     }
 
     /// <summary>Records new since the last call that count as errors (critical, error or warning).</summary>
     public List<WheaRecord> Poll() {
       var list = new List<WheaRecord>();
       try {
-        foreach (WheaRecord r in source(BuildQuery(sinceUtc))) {
-          if (r.TimeUtc < sinceUtc || !seen.Add(r.RecordId))
-            continue;
-          if (IsError(r.Level))
-            list.Add(r);
+        // One read returns at most a page; a storm of records is read page
+        // by page from the newest time seen, so none is missed.
+        for (int page = 0; page < 1000; page++) {
+          int count = 0, fresh = 0;
+          foreach (WheaRecord r in source(BuildQuery(cursorUtc))) {
+            count++;
+            if (r.TimeUtc < sinceUtc || !seen.Add(r.RecordId))
+              continue;
+            fresh++;
+            if (r.TimeUtc > cursorUtc)
+              cursorUtc = r.TimeUtc;
+            if (IsError(r.Level))
+              list.Add(r);
+          }
+          if (count < PageSize || fresh == 0)
+            break;
         }
         Problem = null;
       } catch (Exception ex) when (ex is Win32Exception || ex is DllNotFoundException ||
@@ -79,6 +112,76 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Problem = "Windows hardware error records could not be read: " + ex.Message;
       }
       return list;
+    }
+
+    /// <summary>
+    /// Error records from <paramref name="fromUtc"/> up to <paramref name="untilUtc"/>
+    /// (for comparing a run with the same time before it); empty when the log cannot be read.
+    /// </summary>
+    public List<WheaRecord> ReadBetween(DateTime fromUtc, DateTime untilUtc) {
+      var list = new List<WheaRecord>();
+      try {
+        foreach (WheaRecord r in source(BuildQuery(fromUtc, untilUtc)))
+          if (r.TimeUtc >= fromUtc && r.TimeUtc < untilUtc && IsError(r.Level))
+            list.Add(r);
+      } catch (Exception ex) when (ex is Win32Exception || ex is DllNotFoundException ||
+        ex is EntryPointNotFoundException || ex is UnauthorizedAccessException) {
+      }
+      return list;
+    }
+
+    private static readonly Regex TextVendorDevice = new Regex(@"Vendor ID:Device ID:\s*(0x[0-9A-Fa-f]+:0x[0-9A-Fa-f]+)",
+      RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Sorts a record: uncorrected errors (critical or error level), and
+    /// corrected processor, cache, memory or machine-check errors, fail a
+    /// run; corrected errors a device reports (event 17, PCI Express) do not,
+    /// since they say nothing about the processor or memory under test.
+    /// The component names the device, for example "PCI Express Root Port (0x8086:0x7ABA)".
+    /// </summary>
+    public static (WheaClass Class, string Component) Classify(WheaRecord record) {
+      string? component = null;
+      string? device = null;
+      if (!string.IsNullOrEmpty(record.Description)) {
+        Match m = TextComponent.Match(record.Description);
+        if (m.Success)
+          component = m.Groups[1].Value.Trim().TrimEnd('.');
+        m = TextVendorDevice.Match(record.Description);
+        if (m.Success)
+          device = m.Groups[1].Value;
+      }
+      string name = component ?? (record.EventId == 17 ? "PCI Express device"
+        : record.EventId == 47 ? "Memory" : record.EventId == 19 || record.EventId == 18 ? "Processor" : "Hardware");
+      if (device != null)
+        name += " (" + device + ")";
+      if (record.Level != 3)
+        return (WheaClass.Failing, name);
+      string c = component ?? "";
+      bool coreOrMemory = c.IndexOf("Processor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+        c.IndexOf("Cache", StringComparison.OrdinalIgnoreCase) >= 0 ||
+        c.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) >= 0 ||
+        c.IndexOf("Machine Check", StringComparison.OrdinalIgnoreCase) >= 0;
+      bool deviceReport = !coreOrMemory && (record.EventId == 17 ||
+        c.IndexOf("PCI", StringComparison.OrdinalIgnoreCase) >= 0);
+      return (deviceReport ? WheaClass.DeviceCorrected : WheaClass.Failing, name);
+    }
+
+    /// <summary>A device's corrected errors during a run is "clearly more" than the same time before it.</summary>
+    public static bool ClearlyMore(int during, int before) => during >= 5 && during >= 3 * Math.Max(1, before);
+
+    /// <summary>
+    /// The note for a device's corrected errors: "PCI Express Root Port
+    /// (0x8086:0x7ABA) reported 12 corrected errors during the test …".
+    /// </summary>
+    public static string DeviceNote(string component, int during, int before) {
+      CultureInfo c = CultureInfo.InvariantCulture;
+      string text = component + " reported " + during.ToString("#,0", c) + (during == 1 ? " corrected error" : " corrected errors") +
+        " during the test (Windows hardware error log). This is a device report, not a processor or memory error, so it does not fail the test.";
+      if (ClearlyMore(during, before))
+        text += " That is clearly more than in the same time before the test (" + before.ToString("#,0", c) +
+          "): check that device and its connection.";
+      return text;
     }
 
     /// <summary>Critical (1), error (2) and warning (3) count; corrected errors are logged as warnings. Information (4) does not.</summary>
