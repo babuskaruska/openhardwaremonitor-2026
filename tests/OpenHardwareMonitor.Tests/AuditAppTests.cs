@@ -14,7 +14,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 using OpenHardwareMonitor.Hardware;
 using Xunit;
 
@@ -32,10 +31,10 @@ namespace OpenHardwareMonitor.Tests {
       // create P/Invoke delegates at the same time.
       ConcurrentBag<Exception> errors = new ConcurrentBag<Exception>();
       using (Barrier start = new Barrier(8)) {
-        Task[] tasks = new Task[8];
-        for (int t = 0; t < tasks.Length; t++) {
+        Thread[] threads = new Thread[8];
+        for (int t = 0; t < threads.Length; t++) {
           int thread = t;
-          tasks[t] = Task.Factory.StartNew(() => {
+          threads[t] = new Thread(() => {
             start.SignalAndWait();
             for (int i = 0; i < 25; i++) {
               try {
@@ -49,11 +48,45 @@ namespace OpenHardwareMonitor.Tests {
                 errors.Add(ex);
               }
             }
-          }, TaskCreationOptions.LongRunning);
+          });
+          threads[t].Start();
         }
-        Task.WaitAll(tasks);
+        foreach (Thread t in threads)
+          t.Join();
       }
       Assert.Empty(errors);
+    }
+
+    // ---- DLLs from System32 ---------------------------------------------------
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint GetModuleFileNameW(IntPtr module, System.Text.StringBuilder name, uint size);
+
+    [Theory]
+    [InlineData("wevtapi.dll")]
+    [InlineData("d3dcompiler_47.dll")]
+    [InlineData("dwmapi")]
+    public void WindowsLibrariesResolveToSystem32(string name) {
+      string system = Environment.SystemDirectory;
+      string? path = SystemLibraries.SystemPath(name);
+      Assert.NotNull(path);
+      Assert.Equal(system, System.IO.Path.GetDirectoryName(path), ignoreCase: true);
+
+      IntPtr handle = SystemLibraries.Resolve(name, typeof(SystemLibraries).Assembly, null);
+      Assert.NotEqual(IntPtr.Zero, handle);
+      System.Text.StringBuilder loaded = new System.Text.StringBuilder(1024);
+      GetModuleFileNameW(handle, loaded, 1024);
+      Assert.Equal(path, loaded.ToString(), ignoreCase: true);
+    }
+
+    [Theory]
+    [InlineData(@"..\wevtapi.dll")]
+    [InlineData(@"C:\Temp\wevtapi.dll")]
+    [InlineData("ohm-audit-not-a-system-library.dll")]
+    [InlineData("")]
+    public void OtherNamesKeepTheNormalLookup(string name) {
+      Assert.Null(SystemLibraries.SystemPath(name));
+      Assert.Equal(IntPtr.Zero, SystemLibraries.Resolve(name, typeof(SystemLibraries).Assembly, null));
     }
 
     // ---- settings file ------------------------------------------------------

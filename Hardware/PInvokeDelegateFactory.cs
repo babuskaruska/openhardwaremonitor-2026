@@ -69,8 +69,12 @@ namespace OpenHardwareMonitor.Hardware {
       for (int i = 0; i < parameterCount; i++)
         parameterTypes[i] = parameterInfos[i].ParameterType;
 
+      // The full System32 path when the library is there (nvapi64, nvml,
+      // atiadlxx): this dynamic assembly cannot have a resolver, and a bare
+      // name is looked up in the application folder first (SystemLibraries).
       MethodBuilder methodBuilder = typeBuilder.DefinePInvokeMethod(
-        dllImportAttribute.EntryPoint, dllImportAttribute.Value,
+        dllImportAttribute.EntryPoint,
+        SystemLibraries.SystemPath(dllImportAttribute.Value) ?? dllImportAttribute.Value,
         MethodAttributes.Public | MethodAttributes.Static |
         MethodAttributes.PinvokeImpl, CallingConventions.Standard,
         methodInfo.ReturnType, parameterTypes,
