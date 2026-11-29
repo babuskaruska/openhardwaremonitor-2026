@@ -40,10 +40,16 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// <summary>The sensor's own source, when the application knows it. Null falls back to the rules below.</summary>
     public static Func<ISensor, ReportSensorSource?>? Resolve { get; set; } = FromSensor;
 
-    /// <summary>The sensor model's own source: an exact computation from measured readings counts as measured.</summary>
+    /// <summary>
+    /// The sensor model's own source when it says more than the default:
+    /// Measured (also the default of sensors that never set one) falls back
+    /// to the rules in <see cref="Of"/>, so derived sensors are not counted
+    /// as measured by accident. An exact computation counts as measured.
+    /// </summary>
     public static ReportSensorSource? FromSensor(ISensor sensor) {
       switch (sensor.Source) {
         case SensorSource.Measured:
+          return null;
         case SensorSource.Computed:
           return ReportSensorSource.Measured;
         case SensorSource.Estimated:
