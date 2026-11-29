@@ -198,7 +198,8 @@ namespace OpenHardwareMonitor.Hardware.Recording {
     }
 
     private static bool IsGpu(HardwareType type) {
-      return type == HardwareType.GpuNvidia || type == HardwareType.GpuAti;
+      return type == HardwareType.GpuNvidia || type == HardwareType.GpuAti ||
+        type == HardwareType.GpuIntel;
     }
 
     private static RecordedSensor? Find(SensorRecording r, HardwareType hardware, SensorType type,
@@ -1016,7 +1017,13 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       switch (type) {
         case HardwareType.CPU: return "Processor";
         case HardwareType.GpuNvidia:
-        case HardwareType.GpuAti: return "Graphics card";
+        case HardwareType.GpuAti:
+        case HardwareType.GpuIntel: return "Graphics card";
+        case HardwareType.Network: return "Network adapter";
+        case HardwareType.Battery: return "Battery";
+        case HardwareType.Psu: return "Power supply";
+        case HardwareType.Cooler: return "Cooler";
+        case HardwareType.PowerMonitor: return "Power monitor";
         case HardwareType.RAM: return "Memory";
         case HardwareType.Mainboard: return "Motherboard";
         case HardwareType.SuperIO: return "Sensor chip";

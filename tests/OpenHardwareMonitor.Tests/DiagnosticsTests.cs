@@ -510,6 +510,39 @@ namespace OpenHardwareMonitor.Tests {
       None(Capture(computer), DiagnosticRules.FanStoppedWhileHot);
     }
 
+    // ---- battery and liquid cooling -------------------------------------------
+
+    [Fact]
+    public void WornBatteryIsWarning() {
+      StubComputer computer = new StubComputer();
+      StubHardware battery = computer.Add("Battery", HardwareType.Battery, "battery", "0");
+      battery.Add("Wear Level", SensorType.Level, 45);
+      DiagnosticFinding finding = Single(Capture(computer), DiagnosticRules.BatteryWearHigh,
+        DiagnosticSeverity.Warning);
+      Assert.Contains("55 %", finding.Explanation);
+    }
+
+    [Fact]
+    public void HealthyBatteryIsQuiet() {
+      StubComputer computer = new StubComputer();
+      StubHardware battery = computer.Add("Battery", HardwareType.Battery, "battery", "0");
+      battery.Add("Wear Level", SensorType.Level, 12);
+      None(Capture(computer), DiagnosticRules.BatteryWearHigh);
+    }
+
+    [Fact]
+    public void HotCoolantIsWarning() {
+      StubComputer computer = new StubComputer();
+      StubHardware cooler = computer.Add("Kraken", HardwareType.Cooler, "nzxtkraken", "0");
+      cooler.Add("Liquid", SensorType.Temperature, 47);
+      Single(Capture(computer), DiagnosticRules.CoolantTemperatureHigh, DiagnosticSeverity.Warning);
+    }
+
+    [Fact]
+    public void IntelGraphicsCountsAsAGpu() {
+      Assert.True(DiagnosticAnalyzer.IsGpu(HardwareType.GpuIntel));
+    }
+
     // ---- voltages -------------------------------------------------------------
 
     [Theory]

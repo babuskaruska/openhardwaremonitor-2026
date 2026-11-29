@@ -35,22 +35,39 @@
     }
   };
 
-  const TYPE_ORDER = ['Limit', 'Temperature', 'Load', 'Clock', 'Power', 'Voltage', 'Fan',
-    'Control', 'Level', 'Flow', 'SmallData', 'Data', 'Throughput', 'Factor'];
+  const TYPE_ORDER = ['Limit', 'Temperature', 'Load', 'Clock', 'Power', 'Voltage', 'Current',
+    'Fan', 'Control', 'Level', 'Flow', 'Energy', 'SmallData', 'Data', 'Throughput', 'TimeSpan',
+    'Frequency', 'Timing', 'Noise', 'Conductivity', 'Humidity', 'Factor'];
   const TYPE_LABEL = {
     Limit: 'Limits', Temperature: 'Temperatures', Load: 'Load', Clock: 'Clocks',
     Power: 'Power', Voltage: 'Voltages', Fan: 'Fans', Control: 'Fan outputs',
     Level: 'Levels', Flow: 'Flow', SmallData: 'Memory', Data: 'Data',
-    Throughput: 'Throughput', Factor: 'Counters'
+    Throughput: 'Throughput', Factor: 'Counters', Current: 'Currents', Energy: 'Energy',
+    TimeSpan: 'Times', Frequency: 'Frequencies', Timing: 'Timings', Noise: 'Noise',
+    Conductivity: 'Conductivity', Humidity: 'Humidity'
   };
   const DECIMALS = {
     Temperature: 1, Load: 1, Clock: 0, Power: 1, Voltage: 3, Fan: 0, Control: 1,
-    Level: 1, Flow: 0, SmallData: 0, Data: 1, Throughput: 1, Factor: 0
+    Level: 1, Flow: 0, SmallData: 0, Data: 1, Throughput: 1, Factor: 0, Current: 2,
+    Energy: 0, Frequency: 0, Timing: 1, Noise: 1, Conductivity: 1, Humidity: 1
   };
   const KIND = {
     CPU: 'CPU', GpuNvidia: 'GPU', GpuAti: 'GPU', RAM: 'RAM', HDD: 'SSD',
-    Mainboard: 'MB', SuperIO: 'I/O', Heatmaster: 'FAN', TBalancer: 'FAN'
+    Mainboard: 'MB', SuperIO: 'I/O', Heatmaster: 'FAN', TBalancer: 'FAN', GpuIntel: 'GPU',
+    Network: 'NET', Battery: 'BAT', Psu: 'PSU', Cooler: 'AIO', PowerMonitor: 'PWR',
+    EmbeddedController: 'EC'
   };
+  const isGpu = (type) => type === 'GpuNvidia' || type === 'GpuAti' || type === 'GpuIntel';
+
+  /** Seconds as "45 s", "12 min" or "2h 05m". */
+  function formatDuration(seconds) {
+    if (seconds < 60) return formatNumber(seconds, 0) + ' s';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return minutes + ' min';
+    const hours = Math.floor(minutes / 60);
+    if (hours >= 100) return formatNumber(hours, 0) + ' h';
+    return hours + 'h ' + String(minutes % 60).padStart(2, '0') + 'm';
+  }
   const HISTORY_SECONDS = 300;
 
   const ui = {
@@ -92,6 +109,7 @@
     if (sensor.type === 'Limit') return value >= 0.5 ? 'Active' : 'No';
     if (sensor.type === 'Throughput' && value < 1)
       return formatNumber(value * 1024, 1) + ' KB/s';
+    if (sensor.type === 'TimeSpan') return formatDuration(value);
     const unit = unitOf(sensor);
     const text = formatNumber(toDisplay(sensor, value), DECIMALS[sensor.type] ?? 2);
     return unit ? `${text} ${unit}` : text;
@@ -102,7 +120,8 @@
     if (value === null || sensor.type !== 'Temperature') return 0;
     const [warm, hot] =
       hardwareType === 'HDD' ? [60, 70] :
-      hardwareType === 'GpuNvidia' || hardwareType === 'GpuAti' ? [80, 87] :
+      isGpu(hardwareType) ? [80, 87] :
+      hardwareType === 'Cooler' ? [40, 45] :
       hardwareType === 'CPU' ? [85, 95] : [70, 85];
     return value >= hot ? 2 : value >= warm ? 1 : 0;
   }
@@ -226,7 +245,7 @@
           spark: finite(temp) ? temp : load,
           label: finite(temp) ? 'Package temperature' : 'Total load'
         });
-      } else if (hw.type === 'GpuNvidia' || hw.type === 'GpuAti') {
+      } else if (isGpu(hw.type)) {
         const temp = find(hw, 'Temperature', 'GPU Core') || hottest(hw);
         const load = find(hw, 'Load', 'GPU Core');
         const power = find(hw, 'Power', 'GPU Power');
@@ -237,7 +256,19 @@
           ringMax: power && limit && limit.value ? limit.value : 100,
           ringCaption: power && limit ? 'of power limit' : 'load',
           facts: [['Load', load], ['Power', power], ['Core clock', find(hw, 'Clock', 'GPU Core')]],
-          spark: temp, label: 'Core temperature'
+          spark: finite(temp) ? temp : load,
+          label: finite(temp) ? 'Core temperature' : 'Core load'
+        });
+        if (!finite(temp)) models[models.length - 1].main = load;
+      } else if (hw.type === 'Battery') {
+        const level = find(hw, 'Level', 'Charge Level');
+        models.push({
+          key: hw.id, kind: 'BAT', name: hw.name, hw, main: level, ring: level, ringMax: 100,
+          ringCaption: 'charged',
+          facts: [['Discharge', find(hw, 'Power', 'Discharge Rate')],
+            ['Time left', find(hw, 'TimeSpan', 'Remaining Time')],
+            ['Wear', find(hw, 'Level', 'Wear Level')]],
+          spark: level, label: 'Charge'
         });
       } else if (hw.type === 'RAM') {
         const load = find(hw, 'Load', 'Memory') || find(hw, 'Load');

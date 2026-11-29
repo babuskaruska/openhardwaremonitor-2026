@@ -89,6 +89,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     public const string SensorNoValue = "sensor-no-value";
     public const string AccessTierLimited = "access-tier-limited";
     public const string CaptureIncomplete = "capture-incomplete";
+    public const string BatteryWearHigh = "battery-wear-high";
+    public const string CoolantTemperatureHigh = "coolant-temperature-high";
   }
 
   /// <summary>Every limit the analyzer uses, in the sensor's canonical unit.</summary>
@@ -137,6 +139,12 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     public const float MemoryLoadWarning = 90f;
     public const float VirtualMemoryLoadWarning = 90f;
+
+    /// <summary>Share of its design capacity a laptop battery has lost.</summary>
+    public const float BatteryWearWarning = 40f;
+
+    /// <summary>Coolant of a liquid loop or all-in-one cooler.</summary>
+    public const float CoolantWarning = 45f;
   }
 
   /// <summary>
@@ -159,6 +167,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         CheckFans(hardware, findings);
         CheckVoltages(hardware, findings);
         CheckMemory(hardware, findings);
+        CheckBattery(hardware, findings);
+        CheckCoolant(hardware, findings);
         CheckMissingValues(hardware, findings);
       }
       CheckAccess(snapshot, findings);
@@ -291,7 +301,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     }
 
     internal static bool IsGpu(HardwareType type) {
-      return type == HardwareType.GpuNvidia || type == HardwareType.GpuAti;
+      return type == HardwareType.GpuNvidia || type == HardwareType.GpuAti ||
+        type == HardwareType.GpuIntel;
     }
 
     private static DiagnosticSeverity? GpuSeverity(float? value) {
@@ -812,6 +823,47 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
             "the workload, more RAM would help.",
             hardware, new[] { Evidence(sensor, DiagnosticThresholds.MemoryLoadWarning, null) }));
         }
+      }
+    }
+
+    // ---- battery and liquid cooling ---------------------------------------------
+
+    private static void CheckBattery(DiagnosticHardware hardware,
+      List<DiagnosticFinding> findings) {
+      if (hardware.Type != HardwareType.Battery)
+        return;
+      DiagnosticSensor? wear = hardware.Sensors.FirstOrDefault(s =>
+        s.Type == SensorType.Level && DiagnosticFormat.Normalize(s.Name).Contains("wear"));
+      if (wear?.Value == null || wear.Value.Value < DiagnosticThresholds.BatteryWearWarning)
+        return;
+      findings.Add(Finding(DiagnosticSeverity.Warning, DiagnosticRules.BatteryWearHigh,
+        "Battery has lost much of its capacity",
+        "The battery holds " + Plain(100 - wear.Value.Value) + " % of its design " +
+        "capacity. Battery life is shorter accordingly, and a worn battery can make " +
+        "a laptop slow down or shut off under load. Replacing the battery restores it.",
+        hardware, new[] { Evidence(wear, DiagnosticThresholds.BatteryWearWarning, null) }));
+    }
+
+    private static void CheckCoolant(DiagnosticHardware hardware,
+      List<DiagnosticFinding> findings) {
+      if (hardware.Type != HardwareType.Cooler)
+        return;
+      foreach (DiagnosticSensor sensor in hardware.Sensors) {
+        if (sensor.Type != SensorType.Temperature || !sensor.Value.HasValue)
+          continue;
+        string n = DiagnosticFormat.Normalize(sensor.Name);
+        if (!n.Contains("liquid") && !n.Contains("coolant") && !n.Contains("water"))
+          continue;
+        if (sensor.Value.Value < DiagnosticThresholds.CoolantWarning)
+          continue;
+        findings.Add(Finding(DiagnosticSeverity.Warning, DiagnosticRules.CoolantTemperatureHigh,
+          "Coolant is hot",
+          "The coolant is at " + Plain(sensor.Value.Value) + " °C. Above about 45 °C " +
+          "the radiator can no longer shed the heat, so CPU or GPU temperatures climb " +
+          "and pump wear rises. Check that the radiator fans spin up, that the radiator " +
+          "is not clogged with dust and that the pump runs.",
+          hardware, new[] { Evidence(sensor, DiagnosticThresholds.CoolantWarning, null) }));
+        return;
       }
     }
 

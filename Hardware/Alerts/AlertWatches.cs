@@ -527,6 +527,7 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
           break;
         case HardwareType.GpuNvidia:
         case HardwareType.GpuAti:
+        case HardwareType.GpuIntel:
           AddGpu(hardware, sensors, watches);
           break;
         case HardwareType.HDD:

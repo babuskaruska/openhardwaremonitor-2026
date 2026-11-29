@@ -30,7 +30,10 @@ namespace OpenHardwareMonitor.Hardware {
     private bool ramEnabled;
     private bool gpuEnabled;
     private bool fanControllerEnabled;
-    private bool hddEnabled;    
+    private bool hddEnabled;
+    private bool networkEnabled;
+    private bool batteryEnabled;
+    private bool controllerEnabled;
 
     public Computer() {
       this.settings = new Settings();
@@ -101,6 +104,7 @@ namespace OpenHardwareMonitor.Hardware {
       if (gpuEnabled) {
         Add(new ATI.ATIGroup(settings));
         Add(new Nvidia.NvidiaGroup(settings));
+        Add(new Gpu.IntelGpuGroup(settings));
       }
 
       if (fanControllerEnabled) {
@@ -110,6 +114,15 @@ namespace OpenHardwareMonitor.Hardware {
 
       if (hddEnabled)
         Add(new HDD.HarddriveGroup(settings));
+
+      if (networkEnabled)
+        Add(new Network.NetworkGroup(settings));
+
+      if (batteryEnabled)
+        Add(new Battery.BatteryGroup(settings));
+
+      if (controllerEnabled)
+        Add(new Controller.ControllerGroup(settings));
     }
 
     public void Reset() {
@@ -170,9 +183,11 @@ namespace OpenHardwareMonitor.Hardware {
           if (value) {
             Add(new ATI.ATIGroup(settings));
             Add(new Nvidia.NvidiaGroup(settings));
+            Add(new Gpu.IntelGpuGroup(settings));
           } else {
             RemoveType<ATI.ATIGroup>();
             RemoveType<Nvidia.NvidiaGroup>();
+            RemoveType<Gpu.IntelGpuGroup>();
           }
         }
         gpuEnabled = value;
@@ -207,6 +222,58 @@ namespace OpenHardwareMonitor.Hardware {
             RemoveType<HDD.HarddriveGroup>();
         }
         hddEnabled = value;
+      }
+    }
+
+    /// <summary>
+    /// Network adapters: throughput, data moved and link utilization.
+    /// </summary>
+    public bool NetworkEnabled {
+      get { return networkEnabled; }
+
+      set {
+        if (open && value != networkEnabled) {
+          if (value)
+            Add(new Network.NetworkGroup(settings));
+          else
+            RemoveType<Network.NetworkGroup>();
+        }
+        networkEnabled = value;
+      }
+    }
+
+    /// <summary>
+    /// Laptop batteries: charge, capacities, wear, rates and remaining time.
+    /// </summary>
+    public bool BatteryEnabled {
+      get { return batteryEnabled; }
+
+      set {
+        if (open && value != batteryEnabled) {
+          if (value)
+            Add(new Battery.BatteryGroup(settings));
+          else
+            RemoveType<Battery.BatteryGroup>();
+        }
+        batteryEnabled = value;
+      }
+    }
+
+    /// <summary>
+    /// USB coolers and power supplies (Corsair and MSI PSUs, NZXT Kraken,
+    /// Aqua Computer). Detection opens only devices with known IDs.
+    /// </summary>
+    public bool ControllerEnabled {
+      get { return controllerEnabled; }
+
+      set {
+        if (open && value != controllerEnabled) {
+          if (value)
+            Add(new Controller.ControllerGroup(settings));
+          else
+            RemoveType<Controller.ControllerGroup>();
+        }
+        controllerEnabled = value;
       }
     }
 

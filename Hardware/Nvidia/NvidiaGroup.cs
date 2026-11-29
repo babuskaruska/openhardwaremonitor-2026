@@ -87,10 +87,12 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       report.Append("Number of GPUs: ");
       report.AppendLine(count.ToString(CultureInfo.InvariantCulture));
 
+      IReadOnlyList<Gpu.D3DAdapter> d3dAdapters = Gpu.D3DDisplayDevice.GetAdapters();
       for (int i = 0; i < count; i++) {
         NvDisplayHandle displayHandle;
         displayHandles.TryGetValue(handles[i], out displayHandle);
-        hardware.Add(new NvidiaGPU(i, handles[i], displayHandle, settings));
+        hardware.Add(new NvidiaGPU(i, handles[i], displayHandle, settings,
+          d3dAdapters));
       }
 
       report.AppendLine();

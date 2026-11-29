@@ -283,7 +283,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (IHardware cpu in all.Where(h => h.HardwareType == HardwareType.CPU))
         Add(cpu, () => BuildCpu(cpu), () => new[] { cpu });
       foreach (IHardware gpu in all.Where(h => h.HardwareType == HardwareType.GpuNvidia ||
-        h.HardwareType == HardwareType.GpuAti))
+        h.HardwareType == HardwareType.GpuAti || h.HardwareType == HardwareType.GpuIntel))
         Add(gpu, () => BuildGpu(gpu), () => new[] { gpu });
       foreach (IHardware ram in all.Where(h => h.HardwareType == HardwareType.RAM))
         Add(ram, () => BuildMemory(ram), () => new[] { ram });
@@ -293,6 +293,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (firstDrive != null)
         Add(firstDrive, BuildStorage,
           () => computer.Hardware.Where(h => h.HardwareType == HardwareType.HDD));
+      foreach (IHardware battery in all.Where(h => h.HardwareType == HardwareType.Battery))
+        Add(battery, () => BuildBattery(battery), () => new[] { battery });
+      IHardware? firstAdapter = all.FirstOrDefault(h => h.HardwareType == HardwareType.Network);
+      if (firstAdapter != null)
+        Add(firstAdapter, BuildNetwork,
+          () => computer.Hardware.Where(h => h.HardwareType == HardwareType.Network));
+      foreach (IHardware psu in all.Where(h => h.HardwareType == HardwareType.Psu))
+        Add(psu, () => BuildPsu(psu), () => new[] { psu });
+      foreach (IHardware cooler in all.Where(h => h.HardwareType == HardwareType.Cooler))
+        Add(cooler, () => BuildCooler(cooler), () => new[] { cooler });
       foreach (IHardware other in all.Where(h => h.HardwareType == HardwareType.TBalancer ||
         h.HardwareType == HardwareType.Heatmaster))
         Add(other, () => BuildGeneric(other), () => new[] { other });
@@ -632,6 +642,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ISensor? fan = sensors.FirstOrDefault(s => s.SensorType == SensorType.Fan && HasValue(s));
       ISensor? memoryUsed = Find(sensors, SensorType.SmallData, "GPU Memory Used");
       ISensor? memoryTotal = Find(sensors, SensorType.SmallData, "GPU Memory Total");
+      // GPUs without a vendor memory sensor (Intel) report through D3D:
+      // dedicated memory on a card, shared system memory on integrated graphics.
+      if (!HasValue(memoryUsed) || !HasValue(memoryTotal)) {
+        ISensor? dedicatedTotal = Find(sensors, SensorType.SmallData, "D3D Dedicated Memory Total");
+        bool card = HasValue(dedicatedTotal) && dedicatedTotal!.Value >= 1024;
+        memoryUsed = Find(sensors, SensorType.SmallData,
+          card ? "D3D Dedicated Memory Used" : "D3D Shared Memory Used");
+        memoryTotal = card ? dedicatedTotal :
+          Find(sensors, SensorType.SmallData, "D3D Shared Memory Total");
+      }
 
       model.Subtitle = HasValue(memoryTotal)
         ? "Graphics  ·  " + Megabytes(memoryTotal!.Value) : "Graphics";
@@ -654,6 +674,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         model.Metrics.Add(new CardMetric("Video memory",
           Megabytes(memoryUsed!.Value) + " of " + Megabytes(memoryTotal.Value),
           fraction: memoryUsed.Value / memoryTotal.Value));
+      AddEngineRows(model, sensors); // OverviewPanel.Devices.cs
       return model;
     }
 

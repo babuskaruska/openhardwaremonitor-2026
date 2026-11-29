@@ -20,6 +20,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
     private readonly StringBuilder report = new StringBuilder();
 
     private IntPtr context = IntPtr.Zero;
+    private System.Collections.Generic.IReadOnlyList<Gpu.D3DAdapter> d3dAdapters;
 
     public ATIGroup(ISettings settings) {
       try {
@@ -118,7 +119,8 @@ namespace OpenHardwareMonitor.Hardware.ATI {
                     hardware.Add(new ATIGPU(name,
                       adapterInfo[i].AdapterIndex,
                       adapterInfo[i].BusNumber,
-                      adapterInfo[i].DeviceNumber, context, settings));
+                      adapterInfo[i].DeviceNumber, context, settings,
+                      d3dAdapters ??= Gpu.D3DDisplayDevice.GetAdapters()));
                   }
                 }
 

@@ -40,7 +40,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       switch (type) {
         case HardwareType.CPU: return Get("cpu", accent, DrawChip);
         case HardwareType.GpuNvidia:
-        case HardwareType.GpuAti: return Get("gpu", accent, DrawGraphicsCard);
+        case HardwareType.GpuAti:
+        case HardwareType.GpuIntel: return Get("gpu", accent, DrawGraphicsCard);
+        case HardwareType.Network: return Get("network", accent, DrawNetwork);
+        case HardwareType.Battery: return Get("battery", accent, DrawBattery);
+        case HardwareType.Psu: return Get("psu", accent, DrawPowerSupply);
+        case HardwareType.Cooler: return Get("cooler", accent, DrawCooler);
+        case HardwareType.PowerMonitor: return Get("powermonitor", accent, DrawPowerMonitor);
+        case HardwareType.EmbeddedController: return Get("superio", accent, DrawSmallChip);
         case HardwareType.RAM: return Get("ram", accent, DrawMemory);
         case HardwareType.Mainboard: return Get("board", accent, DrawBoard);
         case HardwareType.SuperIO: return Get("superio", accent, DrawSmallChip);
@@ -184,6 +191,49 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Rounded(g, pen, 3, 4.5f, 10, 7, 1.5f, s);
       g.DrawLine(pen, P(5.2f, 9.2f, s), P(8, 9.2f, s));
       g.FillEllipse(brush, R(10, 8.4f, 1.6f, 1.6f, s));
+    }
+
+    private static void DrawNetwork(Graphics g, float s, Pen pen, Brush brush) {
+      // An RJ45 socket: the plug outline with its latch and contacts.
+      using (GraphicsPath path = new GraphicsPath()) {
+        path.AddLines(new[] {
+          P(3.5f, 4.5f, s), P(12.5f, 4.5f, s), P(12.5f, 10.5f, s), P(10.5f, 10.5f, s),
+          P(10.5f, 12.2f, s), P(5.5f, 12.2f, s), P(5.5f, 10.5f, s), P(3.5f, 10.5f, s)
+        });
+        path.CloseFigure();
+        g.DrawPath(pen, path);
+      }
+      foreach (float x in new[] { 6, 8, 10 })
+        g.DrawLine(pen, P(x, 6.6f, s), P(x, 8, s));
+    }
+
+    private static void DrawBattery(Graphics g, float s, Pen pen, Brush brush) {
+      Rounded(g, pen, 2.8f, 5, 9.6f, 6, 1.2f, s);
+      g.DrawLine(pen, P(13.6f, 7, s), P(13.6f, 9, s));
+      g.FillRectangle(brush, R(4.5f, 6.7f, 4, 2.6f, s));
+    }
+
+    private static void DrawPowerSupply(Graphics g, float s, Pen pen, Brush brush) {
+      Rounded(g, pen, 3, 3.5f, 10, 9, 1.4f, s);
+      g.DrawEllipse(pen, R(4.9f, 5.4f, 5.2f, 5.2f, s));
+      g.FillEllipse(brush, R(6.9f, 7.4f, 1.2f, 1.2f, s));
+      g.DrawLine(pen, P(11.4f, 6, s), P(11.4f, 10, s));
+    }
+
+    private static void DrawCooler(Graphics g, float s, Pen pen, Brush brush) {
+      // A pump head with its two hoses.
+      g.DrawEllipse(pen, R(6, 7, 6.2f, 6.2f, s));
+      g.FillEllipse(brush, R(8.4f, 9.4f, 1.4f, 1.4f, s));
+      g.DrawLine(pen, P(7.4f, 7.6f, s), P(4.6f, 3.4f, s));
+      g.DrawLine(pen, P(10.8f, 7.6f, s), P(8.4f, 3.4f, s));
+    }
+
+    private static void DrawPowerMonitor(Graphics g, float s, Pen pen, Brush brush) {
+      Rounded(g, pen, 3, 4.5f, 10, 7, 1.4f, s);
+      g.FillPolygon(brush, new[] {
+        P(8.8f, 5.6f, s), P(6.2f, 8.6f, s), P(7.8f, 8.6f, s),
+        P(7.2f, 10.4f, s), P(9.8f, 7.4f, s), P(8.2f, 7.4f, s)
+      });
     }
 
     private static void DrawDevice(Graphics g, float s, Pen pen, Brush brush) {

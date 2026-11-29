@@ -77,6 +77,26 @@ namespace OpenHardwareMonitor.Hardware {
       return "{0:F" + Decimals(type) + "}" + (unit.Length > 0 ? " " + unit : "");
     }
 
+    /// <summary>
+    /// A duration in seconds for people: "45 s", "12 min", "2h 05m", or
+    /// whole hours from 100 h on (power supply uptimes run to thousands).
+    /// </summary>
+    public static string FormatDuration(float seconds) {
+      System.Globalization.CultureInfo c = System.Globalization.CultureInfo.CurrentCulture;
+      if (float.IsNaN(seconds) || seconds < 0)
+        return "–";
+      if (seconds < 60)
+        return seconds.ToString("F0", c) + " s";
+      double minutes = System.Math.Floor(seconds / 60.0);
+      if (minutes < 60)
+        return minutes.ToString("F0", c) + " min";
+      double hours = System.Math.Floor(minutes / 60);
+      if (hours >= 100)
+        return hours.ToString("N0", c) + " h";
+      return hours.ToString("F0", c) + "h " +
+        (minutes - hours * 60).ToString("00", c) + "m";
+    }
+
     /// <summary>The name of a group of sensors of this type, for headings.</summary>
     public static string Title(SensorType type, bool plural) {
       switch (type) {
