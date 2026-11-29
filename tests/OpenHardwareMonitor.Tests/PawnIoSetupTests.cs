@@ -133,8 +133,9 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void RequiredModulesFollowTheProcessorVendor() {
-      Assert.Equal(new[] { "IntelMSR", "LpcIO" }, PawnIoSetupStatus.GetRequiredModules(false));
-      Assert.Equal(new[] { "AMDFamily17", "LpcIO" }, PawnIoSetupStatus.GetRequiredModules(true));
+      Assert.Equal(new[] { "IntelMSR", "LpcIO", "SmbusI801" }, PawnIoSetupStatus.GetRequiredModules(false));
+      Assert.Equal(new[] { "AMDFamily17", "RyzenSMU", "LpcIO", "SmbusPIIX4" },
+        PawnIoSetupStatus.GetRequiredModules(true));
     }
 
     [Fact]
@@ -142,7 +143,7 @@ namespace OpenHardwareMonitor.Tests {
       PawnIoSetupStatus status = Status(false, false);
       Assert.False(status.DriverInstalled);
       Assert.Null(status.DriverVersion);
-      Assert.Equal(new[] { "IntelMSR", "LpcIO" }, status.MissingModules);
+      Assert.Equal(new[] { "IntelMSR", "LpcIO", "SmbusI801" }, status.MissingModules);
       Assert.Equal(new[] {
         PawnIoSetupStep.InstallDriver, PawnIoSetupStep.InstallModules,
         PawnIoSetupStep.RestartAsAdministrator
@@ -154,7 +155,8 @@ namespace OpenHardwareMonitor.Tests {
     public void ModulesAreFoundInAnySearchDirectory() {
       string[] directories = { @"C:\app\PawnIOModules", @"C:\user\PawnIOModules" };
       HashSet<string> files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-        @"C:\app\PawnIOModules\LpcIO.bin", @"C:\user\PawnIOModules\AMDFamily17.bin"
+        @"C:\app\PawnIOModules\LpcIO.bin", @"C:\user\PawnIOModules\AMDFamily17.bin",
+        @"C:\app\PawnIOModules\RyzenSMU.bin", @"C:\user\PawnIOModules\SmbusPIIX4.bin"
       };
       PawnIoSetupStatus status = PawnIoSetupStatus.Create(0x020200, true, directories,
         files.Contains, @"C:\user\PawnIOModules", false, AccessTier.Base, false);
@@ -173,7 +175,7 @@ namespace OpenHardwareMonitor.Tests {
           : path.EndsWith("IntelMSR.bin", StringComparison.Ordinal),
         "modules", true, AccessTier.Deep, false);
 
-      Assert.Equal(new[] { "LpcIO" }, status.MissingModules);
+      Assert.Equal(new[] { "LpcIO", "SmbusI801" }, status.MissingModules);
       Assert.True(status.IsDone(PawnIoSetupStep.InstallDriver));
       Assert.False(status.IsDone(PawnIoSetupStep.InstallModules));
     }
@@ -667,7 +669,7 @@ namespace OpenHardwareMonitor.Tests {
       RunnerRig rig = new RunnerRig { Driver = true, ModulesAppear = false };
       PawnIoSetupRunResult result = await rig.Create().RunAsync(null, CancellationToken.None);
       Assert.Equal(PawnIoSetupStep.InstallModules, result.FailedStep);
-      Assert.Contains("IntelMSR and LpcIO", result.Error);
+      Assert.Contains("IntelMSR, LpcIO and SmbusI801", result.Error);
     }
   }
 }

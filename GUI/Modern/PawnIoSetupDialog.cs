@@ -214,7 +214,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case PawnIoSetupStep.InstallDriver:
           return "Installed, version " + status.DriverVersion + ".";
         case PawnIoSetupStep.InstallModules:
-          return string.Join(" and ", status.RequiredModules) + " are ready.";
+          return PawnIoSetupStatus.JoinNames(status.RequiredModules) + " are ready.";
         default:
           return "Running as administrator with full sensor access.";
       }

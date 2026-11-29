@@ -79,8 +79,15 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         .Add("Time stamp counter", hasTimeStampCounter
           ? (timeStampCounterFrequency).ToString("0", c) + " MHz" +
             (isInvariantTimeStampCounter ? ", invariant" : "") : null);
+      AppendSpecs(specs);
       CpuPowerLimits limits = PowerLimits;
-      if (limits != null) {
+      if (limits != null && limits.IsAmd && !limits.Pl1Watts.HasValue) {
+        specs.Group("Limits")
+          .Add("PPT (package power)", limits.PptWatts, "0.#", " W")
+          .Add("TDC (sustained current)", limits.TdcAmps, "0.#", " A")
+          .Add("EDC (peak current)", limits.EdcAmps, "0.#", " A")
+          .Add("Thermal limit", limits.TjMax, "0", " °C");
+      } else if (limits != null) {
         specs.Group("Limits")
           .Add("PL1 (sustained)", limits.Pl1Watts, "0.#", " W" + (limits.Pl1Enabled ? "" : " (off)"))
           .Add("Tau (PL1 window)", limits.Pl1TimeWindowSeconds.HasValue
@@ -94,6 +101,13 @@ namespace OpenHardwareMonitor.Hardware.CPU {
           .Add("Limits locked", limits.Locked ? "Yes" : "No");
       }
       return specs.ToList();
+    }
+
+    /// <summary>
+    /// Lets a processor family add its own spec groups (for example the
+    /// Ryzen SMU firmware) after identification and before the limits.
+    /// </summary>
+    internal virtual void AppendSpecs(SpecList specs) {
     }
 
     /// <summary>Null unless the processor family can report its limits.</summary>

@@ -36,7 +36,8 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
   public sealed class PawnIoSetupStatus {
 
     private static readonly Lazy<bool> isElevated = new Lazy<bool>(DetectElevation);
-    private static readonly Lazy<bool> isAmd = new Lazy<bool>(PawnIoBackend.IsAmdProcessor);
+    private static readonly Lazy<(bool IsAmd, uint Family)> processor =
+      new Lazy<(bool IsAmd, uint Family)>(PawnIoModuleMap.DetectProcessor);
 
     private PawnIoSetupStatus(bool driverInstalled, string? driverVersion,
       IReadOnlyList<string> requiredModules, IReadOnlyList<string> missingModules,
@@ -105,11 +106,12 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
     /// <summary>The current state of this process and computer.</summary>
     public static PawnIoSetupStatus Capture() {
       uint version = PawnIOLib.Version;
-      return Create(version, isAmd.Value, PawnIOLib.GetModuleSearchPaths(),
+      (bool amd, uint family) = processor.Value;
+      return Create(version, amd, PawnIOLib.GetModuleSearchPaths(),
         File.Exists, DefaultModulesDirectory, isElevated.Value,
         HardwareAccess.Tier,
         HardwareAccess.SupportsModelSpecificRegisters && HardwareAccess.SupportsIoPort,
-        PawnIOLib.DisplayVersion);
+        PawnIOLib.DisplayVersion, family);
     }
 
     /// <summary>The per-user folder the module installer writes to.</summary>
@@ -124,9 +126,9 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
     internal static PawnIoSetupStatus Create(uint driverVersion, bool amdProcessor,
       IEnumerable<string> searchDirectories, Func<string, bool> fileExists,
       string modulesDirectory, bool elevated, AccessTier tier, bool modulesActive,
-      string? displayVersion = null) {
+      string? displayVersion = null, uint family = DefaultAmdFamily) {
 
-      IReadOnlyList<string> required = GetRequiredModules(amdProcessor);
+      IReadOnlyList<string> required = GetRequiredModules(amdProcessor, family);
       List<string> missing = new List<string>();
       foreach (string module in required)
         if (!IsModulePresent(module, searchDirectories, fileExists))
@@ -139,15 +141,31 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
         elevated && tier == AccessTier.Deep && modulesActive);
     }
 
+    /// <summary>Module names as a sentence fragment: "A, B and C".</summary>
+    public static string JoinNames(IReadOnlyList<string> names) {
+      if (names.Count == 0)
+        return "";
+      if (names.Count == 1)
+        return names[0];
+      List<string> head = new List<string>();
+      for (int i = 0; i < names.Count - 1; i++)
+        head.Add(names[i]);
+      return string.Join(", ", head) + " and " + names[names.Count - 1];
+    }
+
+    /// <summary>Zen, the AMD family assumed when none is given.</summary>
+    internal const uint DefaultAmdFamily = 0x17;
+
     /// <summary>
-    /// The modules <see cref="PawnIoBackend"/> loads on this kind of
-    /// processor: the vendor's MSR module and LpcIO for motherboard chips.
+    /// The modules this kind of processor uses: the family's MSR module, the
+    /// Ryzen power table module on Zen, LpcIO for motherboard chips and the
+    /// chipset's SMBus module for memory temperatures. See
+    /// <see cref="PawnIoModuleMap"/>. <paramref name="family"/> is ignored
+    /// for Intel.
     /// </summary>
-    internal static IReadOnlyList<string> GetRequiredModules(bool amdProcessor) {
-      return new[] {
-        PawnIoBackend.GetMsrModule(amdProcessor),
-        PawnIoBackend.LpcIoModule
-      };
+    internal static IReadOnlyList<string> GetRequiredModules(bool amdProcessor,
+      uint family = DefaultAmdFamily) {
+      return PawnIoModuleMap.GetRequiredModules(amdProcessor, family);
     }
 
     private static bool IsModulePresent(string module,

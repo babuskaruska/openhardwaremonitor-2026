@@ -111,7 +111,7 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
         if (!status.ModulesInstalled)
           return new PawnIoSetupRunResult(status, PawnIoSetupStep.InstallModules,
             "The latest PawnIO modules release does not include " +
-            string.Join(" and ", status.MissingModules) + ". Try again later.");
+            PawnIoSetupStatus.JoinNames(status.MissingModules) + ". Try again later.");
       }
 
       return new PawnIoSetupRunResult(status, null, null);

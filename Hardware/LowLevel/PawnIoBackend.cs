@@ -30,7 +30,13 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
   /// whitelist, which includes every register the processor sensors read
   /// (thermal status, temperature target, perf status, platform info, RAPL).
   ///
-  /// The AMD module name and functions are UNVERIFIED.
+  /// AMD processors use the module of their family (see
+  /// <see cref="PawnIoModuleMap"/>); all of them share the same
+  /// <c>ioctl_read_msr</c> layout. The family modules also expose functions
+  /// beyond MSRs (SMN reads on Zen, miscellaneous control registers before
+  /// it), which the processor code reaches through <see cref="CpuModule"/>.
+  /// Further modules, such as RyzenSMU or an SMBus host, are opened on
+  /// request with <see cref="TryOpenAdditionalModule"/>.
   ///
   /// Port I/O follows LpcIO.p and reaches only motherboard Super I/O chips:
   /// their configuration ports (0x2E/0x2F and 0x4E/0x4F) and the address
@@ -54,7 +60,9 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
     private const int AccessDenied = unchecked((int)0x80070005);
 
     private IPawnIoModule? msrModule;
+    private string? msrModuleName;
     private LpcIoAdapter? lpcIo;
+    private readonly Func<string, IPawnIoModule?>? additionalModuleOpener;
     private readonly StringBuilder report = new StringBuilder();
 
     public PawnIoBackend() {
@@ -62,11 +70,15 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
 
     /// <summary>
     /// A backend over module instances that are already open, bypassing the
-    /// driver. For unit tests. The backend takes ownership of both.
+    /// driver. For unit tests. The backend takes ownership of both;
+    /// <paramref name="additionalModuleOpener"/> stands in for the driver in
+    /// <see cref="TryOpenAdditionalModule"/>.
     /// </summary>
-    internal PawnIoBackend(IPawnIoModule? msrModule, LpcIoAdapter? lpcIo) {
+    internal PawnIoBackend(IPawnIoModule? msrModule, LpcIoAdapter? lpcIo,
+      Func<string, IPawnIoModule?>? additionalModuleOpener = null) {
       this.msrModule = msrModule;
       this.lpcIo = lpcIo;
+      this.additionalModuleOpener = additionalModuleOpener;
     }
 
     public string Name {
@@ -109,8 +121,14 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
         PawnIOLib.DisplayVersion + " at " +
         PawnIOLib.LibraryPath);
 
-      msrModule = TryOpenModule(GetMsrModuleForCurrentProcessor(),
-        out string? msrError);
+      string? msrError;
+      msrModuleName = GetMsrModuleForCurrentProcessor();
+      if (msrModuleName != null) {
+        msrModule = TryOpenModule(msrModuleName, out msrError);
+      } else {
+        msrError = "No PawnIO module supports this processor.";
+        report.AppendLine("Processor module: none for this processor family.");
+      }
       MsrError = msrError;
 
       lpcIo = TryOpenLpcIo(out string? lpcIoError);
@@ -209,8 +227,44 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
       return new PawnIoModule(handle);
     }
 
-    private static string GetMsrModuleForCurrentProcessor() {
-      return GetMsrModule(IsAmdProcessor());
+    /// <summary>
+    /// The module that provides the processor's MSRs (and, on AMD, its other
+    /// family-specific registers), or null when it could not be opened. The
+    /// backend keeps ownership.
+    /// </summary>
+    internal IPawnIoModule? CpuModule {
+      get { return msrModule; }
+    }
+
+    /// <summary>The name of <see cref="CpuModule"/>'s blob, for reports.</summary>
+    internal string? CpuModuleName {
+      get { return msrModuleName; }
+    }
+
+    /// <summary>
+    /// Opens another module in its own driver handle, for example RyzenSMU or
+    /// an SMBus host. The caller owns the result and must dispose it. Returns
+    /// null, with a reason, when the module is missing, refused (usually
+    /// because the hardware it serves is not there) or PawnIO is unusable.
+    /// </summary>
+    internal IPawnIoModule? TryOpenAdditionalModule(string moduleName,
+      out string? errorMessage) {
+      if (additionalModuleOpener != null) {
+        IPawnIoModule? module = additionalModuleOpener(moduleName);
+        errorMessage = module == null ? moduleName + " is not available." : null;
+        return module;
+      }
+      if (!PawnIOLib.IsInstalled) {
+        errorMessage = "PawnIO is not installed.";
+        return null;
+      }
+      lock (report)
+        return TryOpenModule(moduleName, out errorMessage);
+    }
+
+    private static string? GetMsrModuleForCurrentProcessor() {
+      (bool amd, uint family) = PawnIoModuleMap.DetectProcessor();
+      return PawnIoModuleMap.GetCpuModule(amd, family);
     }
 
     internal static string GetMsrModule(bool isAmd) {

@@ -1,362 +1,609 @@
 ﻿/*
- 
+
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
   file, You can obtain one at http://mozilla.org/MPL/2.0/.
- 
+
   Copyright (C) 2020 Michael Möller <mmoeller@openhardwaremonitor.org>
-	
+  Copyright (C) LibreHardwareMonitor and Contributors.
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
 */
+
+#nullable enable
 
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using OpenHardwareMonitor.Hardware.LowLevel;
 
 namespace OpenHardwareMonitor.Hardware.CPU {
 
+  /// <summary>
+  /// AMD Zen processors: families 17h (Zen, Zen+, Zen 2), 19h (Zen 3, Zen 4)
+  /// and 1Ah (Zen 5).
+  ///
+  /// Everything privileged goes through two PawnIO modules. AMDFamily17
+  /// (loaded by the backend as this processor's MSR module) provides the
+  /// RAPL energy counters, the P-state and APERF/MPERF MSRs and SMN reads
+  /// for Tctl, the CCD temperatures and SVI2 telemetry. RyzenSMU, opened
+  /// here, provides the SMU power table with PPT/TDC/EDC values and limits
+  /// and the fabric and memory clocks. The logic follows LibreHardwareMonitor's
+  /// Amd17Cpu; sensor names and indices keep those Open Hardware Monitor
+  /// used before, so existing settings and recordings still match.
+  ///
+  /// The original implementation read SMN through raw PCI configuration
+  /// writes, which no PawnIO module allows, so on a current system it showed
+  /// no temperatures at all.
+  /// </summary>
   internal sealed class AMD17CPU : AMDCPU {
 
-    private readonly Core[] cores;
+    // Sensor index bases, per sensor type. Values below 1000 are fixed
+    // sensors; the power table's sensors follow from 1000 in table order.
+    private const int SmuIndexBase = 1000;
+    private const int CcdIndexBase = 4;
+    private const int MaxCcds = 16;
+    private const int CoreTemperatureIndexBase = 100;
+    private const int AverageClockIndex = 500;
+    private const int AverageEffectiveClockIndex = 501;
+    private const int EffectiveClockIndexBase = 600;
+    private const int CoreVidIndexBase = 3;
 
-    private readonly Sensor coreTemperature;
-    private readonly Sensor tctlTemperature;
-    private readonly Sensor ccdMaxTemperature;
-    private readonly Sensor ccdAvgTemperature;
-    private readonly Sensor[] ccdTemperatures;
-    private readonly Sensor packagePowerSensor;
-    private readonly Sensor coresPowerSensor;
-    private readonly Sensor busClock;
-
-    private const uint FAMILY_17H_M01H_THM_TCON_TEMP = 0x00059800;
-    private const uint FAMILY_17H_M01H_THM_TCON_TEMP_RANGE_SEL = 0x80000;
-    private uint FAMILY_17H_M70H_CCD_TEMP(uint i) { return 0x00059954 + i * 4; }
-    private const uint FAMILY_17H_M70H_CCD_TEMP_VALID = 0x800;
-    private uint maxCcdCount;
-
-    private const uint MSR_RAPL_PWR_UNIT = 0xC0010299;
-    private const uint MSR_CORE_ENERGY_STAT = 0xC001029A;
-    private const uint MSR_PKG_ENERGY_STAT = 0xC001029B;
-    private const uint MSR_P_STATE_0 = 0xC0010064;
-    private const uint MSR_FAMILY_17H_P_STATE = 0xc0010293;
-
-    private float energyUnitMultiplier = 0;
-    private uint lastEnergyConsumed;
-    private DateTime lastEnergyTime;
-
+    private readonly AmdFamily17Module? zen;
+    private readonly RyzenSmu smu;
+    private readonly float tctlOffset;
+    private readonly (uint Base, int Count) ccdLayout;
+    private readonly ZenSviLayout? sviLayout;
+    private readonly bool svi2Vid;
+    private readonly double energyUnit;
     private readonly double timeStampCounterMultiplier;
 
-    private struct TctlOffsetItem {
-      public string Name { get; set; }
-      public float Offset { get; set; }
-    }
-    private IEnumerable<TctlOffsetItem> tctlOffsetItems = new[] {
-      new TctlOffsetItem { Name = "AMD Ryzen 5 1600X", Offset = 20.0f },
-      new TctlOffsetItem { Name = "AMD Ryzen 7 1700X", Offset = 20.0f },
-      new TctlOffsetItem { Name = "AMD Ryzen 7 1800X", Offset = 20.0f },
-      new TctlOffsetItem { Name = "AMD Ryzen 7 2700X", Offset = 10.0f },
-      new TctlOffsetItem { Name = "AMD Ryzen Threadripper 19", Offset = 27.0f },
-      new TctlOffsetItem { Name = "AMD Ryzen Threadripper 29", Offset = 27.0f }
+    private readonly Sensor packageTemperature;
+    private readonly Sensor? tctlTemperature;
+    private readonly Sensor ccdMaxTemperature;
+    private readonly Sensor ccdAverageTemperature;
+    private readonly Sensor?[] ccdTemperatures = new Sensor?[MaxCcds];
+    private readonly Sensor packagePower;
+    private readonly Sensor coresPower;
+    private readonly Sensor coreVoltage;
+    private readonly Sensor socVoltage;
+    private readonly Sensor highestVid;
+    private readonly Sensor busClock;
+    private readonly Sensor averageClock;
+    private readonly Sensor averageEffectiveClock;
+
+    private readonly Sensor[] corePowers;
+    private readonly Sensor[] coreClocks;
+    private readonly Sensor[] effectiveClocks;
+    private readonly Sensor[] multipliers;
+    private readonly Sensor[] coreVids;
+    private readonly Sensor[] coreTemperatures;
+
+    private readonly List<(SmuSensorDefinition Definition, Sensor Sensor)> smuSensors =
+      new List<(SmuSensorDefinition, Sensor)>();
+    private readonly Sensor[] limitSensors;
+    private readonly CpuPowerLimits? powerLimits;
+
+    private uint lastPackageEnergy;
+    private DateTime lastPackageTime;
+    private readonly uint[] lastCoreEnergy;
+    private readonly DateTime[] lastCoreTime;
+    private readonly ulong[][] lastAperf;
+    private readonly ulong[][] lastMperf;
+    private readonly DateTime[][] lastCounterTime;
+
+    // Filled during the per-thread pass of one update.
+    private readonly uint[] coreEnergy;
+    private readonly DateTime[] coreEnergyTime;
+    private readonly bool[] coreEnergyValid;
+    private readonly uint[] corePstate;
+    private readonly bool[] corePstateValid;
+    private readonly ulong[][] aperf;
+    private readonly ulong[][] mperf;
+    private readonly bool[][] countersValid;
+    private readonly DateTime[][] counterTime;
+
+    private static readonly string[] limitNames = {
+      "Power Limit (PPT)", "Current Limit (TDC)", "Current Limit (EDC)", "Thermal Limit"
     };
-    private readonly float tctlOffset = 0.0f;
 
     public AMD17CPU(int processorIndex, CPUID[][] cpuid, ISettings settings)
-      : base(processorIndex, cpuid, settings) 
-    {
-      string cpuName = cpuid[0][0].BrandString;
-      if (!string.IsNullOrEmpty(cpuName)) {
-        foreach (var item in tctlOffsetItems) {
-          if (cpuName.StartsWith(item.Name)) {
-            tctlOffset = item.Offset;
-            break;
-          }
-        }
-      }
+      : this(processorIndex, cpuid, settings, Ring0.CpuModule, OpenSmu()) {
+    }
 
-      coreTemperature = new Sensor(
-        "CPU Package", 0, SensorType.Temperature, this, new[] {
-            new ParameterDescription("Offset [°C]", "Temperature offset.", 0)
-          }, this.settings);
+    internal AMD17CPU(int processorIndex, CPUID[][] cpuid, ISettings settings,
+      IPawnIoModule? familyModule, RyzenSmu smu)
+      : base(processorIndex, cpuid, settings) {
+      zen = familyModule != null ? new AmdFamily17Module(familyModule) : null;
+      this.smu = smu;
 
-      if (tctlOffset != 0.0f)
-        tctlTemperature = new Sensor(
-        "CPU Tctl", 1, true, SensorType.Temperature, this, new[] {
-            new ParameterDescription("Offset [°C]", "Temperature offset.", 0)
-          }, this.settings);
+      tctlOffset = ZenDecoding.GetTctlOffset(cpuid[0][0].BrandString);
+      ccdLayout = ZenDecoding.GetCcdLayout(family, model);
+      sviLayout = ZenDecoding.GetSviLayout(family, model);
+      svi2Vid = ZenDecoding.UsesSvi2Vid(family, model);
 
-      ccdMaxTemperature = new Sensor(
-        "CPU CCD Max", 2, SensorType.Temperature, this, this.settings);
+      ParameterDescription[] Offset() => new[] {
+        new ParameterDescription("Offset [°C]", "Temperature offset.", 0)
+      };
 
-      ccdAvgTemperature = new Sensor(
-        "CPU CCD Average", 3, SensorType.Temperature, this, this.settings);
+      packageTemperature = new Sensor("CPU Package", 0, SensorType.Temperature,
+        this, Offset(), settings);
+      if (tctlOffset != 0)
+        tctlTemperature = new Sensor("CPU Tctl", 1, true, SensorType.Temperature,
+          this, Offset(), settings);
+      ccdMaxTemperature = new Sensor("CPU CCD Max", 2, SensorType.Temperature, this, settings);
+      ccdAverageTemperature = new Sensor("CPU CCD Average", 3, SensorType.Temperature,
+        this, settings);
 
-      switch (model & 0xf0) {
-        case 0x30:
-        case 0x70:
-          maxCcdCount = 8; break;
-        default: 
-          maxCcdCount = 4; break;
-      }
-
-      ccdTemperatures = new Sensor[maxCcdCount];
-      for (int i = 0; i < ccdTemperatures.Length; i++) {
-        ccdTemperatures[i] = new Sensor(
-        "CPU CCD #" + (i + 1), i + 4, SensorType.Temperature, this, 
-          new[] {
-            new ParameterDescription("Offset [°C]", "Temperature offset.", 0)
-          }, this.settings);
-      }
-    
-      if (Ring0.Rdmsr(MSR_RAPL_PWR_UNIT, out uint eax, out _)) {
-        energyUnitMultiplier = 1.0f / (1 << (int)((eax >> 8) & 0x1F));
-      }        
-
-      if (energyUnitMultiplier != 0) {
-        if (Ring0.Rdmsr(MSR_PKG_ENERGY_STAT, out uint energyConsumed, out _)) { 
-          lastEnergyTime = DateTime.UtcNow;
-          lastEnergyConsumed = energyConsumed;
-          packagePowerSensor = new Sensor(
-            "CPU Package", 0, SensorType.Power, this, settings);
-          ActivateSensor(packagePowerSensor);
-        }
-      }
-      coresPowerSensor = new Sensor("CPU Cores", 1, SensorType.Power, this,
-        settings);
-
+      packagePower = new Sensor("CPU Package", 0, SensorType.Power, this, settings);
+      coresPower = new Sensor("CPU Cores", 1, SensorType.Power, this, settings);
+      coreVoltage = new Sensor("CPU Core (SVI2 TFN)", 0, SensorType.Voltage, this, settings);
+      socVoltage = new Sensor("CPU SoC (SVI2 TFN)", 1, SensorType.Voltage, this, settings);
+      highestVid = new Sensor("CPU Core VID (highest)", 2, SensorType.Voltage, this, settings);
       busClock = new Sensor("Bus Speed", 0, SensorType.Clock, this, settings);
-      timeStampCounterMultiplier = GetTimeStampCounterMultiplier();
-      if (timeStampCounterMultiplier > 0) {
-        busClock.Value = (float)(TimeStampCounterFrequency / 
-          timeStampCounterMultiplier);
-        ActivateSensor(busClock);
+      averageClock = new Sensor("CPU Cores (Average)", AverageClockIndex, SensorType.Clock,
+        this, settings);
+      averageEffectiveClock = new Sensor("CPU Cores (Average Effective)",
+        AverageEffectiveClockIndex, SensorType.Clock, this, settings);
+
+      int cores = cpuid.Length;
+      corePowers = new Sensor[cores];
+      coreClocks = new Sensor[cores];
+      effectiveClocks = new Sensor[cores];
+      multipliers = new Sensor[cores];
+      coreVids = new Sensor[cores];
+      coreTemperatures = new Sensor[cores];
+      for (int i = 0; i < cores; i++) {
+        string core = CoreString(i);
+        corePowers[i] = new Sensor(core, i + 2, SensorType.Power, this, settings);
+        coreClocks[i] = new Sensor(core, i + 1, SensorType.Clock, this, settings);
+        effectiveClocks[i] = new Sensor(core + " (Effective)", EffectiveClockIndexBase + i,
+          SensorType.Clock, this, settings);
+        multipliers[i] = new Sensor(core, i, SensorType.Factor, this, settings);
+        coreVids[i] = new Sensor(core + " VID", CoreVidIndexBase + i, SensorType.Voltage,
+          this, settings);
+        coreTemperatures[i] = new Sensor(core, CoreTemperatureIndexBase + i,
+          SensorType.Temperature, this, settings);
       }
 
-      this.cores = new Core[coreCount];
-      for (int i = 0; i < this.cores.Length; i++) {
-        this.cores[i] = new Core(i, cpuid[i], this, settings);
+      lastCoreEnergy = new uint[cores];
+      lastCoreTime = new DateTime[cores];
+      coreEnergy = new uint[cores];
+      coreEnergyTime = new DateTime[cores];
+      coreEnergyValid = new bool[cores];
+      corePstate = new uint[cores];
+      corePstateValid = new bool[cores];
+      lastAperf = new ulong[cores][];
+      lastMperf = new ulong[cores][];
+      lastCounterTime = new DateTime[cores][];
+      aperf = new ulong[cores][];
+      mperf = new ulong[cores][];
+      countersValid = new bool[cores][];
+      counterTime = new DateTime[cores][];
+      for (int i = 0; i < cores; i++) {
+        int threads = cpuid[i].Length;
+        lastAperf[i] = new ulong[threads];
+        lastMperf[i] = new ulong[threads];
+        lastCounterTime[i] = new DateTime[threads];
+        aperf[i] = new ulong[threads];
+        mperf[i] = new ulong[threads];
+        countersValid[i] = new bool[threads];
+        counterTime[i] = new DateTime[threads];
       }
+
+      if (zen != null) {
+        if (zen.TryReadMsr(ZenDecoding.MsrPwrUnit, out ulong unit))
+          energyUnit = ZenDecoding.GetEnergyUnit((uint)unit);
+        if (zen.TryReadMsr(ZenDecoding.MsrPstate0, out ulong pstate0))
+          timeStampCounterMultiplier = ZenDecoding.GetPstateMultiplier(family, (uint)pstate0);
+        if (timeStampCounterMultiplier > 0 && TimeStampCounterFrequency > 0) {
+          busClock.Value = (float)(TimeStampCounterFrequency / timeStampCounterMultiplier);
+          ActivateSensor(busClock);
+        }
+        if (energyUnit > 0 && zen.TryReadMsr(ZenDecoding.MsrPkgEnergyStat, out ulong energy)) {
+          lastPackageEnergy = (uint)energy;
+          lastPackageTime = DateTime.UtcNow;
+          ActivateSensor(packagePower);
+        }
+      }
+
+      // The power table's sensors, in table order.
+      IReadOnlyList<SmuSensorDefinition> definitions = smu.Sensors;
+      for (int k = 0; k < definitions.Count; k++) {
+        SmuSensorDefinition d = definitions[k];
+        smuSensors.Add((d, new Sensor(d.Name, SmuIndexBase + k, d.Type, this, settings)));
+      }
+
+      limitSensors = new Sensor[limitNames.Length];
+      for (int i = 0; i < limitNames.Length; i++)
+        limitSensors[i] = new Sensor(limitNames[i], i, SensorType.Limit, this, settings);
+
+      if (HasRole(SmuRole.PptLimit) || HasRole(SmuRole.TdcLimit) ||
+        HasRole(SmuRole.EdcLimit) || HasRole(SmuRole.ThermalLimit))
+        powerLimits = new CpuPowerLimits();
+
+      Update();
+    }
+
+    private static RyzenSmu OpenSmu() {
+      IPawnIoModule? module = Ring0.CpuModule != null
+        ? Ring0.TryOpenModule(PawnIoModuleMap.RyzenSmu, out _) : null;
+      return new RyzenSmu(module != null ? new RyzenSmuModule(module) : null);
+    }
+
+    private bool HasRole(SmuRole role) {
+      foreach ((SmuSensorDefinition d, Sensor _) in smuSensors)
+        if (d.Role == role)
+          return true;
+      return false;
+    }
+
+    protected override string MicroarchitectureName {
+      get { return ZenDecoding.GetMicroarchitecture(family, model)!; }
+    }
+
+    internal override void AppendSpecs(SpecList specs) {
+      CultureInfo c = CultureInfo.InvariantCulture;
+      specs.Group("Identification")
+        .Add("Code name", smu.CodeNameText)
+        .Add("SMU firmware", smu.SmuVersion != 0
+          ? ((smu.SmuVersion >> 16) & 0xFF).ToString(c) + "." +
+            ((smu.SmuVersion >> 8) & 0xFF).ToString(c) + "." +
+            (smu.SmuVersion & 0xFF).ToString(c) : null)
+        .Add("Power table", smu.PmTableVersion != 0
+          ? "0x" + smu.PmTableVersion.ToString("X8", c) +
+            (smu.Sensors.Count > 0 ? "" : " (layout unknown)") : null);
+    }
+
+    public override CpuPowerLimits PowerLimits {
+      get { return powerLimits?.Clone()!; }
     }
 
     protected override uint[] GetMSRs() {
-      return new uint[] { MSR_P_STATE_0, MSR_FAMILY_17H_P_STATE, 
-        MSR_RAPL_PWR_UNIT, MSR_CORE_ENERGY_STAT, MSR_PKG_ENERGY_STAT };
-    }
-
-    private IList<uint> GetSmnRegisters() {
-      var registers = new List<uint>();
-      registers.Add(FAMILY_17H_M01H_THM_TCON_TEMP);
-      for (uint i = 0; i < maxCcdCount; i++) {
-        registers.Add(FAMILY_17H_M70H_CCD_TEMP(i));
-      }
-      return registers;
+      return new[] {
+        ZenDecoding.MsrPstate0, ZenDecoding.MsrHardwarePstateStatus,
+        ZenDecoding.MsrPwrUnit, ZenDecoding.MsrCoreEnergyStat, ZenDecoding.MsrPkgEnergyStat
+      };
     }
 
     public override string GetReport() {
       StringBuilder r = new StringBuilder();
       r.Append(base.GetReport());
-
-      r.Append("Time Stamp Counter Multiplier: ");
-      r.AppendLine(timeStampCounterMultiplier.ToString(
-        CultureInfo.InvariantCulture));
+      CultureInfo c = CultureInfo.InvariantCulture;
+      r.AppendLine("Family module: " + (zen != null ? "loaded" : "not loaded"));
+      r.AppendLine("Microarchitecture: " + (MicroarchitectureName ?? "unknown"));
+      r.AppendLine("Time Stamp Counter Multiplier: " +
+        timeStampCounterMultiplier.ToString(c));
+      r.AppendLine("Tctl offset: " + tctlOffset.ToString(c));
+      r.AppendLine("CCD layout: " + (ccdLayout.Count > 0
+        ? ccdLayout.Count.ToString(c) + " at 0x" + ccdLayout.Base.ToString("X8", c) : "none"));
       r.AppendLine();
 
-      if (Ring0.WaitPciBusMutex(100)) {
-        r.AppendLine("SMN Registers");
-        r.AppendLine();
-        r.AppendLine(" Register  Value");
-        var registers = GetSmnRegisters();
-
-        for (int i = 0; i < registers.Count; i++)
-          if (ReadSmnRegister(registers[i], out uint value)) {
-            r.Append(" ");
-            r.Append(registers[i].ToString("X8", CultureInfo.InvariantCulture));
-            r.Append("  ");
-            r.Append(value.ToString("X8", CultureInfo.InvariantCulture));
-            r.AppendLine();
+      if (zen != null && Ring0.WaitPciBusMutex(100)) {
+        try {
+          r.AppendLine("SMN Registers");
+          r.AppendLine();
+          r.AppendLine(" Register  Value");
+          List<uint> registers = new List<uint> { ZenDecoding.ThmTconCurTmp, ZenDecoding.SviTfn };
+          if (sviLayout.HasValue) {
+            registers.Add(sviLayout.Value.CorePlane);
+            registers.Add(sviLayout.Value.SocPlane);
           }
-        r.AppendLine();
-
-        Ring0.ReleasePciBusMutex();
+          for (int i = 0; i < ccdLayout.Count; i++)
+            registers.Add(ccdLayout.Base + (uint)i * 4);
+          foreach (uint register in registers)
+            if (zen.TryReadSmn(register, out uint value))
+              r.AppendLine(" " + register.ToString("X8", c) + "  " + value.ToString("X8", c));
+          r.AppendLine();
+        } finally {
+          Ring0.ReleasePciBusMutex();
+        }
       }
 
+      r.Append(smu.GetReport());
       return r.ToString();
     }
 
-    private double GetTimeStampCounterMultiplier() {
-      Ring0.Rdmsr(MSR_P_STATE_0, out uint eax, out _);      
-      uint cpuDfsId = (eax >> 8) & 0x3f;
-      uint cpuFid = eax & 0xff;
-      return 2.0 * cpuFid / cpuDfsId;
-    }
-
-    private bool ReadSmnRegister(uint address, out uint value) {
-      if (!Ring0.WritePciConfig(0, 0x60, address)) {
-        value = 0;
-        return false;
-      }
-      return Ring0.ReadPciConfig(0, 0x64, out value);      
+    public override void Close() {
+      smu.Dispose();
+      base.Close();
     }
 
     public override void Update() {
       base.Update();
 
-      if (Ring0.WaitPciBusMutex(10)) { 
+      if (zen == null) {
+        // Without PawnIO there are no MSRs, but Windows still knows the clocks.
+        if (TryUpdateClocksFromOperatingSystem(coreClocks))
+          foreach (Sensor sensor in coreClocks)
+            if (sensor.Value.HasValue)
+              ActivateSensor(sensor);
+      } else {
+        UpdateSmnSensors();
+        UpdatePackagePower();
+        UpdateCores();
+      }
 
-        uint value;
-        if (ReadSmnRegister(FAMILY_17H_M01H_THM_TCON_TEMP, out value)) {
-          float temperature = ((value >> 21) & 0x7FF) / 8.0f;
-          if ((value & FAMILY_17H_M01H_THM_TCON_TEMP_RANGE_SEL) != 0)
-            temperature -= 49;
+      UpdateSmuSensors();
+    }
 
-          if (tctlTemperature != null) {
-            tctlTemperature.Value = temperature +
-              tctlTemperature.Parameters[0].Value;
-            ActivateSensor(tctlTemperature);
-          }
-
-          temperature -= tctlOffset;
-
-          coreTemperature.Value = temperature +
-            coreTemperature.Parameters[0].Value;
-          ActivateSensor(coreTemperature);
+    private void UpdateSmnSensors() {
+      AmdFamily17Module module = zen!;
+      if (!Ring0.WaitPciBusMutex(10))
+        return;
+      uint tctlRaw = 0, tfn = 0, corePlane = 0, socPlane = 0;
+      bool tctlValid, tfnValid = false, coreValid = false, socValid = false;
+      uint[] ccdRaw = new uint[ccdLayout.Count];
+      bool[] ccdValid = new bool[ccdLayout.Count];
+      try {
+        tctlValid = module.TryReadSmn(ZenDecoding.ThmTconCurTmp, out tctlRaw);
+        if (sviLayout.HasValue) {
+          tfnValid = module.TryReadSmn(ZenDecoding.SviTfn, out tfn);
+          coreValid = module.TryReadSmn(sviLayout.Value.CorePlane, out corePlane);
+          socValid = module.TryReadSmn(sviLayout.Value.SocPlane, out socPlane);
         }
-
-        float maxTemperature = float.MinValue;
-        int ccdCount = 0;
-        float ccdTemperatureSum = 0;
-        for (uint i = 0; i < ccdTemperatures.Length; i++) {
-          if (ReadSmnRegister(FAMILY_17H_M70H_CCD_TEMP(i), out value)) {
-            if ((value & FAMILY_17H_M70H_CCD_TEMP_VALID) == 0)
-              continue;
-
-            float temperature = (value & 0x7FF) / 8.0f - 49;
-            temperature += ccdTemperatures[i].Parameters[0].Value;
-
-            if (temperature > maxTemperature)
-              maxTemperature = temperature;
-            ccdCount++;
-            ccdTemperatureSum += temperature;
-
-            ccdTemperatures[i].Value = temperature;
-            ActivateSensor(ccdTemperatures[i]);
-          }
-        }
-
-        if (ccdCount > 1) {
-          ccdMaxTemperature.Value = maxTemperature;
-          ActivateSensor(ccdMaxTemperature);
-
-          ccdAvgTemperature.Value = ccdTemperatureSum / ccdCount;
-          ActivateSensor(ccdAvgTemperature);
-        }
-
+        for (int i = 0; i < ccdRaw.Length; i++)
+          ccdValid[i] = module.TryReadSmn(ccdLayout.Base + (uint)i * 4, out ccdRaw[i]);
+      } finally {
         Ring0.ReleasePciBusMutex();
       }
 
-      if (energyUnitMultiplier != 0 && 
-        Ring0.Rdmsr(MSR_PKG_ENERGY_STAT, out uint energyConsumed, out _)) 
-      {
-        DateTime time = DateTime.UtcNow;
-        float deltaTime = (float)(time - lastEnergyTime).TotalSeconds;
-        if (deltaTime > 0.01) {
-
-          packagePowerSensor.Value = energyUnitMultiplier * unchecked(
-            energyConsumed - lastEnergyConsumed) / deltaTime;
-          lastEnergyTime = time;
-          lastEnergyConsumed = energyConsumed;
+      if (tctlValid) {
+        float tctl = ZenDecoding.DecodeTctl(tctlRaw);
+        if (tctlTemperature != null) {
+          tctlTemperature.Value = tctl + tctlTemperature.Parameters[0].Value;
+          ActivateSensor(tctlTemperature);
         }
+        packageTemperature.Value = tctl - tctlOffset + packageTemperature.Parameters[0].Value;
+        ActivateSensor(packageTemperature);
       }
 
-      float? coresPower = 0f;
-      for (int i = 0; i < cores.Length; i++) {
-        cores[i].Update();
-        coresPower += cores[i].Power;
+      float max = float.MinValue, sum = 0;
+      int count = 0;
+      for (int i = 0; i < ccdRaw.Length && i < MaxCcds; i++) {
+        float? temperature = ccdValid[i] ? ZenDecoding.DecodeCcdTemperature(ccdRaw[i]) : null;
+        if (!temperature.HasValue)
+          continue;
+        Sensor? sensor = ccdTemperatures[i];
+        if (sensor == null) {
+          sensor = new Sensor("CPU CCD #" + (i + 1), CcdIndexBase + i, SensorType.Temperature,
+            this, new[] { new ParameterDescription("Offset [°C]", "Temperature offset.", 0) },
+            settings);
+          ccdTemperatures[i] = sensor;
+        }
+        float value = temperature.Value + sensor.Parameters[0].Value;
+        sensor.Value = value;
+        ActivateSensor(sensor);
+        max = Math.Max(max, value);
+        sum += value;
+        count++;
       }
-      coresPowerSensor.Value = coresPower;
+      if (count > 1) {
+        ccdMaxTemperature.Value = max;
+        ccdAverageTemperature.Value = sum / count;
+        ActivateSensor(ccdMaxTemperature);
+        ActivateSensor(ccdAverageTemperature);
+      }
 
-      if (coresPower.HasValue) {
-        ActivateSensor(coresPowerSensor);
+      if (sviLayout.HasValue && tfnValid) {
+        // A set TFN bit means the plane's telemetry is not available.
+        if (coreValid && (tfn & 0x01) == 0) {
+          coreVoltage.Value = ZenDecoding.DecodeSvi2Telemetry(corePlane);
+          ActivateSensor(coreVoltage);
+        }
+        if (socValid && (sviLayout.Value.SocAlwaysValid || (tfn & 0x02) == 0)) {
+          socVoltage.Value = ZenDecoding.DecodeSvi2Telemetry(socPlane);
+          ActivateSensor(socVoltage);
+        }
       }
     }
 
-    private class Core {
+    private void UpdatePackagePower() {
+      if (energyUnit <= 0 || !zen!.TryReadMsr(ZenDecoding.MsrPkgEnergyStat, out ulong raw))
+        return;
+      DateTime now = DateTime.UtcNow;
+      double seconds = (now - lastPackageTime).TotalSeconds;
+      if (seconds < 0.01)
+        return;
+      uint energy = (uint)raw;
+      packagePower.Value = (float)(energyUnit *
+        ZenDecoding.GetEnergyDelta(lastPackageEnergy, energy) / seconds);
+      lastPackageEnergy = energy;
+      lastPackageTime = now;
+    }
 
-      private readonly AMD17CPU cpu;
-      private readonly GroupAffinity affinity;
+    private void UpdateCores() {
+      AmdFamily17Module module = zen!;
+      ForEachThread((core, thread) => {
+        if (thread == 0) {
+          ulong energy = 0;
+          coreEnergyValid[core] = energyUnit > 0 &&
+            module.TryReadMsr(ZenDecoding.MsrCoreEnergyStat, out energy);
+          coreEnergyTime[core] = DateTime.UtcNow;
+          coreEnergy[core] = (uint)energy;
+          corePstateValid[core] = module.TryReadMsr(ZenDecoding.MsrHardwarePstateStatus,
+            out ulong pstate);
+          corePstate[core] = (uint)pstate;
+        }
+        counterTime[core][thread] = DateTime.UtcNow;
+        countersValid[core][thread] =
+          module.TryReadMsr(ZenDecoding.MsrMperfReadOnly, out mperf[core][thread]) &
+          module.TryReadMsr(ZenDecoding.MsrAperfReadOnly, out aperf[core][thread]);
+      });
 
-      private readonly Sensor powerSensor;
-      private readonly Sensor clockSensor;
+      double bus = busClock.Value.HasValue && busClock.Value.Value > 0
+        ? busClock.Value.Value : 100.0;
+      float totalPower = 0;
+      bool anyPower = false;
+      float maxVid = 0;
+      double clockSum = 0, effectiveSum = 0;
+      int clockCount = 0, effectiveCount = 0;
 
-      private DateTime lastEnergyTime;
-      private uint lastEnergyConsumed;
-      private float? power = null;
+      for (int i = 0; i < cpuid.Length; i++) {
+        // Core power from the per-core RAPL counter.
+        if (coreEnergyValid[i]) {
+          double seconds = (coreEnergyTime[i] - lastCoreTime[i]).TotalSeconds;
+          if (lastCoreTime[i] != default && seconds >= 0.01) {
+            float power = (float)(energyUnit *
+              ZenDecoding.GetEnergyDelta(lastCoreEnergy[i], coreEnergy[i]) / seconds);
+            corePowers[i].Value = power;
+            ActivateSensor(corePowers[i]);
+            totalPower += power;
+            anyPower = true;
+          }
+          if (lastCoreTime[i] == default || seconds >= 0.01) {
+            lastCoreEnergy[i] = coreEnergy[i];
+            lastCoreTime[i] = coreEnergyTime[i];
+          }
+        }
 
-      public Core(int index, CPUID[] threads, AMD17CPU cpu, ISettings settings) 
-      {
-        this.cpu = cpu;
-        this.affinity = threads[0].Affinity;
+        // APERF/MPERF deltas per thread.
+        ulong aperfDelta0 = 0, mperfDelta0 = 0;
+        double effectiveCore = 0;
+        int effectiveThreads = 0;
+        for (int t = 0; t < cpuid[i].Length; t++) {
+          if (!countersValid[i][t])
+            continue;
+          ulong a = aperf[i][t], m = mperf[i][t];
+          DateTime time = counterTime[i][t];
+          bool havePrevious = lastCounterTime[i][t] != default &&
+            a >= lastAperf[i][t] && m >= lastMperf[i][t];
+          if (havePrevious) {
+            ulong aDelta = a - lastAperf[i][t];
+            ulong mDelta = m - lastMperf[i][t];
+            double seconds = (time - lastCounterTime[i][t]).TotalSeconds;
+            // Deltas beyond 20 GHz worth of cycles mean a counter jumped.
+            if (aDelta > 0 && mDelta > 0 && aDelta < 20000e6 && mDelta < 20000e6 &&
+              seconds > 0) {
+              effectiveCore += ZenDecoding.GetEffectiveClock(aDelta, seconds);
+              effectiveThreads++;
+              if (t == 0) {
+                aperfDelta0 = aDelta;
+                mperfDelta0 = mDelta;
+              }
+            }
+          }
+          lastAperf[i][t] = a;
+          lastMperf[i][t] = m;
+          lastCounterTime[i][t] = time;
+        }
 
-        string coreString = cpu.CoreString(index);
-        this.powerSensor =
-          new Sensor(coreString, index + 2, SensorType.Power, cpu, settings);
-        this.clockSensor = 
-          new Sensor(coreString, index + 1, SensorType.Clock, cpu, settings);
+        if (effectiveThreads > 0) {
+          float effective = (float)Math.Round(effectiveCore / effectiveThreads);
+          effectiveClocks[i].Value = effective;
+          ActivateSensor(effectiveClocks[i]);
+          effectiveSum += effective;
+          effectiveCount++;
+        }
 
-        if (cpu.energyUnitMultiplier != 0) {
-          if (Ring0.RdmsrTx(MSR_CORE_ENERGY_STAT, out uint energyConsumed, 
-            out _, affinity)) 
-          {
-            lastEnergyTime = DateTime.UtcNow;
-            lastEnergyConsumed = energyConsumed;
-            cpu.ActivateSensor(powerSensor);
+        if (corePstateValid[i] && mperfDelta0 > 0) {
+          double clock = ZenDecoding.GetCoreClock(family, corePstate[i], bus,
+            aperfDelta0, mperfDelta0, out double multiplier);
+          coreClocks[i].Value = (float)Math.Round(clock);
+          ActivateSensor(coreClocks[i]);
+          multipliers[i].Value = (float)multiplier;
+          ActivateSensor(multipliers[i]);
+          clockSum += clock;
+          clockCount++;
+        }
+
+        if (corePstateValid[i] && svi2Vid) {
+          float vid = ZenDecoding.DecodeSvi2Vid(ZenDecoding.GetCurrentVid(corePstate[i]));
+          if (vid > 0.2f && vid < 2.0f) {
+            coreVids[i].Value = vid;
+            ActivateSensor(coreVids[i]);
+            maxVid = Math.Max(maxVid, vid);
           }
         }
       }
 
-      private double? GetMultiplier() {
-        if (Ring0.Rdmsr(MSR_FAMILY_17H_P_STATE, out uint eax, out _)) {
-          uint cpuDfsId = (eax >> 8) & 0x3f;
-          uint cpuFid = eax & 0xff;
-          return 2.0 * cpuFid / cpuDfsId;
-        } else {
-          return null;
+      if (anyPower) {
+        coresPower.Value = totalPower;
+        ActivateSensor(coresPower);
+      }
+      // Only once every core has a clock, so a partial first sample never
+      // lands in the minimum and maximum.
+      if (clockCount == cpuid.Length && clockCount > 0) {
+        averageClock.Value = (float)Math.Round(clockSum / clockCount);
+        ActivateSensor(averageClock);
+      }
+      if (effectiveCount == cpuid.Length && effectiveCount > 0) {
+        averageEffectiveClock.Value = (float)Math.Round(effectiveSum / effectiveCount);
+        ActivateSensor(averageEffectiveClock);
+      }
+      if (maxVid > 0) {
+        highestVid.Value = maxVid;
+        ActivateSensor(highestVid);
+      }
+    }
+
+    private void UpdateSmuSensors() {
+      if (!smu.CanReadTable || (smuSensors.Count == 0 && smu.PerCoreLayout == null))
+        return;
+      float[]? table = smu.ReadTable();
+      if (table == null)
+        return;
+
+      float? ppt = null, pptLimit = null, tdc = null, tdcLimit = null;
+      float? edc = null, edcLimit = null, temperature = null, thermalLimit = null;
+      foreach ((SmuSensorDefinition d, Sensor sensor) in smuSensors) {
+        float? value = ZenDecoding.ReadSlot(table, d.Index);
+        if (value.HasValue && !ZenDecoding.IsPlausibleLimit(d.Role, value.Value))
+          value = null;
+        if (!value.HasValue)
+          continue;
+        sensor.Value = value;
+        ActivateSensor(sensor);
+        switch (d.Role) {
+          case SmuRole.Ppt: ppt = value; break;
+          case SmuRole.PptLimit: pptLimit = value; break;
+          case SmuRole.Tdc: tdc = value; break;
+          case SmuRole.TdcLimit: tdcLimit = value; break;
+          case SmuRole.Edc: edc = value; break;
+          case SmuRole.EdcLimit: edcLimit = value; break;
+          case SmuRole.Temperature: temperature = value; break;
+          case SmuRole.ThermalLimit: thermalLimit = value; break;
         }
       }
+      temperature ??= packageTemperature.Value;
 
-      public float? Power { get { return power; } }
+      UpdateLimit(0, ppt, pptLimit, false);
+      UpdateLimit(1, tdc, tdcLimit, false);
+      UpdateLimit(2, edc, edcLimit, false);
+      UpdateLimit(3, temperature, thermalLimit, true);
 
-      public void Update() {
-        DateTime energyTime = DateTime.MinValue;
-        double? multiplier = null;
+      if (powerLimits != null) {
+        powerLimits.PptWatts = pptLimit;
+        powerLimits.TdcAmps = tdcLimit;
+        powerLimits.EdcAmps = edcLimit;
+        powerLimits.TjMax = thermalLimit;
+      }
 
-        var previousAffinity = ThreadAffinity.Set(affinity);
-        if (Ring0.Rdmsr(MSR_CORE_ENERGY_STAT, out uint energyConsumed, out _)) {
-          energyTime = DateTime.UtcNow;                   
-        }
-
-        multiplier = GetMultiplier();
-        ThreadAffinity.Set(previousAffinity);
-
-        if (cpu.energyUnitMultiplier != 0) {
-          float deltaTime = (float)(energyTime - lastEnergyTime).TotalSeconds;
-          if (deltaTime > 0.01) {
-            power = cpu.energyUnitMultiplier *
-              unchecked(energyConsumed - lastEnergyConsumed) / deltaTime;
-            powerSensor.Value = power;
-            lastEnergyTime = energyTime;
-            lastEnergyConsumed = energyConsumed;
+      SmuPerCoreLayout? perCore = smu.PerCoreLayout;
+      if (perCore != null) {
+        for (int i = 0; i < cpuid.Length; i++) {
+          float? t = ZenDecoding.ReadSlot(table, perCore.Temperature + i);
+          if (t.HasValue && t.Value > 0 && t.Value < 125) {
+            coreTemperatures[i].Value = t;
+            ActivateSensor(coreTemperatures[i]);
+          }
+          // The power table's voltage replaces the requested VID, which Zen 5
+          // does not encode as SVI2.
+          float? v = ZenDecoding.ReadSlot(table, perCore.Voltage + i);
+          if (v.HasValue && v.Value > 0.1f && v.Value < 3.0f) {
+            coreVids[i].Value = v;
+            ActivateSensor(coreVids[i]);
           }
         }
-
-        if (multiplier.HasValue) {
-          float? clock = (float?)(multiplier * cpu.busClock.Value);
-          clockSensor.Value = clock;
-          if (clock.HasValue)
-            cpu.ActivateSensor(clockSensor);
-        }
       }
+    }
 
+    private void UpdateLimit(int index, float? value, float? limit, bool thermal) {
+      if (!limit.HasValue || !value.HasValue)
+        return;
+      limitSensors[index].Value = ZenDecoding.IsAtLimit(value, limit, thermal) ? 1 : 0;
+      ActivateSensor(limitSensors[index]);
     }
   }
-
 }
