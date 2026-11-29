@@ -23,7 +23,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   }
 
   /// <summary>
-  /// Settings › Data and privacy › "Make portable…": copies the data folder
+  /// Settings › Data and backup › "Make portable…": copies the data folder
   /// next to the executable (see <see cref="AppDataPaths"/>) and writes the
   /// marker that turns portable mode on at the next start. The original
   /// folder is left as it is, so nothing is lost if the copy goes wrong.

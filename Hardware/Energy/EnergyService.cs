@@ -70,6 +70,8 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     public const string VatSetting = "energy.vatPercent";              // applied to spot price + extra, e.g. "24"
     public const string CurrencySetting = "energy.currency";           // ISO code, default from the region
     public const string PsuEfficiencySetting = "energy.psuEfficiency"; // percent, default 88
+    /// <summary>The power supply efficiency, percent, used while <see cref="PsuEfficiencySetting"/> is empty.</summary>
+    public const double DefaultPsuEfficiency = EnergySettings.DefaultPsuEfficiency;
     public const string RestWattsSetting = "energy.restWatts";         // "auto" or watts for board, memory, drives, fans
     public const string MonitorWattsSetting = "energy.monitorWatts";   // watts to add for a monitor, default 0
     public const string CalibrationSetting = "energy.calibration";     // factor from a wall meter, default 1

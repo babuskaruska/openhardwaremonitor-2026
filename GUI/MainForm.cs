@@ -320,27 +320,13 @@ namespace OpenHardwareMonitor.GUI {
       };
 
       // Remote access is opt-in and token-protected; see HttpServer.
+      // The classic menu is hidden; this item asks the same question as Settings.
       ToolStripMenuItem allowRemoteMenuItem =
-        new ToolStripMenuItem("Allow Remote Connections");
+        new ToolStripMenuItem("Allow connections from other devices");
       allowRemoteMenuItem.Checked = server.AllowRemoteConnections;
       allowRemoteMenuItem.Click += delegate(object sender, EventArgs e) {
-        bool allow = !server.AllowRemoteConnections;
-        if (allow && MessageBox.Show(this,
-          "Other devices on your network will be able to read your sensors " +
-          "using a link that contains an access token (see Web Server > Port).\n\n" +
-          "Listening on the network requires running as administrator.",
-          "Allow Remote Connections", MessageBoxButtons.OKCancel,
-          MessageBoxIcon.Information) != DialogResult.OK)
-          return;
-        server.AllowRemoteConnections = allow;
-        allowRemoteMenuItem.Checked = allow;
-        if (runWebServer.Value && !server.IsListening) {
-          string error = server.LastError;
-          runWebServer.Value = false;
-          if (error != null)
-            MessageBox.Show(this, "The web server could not be restarted:\n\n" +
-              error, "Web Server", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
+        SetAllowRemoteConnections(!server.AllowRemoteConnections); // MainForm.Settings.cs
+        allowRemoteMenuItem.Checked = server.AllowRemoteConnections;
       };
       webServerSaved = false;
       webMenuItem.DropDownItems.Insert(1, allowRemoteMenuItem);
@@ -351,16 +337,9 @@ namespace OpenHardwareMonitor.GUI {
       // Logs now live under %LOCALAPPDATA% (see Logger), not beside the
       // executable, so give people a way to find them.
       ToolStripMenuItem openLogFolderMenuItem =
-        new ToolStripMenuItem("Open Log Folder");
+        new ToolStripMenuItem("Open log folder");
       openLogFolderMenuItem.Click += delegate(object sender, EventArgs e) {
-        try {
-          Directory.CreateDirectory(Logger.LogDirectory);
-          System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            Logger.LogDirectory) { UseShellExecute = true });
-        } catch (Exception ex) {
-          MessageBox.Show(this, "The log folder could not be opened:\n\n" +
-            ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+        OpenFolder(Logger.LogDirectory); // MainForm.Settings.cs
       };
       optionsMenuItem.DropDownItems.Insert(
         optionsMenuItem.DropDownItems.IndexOf(loggingIntervalMenuItem) + 1,
@@ -549,13 +528,11 @@ namespace OpenHardwareMonitor.GUI {
       try {
         settings.Save(fileName);
       } catch (UnauthorizedAccessException) {
-        MessageBox.Show("Access to the path '" + fileName + "' is denied. " +
-          "The current settings could not be saved.",
-          "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        ModernMessage.Show(this, "Settings not saved", "Access to " + fileName + " is denied, so the " +
+          "current settings could not be saved.", "Not saved", Severity.Hot);
       } catch (IOException) {
-        MessageBox.Show("The path '" + fileName + "' is not writeable. " +
-          "The current settings could not be saved.",
-          "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        ModernMessage.Show(this, "Settings not saved", fileName + " cannot be written, so the current " +
+          "settings could not be saved.", "Not saved", Severity.Hot);
       }
     }
 
@@ -586,6 +563,7 @@ namespace OpenHardwareMonitor.GUI {
                       (newBounds.Height / 2);
       }
 
+      ApplyMinimumSize(); // MainForm.Pages.cs
       this.Bounds = newBounds;
     }
     

@@ -635,6 +635,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextAlign = HorizontalAlignment.Right
       };
       box.TextChanged += delegate { OnTextChanged(EventArgs.Empty); };
+      box.HandleCreated += delegate { ApplyPlaceholder(); };
       box.GotFocus += delegate { Invalidate(); };
       box.LostFocus += delegate { Invalidate(); };
       Controls.Add(box);
@@ -660,6 +661,35 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public bool ReadOnly {
       get { return box.ReadOnly; }
       set { box.ReadOnly = value; }
+    }
+
+    private string? placeholder;
+
+    /// <summary>
+    /// Grey text shown while the field is empty, for example the default that
+    /// an empty field stands for. It is not a value.
+    /// </summary>
+    public string? Placeholder {
+      get { return placeholder; }
+      set {
+        if (placeholder == value)
+          return;
+        placeholder = value;
+        ApplyPlaceholder();
+      }
+    }
+
+    /// <summary>Asked on every paint, for a placeholder that follows other settings.</summary>
+    public Func<string?>? PlaceholderSource { get; set; }
+
+    private const int EM_SETCUEBANNER = 0x1501;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
+    private void ApplyPlaceholder() {
+      if (box.IsHandleCreated)
+        SendMessage(box.Handle, EM_SETCUEBANNER, (IntPtr)1, placeholder ?? "");
     }
 
     private void ApplyColors() {
@@ -693,6 +723,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Graphics g = e.Graphics;
       PaintBackground(g);
       ApplyColors();
+      if (PlaceholderSource != null)
+        Placeholder = PlaceholderSource();
       RectangleF bounds = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
       Color border = box.Focused ? Theme.Accent
         : ColorMath.Lerp(Theme.BorderStrong, Theme.Blend(Theme.BorderStrong, Theme.Text, 0.3f), Hover.Value);

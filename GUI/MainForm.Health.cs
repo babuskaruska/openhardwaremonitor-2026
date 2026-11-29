@@ -261,7 +261,7 @@ namespace OpenHardwareMonitor.GUI {
         "Reset", ResetCoolingData);
     }
 
-    /// <summary>Asks, then deletes what cooling health learned (also under Settings › Data and privacy).</summary>
+    /// <summary>Asks, then deletes what cooling health learned (also under Settings › Data and backup).</summary>
     private void ResetCoolingData() {
       CoolingHealthService? service = coolingHealth;
       if (service != null && ModernMessage.Confirm(this, "Reset learned cooling data?",

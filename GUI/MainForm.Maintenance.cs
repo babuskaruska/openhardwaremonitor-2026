@@ -186,7 +186,7 @@ namespace OpenHardwareMonitor.GUI {
     // ---- settings -----------------------------------------------------------------
 
     private void BuildUpdateSettings(SettingsPanel page) {
-      SettingsSection updates = updatesSection = page.AddSection("Updates",
+      SettingsSection updates = updatesSection = page.AddSection("New versions",
         "Open Hardware Monitor checks for new versions. It installs one when you choose Install, " +
         "or by itself when automatic installation is on.");
       updates.AddToggle("Check for updates", "Looks for a new release on GitHub once a day.",

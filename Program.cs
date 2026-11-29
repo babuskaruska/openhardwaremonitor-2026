@@ -69,7 +69,7 @@ namespace OpenHardwareMonitor {
         }
         LogStart();
 
-        // A backup chosen under Settings › Data and privacy › Restore is put
+        // A backup chosen under Settings › Data and backup › Restore is put
         // in place now, before anything reads the settings or the data files.
         ApplyPendingRestore();
 

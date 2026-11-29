@@ -396,7 +396,9 @@ namespace OpenHardwareMonitor.GUI {
       section.AddEditor("VAT (%)", "Applied to the exchange price and the extra. Empty uses the usual rate of the " +
         "area" + (EnergyService.DefaultVatPercent(EnergyService.DefaultSpotArea) is double vat
           ? " (" + vat.ToString("0.##", CultureInfo.CurrentCulture) + " % for " + EnergyService.DefaultSpotArea + ")" : "") + ".",
-        EnergyField(EnergyService.VatSetting, 70, v => v >= 0 && v <= 100));
+        EnergyField(EnergyService.VatSetting, 70, v => v >= 0 && v <= 100, () =>
+          EnergyService.DefaultVatPercent(settings.GetValue(EnergyService.SpotAreaSetting, EnergyService.DefaultSpotArea)
+            ?? EnergyService.DefaultSpotArea) is double rate ? EnergyText.ForField(EnergyText.Invariant(rate)) : null));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
       section.AddInfo("About the exchange price", () =>
         "Day-ahead prices in euros are downloaded once or twice a day from a public price service (Elering for " +
@@ -412,7 +414,10 @@ namespace OpenHardwareMonitor.GUI {
         "How the draw from the wall is worked out from the parts that have power sensors.");
       estimate.AddEditor("Power supply efficiency (%)", "How much of what it takes from the wall reaches the parts. " +
         "About 85 to 92 for a good one; see its 80 PLUS rating.",
-        EnergyField(EnergyService.PsuEfficiencySetting, 70, v => v >= 50 && v <= 99.5));
+        EnergyEstimateField(EnergyField(EnergyService.PsuEfficiencySetting, 70, v => v >= 50 && v <= 99.5,
+          () => EnergyText.ForField(EnergyText.Invariant(EnergyService.DefaultPsuEfficiency)))));
+      ModernTextField restField = EnergyField(EnergyService.RestWattsSetting, 70, v => v >= 0 && v <= 500);
+      EnergyEstimateField(restField);
       estimate.AddChoice("Rest of the PC", "Motherboard, memory, drives and fans, which have no power sensor.",
         new[] { "Automatic", "Fixed watts" },
         () => IsEnergyRestAutomatic() ? 0 : 1,
@@ -421,15 +426,18 @@ namespace OpenHardwareMonitor.GUI {
             settings.SetValue(EnergyService.RestWattsSetting, "auto");
           else if (IsEnergyRestAutomatic())
             settings.SetValue(EnergyService.RestWattsSetting, "40");
+          // The field was filled when the page was built; show the watts now in use.
+          if (index == 1 && string.IsNullOrWhiteSpace(restField.Text))
+            restField.Text = EnergyText.ForField(settings.GetValue(EnergyService.RestWattsSetting, ""));
           ReloadEnergySettings(false);
           estimate.RefreshValues();
         });
       estimate.AddEditor("Rest of the PC (W)", "Watts for the motherboard, memory, drives and fans together.",
-        EnergyField(EnergyService.RestWattsSetting, 70, v => v >= 0 && v <= 500));
+        restField);
       estimate.ShowLastRowWhen(() => !IsEnergyRestAutomatic());
       estimate.AddEditor("Monitor (W)", "Added to the total when the monitor should count; see its label or the " +
         "manufacturer's sheet. 0 leaves it out.",
-        EnergyField(EnergyService.MonitorWattsSetting, 70, v => v >= 0 && v <= 1000));
+        EnergyEstimateField(EnergyField(EnergyService.MonitorWattsSetting, 70, v => v >= 0 && v <= 1000, () => "0")));
       estimate.AddButton("Wall meter", null, "Calibrate…", ShowEnergyCalibration, ButtonKind.Secondary,
         () => !service.HasPowerSupplyTelemetry,
         () => service.HasPowerSupplyTelemetry
@@ -445,7 +453,35 @@ namespace OpenHardwareMonitor.GUI {
       estimate.ShowLastRowWhen(IsEnergyCalibrated);
     }
 
-    /// <summary>Asks, then deletes the recorded energy (Settings › Energy and › Data and privacy).</summary>
+    /// <summary>The fields of Settings › Energy › Power estimate, emptied by a reset.</summary>
+    private ModernTextField[] energyEstimateFields = Array.Empty<ModernTextField>();
+
+    private ModernTextField EnergyEstimateField(ModernTextField field) {
+      ModernTextField[] list = new ModernTextField[energyEstimateFields.Length + 1];
+      energyEstimateFields.CopyTo(list, 0);
+      list[energyEstimateFields.Length] = field;
+      energyEstimateFields = list;
+      return field;
+    }
+
+    /// <summary>
+    /// Settings › Energy › Reset to defaults: tracking on and the estimate
+    /// automatic. Prices, currency, calibration and history are kept, because
+    /// they are what the user entered or measured.
+    /// </summary>
+    private void ResetEnergySettings() {
+      if (energy != null && !energy.Enabled)
+        SetEnergyEnabled(true);
+      // Empty fields stand for the defaults; emptying them removes the settings.
+      foreach (ModernTextField field in energyEstimateFields)
+        field.Text = "";
+      settings.Remove(EnergyService.PsuEfficiencySetting);
+      settings.Remove(EnergyService.MonitorWattsSetting);
+      settings.SetValue(EnergyService.RestWattsSetting, "auto");
+      ReloadEnergySettings(true);
+    }
+
+    /// <summary>Asks, then deletes the recorded energy (Settings › Energy and › Data and backup).</summary>
     private void DeleteEnergyData() {
       EnergyService? service = energy;
       if (service != null && ModernMessage.Confirm(this, "Delete the recorded energy data?",
@@ -490,10 +526,13 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     /// <summary>A number field for a setting: accepts "0,18" and "0.18", stores invariant, ignores what does not parse.</summary>
-    private ModernTextField EnergyField(string key, float width, Func<double, bool> valid) {
+    /// <param name="placeholder">What an empty field stands for (the default), shown in grey.</param>
+    private ModernTextField EnergyField(string key, float width, Func<double, bool> valid,
+      Func<string?>? placeholder = null) {
       ModernTextField field = new ModernTextField {
         LogicalWidth = width,
-        Text = EnergyText.ForField(settings.GetValue(key, ""))
+        Text = EnergyText.ForField(settings.GetValue(key, "")),
+        PlaceholderSource = placeholder
       };
       field.TextChanged += delegate {
         if (EnergyText.TryParseDecimal(field.Text, out double value) && valid(value)) {

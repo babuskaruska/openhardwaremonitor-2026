@@ -279,7 +279,7 @@ namespace OpenHardwareMonitor.GUI {
         });
     }
 
-    // ---- deleting what was learned (also under Settings › Data and privacy) ----------------
+    // ---- deleting what was learned (also under Settings › Data and backup) ----------------
 
     private void ResetNetworkUsageData() {
       NetworkUsageService? usage = networkUsage;

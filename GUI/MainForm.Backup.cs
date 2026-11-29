@@ -22,7 +22,7 @@ using OpenHardwareMonitor.Hardware.Maintenance;
 namespace OpenHardwareMonitor.GUI {
 
   /// <summary>
-  /// Settings › Data and privacy: the data folder, backing up and restoring
+  /// Settings › Data and backup: the data folder, backing up and restoring
   /// the settings and everything learned (<see cref="DataBackup"/>), and
   /// deleting what each feature learned.
   /// </summary>

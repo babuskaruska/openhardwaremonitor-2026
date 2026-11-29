@@ -44,7 +44,7 @@ namespace OpenHardwareMonitor.GUI {
       if (lighting == null)
         return;
       LightingService service = lighting;
-      SettingsSection section = page.AddSection("Lighting",
+      SettingsSection section = page.AddSection("Lighting control",
         "RGB lighting of motherboards, memory, graphics cards, fans and peripherals through OpenRGB.");
       section.AddToggle("Control lighting",
         "When off, nothing is ever sent to a lighting device. Your effects and profiles are kept.",
