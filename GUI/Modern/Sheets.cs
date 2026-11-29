@@ -392,8 +392,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       float pad = Pad;
       float y = pad - S(12);
+      Rectangle clip = e.ClipRectangle;
       for (int i = 0; i < items.Count; i++) {
         Item item = items[i];
+        // A long list in a scrolling sheet paints only the items in view.
+        if (y > clip.Bottom)
+          break;
+        float itemHeight = S(12) + TitleHeight(item) + S(12);
+        int itemBody = Body(item, Width - TextLeft(item) - pad);
+        if (itemBody > 0)
+          itemHeight += (TitleHeight(item) > 0 ? S(3) : 0) + itemBody;
+        if (y + itemHeight < clip.Top) {
+          y += itemHeight;
+          continue;
+        }
         if (i > 0) {
           float ry = (float)Math.Round(y) + 0.5f;
           g.DrawLine(PaintCache.Pen(theme.Border, Math.Max(1f, S(1))), pad, ry, Width - pad, ry);
