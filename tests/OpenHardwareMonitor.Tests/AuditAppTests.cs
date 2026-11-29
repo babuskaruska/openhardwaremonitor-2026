@@ -89,6 +89,31 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(IntPtr.Zero, SystemLibraries.Resolve(name, typeof(SystemLibraries).Assembly, null));
     }
 
+    // ---- exchange prices ------------------------------------------------------
+
+    [Fact]
+    public void PriceTimestampsInMillisecondsAreDroppedNotKeptToBreakEveryReport() {
+      DateTime now = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+      // A service that switched to milliseconds: year 56000, beyond DateTime.
+      string charts = "{\"unix_seconds\":[1795903200000,1795904100000],\"price\":[100.5,101.5],\"unit\":\"EUR / MWh\"}";
+      Assert.Equal(0, Hardware.Energy.SpotPriceParser.ParseEnergyCharts(charts, "DE-LU", now).Count);
+
+      string elering = "{\"success\":true,\"data\":{\"ee\":[{\"timestamp\":1795903200,\"price\":116.0}," +
+        "{\"timestamp\":9223372036854775807,\"price\":1.0},{\"timestamp\":-62135596800,\"price\":2.0}]}}";
+      Hardware.Energy.SpotPriceTable table = Hardware.Energy.SpotPriceParser.ParseElering(elering, "ee", now);
+      Assert.Equal(1, table.Count);
+      Assert.Equal(new DateTime(2026, 11, 28, 22, 0, 0, DateTimeKind.Utc), table.StartUtc(0));
+
+      string cache = "{\"format\":\"ohm-energy-prices\",\"version\":1,\"area\":\"EE\",\"source\":\"elering\"," +
+        "\"points\":[[1795903200,900,116.0],[1795903200000,900,1.0]]}";
+      Hardware.Energy.SpotPriceTable? cached = Hardware.Energy.SpotPriceParser.DeserializeCache(
+        System.Text.Encoding.UTF8.GetBytes(cache));
+      Assert.NotNull(cached);
+      Assert.Equal(1, cached!.Count);
+      for (int i = 0; i < cached.Count; i++)
+        cached.StartUtc(i);
+    }
+
     // ---- settings file ------------------------------------------------------
 
     private static string TempFolder() {
