@@ -355,7 +355,7 @@ namespace OpenHardwareMonitor.GUI {
           section.RefreshValues();
         });
       string currency = EnergyCurrency();
-      section.AddEditor("Price per kWh", "Everything included, in " + currency + " per kWh, for example 0,18.",
+      section.AddEditor("Price per kWh", "Everything included, in " + currency + " per kWh, for example " + Example(0.18) + ".",
         EnergyField(EnergyService.FixedPriceSetting, 90, v => v >= 0 && v < 100));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Fixed);
       section.AddEditor("Day price", "Per kWh, everything included, in " + currency + ".",
@@ -379,7 +379,7 @@ namespace OpenHardwareMonitor.GUI {
       section.AddEditor("Price area", "The exchange's bidding zone, for example EE for Estonia.", EnergyAreaPicker());
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
       section.AddEditor("Extra per kWh", "Added to the exchange price before VAT: your seller's margin, the network " +
-        "fee and excise, in " + currency + " per kWh, for example 0,09.",
+        "fee and excise, in " + currency + " per kWh, for example " + Example(0.09) + ".",
         EnergyField(EnergyService.SpotExtraSetting, 90, v => v >= -10 && v < 100));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
       section.AddEditor("VAT (%)", "Applied to the exchange price and the extra, for example 24.",
@@ -428,6 +428,11 @@ namespace OpenHardwareMonitor.GUI {
             "and prices are kept. This cannot be undone.", "Delete"))
             RunEnergyAction(service.ResetData);
         });
+    }
+
+    /// <summary>An example number as the user types it: "0,18" on an Estonian Windows. Either mark is accepted.</summary>
+    private static string Example(double value) {
+      return value.ToString("0.00", CultureInfo.CurrentCulture);
     }
 
     private bool IsEnergyRestAutomatic() {

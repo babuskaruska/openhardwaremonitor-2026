@@ -23,6 +23,11 @@ namespace OpenHardwareMonitor.Tests {
     private static readonly CultureInfo En = CultureInfo.InvariantCulture;
     private static readonly CultureInfo Et = CultureInfo.GetCultureInfo("et-EE");
 
+    /// <summary>Units follow numbers with a no-break space; compare with plain spaces.</summary>
+    private static string N(string text) {
+      return text.Replace('\u00A0', ' ');
+    }
+
     [Theory]
     [InlineData(243.4, "243")]
     [InlineData(7.46, "7.5")]
@@ -35,7 +40,7 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void WattsFollowTheCulture() {
-      Assert.Equal("7,5 W", EnergyText.Watts(7.5, Et));
+      Assert.Equal("7,5 W", N(EnergyText.Watts(7.5, Et)));
       Assert.Equal("–", EnergyText.WattsNumber(double.NaN, En));
     }
 
@@ -48,7 +53,7 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData(1234.4, "1,234 kWh")]
     [InlineData(0, "0 Wh")]
     public void EnergyUsesWhBelowOneKWh(double kWh, string expected) {
-      Assert.Equal(expected, EnergyText.Energy(kWh, En));
+      Assert.Equal(expected, N(EnergyText.Energy(kWh, En)));
     }
 
     [Theory]
@@ -60,15 +65,15 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData(0, "0 c")]
     [InlineData(-0.5, "−50 c")]
     public void EuroAmountsUseCentsBelowOneEuro(double amount, string expected) {
-      Assert.Equal(expected, EnergyText.Money(amount, "€", "EUR", En));
+      Assert.Equal(expected, N(EnergyText.Money(amount, "€", "EUR", En)));
     }
 
     [Fact]
     public void LetterSymbolsGoAfterTheNumber() {
-      Assert.Equal("12.40 kr", EnergyText.Money(12.4, "kr", "SEK", En));
-      Assert.Equal("40 öre", EnergyText.Money(0.4, "kr", "SEK", En));
-      Assert.Equal("$0.40", EnergyText.Money(0.4, "$", "XYZ", En));
-      Assert.Equal("4,4 c", EnergyText.Money(0.044, "€", "EUR", Et));
+      Assert.Equal("12.40 kr", N(EnergyText.Money(12.4, "kr", "SEK", En)));
+      Assert.Equal("40 öre", N(EnergyText.Money(0.4, "kr", "SEK", En)));
+      Assert.Equal("$0.40", N(EnergyText.Money(0.4, "$", "XYZ", En)));
+      Assert.Equal("4,4 c", N(EnergyText.Money(0.044, "€", "EUR", Et)));
     }
 
     [Fact]
@@ -89,12 +94,12 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData(-0.004, "−0.4 c/kWh")]
     [InlineData(1.5, "150 c/kWh")]
     public void PricesAreInCentsPerKWh(double price, string expected) {
-      Assert.Equal(expected, EnergyText.Price(price, "€", "EUR", En));
+      Assert.Equal(expected, N(EnergyText.Price(price, "€", "EUR", En)));
     }
 
     [Fact]
     public void PricesWithoutAMinorUnitUseTheSymbol() {
-      Assert.Equal("¥1.234/kWh", EnergyText.Price(1.234, "¥", "JPY", En));
+      Assert.Equal("¥1.234/kWh", N(EnergyText.Price(1.234, "¥", "JPY", En)));
       Assert.Equal("c/kWh", EnergyText.PriceUnit("€", "EUR"));
       Assert.Equal(18.1, EnergyText.PriceInAxisUnit(0.181, "EUR"), 6);
     }
@@ -128,6 +133,13 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal("24", EnergyText.Invariant(24));
       Assert.Equal("0,18", EnergyText.ForField("0.18", Et));
       Assert.Equal("", EnergyText.ForField("auto", Et));
+    }
+
+    [Fact]
+    public void CaptionsKeepUnitsInTheirCase() {
+      Assert.Equal("LAST 48 HOURS  ·  3.71 kWh  ·  98 c", N(EnergyText.Caption("Last 48 hours  ·  3.71 kWh  ·  98 c", En)));
+      Assert.Equal("EXCHANGE PRICE, c/kWh", N(EnergyText.Caption("Exchange price, c/kWh", En)));
+      Assert.Equal("TODAY 1.24 kWh  ·  €0.21", N(EnergyText.Caption("Today 1.24 kWh  ·  €0.21", En)));
     }
 
     [Fact]

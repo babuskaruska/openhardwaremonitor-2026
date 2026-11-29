@@ -30,6 +30,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private readonly List<Insight> insights = new List<Insight>();
     private string? learning;
+    private bool priced;
     private int columns = 1;
     private int[] rowHeights = Array.Empty<int>();
     private Rectangle headBounds, gridBounds, learningBounds;
@@ -59,7 +60,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       insights.Clear();
       learning = null;
       string symbol = r.CurrencySymbol, code = r.CurrencyCode;
-      bool priced = r.PriceMode != PriceMode.None && EnergyText.AveragePrice(r) != null;
+      priced = r.PriceMode != PriceMode.None && EnergyText.AveragePrice(r) != null;
       double? price = EnergyText.AveragePrice(r);
       CultureInfo c = CultureInfo.CurrentCulture;
 
@@ -115,7 +116,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             EnergyText.Watts(r.LastMonth.AverageWatts) + ".";
         insights.Add(new Insight("Versus last month", new MoneyParts("", number, "%"), sentence, good: rounded <= -1));
       }
-      if (insights.Count < 4 && r.Today != null && r.Today.PeakWatts > 0 && r.Today.CoveredHours > 0.25) {
+      if (insights.Count < 6 && r.Today != null && r.Today.PeakWatts > 0 && r.Today.CoveredHours > 0.25) {
         insights.Add(new Insight("Peak today", new MoneyParts("", EnergyText.WattsNumber(r.Today.PeakWatts), "W"),
           "The most the PC drew from the wall today, for example in a game or a long compile."));
       }
@@ -141,9 +142,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       headBounds = new Rectangle(pad, pad, inner, HeadHeight);
       int y = pad + HeadHeight + S(16);
       int n = insights.Count;
-      columns = Math.Max(1, Math.Min(Math.Min(4, n), (inner + S(24)) / S(250)));
-      if (n == 4 && columns == 3)
-        columns = 2;
+      // As many columns as fit, but rows as full as possible: five tiles
+      // read better as three and two than as four and one.
+      int fit = Math.Max(1, Math.Min(4, (inner + S(32)) / S(250)));
+      columns = Math.Max(1, Math.Min(fit, n));
+      int bestEmpty = int.MaxValue;
+      for (int c = columns; c >= Math.Max(1, columns - 2) && n > 0; c--) {
+        int empty = (c - n % c) % c;
+        if (empty < bestEmpty) {
+          bestEmpty = empty;
+          columns = c;
+        }
+      }
       int gap = S(32);
       int columnWidth = (inner - gap * (columns - 1)) / columns;
       int rows = n == 0 ? 0 : (n + columns - 1) / columns;
@@ -172,7 +182,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       Theme t = Theme;
-      DrawHead(g, "Good to know", insights.Count > 0 ? "From your own use, at your price" : "Learning", headBounds.Left,
+      DrawHead(g, "Good to know", insights.Count == 0 ? "Learning" : priced ? "From your own use, at your price"
+        : "From your own use", headBounds.Left,
         headBounds.Top, headBounds.Width);
       int gap = S(32);
       int columnWidth = (gridBounds.Width - gap * (columns - 1)) / columns;

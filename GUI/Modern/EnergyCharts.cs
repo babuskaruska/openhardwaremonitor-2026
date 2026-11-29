@@ -136,7 +136,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public DateTime StartUtc;
       public EnergyPeriod? Period;
       public double[] Groups;
-      public double Price;        // NaN when unknown
+      public double Price;        // in the axis unit (cents when the currency has them); NaN when unknown
     }
 
     public EnergyUsageCard() {
@@ -174,7 +174,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (s.Groups[i] > 0)
             groupsPresent[i] = true;
         }
-        if (s.Period.CoveredHours > 0 || total > 0)
+        // The hour in progress alone is not a chart yet: a few minutes would
+        // fill the whole height. It counts from a quarter of an hour on.
+        bool partial = range == 0 && s.StartUtc.AddHours(1) > DateTime.UtcNow;
+        if ((s.Period.CoveredHours > 0 || total > 0) && (!partial || s.Period.CoveredHours >= 0.25))
           anyData = true;
         max = Math.Max(max, total);
         kWh += s.Period.KWh;
@@ -203,7 +206,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           _ = top;
         }
       }
-      (axisTop, axisStep) = EnergyText.Axis(max, 4);
+      // Never so tight that a quiet hour, day or month looks like a full one.
+      (axisTop, axisStep) = EnergyText.Axis(Math.Max(max, range == 0 ? 0.1 : range == 1 ? 1 : 10), 4);
 
       string span = range == 0 ? "Last 48 hours" : range == 1 ? "Last 30 days" : "Last 12 months";
       caption = anyData
@@ -241,7 +245,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           byHour.TryGetValue(start, out EnergyPeriod? period);
           result[i] = new Slot {
             StartUtc = start, Start = start.ToLocalTime(), Period = period, Groups = Groups(period),
-            Price = HourPrice(r.Prices, start)
+            Price = EnergyText.PriceInAxisUnit(HourPrice(r.Prices, start), r.CurrencyCode)
           };
         }
       } else if (range == 1) {
@@ -317,7 +321,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int y = pad + headHeight + S(12);
       legendBounds = new Rectangle(pad, y, inner, CaptionFont.Height);
       y += CaptionFont.Height + S(14);
-      int chartHeight = width >= S(900) ? S(230) : S(200);
+      int chartHeight = !anyData ? S(110) : Math.Max(width >= S(900) ? S(230) : S(200), FillHeight - y - pad);
       plotArea = new Rectangle(pad, y, inner, chartHeight);
 
       int left = Math.Max(Measure(AxisLabel(axisTop), AxisFont).Width, Measure("000 Wh", AxisFont).Width) + S(10);
@@ -343,7 +347,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void PaintContent(Graphics g, Rectangle clip) {
       Theme t = Theme;
       DrawHead(g, "Energy use", caption, headBounds.Left, headBounds.Top, headBounds.Width - picker.Width - S(16));
-      DrawLegend(g);
+      if (anyData)
+        DrawLegend(g);
       if (!anyData) {
         DrawEmpty(g, plotArea, EmptyText());
         return;
@@ -388,7 +393,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (showPrice) {
         float y = legendBounds.Top + CaptionFont.Height / 2f;
         g.DrawLine(PaintCache.Pen(PriceColor, SF(1.5f)), x, y, x + S(14), y);
-        string label = Theme.Caption("Exchange price, " + EnergyText.PriceUnit(report!.CurrencySymbol, report.CurrencyCode));
+        string label = EnergyText.Caption("Exchange price, " + EnergyText.PriceUnit(report!.CurrencySymbol, report.CurrencyCode));
         Write(g, label, CaptionFont, new Point(x + S(20), legendBounds.Top), t.TextTertiary);
       }
     }
@@ -578,7 +583,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
               EnergyPaint.Group(t, EnergyText.Groups[k])));
       }
       if (!double.IsNaN(s.Price))
-        lines.Add(new TipLine("Price " + EnergyText.Price(s.Price, r.CurrencySymbol, r.CurrencyCode)));
+        lines.Add(new TipLine("Exchange price " + EnergyText.Price(
+          EnergyText.MinorUnit(r.CurrencyCode) != null ? s.Price / 100 : s.Price, r.CurrencySymbol, r.CurrencyCode)));
       DrawTip(g, lines, (int)(x + slot / 2), plot.Top, plotArea);
     }
 
@@ -607,6 +613,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool tomorrowKnown;
     private double low, high = 1, step = 1;
     private double expensiveFrom = double.MaxValue;
+    private bool twoLevels;
+    private double cheapLevel = double.MinValue;
     private string caption = "";
     private MoneyParts nowPrice;
     private bool hasNow;
@@ -660,12 +668,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       sentences.Clear();
-      if (value.CheapestToday != null)
+      twoLevels = value.PriceMode == PriceMode.DayNight;
+      if (twoLevels)
+        AddTariffSentences(value, symbol, code);
+      else if (value.CheapestToday != null)
         sentences.Add((EnergyText.CheapWindow(value.CheapestToday, "still ahead today", symbol, code) +
           " A good time for a long render, a game download or a backup.", Theme.Signal));
-      if (value.CheapestTomorrow != null)
+      if (!twoLevels && value.CheapestTomorrow != null)
         sentences.Add((EnergyText.CheapWindow(value.CheapestTomorrow, "tomorrow", symbol, code), Theme.Signal));
-      string? range = TodayRange(symbol, code);
+      string? range = twoLevels ? null : TodayRange(symbol, code);
       if (range != null)
         sentences.Add((range, Theme.TextTertiary));
       if (value.PriceMode == PriceMode.Spot && !tomorrowKnown && prices.Count > 0)
@@ -683,6 +694,45 @@ namespace OpenHardwareMonitor.GUI.Modern {
         b.Append('|').Append(p.StartUtc.Ticks).Append(':').Append(Math.Round(p.PricePerKWh, 5));
       Changed(b.ToString());
       AccessibleName = "Electricity price" + (hasNow ? ", now " + nowPrice.ToString() : "");
+    }
+
+    /// <summary>
+    /// A day and night tariff in words: both prices, and when the next cheap
+    /// stretch starts and ends ("Cheap now, until tomorrow 07:00").
+    /// </summary>
+    private void AddTariffSentences(EnergyReport value, string symbol, string code) {
+      if (prices.Count == 0)
+        return;
+      double low = double.MaxValue, high = double.MinValue;
+      foreach (PricePoint p in prices) {
+        low = Math.Min(low, p.PricePerKWh);
+        high = Math.Max(high, p.PricePerKWh);
+      }
+      cheapLevel = low + 1e-6;
+      if (high - low < 1e-6) {
+        sentences.Add(("The same price all day: " + EnergyText.Price(low, symbol, code) + ".", Theme.TextTertiary));
+        return;
+      }
+      sentences.Add(("Night price " + EnergyText.Price(low, symbol, code) + ", day price " +
+        EnergyText.Price(high, symbol, code) + ".", Theme.TextTertiary));
+      DateTime nowUtc = DateTime.UtcNow;
+      int start = prices.FindIndex(p => p.StartUtc + p.Length > nowUtc && p.PricePerKWh <= cheapLevel);
+      if (start < 0)
+        return;
+      int end = start;
+      while (end + 1 < prices.Count && prices[end + 1].PricePerKWh <= cheapLevel &&
+        prices[end + 1].StartUtc <= prices[end].StartUtc + prices[end].Length)
+        end++;
+      DateTime fromUtc = prices[start].StartUtc, toUtc = prices[end].StartUtc + prices[end].Length;
+      DateTime today = DateTime.Now.Date;
+      string At(DateTime utc) {
+        DateTime local = utc.ToLocalTime();
+        return EnergyText.Day(local.Date, today).ToLowerInvariant() + " " + EnergyText.Time(utc);
+      }
+      string until = end == prices.Count - 1 ? "until at least " + At(toUtc) : "until " + At(toUtc);
+      sentences.Add((fromUtc <= nowUtc
+        ? "Cheap now, " + until + ". A good time for a long render, a game download or a backup."
+        : "The next cheap stretch starts " + At(fromUtc) + " and lasts " + until + ".", Theme.Signal));
     }
 
     /// <summary>"Today from 2.1 c/kWh at 03:00 to 24.5 c/kWh at 18:00, average 9.8 c/kWh."</summary>
@@ -718,6 +768,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       nowBounds = hasNow ? new Rectangle(pad + inner - nowWidth, pad - S(2), nowWidth, headHeight) : Rectangle.Empty;
       int y = pad + headHeight + S(16);
       int chartHeight = prices.Count == 0 ? S(96) : S(170);
+      if (FillHeight > 0 && prices.Count > 0) {
+        // Beside a taller chart: the price chart takes the spare height.
+        int text = 0;
+        foreach ((string sentence, Color _) in sentences)
+          text += WrapHeight(sentence, BodyFont, inner - S(18)) + S(8);
+        chartHeight = Math.Max(chartHeight, FillHeight - y - pad - S(14) - Math.Max(0, text - S(8)));
+      }
       plotArea = new Rectangle(pad, y, inner, chartHeight);
       int left = Measure(AxisLabel(high) + "  ", AxisFont).Width + S(4);
       plot = Rectangle.FromLTRB(plotArea.Left + left, plotArea.Top + S(18), plotArea.Right - S(2),
@@ -824,14 +881,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (x1 <= plot.Left || x0 >= plot.Right)
           continue;
         double v = EnergyText.PriceInAxisUnit(p.PricePerKWh, r.CurrencyCode);
-        bool cheap = InWindow(r.CheapestToday, p) || InWindow(r.CheapestTomorrow, p);
-        Color color = cheap ? t.Signal : v >= expensiveFrom ? t.Warm : neutral;
+        // An exchange price marks the cheapest three hours and the dearest
+        // tenth (warm, but toned down so it does not shout); a two-price
+        // tariff marks its cheap periods.
+        bool cheap = twoLevels ? p.PricePerKWh <= cheapLevel
+          : InWindow(r.CheapestToday, p) || InWindow(r.CheapestTomorrow, p);
+        Color color = cheap ? (twoLevels ? Theme.Blend(t.Surface, t.Signal, 0.72f) : t.Signal)
+          : !twoLevels && v >= expensiveFrom ? Theme.Blend(t.Surface, t.Warm, 0.72f) : neutral;
         bool past = p.StartUtc + p.Length <= nowUtc;
         if (past)
           color = Theme.Blend(t.Surface, color, 0.40f);
         if (hover == i)
           color = Theme.Blend(color, t.Text, 0.25f);
-        float gap = x1 - x0 >= S(6) ? Math.Max(1f, SF(1)) : 0;
+        // A two-price tariff reads as steps, an exchange price as columns.
+        float gap = !twoLevels && x1 - x0 >= S(6) ? Math.Max(1f, SF(1)) : 0;
         float y = Y(v);
         float top = Math.Min(y, zero), bottom = Math.Max(y, zero);
         g.FillRectangle(PaintCache.Brush(color), x0, top, Math.Max(0.75f, x1 - x0 - gap), Math.Max(1f, bottom - top));
@@ -858,10 +921,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
             EnergyText.Span(p.StartUtc, p.Length), bold: true),
           new TipLine(EnergyText.Price(p.PricePerKWh, r.CurrencySymbol, r.CurrencyCode))
         };
-        if (InWindow(r.CheapestToday, p) || InWindow(r.CheapestTomorrow, p))
+        if (twoLevels)
+          lines.Add(p.PricePerKWh <= cheapLevel ? new TipLine("Night price", t.Signal) : new TipLine("Day price"));
+        else if (InWindow(r.CheapestToday, p) || InWindow(r.CheapestTomorrow, p))
           lines.Add(new TipLine("Part of the cheapest three hours", t.Signal));
         else if (EnergyText.PriceInAxisUnit(p.PricePerKWh, r.CurrencyCode) >= expensiveFrom)
-          lines.Add(new TipLine("Among the dearest tenth", t.Warm));
+          lines.Add(new TipLine("Among the dearest tenth", Theme.Blend(t.Surface, t.Warm, 0.72f)));
         DrawTip(g, lines, (int)X(p.StartUtc + TimeSpan.FromTicks(p.Length.Ticks / 2)), plot.Top, plotArea);
       }
     }

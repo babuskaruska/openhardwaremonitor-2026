@@ -67,6 +67,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected virtual void OnThemeChanged() {
     }
 
+    private int fillHeight;
+
+    /// <summary>
+    /// The height the page would like the module to reach, to line up with
+    /// a taller module beside it; 0 for its natural height. Charts grow
+    /// their plot to fill it.
+    /// </summary>
+    public int FillHeight {
+      get { return fillHeight; }
+      set {
+        if (fillHeight == value)
+          return;
+        fillHeight = value;
+        layoutWidth = -1;
+        Invalidate();
+      }
+    }
+
     /// <summary>The module needs another height (content or width changed).</summary>
     public event EventHandler? HeightChanged;
 
@@ -218,7 +236,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected void DrawHead(Graphics g, string title, string? caption, int x, int y, int width) {
       Write(g, title, TitleFont, new Rectangle(x, y - S(2), width, TitleFont.Height), theme.Text);
       if (!string.IsNullOrEmpty(caption))
-        Write(g, Theme.Caption(caption!), CaptionFont,
+        Write(g, EnergyText.Caption(caption!), CaptionFont,
           new Rectangle(x, y - S(2) + TitleFont.Height + S(2), width, CaptionFont.Height), theme.TextTertiary);
     }
 

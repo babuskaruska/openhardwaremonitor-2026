@@ -286,11 +286,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (both && width >= S(1400)) {
         int left = (int)((width - gap) * 0.58);
         int right = width - gap - left;
+        usage.FillHeight = 0;
+        prices.FillHeight = 0;
+        int natural = Math.Max(usage.MeasureHeight(left), prices.MeasureHeight(right));
+        usage.FillHeight = natural;
+        prices.FillHeight = natural;
         int hu = usage.MeasureHeight(left), hp = prices.MeasureHeight(right);
         Place(usage, margin, y, left, hu);
         Place(prices, margin + left + gap, y, right, hp);
         y += Math.Max(hu, hp) + gap;
       } else {
+        usage.FillHeight = 0;
+        prices.FillHeight = 0;
         foreach (Control c in new Control[] { usage, prices }) {
           if (!shown.Contains(c))
             continue;
@@ -530,11 +537,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
           (source == PowerSource.Calibrated
             ? "It is scaled to match the wall meter reading you entered. "
             : "A plug-in wall meter makes it exact: calibrate once and every figure follows. ");
-      string hours = report.AllTime != null && report.AllTime.CoveredHours > 0
-        ? "Energy is counted while Open Hardware Monitor runs (" +
-          report.AllTime.CoveredHours.ToString(report.AllTime.CoveredHours < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture) +
-          " hours so far). "
-        : "Energy is counted while Open Hardware Monitor runs. ";
+      double covered = report.AllTime?.CoveredHours ?? 0;
+      string hours = covered <= 0 ? "Energy is counted while Open Hardware Monitor runs. "
+        : "Energy is counted while Open Hardware Monitor runs (" + (covered < 1
+          ? Math.Max(1, Math.Round(covered * 60)).ToString("0", CultureInfo.CurrentCulture) + " minutes so far). "
+          : covered.ToString(covered < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture) + " hours so far). ");
       string next = how + hours + "Everything stays on this PC, in energy-history.json in the data folder.";
       showCalibrate = source != PowerSource.MeasuredPsu;
       calibrateButton.Visible = showCalibrate;

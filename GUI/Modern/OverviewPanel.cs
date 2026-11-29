@@ -1194,7 +1194,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       // The PC's power, right-aligned on the title block (OverviewPanel.Power.cs).
-      DrawPower(g, right, S(22) + (1 - enter) * S(10), titleFont.Height + S(6) + rowHeight, leftExtent);
+      DrawPower(g, right, S(17) + (1 - enter) * S(10), titleFont.Height + S(6) + rowHeight + S(8), leftExtent);
 
       if (enter < 1) {
         using (SolidBrush veil = new SolidBrush(

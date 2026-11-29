@@ -44,7 +44,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         double w = estimate();
         return double.IsNaN(w) ? "No reading yet." : EnergyText.Watts(w) + (calibrated ? ", with the current calibration" : "");
       });
-      section.AddEditor("The meter shows (W)", "Watts, for example 182 or 182,5.", meter);
+      section.AddEditor("The meter shows (W)", "Watts, for example " + 182.5.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture) + ".", meter);
       SetContent(sheet);
 
       calibrate = AddButton("Calibrate", ButtonKind.Primary, () => {

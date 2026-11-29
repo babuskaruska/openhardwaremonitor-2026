@@ -127,8 +127,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       DisposePowerFonts();
       powerDpi = DeviceDpi;
-      powerFont = Theme.CreateFont(Theme.DisplayFamily, 24f, FontStyle.Regular, DeviceDpi);
-      powerUnitFont = Theme.CreateFont(Theme.FigureLightFamily, 12f, FontStyle.Regular, DeviceDpi);
+      powerFont = Theme.CreateFont(Theme.DisplayFamily, 29f, FontStyle.Regular, DeviceDpi);
+      powerUnitFont = Theme.CreateFont(Theme.FigureLightFamily, 14f, FontStyle.Regular, DeviceDpi);
     }
 
     private void DisposePowerFonts() {
@@ -154,8 +154,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.MeasureText("888", figure, Size.Empty, Flags).Width);
       float unitWidth = TextRenderer.MeasureText("W", unit, Size.Empty, Flags).Width;
       float reading = figureWidth + S(5) + unitWidth;
-      string today = powerCaption != null ? Theme.Caption(powerCaption) : "";
-      float labelWidth = TextRenderer.MeasureText(PowerLabel, caption, Size.Empty, Flags).Width;
+      string today = powerCaption != null ? EnergyText.Caption(powerCaption) : "";
+      float lamp = S(6) + S(7);
+      float labelWidth = lamp + TextRenderer.MeasureText(PowerLabel, caption, Size.Empty, Flags).Width;
       float todayWidth = today.Length > 0 ? TextRenderer.MeasureText(today, caption, Size.Empty, Flags).Width : 0;
       float gap = S(28);
 
@@ -178,7 +179,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       g.SmoothingMode = mode;
 
-      float figureY = box.Top + (box.Height - figure.Height) / 2f + S(1);
+      float figureY = box.Top + (box.Height - figure.Height) / 2f + S(2);
       float x = box.Left + pad;
       powerOdometer.Draw(g, figure, new PointF(x - S(1), figureY), theme.Text, fill);
       float drawn = powerOdometer.Measure(figure);
@@ -193,15 +194,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.SmoothingMode = SmoothingMode.None;
       g.DrawLine(PaintCache.Pen(theme.Border, Math.Max(1f, S(1))), ruleX, box.Top + S(10), ruleX, box.Bottom - S(10));
       g.SmoothingMode = mode;
+      // A live lamp before the label, like the status chips: this reading moves.
+      void Label(float y) {
+        float dot = S(6);
+        g.FillRectangle(PaintCache.Brush(theme.Signal), textX, y + (caption.Height - dot) / 2f, dot, dot);
+        TextRenderer.DrawText(g, PowerLabel, caption, new Point((int)(textX + lamp), (int)y), theme.TextSecondary, Flags);
+      }
       if (variant == 1) {
-        TextRenderer.DrawText(g, PowerLabel, caption, new Point((int)textX,
-          (int)(box.Top + (box.Height - caption.Height) / 2)), theme.TextSecondary, Flags);
+        Label(box.Top + (box.Height - caption.Height) / 2);
         return;
       }
-      float lines = caption.Height * 2 + S(4);
-      float y = box.Top + (box.Height - lines) / 2;
-      TextRenderer.DrawText(g, PowerLabel, caption, new Point((int)textX, (int)y), theme.TextSecondary, Flags);
-      TextRenderer.DrawText(g, today, caption, new Point((int)textX, (int)(y + caption.Height + S(4))),
+      float lines = caption.Height * 2 + S(6);
+      float labelTop = box.Top + (box.Height - lines) / 2;
+      Label(labelTop);
+      TextRenderer.DrawText(g, today, caption, new Point((int)textX, (int)(labelTop + caption.Height + S(6))),
         theme.TextTertiary, Flags);
     }
   }

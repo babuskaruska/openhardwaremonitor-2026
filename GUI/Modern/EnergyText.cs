@@ -33,7 +33,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public string Suffix { get; }
 
     public override string ToString() {
-      return Prefix + Number + (Suffix.Length > 0 ? " " + Suffix : "");
+      return Prefix + Number + (Suffix.Length > 0 ? EnergyText.Space + Suffix : "");
     }
   }
 
@@ -74,6 +74,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal static class EnergyText {
 
     public const string Minus = "−";
+    /// <summary>Between a number and its unit, so a sentence never wraps "122" from "W".</summary>
+    public const string Space = "\u00A0";
     public const string Dash = "–";
 
     /// <summary>The order the parts stack in the bar and the chart, bottom (left) first.</summary>
@@ -96,7 +98,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>"243 W".</summary>
     public static string Watts(double watts, CultureInfo? culture = null) {
-      return WattsNumber(watts, culture) + " W";
+      return WattsNumber(watts, culture) + Space + "W";
     }
 
     /// <summary>Energy as number and unit: Wh below 1 kWh, kWh from there.</summary>
@@ -121,7 +123,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>"240 Wh", "1.24 kWh".</summary>
     public static string Energy(double kWh, CultureInfo? culture = null) {
       (string number, string unit) = EnergyParts(kWh, culture);
-      return number + " " + unit;
+      return number + Space + unit;
     }
 
     // ---- money --------------------------------------------------------------------------
@@ -199,7 +201,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>"18.1 c/kWh".</summary>
     public static string Price(double pricePerKWh, string symbol, string? code, CultureInfo? culture = null) {
       MoneyParts p = PriceParts(pricePerKWh, symbol, code, culture);
-      return p.Prefix + p.Number + (p.Suffix.StartsWith("/", StringComparison.Ordinal) ? p.Suffix : " " + p.Suffix);
+      return p.Prefix + p.Number + (p.Suffix.StartsWith("/", StringComparison.Ordinal) ? p.Suffix : Space + p.Suffix);
     }
 
     /// <summary>The unit of the price axis: "c/kWh", or "€/kWh".</summary>
@@ -251,6 +253,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    // ---- captions ---------------------------------------------------------------------------
+
+    private static readonly System.Collections.Generic.HashSet<string> Units = new System.Collections.Generic.HashSet<string>(
+      StringComparer.Ordinal) { "W", "Wh", "kWh", "MWh", "c", "¢", "p", "öre", "øre", "kr", "Rp.", "gr", "%" };
+
+    /// <summary>
+    /// Caption type is set in capitals, but units keep their case: "LAST 48 HOURS · 3.71 kWh · 98 c",
+    /// so 98 cents never reads as 98 °C.
+    /// </summary>
+    public static string Caption(string text, CultureInfo? culture = null) {
+      CultureInfo c = C(culture);
+      // Words are split at any space, the no-break one between a number and its unit included.
+      return System.Text.RegularExpressions.Regex.Replace(text, @"\S+", m => {
+        string bare = m.Value.TrimEnd(',', '.', ';', ':', ')');
+        return Units.Contains(bare) || bare.EndsWith("/kWh", StringComparison.Ordinal) ? m.Value : m.Value.ToUpper(c);
+      });
+    }
+
     // ---- input ------------------------------------------------------------------------------
 
     /// <summary>
@@ -262,7 +282,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       value = 0;
       if (string.IsNullOrWhiteSpace(text))
         return false;
-      string t = text!.Trim().Replace(" ", "").Replace(" ", "").Replace(" ", "").Replace("'", "")
+      string t = text!.Trim().Replace(" ", "").Replace("\u00A0", "").Replace("\u202F", "").Replace("'", "")
         .Replace("−", "-");
       int comma = t.LastIndexOf(','), point = t.LastIndexOf('.');
       if (comma >= 0 && point >= 0) {

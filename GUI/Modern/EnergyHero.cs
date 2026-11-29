@@ -382,7 +382,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Theme t = Theme;
       Rectangle b = trendBounds;
       if (trendCaption.Length > 0)
-        TextRight(g, Theme.Caption(trendCaption), AxisFont, b.Right, b.Top - AxisFont.Height - S(4), t.TextTertiary);
+        TextRight(g, EnergyText.Caption(trendCaption), AxisFont, b.Right, b.Top - AxisFont.Height - S(4), t.TextTertiary);
       if (trendCount < 2) {
         Rule(g, b.Bottom - 1, b.Left, b.Right);
         return;
