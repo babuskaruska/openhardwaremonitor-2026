@@ -108,6 +108,16 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     /// <summary>Adds an item, such as the fan profile submenu, above Exit.</summary>
+    /// <summary>The main icon's tooltip, for example while a test runs (Windows keeps 127 characters).</summary>
+    public string MainIconText {
+      get { return mainIcon.Text; }
+      set {
+        string text = value.Length > 127 ? value.Substring(0, 127) : value;
+        if (mainIcon.Text != text)
+          mainIcon.Text = text;
+      }
+    }
+
     public void AddMenuItem(ToolStripItem item) {
       // Exit and the separator before it stay last.
       contextMenu.Items.Insert(Math.Max(0, contextMenu.Items.Count - 2), item);

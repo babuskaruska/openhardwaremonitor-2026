@@ -27,7 +27,7 @@ namespace OpenHardwareMonitor.GUI {
   /// </summary>
   partial class MainForm {
 
-    private static readonly string[] PageNames = { "Overview", "All sensors", "Fans", "Health", "Energy", "Lighting", "Settings" };
+    private static readonly string[] PageNames = { "Overview", "All sensors", "Fans", "Health", "Energy", "Test", "Lighting", "Settings" };
 
     /// <summary>Called from InitializeMaintenance.</summary>
     private void InitializeCrashContext() {
@@ -68,6 +68,7 @@ namespace OpenHardwareMonitor.GUI {
       SensorRecorder? recording = recorder;
       s.Append("Recording:      ").AppendLine(recording != null && recording.IsRecording
         ? "running, " + recording.SampleCount.ToString(c) + " samples" : "no");
+      s.Append("Stress test:    ").AppendLine(DescribeStress()); // MainForm.Stress.cs
       AlertEngine? alertEngine = alerts;
       if (alertEngine != null)
         s.Append("Active alerts:  ").AppendLine(alertEngine.ActiveCount.ToString(c));
