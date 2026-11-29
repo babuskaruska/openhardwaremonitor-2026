@@ -36,9 +36,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       strip.BackColor = strip is ToolStripDropDown ? theme.Surface : theme.Background;
       strip.ForeColor = theme.Text;
       if (strip is MenuStrip menu) {
-        menu.Padding = new Padding(6, 4, 6, 4);
+        float s = menu.DeviceDpi / 96f;
+        int P(float logical) => (int)Math.Round(logical * s);
+        menu.Padding = new Padding(P(6), P(4), P(6), P(4));
         foreach (ToolStripItem item in menu.Items)
-          item.Padding = new Padding(8, 3, 8, 3);
+          item.Padding = new Padding(P(8), P(3), P(8), P(3));
       }
     }
 

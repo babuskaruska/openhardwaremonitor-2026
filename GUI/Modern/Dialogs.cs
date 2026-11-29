@@ -284,8 +284,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         BorderStyle = BorderStyle.None,
         BackColor = theme.Surface,
         ForeColor = theme.Text,
-        Font = new Font(Theme.MonoFamily, 9f),
+        Font = Theme.CreateFont(Theme.MonoFamily, 9f, FontStyle.Regular, DeviceDpi),
         Text = report
+      };
+      DpiChanged += delegate {
+        text.Font = Theme.CreateFont(Theme.MonoFamily, 9f, FontStyle.Regular, DeviceDpi);
       };
       theme.ApplyScrollbars(text);
       well.Controls.Add(text);

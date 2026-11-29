@@ -179,7 +179,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       knob.Set(0);
       Cursor = Cursors.Hand;
       AccessibleRole = AccessibleRole.CheckButton;
-      Size = new Size(40, 22);
+      Size = GetPreferredSize(Size.Empty);
     }
 
     public event EventHandler? CheckedChanged;

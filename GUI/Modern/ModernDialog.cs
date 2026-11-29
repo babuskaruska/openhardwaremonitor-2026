@@ -26,13 +26,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private readonly Panel footer;
     private readonly List<ModernButton> buttons = new List<ModernButton>();
-    private readonly Font dialogFont;
+    private Font dialogFont;
 
     public ModernDialog(Theme theme, string title, string subtitle) {
       UiTheme = theme;
       Text = title;
       AutoScaleMode = AutoScaleMode.None;
-      dialogFont = new Font(Theme.TextFamily, 9.5f);
+      // In pixels for this window's DPI, and remade when it moves to a
+      // monitor with another scale (OnDpiChanged).
+      dialogFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       Font = dialogFont;
       FormBorderStyle = FormBorderStyle.Sizable;
       MinimizeBox = false;
@@ -116,6 +118,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void OnLoad(EventArgs e) {
       base.OnLoad(e);
       FitToScreen(this);
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e) {
+      base.OnDpiChanged(e);
+      // The previous font is left to the collector: child controls may
+      // still hold it until they have taken the new one.
+      dialogFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
+      Font = dialogFont;
+      footer.Height = Px(64);
+      LayoutFooter();
     }
 
     /// <summary>

@@ -43,12 +43,15 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           new ReleaseHighlight("An overview that scales",
             "Up to four columns on wide screens, memory modules inside the memory module, and " +
             "network, battery, power and cooling folded to a compact strip when there are many."),
+          new ReleaseHighlight("Results you can act on",
+            "Record, Export for AI and saved reports end on a short sheet with the findings and " +
+            "the files, instead of a message box."),
           new ReleaseHighlight("Calmer dialogs",
             "Alert rules, recent alerts, the PawnIO setup and the crash report now look and read " +
             "like the rest of the application."),
-          new ReleaseHighlight("Sharper on high-DPI screens",
-            "Text, icons and layouts scale cleanly at 125, 150 and 200 % and when a window moves " +
-            "between monitors.")
+          new ReleaseHighlight("Better on scaled screens",
+            "Dialogs stay inside the screen at 125, 150 and 200 %, and the sensor list keeps its " +
+            "proportions when the window moves to a monitor with another scale.")
         }
       };
 
