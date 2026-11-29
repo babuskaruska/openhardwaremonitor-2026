@@ -62,6 +62,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       detailsBounds, actionsBounds;
     private int sentencesTop;
     private Rectangle statusBounds;
+    private int learningDetailsTop;
+    private bool showBaseline;
     private string status = "";
     private int fontDpi;
     private Font? badgeFont, titleFont, captionFont, heroFont, unitFont, rowFont, valueFont, bodyFont,
@@ -173,7 +175,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (sentences.Count == 0 && c.Learning.Ready)
         sentences.Add((null, c.Summary, c.Verdict == CoolingVerdict.Good ? theme.Signal : theme.TextTertiary));
       status = c.Learning.Ready ? "" : LearningStatus(c);
-      baselineButton.Visible = c.Learning.Ready || c.Learning.FromUser;
+      // Visibility is kept in a field: a child's Visible reads false while
+      // the page is hidden, and the layout runs before the page shows.
+      showBaseline = c.Learning.Ready || c.Learning.FromUser;
+      baselineButton.Visible = showBaseline;
       bandPicker.Visible = c.Learning.Ready;
       AccessibleName = c.Name + ", " + HealthText.Verdict(c.Verdict);
       AccessibleDescription = c.Summary;
@@ -305,12 +310,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         heroBounds = new Rectangle(pad, y, left, heroHeight);
         if (Learning) {
           // The reading and what is left to learn beside the progress table.
+          // Details sits under the sentence; there is nothing else to do yet.
           int statusHeight = WrapHeight(status, bodyFont!, left);
           statusBounds = new Rectangle(pad, y + heroHeight + S(14), left, statusHeight);
-          tableBounds = new Rectangle(rightX, y, rightWidth, tableHeight);
+          learningDetailsTop = statusBounds.Bottom + S(12);
+          tableBounds = new Rectangle(rightX, y, Math.Min(rightWidth, S(640)), tableHeight);
           chartHeaderBounds = Rectangle.Empty;
           chartBounds = Rectangle.Empty;
-          y = Math.Max(statusBounds.Bottom, tableBounds.Bottom);
+          y = Math.Max(learningDetailsTop + detailsButton.GetPreferredSize(Size.Empty).Height, tableBounds.Bottom);
         } else {
           tableBounds = new Rectangle(pad, y + heroHeight + S(18), left, tableHeight);
           int columnHeight = tableBounds.Bottom - y;
@@ -366,18 +373,26 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       // Actions behind a hairline.
-      y += S(16);
       int buttonHeight = baselineButton.GetPreferredSize(Size.Empty).Height;
-      actionsBounds = new Rectangle(0, y, width, S(12) + buttonHeight + pad);
-      int buttonY = y + S(12);
       Size details = detailsButton.GetPreferredSize(Size.Empty);
-      Rectangle detailsRect = new Rectangle(width - pad - details.Width + S(6), buttonY, details.Width, buttonHeight);
       Size baseline = baselineButton.GetPreferredSize(Size.Empty);
-      int baselineWidth = Math.Min(baseline.Width, detailsRect.Left - pad - S(8));
-      Rectangle baselineRect = new Rectangle(pad, buttonY, baselineWidth, buttonHeight);
-      if (!baselineButton.Visible)
-        detailsRect.X = pad - S(6);
-      y = actionsBounds.Bottom;
+      Rectangle detailsRect, baselineRect;
+      if (Learning && twoColumns && !showBaseline) {
+        actionsBounds = Rectangle.Empty;
+        detailsRect = new Rectangle(pad - S(6), learningDetailsTop, details.Width, buttonHeight);
+        baselineRect = Rectangle.Empty;
+        y += pad;
+      } else {
+        y += S(16);
+        actionsBounds = new Rectangle(0, y, width, S(12) + buttonHeight + pad);
+        int buttonY = y + S(12);
+        detailsRect = new Rectangle(width - pad - details.Width + S(6), buttonY, details.Width, buttonHeight);
+        int baselineWidth = Math.Min(baseline.Width, detailsRect.Left - pad - S(8));
+        baselineRect = new Rectangle(pad, buttonY, baselineWidth, buttonHeight);
+        if (!showBaseline)
+          detailsRect.X = pad - S(6);
+        y = actionsBounds.Bottom;
+      }
 
       if (!Learning) {
         Rectangle picker = new Rectangle(chartHeaderBounds.Right - pickerWidth, chartHeaderBounds.Top,
@@ -456,7 +471,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         DrawSentences(g);
       if (!detailsBounds.IsEmpty && clip.IntersectsWith(detailsBounds))
         DrawDetails(g, detailsBounds);
-      Rule(g, actionsBounds.Top);
+      if (!actionsBounds.IsEmpty)
+        Rule(g, actionsBounds.Top);
     }
 
     private void Rule(Graphics g, int y) {

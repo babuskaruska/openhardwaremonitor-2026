@@ -45,6 +45,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private CoolingReport? report;
     private Action? stateAction;
 
+    // Which optional parts are on. Kept here because a child's Visible reads
+    // false while the page itself is hidden, and the page lays out before it shows.
+    private readonly HashSet<Control> shown = new HashSet<Control>();
+
+    private void Show(Control control, bool value) {
+      if (value)
+        shown.Add(control);
+      else
+        shown.Remove(control);
+      control.Visible = value;
+    }
+
+    protected override void OnVisibleChanged(EventArgs e) {
+      base.OnVisibleChanged(e);
+      if (Visible)
+        LayoutContent();
+    }
+
     public HealthPanel() {
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
       header = new HealthHeader { Dock = DockStyle.Top };
@@ -135,8 +153,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       header.Caveat = null;
       header.Problem = null;
       SetState("Reading what was learned", "Cooling health is loading its history. This takes a moment.", null, null);
-      accessCard.Visible = false;
-      footer.Visible = false;
+      Show(accessCard, false);
+      Show(footer, false);
       SyncCards(Array.Empty<ComponentHealth>(), null);
       LayoutContent();
     }
@@ -165,13 +183,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       } else {
         SetState(null, null, null, null);
       }
-      accessCard.Visible = !FullAccess && !present.Any(c => c.Kind == CoolingComponentKind.Cpu);
+      Show(accessCard, !FullAccess && !present.Any(c => c.Kind == CoolingComponentKind.Cpu));
 
       if (!SyncCards(present, value))
         for (int i = 0; i < cards.Count; i++)
           cards[i].Bind(present[i], value, fahrenheit);
 
-      footer.Visible = present.Count > 0 || value.DaysRecorded > 0;
+      Show(footer, present.Count > 0 || value.DaysRecorded > 0);
       footer.Bind(value, present.Any(c => c.Learning.Ready));
       LayoutContent();
     }
@@ -217,13 +235,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void SetState(string? title, string? body, string? action, Action? onAction) {
       stateAction = onAction;
       if (title == null) {
-        stateCard.Visible = false;
+        Show(stateCard, false);
         return;
       }
       stateCard.Title = title;
       stateCard.Body = body ?? "";
       stateCard.ActionText = action;
-      stateCard.Visible = true;
+      Show(stateCard, true);
     }
 
     /// <summary>Matches the modules to the components; true when it rebuilt (and bound) them.</summary>
@@ -293,7 +311,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       foreach (HealthMessageCard notice in new[] { stateCard, accessCard }) {
-        if (!notice.Visible)
+        if (!shown.Contains(notice))
           continue;
         int h = notice.MeasureHeight(width);
         Place(notice, margin, y, width, h);
@@ -316,7 +334,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       y = bottoms.Max();
 
-      if (footer.Visible) {
+      if (shown.Contains(footer)) {
         int h = footer.MeasureHeight(width);
         Place(footer, margin, y + S(4), width, h);
         y += h + S(4);
@@ -330,7 +348,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get {
         int bottom = 0;
         foreach (Control control in scroller.Controls)
-          if (control.Visible)
+          if (shown.Contains(control) || control is HealthCard)
             bottom = Math.Max(bottom, control.Bottom - scroller.AutoScrollPosition.Y);
         return header.Height + bottom + S(Theme.PageMargin);
       }
@@ -558,6 +576,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int fontDpi;
     private Font? titleFont, bodyFont;
     private string title = "", body = "";
+    private bool hasAction;
 
     public HealthMessageCard() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -603,10 +622,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public string? ActionText {
-      get { return action.Visible ? action.Text : null; }
+      get { return hasAction ? action.Text : null; }
       set {
         action.Text = value ?? "";
-        action.Visible = !string.IsNullOrEmpty(value);
+        hasAction = !string.IsNullOrEmpty(value);
+        action.Visible = hasAction;
       }
     }
 
@@ -629,15 +649,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public int MeasureHeight(int width) {
       EnsureFonts();
       int pad = S(Theme.ModulePadding);
-      Size button = action.Visible ? action.GetPreferredSize(Size.Empty) : Size.Empty;
-      bool side = action.Visible && width >= S(620);
+      Size button = hasAction ? action.GetPreferredSize(Size.Empty) : Size.Empty;
+      bool side = hasAction && width >= S(620);
       int textWidth = width - 2 * pad - (side ? button.Width + S(24) : 0);
       int bodyHeight = TextRenderer.MeasureText(body, bodyFont!, new Size(Math.Max(1, textWidth), int.MaxValue),
         Flags | TextFormatFlags.WordBreak).Height;
       int y = pad + titleFont!.Height + S(6);
       bodyBounds = new Rectangle(pad, y, textWidth, bodyHeight);
       y += bodyHeight;
-      if (action.Visible) {
+      if (hasAction) {
         Rectangle bounds = side
           ? new Rectangle(width - pad - button.Width, pad + (y - pad - button.Height) / 2, button.Width, button.Height)
           : new Rectangle(pad, y + S(14), button.Width, button.Height);
@@ -687,6 +707,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string text = "";
     private string? gone;
     private Rectangle textBounds, goneBounds;
+    private bool showBaseline;
 
     public HealthFooter() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -724,7 +745,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (!c.IsPresent)
           names.Add(c.Name + " (last seen " + HealthText.Date(c.LastSeenUtc.ToLocalTime()) + ")");
       gone = names.Count > 0 ? "Remembered, not in this PC now: " + string.Join(", ", names) + "." : null;
-      baseline.Visible = anyPresent && report.Enabled;
+      showBaseline = anyPresent && report.Enabled;
+      baseline.Visible = showBaseline;
       Invalidate();
     }
 
@@ -759,7 +781,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       } else {
         goneBounds = Rectangle.Empty;
       }
-      if (baseline.Visible) {
+      if (showBaseline) {
         Size size = baseline.GetPreferredSize(Size.Empty);
         Rectangle bounds = new Rectangle(0, y + S(14), Math.Min(size.Width, width), size.Height);
         if (baseline.Bounds != bounds)
