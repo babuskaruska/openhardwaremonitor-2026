@@ -21,7 +21,7 @@ body:
     attributes:
       label: Open Hardware Monitor version
       description: Shown in Settings › Diagnostics and about › About.
-      placeholder: "0.13.0"
+      placeholder: "0.14.0"
     validations:
       required: true
 

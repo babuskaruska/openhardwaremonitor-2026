@@ -2,9 +2,10 @@
 
 <p align="center">
   <b>A free, open-source hardware monitor for Windows 11 and 10.</b><br>
-  It shows CPU and GPU temperatures, clock speeds, power and Intel power limits (PL1/PL2),
-  fan speeds, voltages and NVMe drive health. It also controls fans and RGB lighting,
-  and it uses no WinRing0 driver.
+  It shows Intel and AMD Ryzen CPU temperatures, power and limits (PL1/PL2, PPT/TDC/EDC),
+  NVIDIA, AMD Radeon and Intel GPUs, fan speeds and voltages on 400+ motherboards, memory
+  and NVMe drive health, network and battery. It also controls fans and RGB lighting, and it
+  uses no WinRing0 driver.
 </p>
 
 <p align="center">
@@ -79,14 +80,38 @@ RTX 3070 PC, with the computer name replaced.
     core;
   - **thermal throttling, power limit and PROCHOT flags**, and the microcode
     revision.
-- **NVIDIA GPUs**: temperature, load, clocks, memory, power, the enforced power
-  limit, power-limit and thermal-slowdown flags, PCIe throughput and fan speed.
+- **AMD Ryzen and older AMD CPUs** (Zen 1 to Zen 5, families 0Fh to 1Ah):
+  - Tctl/Tdie and per-CCD temperatures;
+  - package and per-core power, SVI2 voltages and VIDs;
+  - effective clock speeds;
+  - from the Ryzen SMU power table: **PPT, TDC and EDC** with their limits,
+    SoC power, and the Fabric (FCLK), Uncore (UCLK) and Memory (MCLK) clocks;
+  - limit flags.
+- **GPUs**:
+  - NVIDIA: temperature, load, clocks, memory, power, the enforced power limit,
+    power-limit and thermal-slowdown flags, PCIe throughput and fan speed;
+  - AMD Radeon: edge, hotspot and memory temperatures, power, clocks, fans and
+    VRAM (modern ADL2 sensors);
+  - Intel integrated and Arc;
+  - for every GPU, with no driver: the load of each engine (3D, copy, video
+    decode and encode) and dedicated and shared video memory, as Task Manager
+    shows them.
 - **Memory**: each module's maker, size, type (DDR4/DDR5), speed, rank and
-  voltage, read from SMBIOS.
-- **Motherboards**: Super I/O fans, voltages and temperatures through PawnIO
-  (tested on the ITE IT8689E).
+  voltage from SMBIOS, plus DDR4/DDR5 **module temperatures and SPD timings**
+  over SMBus.
+- **Motherboards**: Super I/O fans, voltages and temperatures for **more than
+  400 boards** from ASUS, MSI, Gigabyte, ASRock, EVGA, Biostar and others, with
+  ITE, Nuvoton, Fintek and Winbond chips. **ASUS embedded controller** sensors
+  (VRM, chipset, T_Sensor, water temperature and flow) and the Gigabyte second
+  fan controller.
 - **NVMe and SATA drives**: temperature, remaining life, spare capacity, data
   written and media errors.
+- **Network adapters**: upload and download speed, data transferred, link use.
+- **Laptop batteries**: charge, wear level, capacity, charge and discharge rate,
+  voltage, current and remaining time.
+- **USB coolers and power supplies**: NZXT Kraken, Aqua Computer (D5 NEXT,
+  OCTO, QUADRO, high flow NEXT, Aquastream ULTIMATE), Corsair HXi/RMi and MSI
+  MEG Ai1300P.
 
 **Control**
 - **Fan control** for motherboard and NVIDIA fans:
@@ -140,8 +165,15 @@ processors, the recording report also shows whether Intel's Vmin shift
 microcode fix (0x12F) is installed.
 
 **Does it support AMD Ryzen?**
-AMD CPUs up to Zen 5 are recognised and show load and clock speeds. AMD CPU
-temperatures are not yet available through PawnIO.
+Yes, from Zen 1 to Zen 5. With PawnIO installed it shows Tctl/Tdie, per-CCD
+temperatures, package and core power, and PPT/TDC/EDC with their limits. Load
+and clock speeds work without it. AMD support has so far been checked with
+tests, not yet on a real Ryzen PC; reports are welcome.
+
+**Which motherboards are supported?**
+More than 400 boards have their own sensor names, and every board with a
+supported ITE, Nuvoton, Fintek or Winbond chip shows its readings. ASUS boards
+with an embedded controller also show VRM, chipset and water temperatures.
 
 **Can it control fan speed on Windows 11?**
 Yes. It controls motherboard fans through PawnIO, and NVIDIA graphics card
@@ -154,8 +186,9 @@ Yes, through OpenRGB's SDK server. Start OpenRGB and its SDK server, then turn
 on **Control lighting** on the Lighting page.
 
 **How is it different from LibreHardwareMonitor?**
-LibreHardwareMonitor is another actively maintained fork of the same project
-and supports more hardware. This edition focuses on:
+LibreHardwareMonitor is another actively maintained fork of the same project.
+Since 0.14 this edition includes much of its hardware support (both use the
+Mozilla Public License). This edition focuses on:
 - a new interface;
 - running with no driver by default;
 - fan curves and RGB lighting in the same application;
@@ -193,7 +226,7 @@ unless you install PawnIO (see below). CI fails the build if a `.sys`, `.inf` or
 | Tier | Requires | Provides |
 |---|---|---|
 | **Base** (default) | nothing | CPU name, hybrid topology, per-core load and clock speeds; NVIDIA GPU temperature, load, clocks, memory, power, fan speed and fan control; NVMe health (temperature, wear, spare, errors, data written); per-module memory information; memory usage |
-| **Deep** (optional) | [PawnIO](https://pawnio.eu), its signed modules, and administrator rights | Intel CPU core and package temperatures; CPU package and core power; motherboard Super I/O fans, voltages and temperatures. AMD CPU temperatures are not yet supported through PawnIO |
+| **Deep** (optional) | [PawnIO](https://pawnio.eu), its signed modules, and administrator rights | Intel and AMD CPU temperatures and power; Intel PL1/PL2 and AMD PPT/TDC/EDC; memory module temperatures; motherboard Super I/O fans, voltages and temperatures; ASUS embedded controller sensors |
 
 Base tier needs no driver. The CPU, NVIDIA, NVMe and memory sensors listed
 above are also read without administrator rights. Like the original, the
@@ -244,7 +277,12 @@ administrator rights).
   Windows without a driver.
 - NVIDIA: the enforced **GPU power limit** and **Limits** sensors for
   reaching the power limit, thermal slowdown and hardware slowdown (NVML).
-- AMD: family 0x1A (Zen 5) recognised.
+- AMD: Zen 1 to Zen 5 through PawnIO's AMDFamily17 and RyzenSMU modules
+  (temperatures, CCDs, power, voltages, PPT/TDC/EDC); families 0Fh to 16h
+  through their own modules. The original read AMD temperatures with raw PCI
+  writes, which current systems refuse.
+- GPUs: Radeon on modern ADL2, Intel integrated and Arc, and per-engine load
+  and video memory for every GPU through Windows' D3D statistics.
 - Storage: a new **NVMe** path (Identify plus the SMART/Health log, read without
   administrator rights). In 0.9.6 NVMe drives appeared as "Generic Hard Disk".
 - NVIDIA: clock speeds read with `GetAllClockFrequencies`; the old call returned
@@ -262,7 +300,9 @@ administrator rights).
   - The ITE IT8689E is fully supported (10 voltages, 6 temperatures, 6 fans,
     6 fan outputs), with a mapping for the Gigabyte B760M GAMING PLUS WIFI
     DDR4.
-  - Nuvoton NCT6799D was added but is untested.
+  - Ported from LibreHardwareMonitor: every ITE, Nuvoton, Fintek and Winbond
+    chip it supports, its table of more than 400 boards, the Gigabyte second
+    fan controller and the ASUS embedded controller sensors.
 
 **Application**
 - **A new interface** with five pages along the top (Ctrl+1 to Ctrl+5),
@@ -326,10 +366,10 @@ published executable without administrator rights:
 
 | Measurement | Result |
 |---|---|
-| Window visible after launch | 0.19–0.26 s; hardware detection continues in the background and the overview shows "Detecting hardware…" meanwhile |
-| Memory | about 135 MB working set, about 70 MB private |
+| Window visible after launch | 0.22–0.38 s; hardware detection (about 1.7 s, more hardware types since 0.14) continues in the background and the overview shows "Detecting hardware…" meanwhile |
+| Memory | about 145 MB working set, about 78 MB private |
 | One update of every sensor | 3–4 ms at Base tier, on the sensor thread, with no memory allocated once the first update has run |
-| Idle CPU with the window open | 2–7 % of one core after the opening animations (about 13 % during the first 10 seconds), less when minimised |
+| Idle CPU with the window open | about 7–8 % of one core on average over the first 90 seconds (2–14 % per 15-second interval), less when minimised |
 | UI thread response while sensors update | median 0.3 ms, worst 1.5 ms (measured on 0.12.0) |
 | Moving the window | worst frame 2.8 ms, none over 16 ms (measured on 0.12.0) |
 | Handles and threads over a run | stable |
@@ -703,7 +743,11 @@ was tested with no driver installed:
 | Fan control switch: switching off in the running application handed control back and was logged | ✅ verified |
 | Installing an update in place, and automatic updates: download, checksum, staging and file swap | ✅ unit tests and an end-to-end run of the real executable (an update from GitHub needs the next release) |
 | Remote web access with token; Run On Windows Startup | ⚠️ not yet tested |
-| AMD CPUs and GPUs, Intel Arc, NCT6799D, other Super I/O boards through PawnIO, ARM64 | ⚠️ written from documentation, untested |
+| GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
+| Network adapters: speed and data transferred | ✅ verified |
+| No battery on a desktop: the battery group stays empty | ✅ verified |
+| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (938 tests in total); reports from real hardware are welcome |
+| ARM64 | ⚠️ untested |
 
 Reports from other hardware are welcome. Please include the output of
 `tools/SensorDump`.
@@ -711,4 +755,8 @@ Reports from other hardware are welcome. Please include the output of
 ## License
 
 Mozilla Public License 2.0; see `License.html`. Open Hardware Monitor is
-copyright © 2009–2020 Michael Möller and contributors.
+copyright © 2009–2020 Michael Möller and contributors. Much of the hardware
+support since 0.14 comes from
+[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+(MPL 2.0), copyright LibreHardwareMonitor and contributors. USB devices use
+[HidSharp](https://www.zer7.com/software/hidsharp) (Apache 2.0).
