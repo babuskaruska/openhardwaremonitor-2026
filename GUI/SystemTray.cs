@@ -41,7 +41,7 @@ namespace OpenHardwareMonitor.GUI {
       this.mainIcon = new NotifyIcon();
 
       contextMenu = new ContextMenuStrip();
-      ToolStripMenuItem hideShowItem = new ToolStripMenuItem("Hide/Show");
+      ToolStripMenuItem hideShowItem = new ToolStripMenuItem("Show or hide");
       hideShowItem.Click += delegate(object obj, EventArgs args) {
         SendHideShowCommand();
       };

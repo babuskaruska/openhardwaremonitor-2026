@@ -66,6 +66,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       // Docking resolves from the last-added control, so the header claims
       // the top first; content set later docks last into what remains.
+      // Tab reads like the page: the content first, then the footer.
+      footer.TabIndex = 2;
+      Header.TabIndex = 0;
       Controls.Add(footer);
       Controls.Add(Header);
     }
@@ -84,6 +87,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected void SetContent(Control content) {
       content.Dock = DockStyle.Fill;
+      content.TabIndex = 1;
       Controls.Add(content);
       Controls.SetChildIndex(content, 0);
     }
@@ -113,10 +117,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
           size.Width, size.Height);
         x -= Px(10);
       }
+      // Buttons are added from the right; Tab goes from left to right.
+      for (int i = 0; i < buttons.Count; i++)
+        buttons[i].TabIndex = buttons.Count - 1 - i;
     }
 
     protected override void OnLoad(EventArgs e) {
       base.OnLoad(e);
+      // With the footer last in the tab order, the window would open with the
+      // focus on the first field; the primary button keeps it, so Enter still
+      // confirms. A dialog that set the focus itself keeps its choice.
+      if (ActiveControl == null && buttons.Count > 0)
+        ActiveControl = buttons[0];
       FitToScreen(this);
     }
 

@@ -56,16 +56,18 @@ All colours live in `GUI/Modern/Theme.cs`. Names are roles, not hues.
 | `BorderStrong` | `#C6C2B8` | `#3A3C42` | Hovered frames, scale ticks |
 | `Text` (ink) | `#141414` | `#ECEBE7` | Readings, titles |
 | `TextSecondary` | `#5E5C57` | `#A3A29C` | Body, values in lists |
-| `TextTertiary` | `#8D8A83` | `#6E6D68` | Captions, units, axis labels |
+| `TextTertiary` | `#716E69` | `#84837F` | Captions, units, axis labels |
 | `Accent` (ink) | `#141414` | `#ECEBE7` | Interactive: primary buttons, toggles, selection, focus |
 | `OnAccent` | `#FFFFFF` | `#0E0F11` | Text on an accent fill |
-| `Signal` | `#0F8C74` | `#4FD1B5` | Nominal data: sparklines, meters, "ok" dots |
-| `Warm` | `#B86E00` | `#F2B33D` | Approaching a limit |
+| `Signal` | `#0E816B` | `#4FD1B5` | Nominal data: sparklines, meters, "ok" dots |
+| `Warm` | `#A26100` | `#F2B33D` | Approaching a limit |
 | `Hot` | `#D7261E` | `#FF5A4E` | At or over a limit, recording |
 
 Rules: never put two state colours next to each other without a label; never
 use a state colour for a control that has no state; text on Signal/Warm/Hot
-uses `OnAccent`. The interactive colour is ink, so in this app a coloured
+uses `OnAccent`. Every text colour, captions and state colours included,
+keeps a contrast of at least 4.5:1 (WCAG AA) on `Surface`, and the text
+colours on `Background` too, because captions are small. The interactive colour is ink, so in this app a coloured
 thing is always a reading, never a button.
 
 ## Typography
@@ -115,7 +117,7 @@ Defined in `GUI/Modern/Animator.cs` (`Motion` constants and `Easing`).
 | Token | Duration | Curve | Use |
 |---|---|---|---|
 | Micro | 120 ms | OutCubic | Hover, press |
-| Short | 200 ms | Spring (critically damped, slight settle) | Toggles, segmented controls, tab indicator |
+| Short | 320 ms | Spring (slightly under-damped, one small settle) | Toggles, segmented controls, tab indicator |
 | Medium | 320 ms | OutCubic | Odometer roll, meter segments, value glide |
 | Page | 300 ms | OutQuint | Page transition: outgoing view recedes (scale 0.985, fade), incoming slides 24 px |
 | Long | 560 ms | OutQuint | Entrance, sparkline draw-in |
@@ -149,7 +151,10 @@ Defined in `GUI/Modern/Animator.cs` (`Motion` constants and `Easing`).
 * Use captions in uppercase Bahnschrift for labels; sentences in Segoe.
 * Put enthusiast data in Details sheets, grouped and labelled.
 * Keep keyboard paths: Ctrl+1..5 for pages (shown as numbers in the bar),
-  Escape to go back, Enter to open a module.
+  Escape to go back or close a dialog, Enter to open a module, Space for its
+  Details, F10 for the ⋯ menu, the menu key (Shift+F10) for a sensor's menu.
+  Tab stops only where something can be done,
+  in reading order, with a visible focus ring.
 * Cache fonts, brushes, paths and bitmaps; repaint only what changed.
 
 ## Don't

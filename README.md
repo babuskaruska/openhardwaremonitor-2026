@@ -128,7 +128,7 @@ RTX 3070 PC, with the computer name replaced.
 
 **Analysis**
 - **Record a benchmark** (Cinebench, a game, a stress test) and get a report
-  for ChatGPT, Claude or any other AI assistant. It covers peaks, time spent
+  for ChatGPT or any other AI assistant. It covers peaks, time spent
   at each power limit and throttling, and asks about undervolting,
   overclocking and cooling.
 - **Export for AI**: a one-click diagnostics snapshot with automatic findings.
@@ -208,7 +208,7 @@ Mozilla Public License). This edition focuses on:
 Yes. It is open source under the Mozilla Public License 2.0, with no ads,
 accounts or telemetry. On its own it connects only to GitHub, once a day, to
 check for updates. It also connects to OpenRGB on this PC once you turn
-lighting on.
+lighting on, and to your MQTT broker once you turn MQTT on.
 
 ## Why the original was flagged as malware
 
@@ -235,11 +235,11 @@ unless you install PawnIO (see below). CI fails the build if a `.sys`, `.inf` or
 
 | Tier | Requires | Provides |
 |---|---|---|
-| **Base** (default) | nothing | CPU name, hybrid topology, per-core load and clock speeds; NVIDIA GPU temperature, load, clocks, memory, power, fan speed and fan control; NVMe health (temperature, wear, spare, errors, data written); per-module memory information; memory usage |
+| **Base** (default) | nothing | CPU name, hybrid topology, per-core load and clock speeds; NVIDIA and AMD Radeon GPU temperature, load, clocks, memory, power and fan speed, NVIDIA fan control, and the engine loads and video memory of every GPU; NVMe health (temperature, wear, spare, errors, data written); per-module memory information; memory usage; network adapters; laptop batteries; USB coolers and power supplies |
 | **Deep** (optional) | [PawnIO](https://pawnio.eu), its signed modules, and administrator rights | Intel and AMD CPU temperatures and power; Intel PL1/PL2 and AMD PPT/TDC/EDC; memory module temperatures; motherboard Super I/O fans, voltages and temperatures; ASUS embedded controller sensors |
 
-Base tier needs no driver. The CPU, NVIDIA, NVMe and memory sensors listed
-above are also read without administrator rights. Like the original, the
+Base tier needs no driver. The CPU, GPU, NVMe, memory and network sensors
+listed above are also read without administrator rights. Like the original, the
 application still asks for administrator permission when it starts, because
 SATA SMART data, Deep tier, listening for remote web connections and changing
 fan speeds need it. The NVIDIA driver rejects fan changes from programs
@@ -322,9 +322,12 @@ administrator rights).
   surfaces, colour only where it reports a state, readings in a DIN-style
   face with digits that roll like an odometer, and segment meters instead of
   progress bars.
-  - **Overview:** one module each for the CPU, GPU, memory, motherboard and
-    storage, with the readings that matter, a five-minute trend and colour
-    cues when something runs warm or hot. Each module also opens a **spec
+  - **Overview:** one module each for the CPU, every GPU, memory (with its
+    modules), motherboard and storage, then network, batteries, coolers and
+    power supplies, with the readings that matter, a five-minute trend and
+    colour cues when something runs warm or hot. Up to four columns on wide
+    screens; with seven modules or more, network, battery, cooling and power
+    fold to a compact strip that unfolds with Details. Each module also opens a **spec
     sheet** with the details enthusiasts look for (for the CPU, for example,
     family, model and stepping, microcode, PL1, tau, PL2, IccMax, TjMax and
     whether the limits are locked). **More info** on a module opens
@@ -338,18 +341,26 @@ administrator rights).
   - **Lighting:** RGB effects for every device OpenRGB supports, with live
     previews (see [RGB lighting](#rgb-lighting)).
   - **Settings:** every option on one page, grouped into General, Appearance,
-    Recording, Fans, Lighting, Sensors, Alerts, Logging, Web server, Hardware
-    access, Updates, and Diagnostics and about.
+    Recording, Fans, Lighting, Sensors, Alerts, Logging, Web server, MQTT and
+    Home Assistant, In-game overlay, Hardware access, Updates, and Diagnostics
+    and about.
 
-  The ⋯ button holds the less common actions: technical report, reset
-  minimum and maximum, sensor history, desktop gadget, hidden sensors, rescan
-  hardware, report a problem, about and exit. Light and dark themes, crisp at any display scaling. Motion
-  is subtle, follows the Windows animation effects setting and can be turned
-  off under Settings → Appearance:
-  - modules settle into place with spring motion and lift under the pointer;
+  The ⋯ button (or F10) holds the less common actions: technical report,
+  reset minimum and maximum, sensor history, desktop gadget, hidden sensors,
+  rescan hardware, report a problem, the welcome tour, what is new, about and
+  exit.
+  Light and dark themes, crisp at any display scaling. Motion is subtle,
+  follows the Windows animation effects setting and can be turned off under
+  Settings → Appearance:
+  - modules glide to their new places when one grows or shrinks;
   - digits roll to new values and meters fill segment by segment;
   - the page you leave recedes while the next one slides in from the
     direction you are moving.
+- **A short welcome** on the first start explains the two levels of sensor
+  access and the first settings; after an update, a notice above the overview
+  offers **What is new**. Both are in the ⋯ menu.
+- **Results as sheets:** Record, Export for AI and saved reports end on a short
+  sheet with the findings and the files, instead of a message box.
 - **Fast and light:** sensors are read on a background thread, so the window
   never waits for hardware (see [Performance](#performance)).
 - **Full sensor access in a few clicks** from Settings › Hardware access (see
@@ -372,14 +383,16 @@ administrator rights).
 
 Hardware is read on a dedicated background thread; the window never waits for
 it. Measured on the test PC described under Verification status, using the
-published executable without administrator rights:
+published executable without administrator rights (0.15.0 against 0.14.0 on
+the same PC):
 
 | Measurement | Result |
 |---|---|
-| Window visible after launch | 0.22–0.38 s; hardware detection (about 1.7 s, more hardware types since 0.14) continues in the background and the overview shows "Detecting hardware…" meanwhile |
-| Memory | about 145 MB working set, about 78 MB private |
-| One update of every sensor | 3–4 ms at Base tier, on the sensor thread, with no memory allocated once the first update has run |
-| Idle CPU with the window open | about 7–8 % of one core on average over the first 90 seconds (2–14 % per 15-second interval), less when minimised |
+| Window visible after launch | 0.22–0.38 s (not measured again for 0.15) |
+| Hardware detected | 0.43 s after start (0.87 s in 0.14); the overview shows "Detecting hardware…" until then |
+| Memory | about 133 MB working set and 67 MB private, flat over a long run (0.14: 146 MB and 79 MB, rising) |
+| One update of the NVIDIA GPU, the most expensive device | 2.7 ms (6.6–8.3 ms in 0.14), with no memory allocated once the first update has run |
+| Idle CPU with the overview open | about 1.4 % of one core (8.9 % in 0.14); about 0.2 % minimised and 0.5 % in the tray |
 | UI thread response while sensors update | median 0.3 ms, worst 1.5 ms (measured on 0.12.0) |
 | Moving the window | worst frame 2.8 ms, none over 16 ms (measured on 0.12.0) |
 | Handles and threads over a run | stable |
@@ -393,9 +406,18 @@ What made the difference:
   after a cold boot.
 - Drive letters come from each volume's disk extents instead of WMI (0.7 s).
 - Hardware detection itself runs on the sensor thread.
-- Overview cards cache their static artwork and repaint only what changed.
-  Animations run only while something moves and pause while the window is
-  being dragged.
+- Overview modules cache their static artwork, repaint only the readings
+  that changed and draw their text in one batch (0.15). Animations run only
+  while something moves and pause while the window is being dragged. While
+  the overview cannot be seen, it only records the trends.
+- Graphics cards, drives, network, batteries and USB devices are detected in
+  parallel with the processor and motherboard (0.15).
+- NVIDIA clocks are read through NVML, which answers in microseconds, idle
+  GPU engines are polled less often, and nothing is allocated per update
+  (0.15).
+- The young garbage generation is collected every 4 MB, so memory stays flat,
+  and the JIT's profile-guided tier is off, which halves the CPU use of the
+  first minute (0.15).
 - Sensor updates allocate nothing in steady state: sensors are looked up
   through an index instead of walking the tree, and the tray icons, overview
   and history reuse their buffers. History stores each reading in 8 bytes.
@@ -579,7 +601,7 @@ margin.
 | Drive hot | a drive reaches 70 °C | 60 s |
 | Fan stopped while hot | a fan that has been turning stops while its hardware is above 60 °C | 30 s |
 | New drive media errors | the error count rises above the last value seen | at once |
-| SSD spare capacity low | the available spare falls below the drive's own warning threshold | at once |
+| SSD spare capacity low | the available spare falls below 20 % or below the drive's own warning threshold | at once |
 | Supply voltage out of range | a supply rail is more than 5 % off its nominal voltage | 10 s |
 | CMOS battery low | the battery reads below 2.8 V | 60 s |
 
@@ -932,7 +954,8 @@ was tested with no driver installed:
 | Update check against the real GitHub release | ✅ verified |
 | Alert engine: debounce, cooldown, recovery, media-error baseline, custom rules | ✅ unit tests |
 | Windows notifications, the history page, the alert and crash dialogs, Report a problem, fan profiles and the curve editor on screen | ⚠️ not yet tested on screen |
-| Display scaling above 100 % with the Bench interface | ⚠️ not yet tested |
+| Welcome, What is new, result sheets, alert, PawnIO setup and crash dialogs; overview with 2 to 12 modules at 760 to 1600 pixels | ✅ verified (off-screen, light and dark, synthetic hardware for the larger racks) |
+| Display scaling above 100 % with the Bench interface | ⚠️ not yet tested (the code was audited; off-screen renders cannot change the DPI) |
 | Intel PL1 150 W, tau 28 s, PL2 225 W, TDP 125 W, IccMax 380 A, per-core VIDs and limit flags read on the test PC; microcode 0x12F and BIOS F9 in the report | ✅ verified (requires administrator) |
 | RTX 3070 power limit (270 W) and NVML limit flags | ✅ verified |
 | Recording: Record and Stop in the running application, and a 40-second recording under real CPU load with Deep tier | ✅ verified |
@@ -942,7 +965,7 @@ was tested with no driver installed:
 | GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
 | Network adapters: speed and data transferred | ✅ verified |
 | No battery on a desktop: the battery group stays empty | ✅ verified |
-| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (1,034 tests in total); reports from real hardware are welcome |
+| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (1,049 tests in total); reports from real hardware are welcome |
 | Prometheus `/metrics` from the real web server and real sensors (404 while off, valid exposition when on); format and escaping | ✅ verified and unit tests |
 | MQTT: real sensors published to a local test broker with discovery, availability, last will and DISCONNECT on exit; client against an in-process broker (TLS, refusals, drops, reconnect with backoff) | ✅ verified and unit tests |
 | MQTT with a real Mosquitto broker and Home Assistant | ⚠️ not yet tested |

@@ -144,6 +144,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       private readonly Theme theme;
 
       public AboutHero(Theme theme) {
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
         this.theme = theme;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
           ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
@@ -167,7 +169,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
             new Point((int)x, (int)(mark.Y + name.Height + version.Height - 4 * s)), theme.TextTertiary,
             TextFormatFlags.NoPadding);
         }
-        g.DrawLine(PaintCache.Pen(theme.Border, 1), 24 * s, Height - 1, Width - 24 * s, Height - 1);
       }
     }
   }

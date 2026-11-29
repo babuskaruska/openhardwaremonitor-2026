@@ -427,6 +427,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? titleFont, bodyFont;
 
     public SetupStepView(Theme theme, int number, string title, string body) {
+      SetStyle(ControlStyles.Selectable, false);
+      TabStop = false;
       this.theme = theme;
       this.number = number;
       this.title = title;

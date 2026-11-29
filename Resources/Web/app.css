@@ -5,47 +5,53 @@
 
   Copyright (C) 2026 Open Hardware Monitor contributors
 
-  Remote dashboard. A dark instrument panel first: readings carry the
-  weight, colour is kept for state (normal, warm, hot, limited), and motion
-  only ever follows a change in the data.
+  Remote dashboard in the application's Bench language
+  (docs/design-language.md): graphite or paper surfaces, ink controls,
+  colour only for state (signal, warm, hot), readings in Bahnschrift, and
+  motion only when the data changes.
 */
 
 :root {
-  --ground: #0d0f12;
-  --panel: #14171c;
-  --panel-2: #1a1e24;
-  --line: #252a32;
-  --line-strong: #323844;
-  --text: #e9ecf1;
-  --text-2: #9aa3b2;
-  --text-3: #636c7b;
-  --accent: #7fb2ff;
-  --good: #4fd1a5;
-  --warm: #ffb547;
-  --hot: #ff6a5f;
-  --limit: #c792ff;
-  --radius: 14px;
+  /* Bench "Graphite" (GUI/Modern/Theme.cs). Signal is the nominal reading. */
+  --ground: #0e0f11;
+  --panel: #16171a;
+  --panel-2: #1b1c20;
+  --line: #26282d;
+  --line-strong: #3a3c42;
+  --text: #ecebe7;
+  --text-2: #a3a29c;
+  --text-3: #84837f;
+  --accent: #4fd1b5;
+  --good: #4fd1b5;
+  --warm: #f2b33d;
+  --hot: #ff5a4e;
+  --limit: #f2b33d;
+  --radius: 6px;
+  --radius-control: 5px;
   --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Consolas, monospace;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --figure: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --caption: Bahnschrift, "DIN Condensed", "Segoe UI", system-ui, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --ground: #f2f3f5;
-    --panel: #ffffff;
-    --panel-2: #f6f7f9;
-    --line: #e3e6eb;
-    --line-strong: #d3d8e0;
-    --text: #14171c;
-    --text-2: #5b6473;
-    --text-3: #8a93a2;
-    --accent: #2f6fe4;
-    --good: #12936b;
-    --warm: #c97a00;
-    --hot: #d93b30;
-    --limit: #8a4fe0;
+    /* Bench "Paper". */
+    --ground: #f2f1ed;
+    --panel: #fafaf8;
+    --panel-2: #f5f4f0;
+    --line: #dedbd3;
+    --line-strong: #c6c2b8;
+    --text: #141414;
+    --text-2: #5e5c57;
+    --text-3: #716e69;
+    --accent: #0e816b;
+    --good: #0e816b;
+    --warm: #a26100;
+    --hot: #d7261e;
+    --limit: #a26100;
   }
 }
 
@@ -62,7 +68,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); }
 a:hover { text-decoration: underline; }
 
 .visually-hidden {
@@ -96,39 +102,34 @@ h1 {
 .live {
   width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); flex: none;
 }
-.live.on { background: var(--good); box-shadow: 0 0 0 0 var(--good); animation: beat 2s var(--ease) infinite; }
+.live.on { background: var(--good); }
 .live.error { background: var(--hot); }
-@keyframes beat {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 55%, transparent); }
-  70% { box-shadow: 0 0 0 8px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
 
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 .search input {
   height: 34px; width: min(240px, 60vw); padding: 0 12px;
   background: var(--panel); color: var(--text);
-  border: 1px solid var(--line-strong); border-radius: 10px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-control);
   font: inherit; outline: none; transition: border-color .2s var(--ease);
 }
-.search input:focus { border-color: var(--accent); }
+.search input:focus { border-color: var(--text-2); }
 
 .segmented {
-  display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px;
+  display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-control);
   background: var(--panel); border: 1px solid var(--line-strong);
 }
 .segmented button, .pill {
-  height: 26px; padding: 0 11px; border: 0; border-radius: 7px;
+  height: 26px; padding: 0 11px; border: 0; border-radius: 4px;
   background: transparent; color: var(--text-2); font: 600 12.5px var(--sans);
   cursor: pointer; transition: background .2s var(--ease), color .2s var(--ease);
 }
 .segmented button:hover, .pill:hover { color: var(--text); }
 .segmented button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.pill { height: 34px; padding: 0 14px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px; }
+.pill { height: 34px; padding: 0 14px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-control); }
 
 .notice {
-  margin: 0 0 18px; padding: 10px 14px; border-radius: 10px;
+  margin: 0 0 18px; padding: 10px 14px; border-radius: var(--radius);
   background: color-mix(in srgb, var(--warm) 12%, var(--panel));
   border: 1px solid color-mix(in srgb, var(--warm) 35%, var(--line));
   color: var(--text-2); font-size: 13px;
@@ -140,14 +141,14 @@ h1 {
 
 .limit {
   display: inline-flex; gap: 8px; align-items: center; height: 30px; padding: 0 12px;
-  border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  border-radius: 2px; font-size: 12.5px; font-weight: 600;
   background: color-mix(in srgb, var(--limit) 14%, var(--panel));
   border: 1px solid color-mix(in srgb, var(--limit) 45%, var(--line));
   animation: rise .35s var(--ease) both;
 }
 .limit::before {
   content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--limit);
-  animation: blink 1.2s ease-in-out infinite;
+  animation: blink 1.2s ease-in-out 3;
 }
 .limit .who { color: var(--text-2); font-weight: 500; }
 @keyframes blink { 50% { opacity: .25; } }
@@ -172,7 +173,7 @@ h1 {
 .gauge.hot { border-color: color-mix(in srgb, var(--hot) 70%, var(--line)); }
 .gauge.hot::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--hot); animation: alarm 1.6s ease-in-out infinite;
+  box-shadow: inset 0 0 0 1px var(--hot); animation: alarm 1.6s ease-in-out 3 both;
 }
 @keyframes alarm { 50% { opacity: .2; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -181,17 +182,21 @@ h1 {
   grid-area: head; display: flex; gap: 10px; align-items: baseline; min-width: 0; margin-bottom: 12px;
 }
 .gauge .kind {
-  font: 700 10.5px/1 var(--mono); letter-spacing: .14em; color: var(--accent);
-  text-transform: uppercase; flex: none;
+  font: 600 10px/1 var(--caption); letter-spacing: .08em; color: var(--text-3);
+  text-transform: uppercase; flex: none; padding: 4px 6px; border: 1px solid var(--line-strong);
+  border-radius: 2px; align-self: center;
 }
 .gauge .name {
   color: var(--text-2); font-size: 12.5px; min-width: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .gauge .reading { grid-area: reading; display: flex; align-items: baseline; gap: 5px; align-self: end; }
-.gauge .big { font: 600 42px/1 var(--display); letter-spacing: -.03em; }
+.gauge .big { font: 300 44px/1 var(--figure); letter-spacing: -.01em; }
 .gauge .unit { font: 500 15px var(--sans); color: var(--text-2); }
-.gauge .label { grid-area: label; color: var(--text-3); font-size: 12px; margin-top: 4px; }
+.gauge .label {
+  grid-area: label; color: var(--text-3); margin-top: 6px;
+  font: 600 10.5px/1.2 var(--caption); letter-spacing: .06em; text-transform: uppercase;
+}
 .gauge.warm .big { color: var(--warm); }
 .gauge.hot .big { color: var(--hot); }
 
@@ -203,7 +208,7 @@ h1 {
   transition: stroke-dashoffset .9s var(--ease), stroke .4s var(--ease);
   transform: rotate(-90deg); transform-origin: 50% 50%;
 }
-.ring .ring-value { fill: var(--text); font: 600 15px var(--sans); text-anchor: middle; }
+.ring .ring-value { fill: var(--text); font: 400 15px var(--figure); text-anchor: middle; }
 .ring .ring-caption { fill: var(--text-3); font: 500 7.5px var(--sans); text-anchor: middle; }
 .gauge.warm .ring .value { stroke: var(--warm); }
 .gauge.hot .ring .value { stroke: var(--hot); }
@@ -212,7 +217,7 @@ h1 {
   grid-area: facts; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line);
 }
-.fact b { display: block; font: 600 14px var(--sans); }
+.fact b { display: block; font: 400 15px var(--figure); }
 .fact span { color: var(--text-3); font-size: 11.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .spark { grid-area: spark; width: 100%; height: 44px; margin-top: 12px; display: block; }
@@ -220,17 +225,14 @@ h1 {
 /* ---- all sensors -------------------------------------------------------- */
 
 .section-title {
-  margin: 0 0 12px; font: 700 11px/1 var(--mono); letter-spacing: .16em;
+  margin: 0 0 12px; font: 600 11px/1 var(--caption); letter-spacing: .1em;
   text-transform: uppercase; color: var(--text-3);
 }
 
-.hardware {
-  display: grid; gap: 14px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr));
-  align-items: start;
-}
+.hardware { columns: 430px; column-gap: 14px; }
 
 details.card {
+  display: block; break-inside: avoid; margin: 0 0 14px;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   overflow: hidden; animation: rise .45s var(--ease) both;
 }
@@ -246,8 +248,8 @@ details.card > summary::after {
 }
 details.card[open] > summary::after { transform: rotate(225deg) translateY(-2px); }
 .card-kind {
-  font: 700 10px/1 var(--mono); letter-spacing: .12em; color: var(--text-3);
-  padding: 5px 7px; border: 1px solid var(--line-strong); border-radius: 6px; flex: none;
+  font: 600 10px/1 var(--caption); letter-spacing: .08em; color: var(--text-3);
+  padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 2px; flex: none;
 }
 .card-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-sub { color: var(--text-3); font-size: 12px; white-space: nowrap; }
@@ -255,7 +257,7 @@ details.card[open] > summary::after { transform: rotate(225deg) translateY(-2px)
 
 .group { padding: 0 16px 10px; }
 .group h3 {
-  margin: 6px 0 4px; font: 700 10.5px/1 var(--mono); letter-spacing: .12em;
+  margin: 6px 0 4px; font: 600 10.5px/1 var(--caption); letter-spacing: .1em;
   text-transform: uppercase; color: var(--text-3);
 }
 
@@ -263,14 +265,14 @@ table { width: 100%; border-collapse: collapse; }
 td { padding: 6px 0; border-top: 1px solid var(--line); vertical-align: middle; }
 tr:first-child td { border-top: 0; }
 td.n { color: var(--text-2); padding-right: 10px; width: 46%; overflow-wrap: anywhere; }
-td.v { text-align: right; font-weight: 600; white-space: nowrap; }
+td.v { text-align: right; font: 400 14px var(--figure); white-space: nowrap; }
 td.mm { text-align: right; color: var(--text-3); font-size: 12px; white-space: nowrap; padding-left: 12px; }
 td.v.warm { color: var(--warm); }
 td.v.hot { color: var(--hot); }
 td.v.active { color: var(--limit); }
 
 .bar-cell { width: 18%; padding-left: 12px; }
-.meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.meter { height: 4px; border-radius: 1px; background: var(--line); overflow: hidden; }
 .meter i {
   display: block; height: 100%; width: 0; background: var(--accent);
   transition: width .8s var(--ease), background-color .4s var(--ease);
@@ -279,7 +281,7 @@ td.v.active { color: var(--limit); }
 .meter i.hot { background: var(--hot); }
 
 tr.flash td.v { animation: flash .9s var(--ease); }
-@keyframes flash { from { color: var(--accent); } }
+@keyframes flash { from { color: var(--text-2); } }
 
 tr[hidden], .group[hidden], details.card[hidden] { display: none; }
 

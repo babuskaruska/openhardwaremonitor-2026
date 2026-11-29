@@ -94,7 +94,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         BorderStrong = Color.FromArgb(0x3A, 0x3C, 0x42);
         Text = Color.FromArgb(0xEC, 0xEB, 0xE7);
         TextSecondary = Color.FromArgb(0xA3, 0xA2, 0x9C);
-        TextTertiary = Color.FromArgb(0x6E, 0x6D, 0x68);
+        TextTertiary = Color.FromArgb(0x84, 0x83, 0x7F);
         Accent = Text;
         OnAccent = Background;
         Signal = Color.FromArgb(0x4F, 0xD1, 0xB5);
@@ -110,11 +110,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         BorderStrong = Color.FromArgb(0xC6, 0xC2, 0xB8);
         Text = Color.FromArgb(0x14, 0x14, 0x14);
         TextSecondary = Color.FromArgb(0x5E, 0x5C, 0x57);
-        TextTertiary = Color.FromArgb(0x8D, 0x8A, 0x83);
+        TextTertiary = Color.FromArgb(0x71, 0x6E, 0x69);
         Accent = Text;
         OnAccent = Color.White;
-        Signal = Color.FromArgb(0x0F, 0x8C, 0x74);
-        Warm = Color.FromArgb(0xB8, 0x6E, 0x00);
+        Signal = Color.FromArgb(0x0E, 0x81, 0x6B);
+        Warm = Color.FromArgb(0xA2, 0x61, 0x00);
         Hot = Color.FromArgb(0xD7, 0x26, 0x1E);
         Selection = Color.FromArgb(0xE9, 0xE7, 0xE1);
       }

@@ -58,7 +58,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AddButton("Close", ButtonKind.Primary, Close);
       AddButton("Release notes", ButtonKind.Secondary, openReleaseNotes);
       ClientSize = new Size(Px(620), Px(highlights.Count > 0
-        ? Math.Min(226 + 72 * highlights.Count, 700) : 250));
+        ? Math.Min(240 + 76 * highlights.Count, 860) : 250));
       MinimumSize = new Size(Px(460), Px(250));
     }
   }

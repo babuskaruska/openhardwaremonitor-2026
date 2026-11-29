@@ -174,6 +174,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       private Font? captionFont, bodyFont;
 
       public LampLine(Theme theme, string lamp, Color tint, string text) {
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
         this.theme = theme;
         this.lamp = lamp;
         this.tint = tint;

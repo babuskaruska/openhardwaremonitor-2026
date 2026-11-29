@@ -130,12 +130,14 @@ namespace OpenHardwareMonitor.GUI {
       Controls.Add(message);
       Controls.Add(well);
       Controls.Add(location);
-      Controls.Add(closeButton);
+      // Tab follows the buttons from left to right; Keep running (or Close)
+      // still has the focus when the window opens.
+      Controls.Add(copyButton);
+      Controls.Add(openButton);
+      Controls.Add(gitHubButton);
       if (closeAppButton != null)
         Controls.Add(closeAppButton);
-      Controls.Add(gitHubButton);
-      Controls.Add(openButton);
-      Controls.Add(copyButton);
+      Controls.Add(closeButton);
 
       int footerTop = 0;
       void Arrange() {
@@ -258,6 +260,8 @@ namespace OpenHardwareMonitor.GUI {
       private Font? captionFont, headingFont;
 
       public LampHeading(Theme theme, string lamp, Color tint, string heading) {
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
         this.theme = theme;
         this.lamp = lamp;
         this.tint = tint;

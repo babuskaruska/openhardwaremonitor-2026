@@ -118,6 +118,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int lastHeight;
 
     internal SettingsSection(string title, string? description) {
+      TabStop = false;
       this.title = title;
       this.description = description;
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -323,6 +324,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? titleFont, descriptionFont;
 
     public SettingRow(string title, string? description, ModernControl? editor, Action? refresh) {
+      TabStop = false;
       this.title = title;
       this.description = description;
       this.editor = editor;

@@ -24,10 +24,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
   public sealed class CardMetric {
 
     public CardMetric(string label, string value,
-      Severity severity = Severity.Normal, float? fraction = null) {
+      Severity severity = Severity.Normal, float? fraction = null,
+      Severity? meterSeverity = null) {
       Label = label;
       Value = value;
       Severity = severity;
+      MeterSeverity = meterSeverity ?? severity;
       Fraction = fraction.HasValue
         ? Math.Max(0, Math.Min(1, fraction.Value)) : (float?)null;
     }
@@ -35,6 +37,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public string Label { get; }
     public string Value { get; }
     public Severity Severity { get; }
+
+    /// <summary>
+    /// State of the meter alone, when it measures something other than the
+    /// value text (a drive's fill level beside its temperature).
+    /// </summary>
+    public Severity MeterSeverity { get; }
 
     /// <summary>Optional 0..1 fill drawn as a segmented meter.</summary>
     public float? Fraction { get; }
@@ -482,7 +490,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private static bool SameReading(CardMetric a, CardMetric b) {
-      return a.Value == b.Value && a.Severity == b.Severity;
+      return a.Value == b.Value && a.Severity == b.Severity &&
+        a.MeterSeverity == b.MeterSeverity;
     }
 
     private static bool TrendEquals(float[]? a, float[]? b) {
@@ -935,7 +944,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             Write(g!, metric.Value, valueFont, valueRect, valueColor);
           }
           if (metric.Fraction.HasValue && i < metricBars.Count && Dirty(barRect))
-            DrawMeter(g!, barRect, metricBars[i].Value, metric.Severity);
+            DrawMeter(g!, barRect, metricBars[i].Value, metric.MeterSeverity);
         }
         int rows = (count + columns - 1) / columns;
         y += rows * cellHeight + (rows - 1) * S(12);
@@ -970,7 +979,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
               Write(g!, row.Value, rowValueFont, x + inner - valueSize.Width,
                 y + (lineHeight - rowValueFontHeight) / 2, valueColor);
               if (row.Fraction.HasValue && i < rowBars.Count)
-                DrawMeter(g!, barRect, rowBars[i].Value, row.Severity);
+                DrawMeter(g!, barRect, rowBars[i].Value, row.MeterSeverity);
             }
           }
           y += rowHeight + S(9);
