@@ -1,4 +1,4 @@
-Recording for benchmarks, a fan control on/off switch, much more processor data, and updates that install themselves when you choose to.
+A new look built like a measuring instrument, RGB lighting through OpenRGB, a faster start, optional automatic updates, and error reporting that keeps the app running.
 
 ## Download
 
@@ -7,31 +7,48 @@ Recording for benchmarks, a fan control on/off switch, much more processor data,
 - **OpenHardwareMonitor-win-arm64-experimental.zip**: Windows on ARM. Untested.
 - **SHA256SUMS.txt**: checksums for the files above.
 
-From 0.11.0, choose **Install** under Settings › Updates. From 0.10.0, download the exe once and put it where your old copy is, or just run it: the newer copy takes over Start with Windows.
+From 0.12.0, choose **Install** under Settings › Updates. From 0.10.0 or 0.11.0, download the exe once and run it: the newer copy takes over Start with Windows.
 
 The executable is not code-signed, so SmartScreen may say "Windows protected your PC"; choose **More info**, then **Run anyway**.
 
-## New in 0.12.0
+## New in 0.13.0
 
-- **Record a benchmark.** Press **Record** in the top bar (or Ctrl+Shift+R, or the tray menu), run Cinebench or a game, press **Stop**. You get a report on the clipboard for an AI assistant and a CSV of every sample. The report has:
-  - power limits and microcode;
-  - peaks and when they happened, and values under load;
-  - how long each limit held the hardware back;
-  - questions about throttling, cooling, undervolting, power limits and overclocking.
+- **A new design, "Bench".** It is modelled on lab instruments, not web dashboards:
+  - graphite or paper surfaces, with colour used only to report a state;
+  - readings in a DIN-style face whose digits roll like an odometer;
+  - segment meters instead of progress bars;
+  - spring motion, and page changes with depth.
 
-  Minimum and maximum values reset when a recording starts; Ctrl+R resets them at any time.
-- **Fan control switch.** One switch on the Fans page, in Settings › Fans and in the tray menu turns fan control off completely. Every fan goes back to the motherboard and graphics driver, and nothing is applied, even after a restart. Turn it back on to restore your profile.
-- **More processor data (Intel, with PawnIO):**
-  - PL1 and PL2 power limits, tau, TDP and the current limit (IccMax);
-  - the requested voltage (VID) of every core;
-  - **Limits** sensors for thermal throttling, power limits and PROCHOT.
+  Every page, the dialogs, the history window and the desktop gadget were redrawn. The old 2010 dialogs and the separate plot window are gone.
+- **Spec sheets.** Each overview module opens a sheet of details for enthusiasts. For the CPU it shows:
+  - family, model and stepping, and the microcode;
+  - PL1, tau, PL2, TDP, IccMax and TjMax;
+  - whether the limits are locked.
+- **RGB lighting (new Lighting page).** Through OpenRGB's SDK server it works with motherboards, memory, graphics cards, fans, LED strips and peripherals.
+  - Effects: Static, Breathing, Colour cycle, Rainbow, and two driven by your sensors: **Temperature** and **Load**.
+  - Each effect can apply to all devices or to one device, with live LED previews and profiles.
+  - **Control lighting** is off by default. Until you turn it on, nothing is sent to any device.
+- **Faster and lighter.**
+  - The window appears in about 0.2 s.
+  - Sensor updates take 3–4 ms and allocate no memory.
+  - Sensor history uses half the memory.
+  - Tray icons are redrawn only when their value changes.
+- **Automatic updates (optional).** Settings › Updates › Install updates automatically downloads and checks a new release in the background. It installs when you exit or at the next start, and never interrupts a recording or fan detection. It is off by default.
+- **Error reporting that keeps working.**
+  - If one part fails (a sensor, a fan curve, an alert, the lighting), it is logged and skipped while everything else keeps updating.
+  - Crash reports say what the app was doing. The crash dialog can **Copy report** and, when it is safe, **Keep running**.
+- **Better recording reports.**
+  - A plain-language summary, for example "100 % CPU load but below PL1" or "GPU held at its power limit".
+  - Duplicate sensors are merged.
+  - A JSON file for scripts is added.
+- **Web dashboard redesigned** for a phone or second screen:
+  - rings with five-minute trends;
+  - chips for active limits;
+  - collapsible sensor cards, a filter, and a switch between °C and °F.
 
-  The microcode revision is shown without a driver.
-- **More graphics card data (NVIDIA):** the power limit, and Limits sensors for reaching the power limit, thermal slowdown and hardware slowdown.
-- **Updates install in place.** **Install** downloads the new exe from this release, checks it against SHA256SUMS.txt, replaces the running copy and restarts, so Start with Windows keeps working.
+## Notes
 
-## Fixes
-
-- Starting with Windows kept launching an older copy, which kept asking to be updated. A newer copy now takes over Start with Windows when it starts.
+- The executable is now stored uncompressed (about 120 MB). It starts faster and uses less memory.
+- Windows Dynamic Lighting devices are not controlled yet. Windows lets only packaged apps drive them in the background.
 
 The README has full details and the verification status.
