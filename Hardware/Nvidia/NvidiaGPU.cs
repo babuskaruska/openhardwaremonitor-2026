@@ -49,6 +49,8 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     };
     private readonly Control fanControl;
     private readonly bool useClientFanCoolers;
+    // The legacy cooler interface answered at start (pre-Turing GPUs).
+    private readonly bool hasLegacyCoolers;
     // Engine loads and video memory from the Windows graphics kernel.
     private readonly D3DGpuEngines d3dEngines;
 
@@ -163,6 +165,7 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       // replacement.
       NvGPUCoolerSettings coolerSettings = GetCoolerSettings();
       NvFanCoolersStatus coolersStatus = GetFanCoolersStatus();
+      hasLegacyCoolers = coolerSettings.Count > 0;
       if (coolerSettings.Count > 0) {
         fanControl = new Control(control, settings,
           coolerSettings.Cooler[0].DefaultMin,
@@ -461,9 +464,10 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       }
 
       var coolerSettingsOk = false;
-      // The legacy cooler interface answered nothing at start on GPUs that
-      // use the client fan coolers, so it is not asked every second.
-      if (!useClientFanCoolers) {
+      // The legacy cooler interface is asked every second only when it
+      // answered at start: elsewhere (current GPUs, laptops, fanless cards)
+      // it never does, and each call allocated its marshalling arrays.
+      if (hasLegacyCoolers) {
         var coolerSettings = GetCoolerSettings();
         if (coolerSettings.Count > 0) {
           control.Value = coolerSettings.Cooler[0].CurrentLevel;

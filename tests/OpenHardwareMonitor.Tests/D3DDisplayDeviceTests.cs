@@ -68,6 +68,13 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void NodeMetadataIsPassedWithItsHeaderSize() {
+      // UINT + DXGK_NODEMETADATA (EngineType, WCHAR[32], Flags, two
+      // BOOLEANs, padded to four bytes).
+      Assert.Equal(4 + 4 + 64 + 4 + 4, D3DDisplayDevice.NodeMetadataSize);
+    }
+
+    [Fact]
     public void OnlyTheMainEnginesAreShownByDefault() {
       Assert.True(D3DDisplayDevice.IsPrimaryEngine("D3D 3D"));
       Assert.True(D3DDisplayDevice.IsPrimaryEngine("D3D Copy"));

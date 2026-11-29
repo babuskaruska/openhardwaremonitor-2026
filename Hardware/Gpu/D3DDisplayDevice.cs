@@ -110,8 +110,10 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
     internal const int SegmentAperture = 40;
 
     // D3DKMT_NODEMETADATA: NodeOrdinalAndAdapterIndex, EngineType,
-    // FriendlyName[32], Flags, GpuMmuSupported, IoMmuSupported.
-    private const int NodeMetadataSize = 78;
+    // FriendlyName[32], Flags, GpuMmuSupported, IoMmuSupported. The two
+    // BOOLEANs end at 78, and DXGK_NODEMETADATA is padded to a multiple of
+    // four, so sizeof is 80 (what the headers and Process Hacker use).
+    internal const int NodeMetadataSize = 80;
 
     // D3DKMT_ADAPTERTYPE bits.
     private const uint AdapterTypeSoftwareDevice = 1u << 2;

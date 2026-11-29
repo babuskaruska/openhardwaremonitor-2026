@@ -76,6 +76,12 @@ namespace OpenHardwareMonitor.Hardware.ATI {
     public const int PMLogSupportInfoSize = PMLogMaxSensors * 2 + 16 * 4;
     // ADLPMLogStartInput: ushort usSensors[256], uint ulSampleRate, int iReserved[15].
     public const int PMLogStartInputSize = PMLogMaxSensors * 2 + 4 + 15 * 4;
+
+    /// <summary>
+    /// ADLPMLogStartOutput: the logging address (a pointer in a union with
+    /// an unsigned 64-bit integer) followed by int ulReserved[14].
+    /// </summary>
+    public const int PMLogStartOutputSize = 8 + 14 * 4;
     // ADLPMLogData: uint ulVersion, uint ulActiveSampleRate, ulong ulLastUpdated,
     // uint ulValues[256][2], uint ulReserved[256].
     public const int PMLogDataVersion = 0;
@@ -130,7 +136,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     public static extern ADLStatus ADL2_Adapter_PMLog_Start(IntPtr context,
-      int adapterIndex, IntPtr startInput, out IntPtr loggingAddress, uint device);
+      int adapterIndex, IntPtr startInput, IntPtr startOutput, uint device);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

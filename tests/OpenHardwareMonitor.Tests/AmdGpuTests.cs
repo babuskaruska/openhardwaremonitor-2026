@@ -102,6 +102,7 @@ namespace OpenHardwareMonitor.Tests {
     public void StructureSizesMatchTheAdlHeaders() {
       Assert.Equal(576, ADL2.PMLogSupportInfoSize);
       Assert.Equal(576, ADL2.PMLogStartInputSize);
+      Assert.Equal(64, ADL2.PMLogStartOutputSize);
       Assert.Equal(2052, ADL2.PMLogDataOutputSize);
       Assert.Equal(320, ADL2.MemoryInfoX4Size);
       Assert.Equal(20, Marshal.SizeOf<ADLGcnInfo>());
