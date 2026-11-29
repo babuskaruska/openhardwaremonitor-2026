@@ -225,10 +225,11 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         InventoryGroup id = d.Group("Graphics card");
         id.Add("Vendor", vendor == 0x10DE ? "NVIDIA" : vendor == 0x1002 ? "AMD" : "Intel");
         float? total = FindValue(h, SensorType.SmallData, "GPU Memory Total");
-        if (facts != null && facts.DedicatedMemoryBytes > 0)
-          id.Add("Video memory", Size(facts.DedicatedMemoryBytes));
-        else if (total.HasValue)
+        // The card's own figure first: Windows reports a little less than is fitted.
+        if (total.HasValue && total.Value > 0)
           id.Add("Video memory", Size((long)(total.Value * 1024 * 1024)));
+        else if (facts != null && facts.DedicatedMemoryBytes > 0)
+          id.Add("Video memory", Size(facts.DedicatedMemoryBytes));
         if (facts != null)
           AddAdapter(d, facts);
         AddSpecs(d, h);

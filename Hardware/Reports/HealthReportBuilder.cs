@@ -87,6 +87,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     private static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
+    /// <summary>The PC is called good overall only with at least this many good checks, and half of all checks.</summary>
+    public const int MinimumGoodChecks = 3;
+
     public static HealthReport Build(HealthReportInput input) {
       DateTime now = new DateTime(input.NowUtc.Ticks - input.NowUtc.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
       HealthReport report = new HealthReport {
@@ -152,9 +155,16 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       } else if (watch > 0) {
         report.Overall = HealthVerdict.Watch;
         report.OverallText = "No problems found, but " + Count(watch, "thing", "things") + " to keep an eye on.";
-      } else if (good > 0) {
+      } else if (good >= MinimumGoodChecks && good * 2 >= report.Items.Count) {
         report.Overall = HealthVerdict.Good;
-        report.OverallText = "No problems found in what could be measured (" + Count(good, "check", "checks") + " good).";
+        int open = report.Items.Count - good;
+        report.OverallText = "No problems found in what could be measured: " + Count(good, "check", "checks") + " good" +
+          (open > 0 ? ", " + open.ToString(C) + " without enough data yet." : ".");
+      } else if (good > 0) {
+        // A few good checks are not enough to call the whole PC good.
+        report.Overall = HealthVerdict.NotEnoughData;
+        report.OverallText = "Too little data yet for an overall verdict: " + Count(good, "check", "checks") + " good, " +
+          (report.Items.Count - good).ToString(C) + " without enough data. Keep Open Hardware Monitor running for a few days, or run a stability test.";
       } else {
         report.Overall = HealthVerdict.NotEnoughData;
         report.OverallText = "Too little data yet for a verdict. Keep Open Hardware Monitor running for a few days, or run a stability test.";
@@ -215,7 +225,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         report.Hardware.Add(new HardwarePart("USB", d.Name));
       InventorySection? access = inventory.Find("access");
       if (access != null && access.Devices.Count > 0)
-        Fact("Sensor access", access.Devices[0].Find("Access"));
+        Fact("Sensor access", access.Devices[0].Find("Access") is string a && a.IndexOf(" (", StringComparison.Ordinal) > 0
+          ? a.Substring(0, a.IndexOf(" (", StringComparison.Ordinal)) : access.Devices[0].Find("Access"));
     }
 
     private static IEnumerable<string> NotEmpty(params string?[] values) {

@@ -36,6 +36,9 @@ namespace OpenHardwareMonitor.GUI {
     private (bool Signed, bool Valid, string? Signer)? exeSignature;
     private (bool Signed, bool Valid, string? Signer)? pawnSignature;
     private bool trustFactsStarted;
+    // One capture per refresh of the page, shared by every row; cleared when the background facts arrive.
+    private TrustState? trustState;
+    private DateTime trustStateAt;
 
     private TrustState CaptureTrustState() {
       PawnIoSetupStatus? pawn = null;
@@ -102,6 +105,7 @@ namespace OpenHardwareMonitor.GUI {
         if (t.IsFaulted || IsDisposed)
           return;
         (exeSha256, exeSignature, pawnSignature) = t.Result;
+        trustState = null;
         settingsPage?.RefreshValues();
       }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -142,15 +146,12 @@ namespace OpenHardwareMonitor.GUI {
 
     private void BuildTrustSettings(SettingsPanel page) {
       StartTrustFacts();
-      // One capture per refresh of the page, shared by every row.
-      TrustState? cached = null;
-      DateTime cachedAt = DateTime.MinValue;
       TrustState State() {
-        if (cached == null || (DateTime.UtcNow - cachedAt).TotalMilliseconds > 500) {
-          cached = CaptureTrustState();
-          cachedAt = DateTime.UtcNow;
+        if (trustState == null || (DateTime.UtcNow - trustStateAt).TotalMilliseconds > 500) {
+          trustState = CaptureTrustState();
+          trustStateAt = DateTime.UtcNow;
         }
-        return cached;
+        return trustState;
       }
       TrustState initial = State();
 

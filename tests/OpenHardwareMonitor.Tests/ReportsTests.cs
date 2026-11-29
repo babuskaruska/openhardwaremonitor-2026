@@ -312,6 +312,23 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void AFewGoodChecksDoNotMakeAGoodPc() {
+      HealthReport one = Health(errors: new List<WindowsErrorRecord>());
+      Assert.Equal(HealthVerdict.Good, one.Items.Single(i => i.Area == "Windows errors").Verdict);
+      Assert.Equal(HealthVerdict.NotEnoughData, one.Overall);
+      Assert.StartsWith("Too little data yet for an overall verdict: 1 check good", one.OverallText);
+
+      BenchmarkResult B(int daysAgo) => new BenchmarkResult {
+        TimeUtc = Now.AddDays(-daysAgo), CpuName = "Intel Core i7-14700KF", CpuSingleThreadScore = 1000, CpuMultiThreadScore = 10000
+      };
+      HealthReport three = Health(runs: new[] { Run(Now.AddDays(-1), StressOutcome.Passed, 60) },
+        benchmarks: new[] { B(0), B(3), B(9) }, errors: new List<WindowsErrorRecord>());
+      Assert.Equal(3, three.Items.Count(i => i.Verdict == HealthVerdict.Good));
+      Assert.Equal(HealthVerdict.Good, three.Overall);
+      Assert.Contains("without enough data yet", three.OverallText);
+    }
+
+    [Fact]
     public void EveryVerdictCarriesLimitsAndProblemsCarryEvidence() {
       HealthReport r = Health(runs: new[] { Run(Now.AddDays(-1), StressOutcome.Failed, 12, errors: 3) },
         errors: new[] { new WindowsErrorRecord { TimeUtc = Now.AddDays(-2), Kind = WindowsErrorKind.HardwareError, Level = 2, EventId = 18 },

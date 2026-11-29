@@ -414,7 +414,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool first = true;
       foreach ((HealthReport report, string path) in saved) {
         string date = report.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", c);
-        list.Add(new PickList.Row(date, HealthReport.VerdictText(report.Overall) + "  ·  " + report.OverallText, report.Id, path), first);
+        list.Add(new PickList.Row(date, HealthReport.VerdictText(report.Overall) + "  ·  " + report.OverallText, null, path), first);
         first = false;
       }
       compare = AddButton("Compare", ButtonKind.Primary, () => {
@@ -447,7 +447,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (opened == null)
           return;
         list.Add(new PickList.Row(opened.Value.Report.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.CurrentCulture),
-          System.IO.Path.GetFileName(opened.Value.Path), opened.Value.Report.Id, opened.Value.Path), true);
+          System.IO.Path.GetFileName(opened.Value.Path), null, opened.Value.Path), true);
         FitHeight();
       }
     }
@@ -721,7 +721,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly Func<string, int, IReadOnlyList<BundleFile>> collect;
     private readonly Dictionary<string, IReadOnlyList<BundleFile>> cache = new Dictionary<string, IReadOnlyList<BundleFile>>();
     private FactList preview;
-    private readonly TextBlock total;
+    private readonly SectionCaption heading;
     private readonly ModernButton save;
     private int historyChoice;
 
@@ -747,17 +747,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
       }
       Add(what, w => what.MeasureHeight(w));
-      SectionCaption heading = new SectionCaption(theme, "Files in the ZIP");
-      Add(heading, w => (int)(20 * heading.DeviceDpi / 96f), 18);
-      preview = new FactList(theme, Array.Empty<FactList.Item>());
-      Add(preview, w => preview.MeasureHeight(w), 6);
-      total = new TextBlock(theme, TextBlock.Role.Caption, " ");
-      Add(total, w => total.MeasureHeight(w), 8);
       TextBlock privacy = new TextBlock(theme, TextBlock.Role.Body,
         "Privacy: user names, the computer name, e-mail addresses and paths in your profile folder are replaced with " +
         "placeholders such as %USERNAME%. No serial numbers are included. Nothing is sent: the ZIP stays where you save it " +
         "until you share it yourself.");
       Add(privacy, w => privacy.MeasureHeight(w), 14);
+      heading = new SectionCaption(theme, "Files in the ZIP");
+      Add(heading, w => (int)(20 * heading.DeviceDpi / 96f), 18);
+      preview = new FactList(theme, Array.Empty<FactList.Item>());
+      Add(preview, w => preview.MeasureHeight(w), 4);
       save = AddButton("Save ZIP…", ButtonKind.Primary, () => SaveRequested?.Invoke(Files()));
       AddButton("Cancel", ButtonKind.Subtle, Close);
       RefreshPreview();
@@ -798,18 +796,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void RefreshPreview() {
       List<BundleFile> files = Files();
       List<FactList.Item> items = new List<FactList.Item> {
-        new FactList.Item(DiagnosticBundle.ReadmeName, "What is in the bundle and the privacy note", null, "1 KB")
+        new FactList.Item(DiagnosticBundle.ReadmeName, "", null, "1 KB")
       };
       long bytes = 0;
       foreach (BundleFile f in files) {
         bytes += f.Data.Length;
-        items.Add(new FactList.Item(f.Name, DiagnosticBundle.Describe(f.Name), null, DiagnosticBundle.Size(f.Data.Length)));
+        items.Add(new FactList.Item(f.Name, "", null, DiagnosticBundle.Size(f.Data.Length)));
       }
       FactList old = preview;
       preview = new FactList(UiTheme, items);
       Replace(old, preview, w => preview.MeasureHeight(w));
       CultureInfo c = CultureInfo.CurrentCulture;
-      total.Text = (files.Count + 1).ToString(c) + " files · " + DiagnosticBundle.Size(bytes) + " before compression";
+      heading.Text = "Files in the ZIP  ·  " + (files.Count + 1).ToString(c) + " files  ·  " + DiagnosticBundle.Size(bytes) +
+        " before compression";
+      heading.Invalidate();
       save.Enabled = files.Count > 0;
       whatSection.RefreshValues();
       LayoutBlocks();

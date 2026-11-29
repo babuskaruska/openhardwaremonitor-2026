@@ -115,10 +115,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         after.Add(p.Kind + "\u0001" + p.Name);
       foreach (HardwarePart p in Before.Hardware)
         if (!after.Contains(p.Kind + "\u0001" + p.Name))
-          Add("Hardware", p.Kind, p.Name, "–", ChangeKind.Removed, "No longer found");
+          Add("Hardware", p.Kind, p.Name, "–", ChangeKind.Removed);
       foreach (HardwarePart p in After.Hardware)
         if (!before.Contains(p.Kind + "\u0001" + p.Name))
-          Add("Hardware", p.Kind, "–", p.Name, ChangeKind.Added, "New");
+          Add("Hardware", p.Kind, "–", p.Name, ChangeKind.Added);
       if (Rows.Count == 0)
         Add("Hardware", "All parts", Before.Hardware.Count.ToString(C) + " parts", After.Hardware.Count.ToString(C) + " parts", ChangeKind.Same);
     }
@@ -127,7 +127,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       string b = Before.Bios ?? "–", a = After.Bios ?? "–";
       if (Before.Bios == null && After.Bios == null)
         return;
-      Add("BIOS", "BIOS", b, a, b == a ? ChangeKind.Same : ChangeKind.Changed, b == a ? "" : "Updated or changed");
+      Add("BIOS", "BIOS", b, a, b == a ? ChangeKind.Same : ChangeKind.Changed);
     }
 
     private void CompareVerdicts() {
@@ -166,7 +166,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         ChangeKind change = Math.Abs(delta) < TemperatureThreshold ? ChangeKind.Same : delta > 0 ? ChangeKind.Worse : ChangeKind.Better;
         Add("Temperatures", t.Component + " · " + t.Band.ToLowerInvariant() + " load",
           old.MeanCelsius.ToString("0.0", C) + " °C", t.MeanCelsius.ToString("0.0", C) + " °C", change,
-          (delta >= 0 ? "+" : "−") + Math.Abs(delta).ToString("0.0", C) + " °C at the same load");
+          Math.Abs(delta) < 0.5 ? "" : (delta >= 0 ? "+" : "−") + Math.Abs(delta).ToString("0.0", C) + " °C at the same load");
       }
     }
 
@@ -181,7 +181,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         bool better = f.HigherIsBetter ? share > 0 : share < 0;
         ChangeKind change = Math.Abs(share) < BenchmarkThreshold ? ChangeKind.Same : better ? ChangeKind.Better : ChangeKind.Worse;
         Add("Benchmarks", f.Name, old.Latest.ToString("0.#", C) + " " + f.Unit, f.Latest.ToString("0.#", C) + " " + f.Unit, change,
-          (share >= 0 ? "+" : "−") + Math.Abs(share * 100).ToString("0.#", C) + " %");
+          Math.Abs(share) < 0.005 ? "" : (share >= 0 ? "+" : "−") + Math.Abs(share * 100).ToString("0.#", C) + " %");
       }
     }
 

@@ -113,7 +113,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       List<TrustLine> list = new List<TrustLine>();
       list.Add(new TrustLine("Fan speeds", s.FanControlOn && s.FansControlled > 0, s.FanControlOn ? "Allowed" : "Off",
         !s.FanControlOn ? "Open Hardware Monitor does not change any fan. Turn fan control on under Settings › Fans."
-          : s.FansControlled == 0 ? "Allowed, but every fan is on automatic, as the board or graphics card set it."
+          : s.FansControlled == 0 ? "Every fan is on automatic, as the board or graphics card set it."
           : s.FansControlled.ToString(C) + (s.FansControlled == 1 ? " fan follows" : " fans follow") +
             " your curve or fixed speed. The rest stay automatic; closing the program returns them to automatic."));
       list.Add(new TrustLine("RGB lighting", s.LightingOn, s.LightingOn ? "On" : "Off",
