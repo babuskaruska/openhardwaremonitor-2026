@@ -88,7 +88,8 @@ namespace OpenHardwareMonitor.Tools.SensorDump {
         GPUEnabled = true,
         HDDEnabled = true,
         FanControllerEnabled = true,
-        NetworkEnabled = true
+        NetworkEnabled = true,
+        BatteryEnabled = true
       };
 
       computer.Open();

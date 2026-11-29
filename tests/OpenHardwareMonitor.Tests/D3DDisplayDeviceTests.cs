@@ -87,7 +87,7 @@ namespace OpenHardwareMonitor.Tests {
     [Fact]
     public void MultiStringsSplitOnNulls() {
       Assert.Equal(new[] { "a", "bc" },
-        D3DDisplayDevice.SplitMultiString("a\0bc\0\0".ToCharArray()));
+        DeviceInterfaces.SplitMultiString("a\0bc\0\0".ToCharArray()));
     }
 
     [Fact]

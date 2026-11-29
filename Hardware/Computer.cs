@@ -32,6 +32,7 @@ namespace OpenHardwareMonitor.Hardware {
     private bool fanControllerEnabled;
     private bool hddEnabled;
     private bool networkEnabled;
+    private bool batteryEnabled;
 
     public Computer() {
       this.settings = new Settings();
@@ -114,6 +115,9 @@ namespace OpenHardwareMonitor.Hardware {
 
       if (networkEnabled)
         Add(new Network.NetworkGroup(settings));
+
+      if (batteryEnabled)
+        Add(new Battery.BatteryGroup(settings));
     }
 
     public void Reset() {
@@ -228,6 +232,23 @@ namespace OpenHardwareMonitor.Hardware {
             RemoveType<Network.NetworkGroup>();
         }
         networkEnabled = value;
+      }
+    }
+
+    /// <summary>
+    /// Laptop batteries: charge, capacities, wear, rates and remaining time.
+    /// </summary>
+    public bool BatteryEnabled {
+      get { return batteryEnabled; }
+
+      set {
+        if (open && value != batteryEnabled) {
+          if (value)
+            Add(new Battery.BatteryGroup(settings));
+          else
+            RemoveType<Battery.BatteryGroup>();
+        }
+        batteryEnabled = value;
       }
     }
 

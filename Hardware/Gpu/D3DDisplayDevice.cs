@@ -117,16 +117,6 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
     private const uint AdapterTypeSoftwareDevice = 1u << 2;
     private const uint AdapterTypeHybridIntegrated = 1u << 5;
 
-    private const int CR_SUCCESS = 0;
-
-    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int CM_Get_Device_Interface_List_SizeW(out uint length,
-      ref Guid interfaceClass, string? deviceId, uint flags);
-
-    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int CM_Get_Device_Interface_ListW(ref Guid interfaceClass,
-      string? deviceId, [Out] char[] buffer, uint length, uint flags);
-
     [DllImport("gdi32.dll", ExactSpelling = true)]
     private static extern int D3DKMTOpenAdapterFromDeviceName(IntPtr data);
 
@@ -156,7 +146,7 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
       if (!IsSupported)
         return list;
       try {
-        foreach (string path in GetDevicePaths()) {
+        foreach (string path in DeviceInterfaces.GetPaths(DisplayDeviceArrival)) {
           D3DAdapter? adapter = Open(path);
           if (adapter != null)
             list.Add(adapter);
@@ -177,23 +167,6 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
         if (adapter.VendorId == vendorId && adapter.Bus == bus)
           return adapter;
       return null;
-    }
-
-    private static string[] GetDevicePaths() {
-      Guid guid = DisplayDeviceArrival;
-      if (CM_Get_Device_Interface_List_SizeW(out uint length, ref guid, null, 0)
-        != CR_SUCCESS || length == 0)
-        return Array.Empty<string>();
-      char[] buffer = new char[length];
-      if (CM_Get_Device_Interface_ListW(ref guid, null, buffer, length, 0)
-        != CR_SUCCESS)
-        return Array.Empty<string>();
-      return SplitMultiString(buffer);
-    }
-
-    /// <summary>Splits a REG_MULTI_SZ style list of null-terminated strings.</summary>
-    internal static string[] SplitMultiString(char[] buffer) {
-      return new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
     private static IntPtr AllocZeroed(int size) {
