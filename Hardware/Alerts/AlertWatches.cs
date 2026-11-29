@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -481,6 +481,10 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     private readonly ISensor sensor;
     private readonly CustomAlertRule rule;
     private readonly float hysteresis;
+
+    public string CustomRuleId {
+      get { return rule.Id; }
+    }
 
     public CustomWatch(CustomAlertRule rule, ISensor sensor)
       : base(AlertEngine.CustomRuleId, AlertEngine.CustomRuleId + "|" + rule.Id,
