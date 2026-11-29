@@ -628,6 +628,10 @@ shows it; click the chip for the recent alerts. Export for AI includes the last
 
 ## Cooling health
 
+<img src="docs/images/health-dark.png" alt="Health page: the graphics card is marked Worse because its hot spot now runs 12 °C further above the core under heavy load than in the first week; a weekly chart shows the trend" width="900">
+
+*The Health page with simulated months of data: a graphics card whose thermal paste is drying out.*
+
 Open Hardware Monitor usually runs all day, so it can remember how warm your
 PC runs and notice when that changes. The **Health** page (between Fans and
 Lighting, Ctrl+4) shows one module per part: the processor, the graphics card
