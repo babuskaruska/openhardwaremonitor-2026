@@ -30,6 +30,8 @@ namespace OpenHardwareMonitor.Tests {
       new List<(byte Register, byte Value)>();
     public byte Bank;
     public bool Disposed;
+    /// <summary>A bank the controller refuses to switch to.</summary>
+    public byte? RefusedBank;
 
     private enum State { Idle, ReadAddress, WriteAddress, WriteData }
     private State state;
@@ -72,6 +74,10 @@ namespace OpenHardwareMonitor.Tests {
               state = State.WriteData;
               break;
             case State.WriteData:
+              if (address == 0xFF && value == RefusedBank) {
+                hresult = -1;
+                return false;
+              }
               Writes.Add((address, value));
               if (address == 0xFF)
                 Bank = value;
@@ -169,6 +175,19 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(new[] { ((byte)0xFF, (byte)1), ((byte)0xFF, (byte)0) },
         module.Writes);
       Assert.Equal(0, module.Bank);
+    }
+
+    [Fact]
+    public void AFailedBankSwitchStillRestoresTheFirmwareBank() {
+      FakeAcpiEcModule module = new FakeAcpiEcModule { RefusedBank = 2 };
+      module.Ram[0x100] = 30;
+      using AcpiEmbeddedControllerIO io = Io(module);
+      byte[] data = new byte[3];
+
+      Assert.False(io.Read(new ushort[] { 0x3A, 0x100, 0x200 }, data));
+      // Bank 1 was selected, bank 2 refused: bank 0 must be back.
+      Assert.Equal(0, module.Bank);
+      Assert.Equal(((byte)0xFF, (byte)0), module.Writes[module.Writes.Count - 1]);
     }
 
     [Fact]
