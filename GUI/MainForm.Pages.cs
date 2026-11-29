@@ -78,6 +78,7 @@ namespace OpenHardwareMonitor.GUI {
       };
       InitializeMaintenance();
       InitializeLighting(); // MainForm.Lighting.cs
+      InitializeIntegrations(); // MainForm.Integrations.cs
       BuildSettings(settingsPage);
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
@@ -297,7 +298,7 @@ namespace OpenHardwareMonitor.GUI {
       BuildAlertSettings(page);
 
       SettingsSection logging = page.AddSection("Logging");
-      logging.AddToggle("Log sensors to a file", "Writes every sensor to a CSV file in the log folder.",
+      logging.AddToggle("Log sensors to a file", "Writes sensors (all, or the ones you choose) to a CSV file in the log folder.",
         () => logSensors.Value, value => logSensors.Value = value);
       int[] logIntervals = { 0, 2, 4, 5, 7, 9 };
       logging.AddChoice("Log interval", null,
@@ -306,6 +307,7 @@ namespace OpenHardwareMonitor.GUI {
         index => loggingInterval.Value = logIntervals[index]);
       logging.AddButton("Log folder", Logger.LogDirectory, "Open",
         () => OpenFolder(Logger.LogDirectory));
+      BuildLoggingSelection(logging); // MainForm.Integrations.cs
 
       if (!server.PlatformNotSupported) {
         SettingsSection web = page.AddSection("Web server",
@@ -319,7 +321,9 @@ namespace OpenHardwareMonitor.GUI {
           () => serverPortMenuItem_Click(this, EventArgs.Empty));
         web.AddInfo("Address on this PC",
           () => server.GetUrl("localhost", server.ListenerPort, false));
+        BuildPrometheusSettings(web); // MainForm.Integrations.cs
       }
+      BuildIntegrationSettings(page); // MainForm.Integrations.cs
 
       SettingsSection access = page.AddSection("Hardware access");
       access.AddInfo("Sensor access", () => HardwareAccess.Tier == AccessTier.Deep

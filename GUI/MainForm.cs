@@ -688,6 +688,7 @@ namespace OpenHardwareMonitor.GUI {
             };
             treeContextMenu.Items.Add(item);
           }
+          AddIntegrationMenuItems(treeContextMenu, node.Sensor); // MainForm.Integrations.cs
           if (node.Sensor.Control != null) {
             treeContextMenu.Items.Add(new ToolStripSeparator());
             IControl control = node.Sensor.Control;

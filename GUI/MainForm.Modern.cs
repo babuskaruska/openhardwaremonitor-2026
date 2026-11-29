@@ -144,6 +144,7 @@ namespace OpenHardwareMonitor.GUI {
       try { alerts.Update(); } catch (Exception ex) { NonFatalErrors.Report("Alerts", ex); }
       try { recorder?.Tick(); } catch (Exception ex) { NonFatalErrors.Report("Recording", ex); }
       try { lighting?.OnSensorThread(); } catch (Exception ex) { NonFatalErrors.Report("Lighting", ex); }
+      try { integrations?.OnSensorThread(); } catch (Exception ex) { NonFatalErrors.Report("Integrations", ex); }
       try {
         if (logSensors != null && logSensors.Value && delayCount >= 4)
           logger.Log();

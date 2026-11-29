@@ -74,6 +74,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       });
     }
 
+    /// <summary>Hides what is typed in a field, for passwords.</summary>
+    public void MaskField(int index) {
+      boxes[index].UseSystemPasswordChar = true;
+    }
+
+    /// <summary>A field exactly as typed, without trimming (passwords).</summary>
+    public string RawValue(int index) {
+      return boxes[index].Text;
+    }
+
     public string[] Values {
       get {
         string[] values = new string[boxes.Count];
