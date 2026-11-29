@@ -1,15 +1,18 @@
-﻿/*
+/*
  
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
   file, You can obtain one at http://mozilla.org/MPL/2.0/.
  
   Copyright (C) 2009-2020 Michael Möller <mmoeller@openhardwaremonitor.org>
-	
+  Copyright (C) LibreHardwareMonitor and Contributors.
+
+  Ported from LibreHardwareMonitor (MPL-2.0),
+  LibreHardwareMonitorLib/Hardware/Motherboard/Manufacturer.cs.
+
 */
 
 namespace OpenHardwareMonitor.Hardware.Mainboard {
-
   internal enum Manufacturer {
     Abit,
     Acer,
@@ -28,6 +31,7 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
     EVGA,
     FIC,
     Foxconn,
+    Framework,
     Fujitsu,
     Gateway,
     Gigabyte,
@@ -49,8 +53,7 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
     Supermicro,
     Toshiba,
     XFX,
-    ZOTAC,
-    Unknown    
+    Zotac,
+    Unknown
   }
-
 }

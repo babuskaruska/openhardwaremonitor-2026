@@ -1,11 +1,17 @@
-﻿/*
- 
+/*
+
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
   file, You can obtain one at http://mozilla.org/MPL/2.0/.
- 
-  Copyright (C) 2009-2011 Michael Möller <mmoeller@openhardwaremonitor.org>
-	
+
+  Copyright (C) 2009-2020 Michael Möller <mmoeller@openhardwaremonitor.org>
+  Copyright (C) LibreHardwareMonitor and Contributors.
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+  Ported from LibreHardwareMonitor (MPL-2.0),
+  LibreHardwareMonitorLib/Hardware/Motherboard/Lpc/W836XX.cs. Port access goes
+  through IPortAccess, i.e. the PawnIO LpcIO module in production.
+
 */
 
 using System;
@@ -13,89 +19,43 @@ using System.Globalization;
 using System.Text;
 
 namespace OpenHardwareMonitor.Hardware.LPC {
-  internal class W836XX : ISuperIO {
 
+  internal class W836XX : ISuperIO {
+    private readonly IPortAccess io;
     private readonly ushort address;
     private readonly byte revision;
-
-    private readonly Chip chip;
-
-    private readonly float?[] voltages = new float?[0];
-    private readonly float?[] temperatures = new float?[0];    
-    private readonly float?[] fans = new float?[0];
-    private readonly float?[] controls = new float?[0];
-
-    private readonly bool[] peciTemperature = new bool[0];
-    private readonly byte[] voltageRegister = new byte[0];
-    private readonly byte[] voltageBank = new byte[0];
+    private readonly bool[] peciTemperature = Array.Empty<bool>();
+    private readonly byte[] voltageBank = Array.Empty<byte>();
     private readonly float voltageGain = 0.008f;
+    private readonly byte[] voltageRegister = Array.Empty<byte>();
 
-    // Consts 
-    private const ushort WINBOND_VENDOR_ID = 0x5CA3;
-    private const byte HIGH_BYTE = 0x80;
+    // Added to control fans.
+    private readonly byte[] fanPwmRegister = Array.Empty<byte>();
+    private readonly byte[] fanPrimaryControlModeRegister = Array.Empty<byte>();
+    private readonly byte[] fanPrimaryControlValue = Array.Empty<byte>();
+    private readonly byte[] fanSecondaryControlModeRegister = Array.Empty<byte>();
+    private readonly byte[] fanSecondaryControlValue = Array.Empty<byte>();
+    private readonly byte[] fanTertiaryControlModeRegister = Array.Empty<byte>();
+    private readonly byte[] fanTertiaryControlValue = Array.Empty<byte>();
 
-    // Hardware Monitor
-    private const byte ADDRESS_REGISTER_OFFSET = 0x05;
-    private const byte DATA_REGISTER_OFFSET = 0x06;
+    private readonly byte[] initialFanControlValue = Array.Empty<byte>();
+    private readonly byte[] initialFanSecondaryControlValue = Array.Empty<byte>();
+    private readonly byte[] initialFanTertiaryControlValue = Array.Empty<byte>();
+    private readonly bool[] restoreDefaultFanPwmControlRequired = Array.Empty<bool>();
 
-    // Hardware Monitor Registers
-    private const byte VOLTAGE_VBAT_REG = 0x51;
-    private const byte BANK_SELECT_REGISTER = 0x4E;
-    private const byte VENDOR_ID_REGISTER = 0x4F;
-    private const byte TEMPERATURE_SOURCE_SELECT_REG = 0x49;
+    public W836XX(Chip chip, byte revision, ushort address)
+      : this(chip, revision, address, Ring0PortAccess.Instance) { }
 
-    private readonly byte[] TEMPERATURE_REG = new byte[] { 0x50, 0x50, 0x27 };
-    private readonly byte[] TEMPERATURE_BANK = new byte[] { 1, 2, 0 };
-
-    private readonly byte[] FAN_TACHO_REG = 
-      new byte[] { 0x28, 0x29, 0x2A, 0x3F, 0x53 };
-    private readonly byte[] FAN_TACHO_BANK = 
-      new byte[] { 0, 0, 0, 0, 5 };       
-    private readonly byte[] FAN_BIT_REG =
-      new byte[] { 0x47, 0x4B, 0x4C, 0x59, 0x5D };
-    private readonly byte[] FAN_DIV_BIT0 = new byte[] { 36, 38, 30, 8, 10 };
-    private readonly byte[] FAN_DIV_BIT1 = new byte[] { 37, 39, 31, 9, 11 };
-    private readonly byte[] FAN_DIV_BIT2 = new byte[] { 5, 6, 7, 23, 15 };
-
-    private byte ReadByte(byte bank, byte register) {
-      Ring0.WriteIoPort(
-         (ushort)(address + ADDRESS_REGISTER_OFFSET), BANK_SELECT_REGISTER);
-      Ring0.WriteIoPort(
-         (ushort)(address + DATA_REGISTER_OFFSET), bank);
-      Ring0.WriteIoPort(
-         (ushort)(address + ADDRESS_REGISTER_OFFSET), register);
-      return Ring0.ReadIoPort(
-        (ushort)(address + DATA_REGISTER_OFFSET));
-    } 
-
-    private void WriteByte(byte bank, byte register, byte value) {
-      Ring0.WriteIoPort(
-         (ushort)(address + ADDRESS_REGISTER_OFFSET), BANK_SELECT_REGISTER);
-      Ring0.WriteIoPort(
-         (ushort)(address + DATA_REGISTER_OFFSET), bank);
-      Ring0.WriteIoPort(
-         (ushort)(address + ADDRESS_REGISTER_OFFSET), register);
-      Ring0.WriteIoPort(
-         (ushort)(address + DATA_REGISTER_OFFSET), value); 
-    }
-
-    public byte? ReadGPIO(int index) {
-      return null;
-    }
-
-    public void WriteGPIO(int index, byte value) { }
-
-    public void SetControl(int index, byte? value) { }   
-
-    public W836XX(Chip chip, byte revision, ushort address) {
+    public W836XX(Chip chip, byte revision, ushort address, IPortAccess io) {
+      this.io = io ?? Ring0PortAccess.Instance;
       this.address = address;
       this.revision = revision;
-      this.chip = chip;
+      Chip = chip;
 
       if (!IsWinbondVendor())
         return;
-      
-      temperatures = new float?[3];
+
+      Temperatures = new float?[3];
       peciTemperature = new bool[3];
       switch (chip) {
         case Chip.W83667HG:
@@ -106,7 +66,8 @@ namespace OpenHardwareMonitor.Hardware.LPC {
           peciTemperature[1] = (flag & 0x40) != 0;
           peciTemperature[2] = false;
           break;
-        case Chip.W83627DHG:        
+
+        case Chip.W83627DHG:
         case Chip.W83627DHGP:
           // note temperature sensor registers that read PECI
           byte sel = ReadByte(0, TEMPERATURE_SOURCE_SELECT_REG);
@@ -114,6 +75,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
           peciTemperature[1] = (sel & 0x70) != 0;
           peciTemperature[2] = false;
           break;
+
         default:
           // no PECI support
           peciTemperature[0] = false;
@@ -124,166 +86,310 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
       switch (chip) {
         case Chip.W83627EHF:
-          voltages = new float?[10];
-          voltageRegister = new byte[] { 
-            0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x50, 0x51, 0x52 };
+          Voltages = new float?[10];
+          voltageRegister = new byte[] { 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x50, 0x51, 0x52 };
           voltageBank = new byte[] { 0, 0, 0, 0, 0, 0, 0, 5, 5, 5 };
           voltageGain = 0.008f;
-          fans = new float?[5];
+
+          Fans = new float?[5];
+          fanPwmRegister = new byte[] { 0x01, 0x03, 0x11 }; // Fan PWM values.
+          fanPrimaryControlModeRegister = new byte[] { 0x04, 0x04, 0x12 }; // Primary control register.
+          fanPrimaryControlValue = new byte[] { 0b11110011, 0b11001111, 0b11111001 }; // Values to gain control of fans.
+          initialFanControlValue = new byte[3]; // To store primary default value.
+          initialFanSecondaryControlValue = new byte[3]; // To store secondary default value.
+
+          Controls = new float?[3];
           break;
+
         case Chip.W83627DHG:
-        case Chip.W83627DHGP:        
+        case Chip.W83627DHGP:
+          Voltages = new float?[9];
+          voltageRegister = new byte[] { 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x50, 0x51 };
+          voltageBank = new byte[] { 0, 0, 0, 0, 0, 0, 0, 5, 5 };
+
+          voltageGain = 0.008f;
+          Fans = new float?[5];
+          fanPwmRegister = new byte[] { 0x01, 0x03, 0x11 }; // Fan PWM values
+          fanPrimaryControlModeRegister = new byte[] { 0x04, 0x04, 0x12 }; // added. Primary control register
+          fanPrimaryControlValue = new byte[] { 0b11110011, 0b11001111, 0b11111001 }; // Values to gain control of fans
+          initialFanControlValue = new byte[3]; // To store primary default value
+          initialFanSecondaryControlValue = new byte[3]; // To store secondary default value.
+
+          Controls = new float?[3];
+          break;
+
         case Chip.W83667HG:
         case Chip.W83667HGB:
-          voltages = new float?[9];
-          voltageRegister = new byte[] { 
-            0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x50, 0x51 };
+          Voltages = new float?[9];
+          voltageRegister = new byte[] { 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x50, 0x51 };
           voltageBank = new byte[] { 0, 0, 0, 0, 0, 0, 0, 5, 5 };
           voltageGain = 0.008f;
-          fans = new float?[5];
+
+          Fans = new float?[5];
+          fanPwmRegister = new byte[] { 0x01, 0x03, 0x11 }; // Fan PWM values.
+          fanPrimaryControlModeRegister = new byte[] { 0x04, 0x04, 0x12 }; // Primary control register.
+          fanPrimaryControlValue = new byte[] { 0b11110011, 0b11001111, 0b11111001 }; // Values to gain control of fans.
+          fanSecondaryControlModeRegister = new byte[] { 0x7c, 0x7c, 0x7c }; // Secondary control register for SmartFan4.
+          fanSecondaryControlValue = new byte[] { 0b11101111, 0b11011111, 0b10111111 }; // Values for secondary register to gain control of fans.
+          fanTertiaryControlModeRegister = new byte[] { 0x62, 0x7c, 0x62 }; // Tertiary control register. 2nd fan doesn't have Tertiary control, same as secondary to avoid change.
+          fanTertiaryControlValue = new byte[] { 0b11101111, 0b11011111, 0b11011111 }; // Values for tertiary register to gain control of fans. 2nd fan doesn't have Tertiary control, same as secondary to avoid change.
+
+          initialFanControlValue = new byte[3]; // To store primary default value.
+          initialFanSecondaryControlValue = new byte[3]; // To store secondary default value.
+          initialFanTertiaryControlValue = new byte[3]; // To store tertiary default value.
+          Controls = new float?[3];
           break;
+
         case Chip.W83627HF:
-        case Chip.W83627THF:
-        case Chip.W83687THF:
-          voltages = new float?[7];
-          voltageRegister = new byte[] { 
-            0x20, 0x21, 0x22, 0x23, 0x24, 0x50, 0x51 };
+          Voltages = new float?[7];
+          voltageRegister = new byte[] { 0x20, 0x21, 0x22, 0x23, 0x24, 0x50, 0x51 };
           voltageBank = new byte[] { 0, 0, 0, 0, 0, 5, 5 };
           voltageGain = 0.016f;
-          fans = new float?[3];         
+
+          Fans = new float?[3];
+          fanPwmRegister = new byte[] { 0x5A, 0x5B }; // Fan PWM values.
+
+          Controls = new float?[2];
+          break;
+
+        case Chip.W83627THF:
+          Voltages = new float?[7];
+          voltageRegister = new byte[] { 0x20, 0x21, 0x22, 0x23, 0x24, 0x50, 0x51 };
+          voltageBank = new byte[] { 0, 0, 0, 0, 0, 5, 5 };
+          voltageGain = 0.016f;
+
+          Fans = new float?[3];
+          fanPwmRegister = new byte[] { 0x01, 0x03, 0x11 }; // Fan PWM values.
+          fanPrimaryControlModeRegister = new byte[] { 0x04, 0x04, 0x12 }; // Primary control register.
+          fanPrimaryControlValue = new byte[] { 0b11110011, 0b11001111, 0b11111001 }; // Values to gain control of fans.
+          initialFanControlValue = new byte[3]; // To store primary default value.
+
+          Controls = new float?[3];
+          break;
+
+        case Chip.W83687THF:
+          Voltages = new float?[7];
+          voltageRegister = new byte[] { 0x20, 0x21, 0x22, 0x23, 0x24, 0x50, 0x51 };
+          voltageBank = new byte[] { 0, 0, 0, 0, 0, 5, 5 };
+          voltageGain = 0.016f;
+
+          Fans = new float?[3];
           break;
       }
-    }    
 
-    private bool IsWinbondVendor() {
-      ushort vendorId =
-        (ushort)((ReadByte(HIGH_BYTE, VENDOR_ID_REGISTER) << 8) |
-           ReadByte(0, VENDOR_ID_REGISTER));
-      return vendorId == WINBOND_VENDOR_ID;
+      restoreDefaultFanPwmControlRequired = new bool[fanPrimaryControlModeRegister.Length];
     }
 
-    private static ulong SetBit(ulong target, int bit, int value) {
-      if ((value & 1) != value)
-        throw new ArgumentException("Value must be one bit only.");
+    public Chip Chip { get; }
 
-      if (bit < 0 || bit > 63)
-        throw new ArgumentException("Bit out of range.");
+    public float?[] Controls { get; } = Array.Empty<float?>();
 
-      ulong mask = (((ulong)1) << bit);
-      return value > 0 ? target | mask : target & ~mask;
+    public float?[] Fans { get; } = Array.Empty<float?>();
+
+    public float?[] Temperatures { get; } = Array.Empty<float?>();
+
+    public float?[] Voltages { get; } = Array.Empty<float?>();
+
+    public byte? ReadGPIO(int index) {
+      return null;
     }
 
-    public Chip Chip { get { return chip; } }
-    public float?[] Voltages { get { return voltages; } }
-    public float?[] Temperatures { get { return temperatures; } }
-    public float?[] Fans { get { return fans; } }
-    public float?[] Controls { get { return controls; } }
+    public void WriteGPIO(int index, byte value)
+    { }
 
-    public void Update() {
-      if (!Ring0.WaitIsaBusMutex(10))
+    public void SetControl(int index, byte? value) {
+      if (index < 0 || index >= Controls.Length)
+        throw new ArgumentOutOfRangeException(nameof(index));
+
+      if (!io.WaitIsaBusMutex(10))
         return;
 
-      for (int i = 0; i < voltages.Length; i++) {
+      if (value.HasValue) {
+        SaveDefaultFanPwmControl(index);
+        if (fanPrimaryControlModeRegister.Length > 0) {
+          WriteByte(0, fanPrimaryControlModeRegister[index], (byte)(fanPrimaryControlValue[index] & ReadByte(0, fanPrimaryControlModeRegister[index])));
+          if (fanSecondaryControlModeRegister.Length > 0) {
+            if (fanSecondaryControlModeRegister[index] != fanPrimaryControlModeRegister[index]) {
+              WriteByte(0, fanSecondaryControlModeRegister[index], (byte)(fanSecondaryControlValue[index] & ReadByte(0, fanSecondaryControlModeRegister[index])));
+            }
+
+            if (fanTertiaryControlModeRegister.Length > 0 && fanTertiaryControlModeRegister[index] != fanSecondaryControlModeRegister[index]) {
+              WriteByte(0, fanTertiaryControlModeRegister[index], (byte)(fanTertiaryControlValue[index] & ReadByte(0, fanTertiaryControlModeRegister[index])));
+            }
+          }
+        }
+
+        // set output value
+        WriteByte(0, fanPwmRegister[index], value.Value);
+      } else {
+        RestoreDefaultFanPwmControl(index);
+      }
+
+      io.ReleaseIsaBusMutex();
+    }
+
+    private void SaveDefaultFanPwmControl(int index) { //added to save initial control values
+      if (fanPrimaryControlModeRegister.Length > 0 &&
+        initialFanControlValue.Length > 0 &&
+        fanPrimaryControlValue.Length > 0 &&
+        restoreDefaultFanPwmControlRequired.Length > 0 &&
+        !restoreDefaultFanPwmControlRequired[index]) {
+        initialFanControlValue[index] = ReadByte(0, fanPrimaryControlModeRegister[index]);
+        if (fanSecondaryControlModeRegister.Length > 0 && initialFanSecondaryControlValue.Length > 0 && fanSecondaryControlValue.Length > 0) {
+          if (fanSecondaryControlModeRegister[index] != fanPrimaryControlModeRegister[index]) {
+            initialFanSecondaryControlValue[index] = ReadByte(0, fanSecondaryControlModeRegister[index]);
+          }
+
+          if (fanTertiaryControlModeRegister.Length > 0 &&
+            initialFanTertiaryControlValue.Length > 0 &&
+            fanTertiaryControlValue.Length > 0 &&
+            fanTertiaryControlModeRegister[index] != fanSecondaryControlModeRegister[index]) {
+            initialFanTertiaryControlValue[index] = ReadByte(0, fanTertiaryControlModeRegister[index]);
+          }
+        }
+
+        restoreDefaultFanPwmControlRequired[index] = true;
+      }
+    }
+
+    private void RestoreDefaultFanPwmControl(int index) { //added to restore initial control values
+      if (fanPrimaryControlModeRegister.Length > 0 &&
+        initialFanControlValue.Length > 0 &&
+        fanPrimaryControlValue.Length > 0 &&
+        restoreDefaultFanPwmControlRequired.Length > 0 &&
+        restoreDefaultFanPwmControlRequired[index]) {
+        WriteByte(0,
+              fanPrimaryControlModeRegister[index],
+              (byte)((initialFanControlValue[index] & ~fanPrimaryControlValue[index]) |
+                 ReadByte(0, fanPrimaryControlModeRegister[index]))); //bitwise operands to change only desired bits
+
+        if (fanSecondaryControlModeRegister.Length > 0 && initialFanSecondaryControlValue.Length > 0 && fanSecondaryControlValue.Length > 0) {
+          if (fanSecondaryControlModeRegister[index] != fanPrimaryControlModeRegister[index]) {
+            WriteByte(0,
+                  fanSecondaryControlModeRegister[index],
+                  (byte)((initialFanSecondaryControlValue[index] & ~fanSecondaryControlValue[index]) |
+                     ReadByte(0, fanSecondaryControlModeRegister[index]))); //bitwise operands to change only desired bits
+          }
+
+          if (fanTertiaryControlModeRegister.Length > 0 &&
+            initialFanTertiaryControlValue.Length > 0 &&
+            fanTertiaryControlValue.Length > 0 &&
+            fanTertiaryControlModeRegister[index] != fanSecondaryControlModeRegister[index]) {
+            WriteByte(0,
+                  fanTertiaryControlModeRegister[index],
+                  (byte)((initialFanTertiaryControlValue[index] & ~fanTertiaryControlValue[index]) | ReadByte(0, fanTertiaryControlModeRegister[index]))); //bitwise operands to change only desired bits
+          }
+        }
+
+        restoreDefaultFanPwmControlRequired[index] = false;
+      }
+    }
+
+    public void Update() {
+      if (!io.WaitIsaBusMutex(10))
+        return;
+
+      for (int i = 0; i < Voltages.Length; i++) {
         if (voltageRegister[i] != VOLTAGE_VBAT_REG) {
           // two special VCore measurement modes for W83627THF
-          float fvalue;
-          if ((chip == Chip.W83627HF || chip == Chip.W83627THF || 
-            chip == Chip.W83687THF) && i == 0) 
-          {
+          float fValue;
+          if ((Chip == Chip.W83627HF || Chip == Chip.W83627THF || Chip == Chip.W83687THF) && i == 0) {
             byte vrmConfiguration = ReadByte(0, 0x18);
             int value = ReadByte(voltageBank[i], voltageRegister[i]);
             if ((vrmConfiguration & 0x01) == 0)
-              fvalue = 0.016f * value; // VRM8 formula
+              fValue = 0.016f * value; // VRM8 formula
             else
-              fvalue = 0.00488f * value + 0.69f; // VRM9 formula
+              fValue = (0.00488f * value) + 0.69f; // VRM9 formula
           } else {
             int value = ReadByte(voltageBank[i], voltageRegister[i]);
-            fvalue = voltageGain * value;
+            fValue = voltageGain * value;
           }
-          if (fvalue > 0)
-            voltages[i] = fvalue;
+
+          if (fValue > 0)
+            Voltages[i] = fValue;
           else
-            voltages[i] = null;
+            Voltages[i] = null;
         } else {
           // Battery voltage
           bool valid = (ReadByte(0, 0x5D) & 0x01) > 0;
           if (valid) {
-            voltages[i] = voltageGain * ReadByte(5, VOLTAGE_VBAT_REG);
+            Voltages[i] = voltageGain * ReadByte(5, VOLTAGE_VBAT_REG);
           } else {
-            voltages[i] = null;
+            Voltages[i] = null;
           }
         }
       }
 
-      for (int i = 0; i < temperatures.Length; i++) {
-        int value = ((sbyte)ReadByte(TEMPERATURE_BANK[i], 
-          TEMPERATURE_REG[i])) << 1;
-        if (TEMPERATURE_BANK[i] > 0) 
-          value |= ReadByte(TEMPERATURE_BANK[i],
-            (byte)(TEMPERATURE_REG[i] + 1)) >> 7;
+      for (int i = 0; i < Temperatures.Length; i++) {
+        int value = (sbyte)ReadByte(TEMPERATURE_BANK[i], TEMPERATURE_REG[i]) << 1;
+        if (TEMPERATURE_BANK[i] > 0)
+          value |= ReadByte(TEMPERATURE_BANK[i], (byte)(TEMPERATURE_REG[i] + 1)) >> 7;
 
         float temperature = value / 2.0f;
-        if (temperature <= 125 && temperature >= -55 && !peciTemperature[i]) {
-          temperatures[i] = temperature;
+        if (temperature is <= 125 and >= -55 && !peciTemperature[i]) {
+          Temperatures[i] = temperature;
         } else {
-          temperatures[i] = null;
+          Temperatures[i] = null;
         }
       }
 
       ulong bits = 0;
-      for (int i = 0; i < FAN_BIT_REG.Length; i++)
-        bits = (bits << 8) | ReadByte(0, FAN_BIT_REG[i]);
+      foreach (byte t in FAN_BIT_REG)
+        bits = (bits << 8) | ReadByte(0, t);
+
       ulong newBits = bits;
-      for (int i = 0; i < fans.Length; i++) {
+      for (int i = 0; i < Fans.Length; i++) {
         int count = ReadByte(FAN_TACHO_BANK[i], FAN_TACHO_REG[i]);
-        
+
         // assemble fan divisor
         int divisorBits = (int)(
           (((bits >> FAN_DIV_BIT2[i]) & 1) << 2) |
           (((bits >> FAN_DIV_BIT1[i]) & 1) << 1) |
-           ((bits >> FAN_DIV_BIT0[i]) & 1));
-        int divisor = 1 << divisorBits;
-       
-        float value = (count < 0xff) ? 1.35e6f / (count * divisor) : 0;
-        fans[i] = value;
+          ((bits >> FAN_DIV_BIT0[i]) & 1));
 
-        // update fan divisor
-        if (count > 192 && divisorBits < 7) 
-          divisorBits++;
-        if (count < 96 && divisorBits > 0)
-          divisorBits--;
+        int divisor = 1 << divisorBits;
+
+        Fans[i] = count < 0xff ? 1.35e6f / (count * divisor) : 0;
+
+        switch (count) {
+          // update fan divisor
+          case > 192 when divisorBits < 7:
+            divisorBits++;
+            break;
+          case < 96 when divisorBits > 0:
+            divisorBits--;
+            break;
+        }
 
         newBits = SetBit(newBits, FAN_DIV_BIT2[i], (divisorBits >> 2) & 1);
         newBits = SetBit(newBits, FAN_DIV_BIT1[i], (divisorBits >> 1) & 1);
         newBits = SetBit(newBits, FAN_DIV_BIT0[i], divisorBits & 1);
       }
-     
-      // write new fan divisors 
-      for (int i = FAN_BIT_REG.Length - 1; i >= 0; i--) {
-        byte oldByte = (byte)(bits & 0xFF);
-        byte newByte = (byte)(newBits & 0xFF);
-        bits = bits >> 8;
-        newBits = newBits >> 8;
-        if (oldByte != newByte) 
-          WriteByte(0, FAN_BIT_REG[i], newByte);        
+
+      for (int i = 0; i < Controls.Length; i++) {
+        byte value = ReadByte(0, fanPwmRegister[i]);
+        Controls[i] = (float)Math.Round(value * 100.0f / 0xFF);
       }
 
-      Ring0.ReleaseIsaBusMutex();
+      io.ReleaseIsaBusMutex();
     }
 
-    public string GetReport() {
-      StringBuilder r = new StringBuilder();
+    /// <inheritdoc />
 
-      r.AppendLine("LPC " + this.GetType().Name);
+    public string GetReport() {
+      StringBuilder r = new();
+
+      r.AppendLine("LPC " + GetType().Name);
       r.AppendLine();
-      r.Append("Chip ID: 0x"); r.AppendLine(chip.ToString("X"));
-      r.Append("Chip revision: 0x");
+      r.Append("Chip Id: 0x");
+      r.AppendLine(Chip.ToString("X"));
+      r.Append("Chip Revision: 0x");
       r.AppendLine(revision.ToString("X", CultureInfo.InvariantCulture));
-      r.Append("Base Adress: 0x");
+      r.Append("Base Address: 0x");
       r.AppendLine(address.ToString("X4", CultureInfo.InvariantCulture));
       r.AppendLine();
 
-      if (!Ring0.WaitIsaBusMutex(100))
+      if (!io.WaitIsaBusMutex(100))
         return r.ToString();
 
       r.AppendLine("Hardware Monitor Registers");
@@ -292,34 +398,86 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       r.AppendLine();
       for (int i = 0; i <= 0x7; i++) {
         r.Append(" ");
-        r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture)); 
+        r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture));
         r.Append("  ");
         for (int j = 0; j <= 0xF; j++) {
           r.Append(" ");
-          r.Append(ReadByte(0, (byte)((i << 4) | j)).ToString(
-            "X2", CultureInfo.InvariantCulture));
+          r.Append(ReadByte(0, (byte)((i << 4) | j)).ToString("X2", CultureInfo.InvariantCulture));
         }
+
         r.AppendLine();
       }
+
       for (int k = 1; k <= 15; k++) {
         r.AppendLine("Bank " + k);
         for (int i = 0x5; i < 0x6; i++) {
-          r.Append(" "); 
-          r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture)); 
+          r.Append(" ");
+          r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture));
           r.Append("  ");
           for (int j = 0; j <= 0xF; j++) {
             r.Append(" ");
-            r.Append(ReadByte((byte)(k), (byte)((i << 4) | j)).ToString(
-              "X2", CultureInfo.InvariantCulture));
+            r.Append(ReadByte((byte)k, (byte)((i << 4) | j)).ToString("X2", CultureInfo.InvariantCulture));
           }
+
           r.AppendLine();
         }
       }
+
       r.AppendLine();
-
-      Ring0.ReleaseIsaBusMutex();
-
+      io.ReleaseIsaBusMutex();
       return r.ToString();
     }
-  } 
+
+    private byte ReadByte(byte bank, byte register) {
+      io.WriteIoPort((ushort)(address + ADDRESS_REGISTER_OFFSET), BANK_SELECT_REGISTER);
+      io.WriteIoPort((ushort)(address + DATA_REGISTER_OFFSET), bank);
+      io.WriteIoPort((ushort)(address + ADDRESS_REGISTER_OFFSET), register);
+      return io.ReadIoPort((ushort)(address + DATA_REGISTER_OFFSET));
+    }
+
+    private void WriteByte(byte bank, byte register, byte value) {
+      io.WriteIoPort((ushort)(address + ADDRESS_REGISTER_OFFSET), BANK_SELECT_REGISTER);
+      io.WriteIoPort((ushort)(address + DATA_REGISTER_OFFSET), bank);
+      io.WriteIoPort((ushort)(address + ADDRESS_REGISTER_OFFSET), register);
+      io.WriteIoPort((ushort)(address + DATA_REGISTER_OFFSET), value);
+    }
+
+    private bool IsWinbondVendor() {
+      ushort vendorId = (ushort)((ReadByte(HIGH_BYTE, VENDOR_ID_REGISTER) << 8) | ReadByte(0, VENDOR_ID_REGISTER));
+      return vendorId == WINBOND_VENDOR_ID;
+    }
+
+    private static ulong SetBit(ulong target, int bit, int value) {
+      if ((value & 1) != value)
+        throw new ArgumentException("Value must be one bit only.");
+
+      if (bit is < 0 or > 63)
+        throw new ArgumentException("Bit out of range.");
+
+      ulong mask = (ulong)1 << bit;
+      return value > 0 ? target | mask : target & ~mask;
+    }
+    // ReSharper disable InconsistentNaming
+
+    private const byte ADDRESS_REGISTER_OFFSET = 0x05;
+    private const byte BANK_SELECT_REGISTER = 0x4E;
+    private const byte DATA_REGISTER_OFFSET = 0x06;
+    private const byte HIGH_BYTE = 0x80;
+    private const byte TEMPERATURE_SOURCE_SELECT_REG = 0x49;
+    private const byte VENDOR_ID_REGISTER = 0x4F;
+    private const byte VOLTAGE_VBAT_REG = 0x51;
+
+    private const ushort WINBOND_VENDOR_ID = 0x5CA3;
+
+    private readonly byte[] FAN_BIT_REG = { 0x47, 0x4B, 0x4C, 0x59, 0x5D };
+    private readonly byte[] FAN_DIV_BIT0 = { 36, 38, 30, 8, 10 };
+    private readonly byte[] FAN_DIV_BIT1 = { 37, 39, 31, 9, 11 };
+    private readonly byte[] FAN_DIV_BIT2 = { 5, 6, 7, 23, 15 };
+    private readonly byte[] FAN_TACHO_BANK = { 0, 0, 0, 0, 5 };
+    private readonly byte[] FAN_TACHO_REG = { 0x28, 0x29, 0x2A, 0x3F, 0x53 };
+    private readonly byte[] TEMPERATURE_BANK = { 1, 2, 0 };
+    private readonly byte[] TEMPERATURE_REG = { 0x50, 0x50, 0x27 };
+
+    // ReSharper restore InconsistentNaming
+  }
 }

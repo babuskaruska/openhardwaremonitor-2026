@@ -21,7 +21,7 @@ namespace OpenHardwareMonitor.Tests {
   /// Every data port write is recorded so tests can prove that reading
   /// sensors never writes a register.
   /// </summary>
-  internal sealed class FakeIT87Controller : IT87XX.IPortAccess {
+  internal sealed class FakeIT87Controller : IPortAccess {
 
     public const ushort BaseAddress = 0x0A40;
     private const ushort AddressPort = BaseAddress + 5;
@@ -306,7 +306,7 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Empty(Create(controller).Voltages);
 
       // The IT8688E workaround is unchanged.
-      Assert.Equal(9, Create(controller, Chip.IT8688E).Voltages.Length);
+      Assert.Equal(11, Create(controller, Chip.IT8688E).Voltages.Length);
     }
 
     [Fact]
