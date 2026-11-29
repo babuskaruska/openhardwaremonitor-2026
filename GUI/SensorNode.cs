@@ -30,6 +30,8 @@ namespace OpenHardwareMonitor.GUI {
               return string.Format("{0:F1} °F", value * 1.8 + 32);
             else
               return string.Format("{0:F1} °C", value);
+          case SensorType.TimeSpan:
+            return SensorTypeInfo.FormatDuration(value.Value);
           case SensorType.Limit:
             return value >= 0.5f ? "Active" : "No";
           case SensorType.Throughput:

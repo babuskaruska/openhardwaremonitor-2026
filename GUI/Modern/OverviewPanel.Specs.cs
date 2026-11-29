@@ -163,6 +163,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SensorType.Data: return v >= 1000 ? (v / 1024).ToString("F1", c) + " TB" : v.ToString("F1", c) + " GB";
         case SensorType.SmallData: return v >= 1024 ? (v / 1024).ToString("F1", c) + " GB" : v.ToString("F0", c) + " MB";
         case SensorType.Throughput: return v < 1 ? (v * 1024).ToString("F0", c) + " KB/s" : v.ToString("F1", c) + " MB/s";
+        case SensorType.TimeSpan: return SensorTypeInfo.FormatDuration(v);
+        case SensorType.Energy: return v >= 1000 ? (v / 1000).ToString("F1", c) + " Wh" : v.ToString("F0", c) + " mWh";
         case SensorType.Factor: return Math.Abs(v - Math.Round(v)) < 0.0005f ? v.ToString("N0", c) : v.ToString("F2", c);
         default: return string.Format(c, SensorTypeInfo.Format(sensor.SensorType), v);
       }

@@ -36,5 +36,21 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(expected,
         string.Format(CultureInfo.InvariantCulture, SensorTypeInfo.Format(type), value));
     }
+
+    [Theory]
+    [InlineData(45f, "45 s")]
+    [InlineData(720f, "12 min")]
+    [InlineData(7500f, "2 h 05 min")]
+    [InlineData(3600f * 1234, "1,234 h")]
+    [InlineData(-1f, "–")]
+    public void DurationsReadLikeClocks(float seconds, string expected) {
+      CultureInfo previous = CultureInfo.CurrentCulture;
+      CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+      try {
+        Assert.Equal(expected, SensorTypeInfo.FormatDuration(seconds));
+      } finally {
+        CultureInfo.CurrentCulture = previous;
+      }
+    }
   }
 }
