@@ -52,7 +52,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         md.Append(snapshot.StressMarkdown).Append('\n');
       WriteHardware(md, snapshot);
       WriteAppendix(md, snapshot);
-      return md.ToString();
+      return snapshot.Privacy.ScrubLines(md.ToString());
     }
 
     private static void Line(StringBuilder md, string text = "") {

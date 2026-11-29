@@ -29,10 +29,16 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
   public static class DiagnosticJsonWriter {
 
     public static byte[] ToUtf8Bytes(DiagnosticSnapshot snapshot) {
+      if (snapshot == null)
+        throw new ArgumentNullException(nameof(snapshot));
+      byte[] json;
       using (MemoryStream stream = new MemoryStream()) {
-        Write(stream, snapshot);
-        return stream.ToArray();
+        WriteUnfiltered(stream, snapshot);
+        json = stream.ToArray();
       }
+      // Hardware and sensor names, the text report and the reports from the
+      // services can carry the user name, paths and addresses.
+      return snapshot.Privacy.ScrubJson(json);
     }
 
     public static string ToJson(DiagnosticSnapshot snapshot) {
@@ -42,8 +48,11 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     public static void Write(Stream stream, DiagnosticSnapshot snapshot) {
       if (stream == null)
         throw new ArgumentNullException(nameof(stream));
-      if (snapshot == null)
-        throw new ArgumentNullException(nameof(snapshot));
+      byte[] json = ToUtf8Bytes(snapshot);
+      stream.Write(json, 0, json.Length);
+    }
+
+    private static void WriteUnfiltered(Stream stream, DiagnosticSnapshot snapshot) {
 
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream,
         new JsonWriterOptions { Indented = true })) {

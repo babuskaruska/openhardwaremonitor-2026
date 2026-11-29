@@ -946,6 +946,11 @@ token from other devices.
 - Labels: `hardware` (name), `hardware_type` (`cpu`, `gpu_nvidia`, `hdd`, …),
   `sensor` (name, as renamed by you) and `id` (stable, e.g.
   `/intelcpu/0/temperature/0`). Sensors without a reading are left out.
+- `ohm_sensor_info{id="…",source="…"} 1` says where each reading comes from
+  (`measured`, `computed`, `estimated` or `calibrated`). It is a series of
+  its own, so calibrating a sensor does not start a new reading series; join
+  it when you need it:
+  `ohm_power_watts * on(id) group_left(source) ohm_sensor_info`.
 - `ohm_build_info{version="…"} 1` carries the version.
 
 `prometheus.yml` for this PC:

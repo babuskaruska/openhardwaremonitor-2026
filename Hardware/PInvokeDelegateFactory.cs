@@ -35,11 +35,17 @@ namespace OpenHardwareMonitor.Hardware {
       Type wrapperType;
       Pair<DllImportAttribute, Type> key =
         new Pair<DllImportAttribute, Type>(dllImportAttribute, typeof(T));
-      wrapperTypes.TryGetValue(key, out wrapperType);
+      // Hardware groups are detected in parallel, so several static
+      // constructors (NVML, NVAPI, ADL...) can get here at once. Unlocked, two
+      // of them picked the same wrapper type name ("Duplicate type name
+      // within an assembly") and left that class unusable for the session.
+      lock (wrapperTypes) {
+        wrapperTypes.TryGetValue(key, out wrapperType);
 
-      if (wrapperType == null) {
-        wrapperType = CreateWrapperType(typeof(T), dllImportAttribute, dllImportSearchPath);
-        wrapperTypes.Add(key, wrapperType);
+        if (wrapperType == null) {
+          wrapperType = CreateWrapperType(typeof(T), dllImportAttribute, dllImportSearchPath);
+          wrapperTypes.Add(key, wrapperType);
+        }
       }
 
       newDelegate = Delegate.CreateDelegate(typeof(T), wrapperType,
@@ -63,8 +69,12 @@ namespace OpenHardwareMonitor.Hardware {
       for (int i = 0; i < parameterCount; i++)
         parameterTypes[i] = parameterInfos[i].ParameterType;
 
+      // The full System32 path when the library is there (nvapi64, nvml,
+      // atiadlxx): this dynamic assembly cannot have a resolver, and a bare
+      // name is looked up in the application folder first (SystemLibraries).
       MethodBuilder methodBuilder = typeBuilder.DefinePInvokeMethod(
-        dllImportAttribute.EntryPoint, dllImportAttribute.Value,
+        dllImportAttribute.EntryPoint,
+        SystemLibraries.SystemPath(dllImportAttribute.Value) ?? dllImportAttribute.Value,
         MethodAttributes.Public | MethodAttributes.Static |
         MethodAttributes.PinvokeImpl, CallingConventions.Standard,
         methodInfo.ReturnType, parameterTypes,

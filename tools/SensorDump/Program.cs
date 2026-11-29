@@ -54,6 +54,7 @@ namespace OpenHardwareMonitor.Tools.SensorDump {
 
     private static int Main(string[] args) {
       bool wantReport = false;
+      bool includeSerials = false;
       string? exportDirectory = null;
       int seconds = DefaultExportSeconds;
 
@@ -61,6 +62,8 @@ namespace OpenHardwareMonitor.Tools.SensorDump {
         string arg = args[i];
         if (arg.Equals("--report", StringComparison.OrdinalIgnoreCase)) {
           wantReport = true;
+        } else if (arg.Equals("--include-serials", StringComparison.OrdinalIgnoreCase)) {
+          includeSerials = true;
         } else if (arg.Equals("--export", StringComparison.OrdinalIgnoreCase)) {
           if (i + 1 >= args.Length)
             return Usage("--export needs a directory.");
@@ -125,7 +128,12 @@ namespace OpenHardwareMonitor.Tools.SensorDump {
         if (wantReport) {
           Console.WriteLine();
           Console.WriteLine("== Report ==");
-          Console.WriteLine(computer.GetReport());
+          // Without --include-serials the raw SMBIOS table has its serial
+          // numbers, asset tags and UUID blanked, and the user and computer
+          // names, profile paths and addresses are replaced, as in the app.
+          Console.WriteLine(includeSerials ? computer.GetReport(true)
+            : OpenHardwareMonitor.Hardware.Maintenance.PrivacyFilter.Current.ScrubLines(
+              computer.GetReport()));
         }
 
         if (exportDirectory != null)
@@ -140,9 +148,13 @@ namespace OpenHardwareMonitor.Tools.SensorDump {
       if (error != null)
         Console.Error.WriteLine("SensorDump: " + error);
       Console.Error.WriteLine(
-        "Usage: SensorDump [--report] [--export <directory> [--seconds N]]");
+        "Usage: SensorDump [--report [--include-serials]] [--export <directory> [--seconds N]]");
       Console.Error.WriteLine(
-        "  --report           also print the full text report");
+        "  --report           also print the full text report (no serial numbers, user or computer name)");
+      Console.Error.WriteLine(
+        "  --include-serials  with --report: keep the raw SMBIOS table complete, serial numbers,");
+      Console.Error.WriteLine(
+        "                     asset tags and the system UUID included (do not post it publicly)");
       Console.Error.WriteLine(
         "  --export <dir>     write an AI-ready diagnostics snapshot (.md and .json)");
       Console.Error.WriteLine(

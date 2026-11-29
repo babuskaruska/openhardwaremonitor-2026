@@ -155,6 +155,16 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       return new SpotPriceTable(Area, Source, UpdatedUtc, s, l, p);
     }
 
+    // Period starts outside 2000-2100 are not prices but a broken answer (a
+    // service that switched to milliseconds, say). Kept, they made every
+    // DateTime conversion throw, from the cache too, at every start.
+    internal const long MinStartUnix = 946684800;    // 2000-01-01
+    internal const long MaxStartUnix = 4102444800;   // 2100-01-01
+
+    internal static bool IsPlausibleStart(long start) {
+      return start >= MinStartUnix && start < MaxStartUnix;
+    }
+
     internal static long ToUnix(DateTime utc) {
       return (long)Math.Floor((DateTime.SpecifyKind(utc, DateTimeKind.Utc) - DateTime.UnixEpoch).TotalSeconds);
     }
@@ -169,7 +179,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       points.Sort((a, b) => a.Start.CompareTo(b.Start));
       List<(long Start, double Price)> clean = new List<(long, double)>(points.Count);
       foreach ((long start, double price) in points) {
-        if (!double.IsFinite(price) || price < -10000 || price > 100000)
+        if (!double.IsFinite(price) || price < -10000 || price > 100000 || !IsPlausibleStart(start))
           continue;
         if (clean.Count > 0 && clean[clean.Count - 1].Start == start)
           continue;
@@ -336,7 +346,8 @@ namespace OpenHardwareMonitor.Hardware.Energy {
           long start = p[0].GetInt64();
           int length = p[1].GetInt32();
           double price = p[2].GetDouble();
-          if (length <= 0 || length > 3600 || !double.IsFinite(price) || start < previousEnd)
+          if (length <= 0 || length > 3600 || !double.IsFinite(price) || start < previousEnd ||
+            !SpotPriceTable.IsPlausibleStart(start))
             continue;
           starts.Add(start);
           lengths.Add(length);

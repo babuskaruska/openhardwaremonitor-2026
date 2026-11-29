@@ -98,7 +98,12 @@ namespace OpenHardwareMonitor.GUI {
           Application.SetSuspendState(PowerState.Suspend, false, false);
         } else if (action == AlertPowerAction.ShutDown) {
           SaveConfiguration();
-          using (Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 0") {
+          // The full path: a bare "shutdown.exe" is looked up in the
+          // application's own folder first, and this process usually runs as
+          // administrator from a folder the user (or a download) can write to.
+          string shutdown = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "shutdown.exe");
+          using (Process.Start(new ProcessStartInfo(shutdown, "/s /t 0") {
             UseShellExecute = false,
             CreateNoWindow = true
           })) { }

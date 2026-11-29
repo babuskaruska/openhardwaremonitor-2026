@@ -42,11 +42,11 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         foreach (ISensor s in InventoryBuilder.Sensors(h)) {
           if (!s.Value.HasValue || !float.IsFinite(s.Value.Value))
             continue;
-          if (s.SensorType == SensorType.Energy && s.Name == "Designed Capacity")
+          if (s.SensorType == SensorType.Energy && s.DefaultName == "Designed Capacity")
             designed = s.Value.Value / 1000.0;
-          else if (s.SensorType == SensorType.Energy && s.Name == "Fully-Charged Capacity")
+          else if (s.SensorType == SensorType.Energy && s.DefaultName == "Fully-Charged Capacity")
             full = s.Value.Value / 1000.0;
-          else if (s.SensorType == SensorType.Level && s.Name == "Wear Level")
+          else if (s.SensorType == SensorType.Level && s.DefaultName == "Wear Level")
             wear = s.Value.Value;
         }
         list.Add(new BatteryFacts { Name = h.Name, DesignedWh = designed, FullChargeWh = full, WearPercent = wear });

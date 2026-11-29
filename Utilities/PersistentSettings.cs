@@ -138,14 +138,18 @@ namespace OpenHardwareMonitor {
       configuration.AppendChild(appSettings);
       foreach (KeyValuePair<string, string> keyValuePair in snapshot) {
         XmlElement add = doc.CreateElement("add");
-        add.SetAttribute("key", keyValuePair.Key);
-        add.SetAttribute("value", keyValuePair.Value);
+        add.SetAttribute("key", XmlSafe(keyValuePair.Key));
+        add.SetAttribute("value", XmlSafe(keyValuePair.Value));
         appSettings.AppendChild(add);
       }
 
+      // Line breaks and tabs in a value are written as character references:
+      // as raw characters the reader turns them into spaces.
       byte[] file;
       using (var memory = new MemoryStream()) {
-        using (var writer = new StreamWriter(memory, Encoding.UTF8)) {
+        using (XmlWriter writer = XmlWriter.Create(memory, new XmlWriterSettings {
+          Encoding = new UTF8Encoding(true), Indent = true,
+          NewLineHandling = NewLineHandling.Entitize })) {
           doc.Save(writer);
         }
         file = memory.ToArray();
@@ -154,6 +158,37 @@ namespace OpenHardwareMonitor {
       // A temporary file, then a replace that keeps the previous file as
       // ".bak": a crash or a full disk mid-write never leaves a half file.
       SafeFile.WriteAtomic(fileName, file);
+    }
+
+    /// <summary>
+    /// The text with every character XML 1.0 cannot hold (control characters
+    /// other than tab and line breaks, lone surrogates, U+FFFE and U+FFFF)
+    /// replaced by U+FFFD. A renamed sensor or a device name read from the
+    /// hardware can contain them, and written as they are they made the file
+    /// unreadable: after two saves the .bak too, and every setting was lost.
+    /// </summary>
+    internal static string XmlSafe(string text) {
+      if (string.IsNullOrEmpty(text))
+        return text ?? "";
+      StringBuilder clean = null;
+      for (int i = 0; i < text.Length; i++) {
+        char c = text[i];
+        if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) {
+          clean?.Append(c).Append(text[i + 1]);
+          i++;
+          continue;
+        }
+        bool valid = c == '\t' || c == '\n' || c == '\r' ||
+          (c >= 0x20 && c <= 0xD7FF) || (c >= 0xE000 && c <= 0xFFFD);
+        if (valid) {
+          clean?.Append(c);
+        } else {
+          if (clean == null)
+            clean = new StringBuilder(text, 0, i, text.Length);
+          clean.Append('\uFFFD');
+        }
+      }
+      return clean == null ? text : clean.ToString();
     }
 
     public bool Contains(string name) {

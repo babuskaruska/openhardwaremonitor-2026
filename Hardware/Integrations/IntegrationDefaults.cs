@@ -79,7 +79,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
     }
 
     public static bool IsMqttDefault(ISensor sensor) {
-      return IsMqttDefault(sensor.Hardware.HardwareType, sensor.SensorType, sensor.Name,
+      return IsMqttDefault(sensor.Hardware.HardwareType, sensor.SensorType, sensor.DefaultName,
         sensor.IsDefaultHidden);
     }
 
@@ -126,7 +126,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
     private static ISensor? Pick(IHardware hardware, SensorType type, params string[] names) {
       foreach (string name in names) {
         foreach (ISensor sensor in hardware.Sensors) {
-          if (sensor.SensorType == type && Is(sensor.Name, name))
+          if (sensor.SensorType == type && Is(sensor.DefaultName, name))
             return sensor;
         }
       }

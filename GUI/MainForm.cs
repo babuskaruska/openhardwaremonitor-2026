@@ -414,6 +414,9 @@ namespace OpenHardwareMonitor.GUI {
 
       // Make sure the settings are saved when the user logs off
       Microsoft.Win32.SystemEvents.SessionEnded += delegate {
+        // A running stress test stops before the sensors it watches close,
+        // as on a normal exit (OnFormClosing).
+        DisposeStress();
         StopSensorPolling();
         // Waits for the sensor thread if it is still opening the hardware.
         poller.RunLocked(() => {
@@ -865,7 +868,10 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void ShowReport() {
-      string report = poller.RunLocked(() => computer.GetReport());
+      // Meant for bug reports and forums: the raw SMBIOS table comes without
+      // serial numbers, and names, paths and addresses are replaced.
+      string report = OpenHardwareMonitor.Hardware.Maintenance.PrivacyFilter.Current.ScrubLines(
+        poller.RunLocked(() => computer.GetReport()));
       using (ReportDialog dialog = new ReportDialog(uiTheme, report))
         dialog.ShowDialog(this);
     }

@@ -337,8 +337,8 @@ namespace OpenHardwareMonitor.Hardware.Network {
         ISensor? down = null, up = null;
         foreach (ISensor s in hardware.Sensors)
           if (s.SensorType == SensorType.Data) {
-            if (s.Name == "Data Downloaded") down = s;
-            else if (s.Name == "Data Uploaded") up = s;
+            if (s.DefaultName == "Data Downloaded") down = s;
+            else if (s.DefaultName == "Data Uploaded") up = s;
           }
         if (down == null || up == null)
           continue;
