@@ -79,6 +79,43 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public double? CpuTemperatureLimit { get; init; }
     /// <summary>Stop when the graphics card (core or hot spot) reaches this (°C); null = 90 core / 105 hot spot.</summary>
     public double? GpuTemperatureLimit { get; init; }
+
+    // ---- added by the engine ----
+
+    /// <summary>Core cycling: seconds on each core; null = Duration / cores, at least 10 s (60 s on a 10-minute run with 10 cores).</summary>
+    public int? CoreCycleSeconds { get; init; }
+    /// <summary>Core cycling: load both hardware threads of a core (SMT) instead of one; one thread reaches the highest boost.</summary>
+    public bool CoreCycleBothThreads { get; init; }
+    /// <summary>The graphics card's hot spot limit (°C); null = <see cref="GpuTemperatureLimit"/> + 15, or 105.</summary>
+    public double? GpuHotSpotLimit { get; init; }
+  }
+
+  /// <summary>Where one core stands in a processor test.</summary>
+  public enum StressCoreState {
+    /// <summary>Not loaded yet (core cycling) or not part of the test.</summary>
+    Untested,
+    /// <summary>Under load now.</summary>
+    Testing,
+    /// <summary>Loaded with no wrong result so far.</summary>
+    Passed,
+    /// <summary>Gave at least one wrong result.</summary>
+    Failed
+  }
+
+  /// <summary>One physical core's result in a processor test (core cycling shows these as a grid).</summary>
+  public sealed class StressCoreResult {
+    /// <summary>0-based core index; <see cref="StressEvent.Core"/> uses the same numbers.</summary>
+    public int Core { get; init; }
+    /// <summary>"P-Core #3", "E-Core #1" or "CPU Core #5", like the sensor names.</summary>
+    public string Label { get; init; } = "";
+    /// <summary>"P", "E", or "" on a processor with one kind of core.</summary>
+    public string Type { get; init; } = "";
+    /// <summary>The operating system's logical processor numbers of this core.</summary>
+    public IReadOnlyList<int> LogicalProcessors { get; init; } = Array.Empty<int>();
+    public StressCoreState State { get; init; }
+    public int Errors { get; init; }
+    /// <summary>Time this core has been under load.</summary>
+    public TimeSpan Tested { get; init; }
   }
 
   /// <summary>One reading over time for the live charts and the certificate.</summary>
@@ -112,7 +149,10 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public string Kind { get; }
     public string Message { get; }
     /// <summary>The logical processor or core where an error happened, when known.</summary>
+    /// <remarks>The engine sets the physical core index (as in <see cref="StressCoreResult.Core"/>); the logical processor is in <see cref="LogicalProcessor"/>.</remarks>
     public int? Core { get; }
+    /// <summary>The operating system's logical processor number, when known.</summary>
+    public int? LogicalProcessor { get; init; }
   }
 
   /// <summary>The live state of a run, polled by the page about once a second.</summary>
@@ -134,6 +174,22 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public IReadOnlyList<StressEvent> Events { get; init; } = Array.Empty<StressEvent>();
     /// <summary>A sentence for the page, for example "Stopped: the processor reached 100 °C".</summary>
     public string? Message { get; init; }
+
+    // ---- added by the engine ----
+
+    /// <summary>"preparing" (computing references, allocating memory, compiling the shader), "running", "finishing" or "done".</summary>
+    public string Phase { get; init; } = "";
+    /// <summary>Per-core results of a processor test (Cpu, CpuCoreCycle, Power); empty otherwise.</summary>
+    public IReadOnlyList<StressCoreResult> CoreResults { get; init; } = Array.Empty<StressCoreResult>();
+    /// <summary>Verified work per second of the processor part and the graphics part (Power shows both).</summary>
+    public double CpuThroughput { get; init; }
+    public double GpuThroughput { get; init; }
+    /// <summary>What the test runs: "AVX2 + FMA3 · 28 threads", "12.0 GB in 48 blocks", "NVIDIA GeForce RTX 3070 · 6.1 GB video memory".</summary>
+    public string? Detail { get; init; }
+    /// <summary>When the run ended (UTC); null while it runs.</summary>
+    public DateTime? EndedUtc { get; init; }
+    /// <summary>The certificate a passed 30/60-minute run produced.</summary>
+    public StressCertificate? Certificate { get; init; }
   }
 
   /// <summary>A storage speed result, like a disk benchmark.</summary>
@@ -152,6 +208,16 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public double Random4kQ1WriteMBps { get; init; }
     public double Random4kQ1ReadLatencyMicroseconds { get; init; }
     public string? Problem { get; init; }
+
+    // ---- added by the engine ----
+
+    /// <summary>IOPS for random 4 KiB at queue depth 32 and 1.</summary>
+    public double Random4kQ32ReadIops { get; init; }
+    public double Random4kQ32WriteIops { get; init; }
+    public double Random4kQ1ReadIops { get; init; }
+    public double Random4kQ1WriteIops { get; init; }
+    /// <summary>Write latency at queue depth 1, µs.</summary>
+    public double Random4kQ1WriteLatencyMicroseconds { get; init; }
   }
 
   /// <summary>Quick scores to compare over time (single and all cores, memory).</summary>
@@ -166,6 +232,15 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public double MemoryLatencyNanoseconds { get; init; }
     /// <summary>Optional: GPU compute GFLOPS (FP32).</summary>
     public double? GpuGflops { get; init; }
+
+    // ---- added by the engine ----
+
+    /// <summary>The processor's name, so a history across upgrades is not mixed up.</summary>
+    public string CpuName { get; init; } = "";
+    /// <summary>The graphics card measured for <see cref="GpuGflops"/>.</summary>
+    public string? GpuName { get; init; }
+    /// <summary>Threads the multi-thread score used.</summary>
+    public int Threads { get; init; }
   }
 
   /// <summary>A passed stability run of 30 or 60 minutes, kept as a certificate.</summary>
@@ -188,77 +263,16 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// <summary>Where the HTML and PNG copies were saved.</summary>
     public string? HtmlPath { get; init; }
     public string? ImagePath { get; init; }
+
+    // ---- added by the engine ----
+
+    /// <summary>Where the JSON copy was saved (the file <see cref="StressService.VerifyCertificate"/> checks).</summary>
+    public string? JsonPath { get; init; }
+    /// <summary>Seconds between two values of <see cref="Series"/> (a certificate keeps at most 360 points per series).</summary>
+    public int SeriesStepSeconds { get; init; } = 1;
+    /// <summary>"Passed" in words, for example "No errors in 60 min. No Windows hardware errors."</summary>
+    public string Summary { get; init; } = "";
   }
 
-  /// <summary>
-  /// Stability tests, benchmarks and certificates. CONTRACT STUB: the engine
-  /// replaces the bodies. One run at a time. Everything may be called from
-  /// any thread; events are raised on a worker thread.
-  /// </summary>
-  public sealed class StressService : IDisposable {
-
-    public const string CertificatesFolder = "Certificates";
-    public const string HistoryFileName = "benchmarks.json";
-
-    public StressService(IComputer computer, ISettings settings, string dataDirectory) {
-      DataDirectory = dataDirectory;
-    }
-
-    public string DataDirectory { get; }
-
-    /// <summary>Instruction sets the CPU test will use, for example "AVX2 + FMA3" or "AVX-512".</summary>
-    public string CpuInstructionSet => "";
-
-    /// <summary>Graphics adapters a GPU test can use (name, video memory bytes).</summary>
-    public IReadOnlyList<(string Name, long VideoMemoryBytes)> GpuAdapters => Array.Empty<(string, long)>();
-
-    /// <summary>Fixed drives a storage benchmark can use (volume like "C:\", label, free bytes).</summary>
-    public IReadOnlyList<(string Volume, string Label, long FreeBytes)> BenchmarkVolumes =>
-      Array.Empty<(string, string, long)>();
-
-    public bool IsRunning => false;
-
-    /// <summary>Null when nothing ran since start.</summary>
-    public StressStatus? Status => null;
-
-    /// <summary>Raised when a run ends (any outcome); a passed 30/60-minute run carries its certificate.</summary>
-#pragma warning disable CS0067 // the stub never raises it
-    public event EventHandler<StressCertificate?>? Finished;
-#pragma warning restore CS0067
-
-    /// <summary>Starts a stability test; throws InvalidOperationException while another runs.</summary>
-    public void Start(StressOptions options) {
-      throw new NotSupportedException("The stress engine is not built yet.");
-    }
-
-    /// <summary>Stops the running test; the outcome becomes Cancelled.</summary>
-    public void Stop() {
-    }
-
-    /// <summary>A quick benchmark of about a minute: CPU single/multi, memory bandwidth and latency.</summary>
-    public Task<BenchmarkResult> RunBenchmarkAsync(IProgress<string>? progress, CancellationToken cancellation) {
-      return Task.FromException<BenchmarkResult>(new NotSupportedException());
-    }
-
-    /// <summary>A storage benchmark with a temporary test file on <paramref name="volume"/> (deleted afterwards).</summary>
-    public Task<DriveBenchmarkResult> RunDriveBenchmarkAsync(string volume, long testFileBytes,
-      IProgress<string>? progress, CancellationToken cancellation) {
-      return Task.FromException<DriveBenchmarkResult>(new NotSupportedException());
-    }
-
-    /// <summary>Past benchmarks, oldest first.</summary>
-    public IReadOnlyList<BenchmarkResult> BenchmarkHistory => Array.Empty<BenchmarkResult>();
-    public IReadOnlyList<DriveBenchmarkResult> DriveBenchmarkHistory => Array.Empty<DriveBenchmarkResult>();
-
-    /// <summary>Certificates issued on this PC, newest first.</summary>
-    public IReadOnlyList<StressCertificate> Certificates => Array.Empty<StressCertificate>();
-
-    /// <summary>Checks a certificate file's checksum: true when unchanged.</summary>
-    public static bool VerifyCertificate(string path) {
-      return false;
-    }
-
-    public void Dispose() {
-    }
-  }
+  // StressService (the engine) is in StressService.cs.
 }

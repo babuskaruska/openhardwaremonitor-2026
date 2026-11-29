@@ -15,6 +15,8 @@
     <RootNamespace>OpenHardwareMonitor</RootNamespace>
     <AssemblyTitle>Open Hardware Monitor Library</AssemblyTitle>
     <EnableDefaultItems>false</EnableDefaultItems>
+    <!-- The stress tests call Direct3D 11 through COM vtables and use native memory. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
