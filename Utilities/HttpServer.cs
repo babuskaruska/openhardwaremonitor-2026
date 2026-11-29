@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -526,6 +526,30 @@ namespace OpenHardwareMonitor.Utilities {
         WriteReading(w, "value", sensor.Value);
         WriteReading(w, "min", sensor.Min);
         WriteReading(w, "max", sensor.Max);
+        WriteReading(w, "average", sensor.Average);
+        // Where the reading comes from and what looks wrong with it; the
+        // original name when the user renamed the sensor; the correction.
+        w.WriteString("source", Hardware.Integrations.SensorSample.SourceLabel(sensor.Source));
+        string? detail = sensor.SourceDetail;
+        if (detail != null)
+          w.WriteString("sourceDetail", detail);
+        SensorQuality quality = sensor.Quality;
+        w.WriteString("quality", Hardware.Integrations.SensorSample.QualityLabel(quality));
+        if (quality != SensorQuality.Good)
+          w.WriteString("qualityReason", sensor.QualityReason);
+        if (sensor.DefaultName != sensor.Name)
+          w.WriteString("originalName", sensor.DefaultName);
+        SensorCorrection correction = sensor.Correction;
+        if (!correction.IsNone) {
+          w.WriteStartObject("correction");
+          w.WriteNumber("multiplier", correction.Multiplier);
+          w.WriteNumber("offset", correction.Offset);
+          if (correction.CalibratedUtc.HasValue)
+            w.WriteString("calibrated", correction.CalibratedUtc.Value);
+          if (correction.Method != null)
+            w.WriteString("method", correction.Method);
+          w.WriteEndObject();
+        }
         w.WriteEndObject();
       }
       w.WriteEndArray();

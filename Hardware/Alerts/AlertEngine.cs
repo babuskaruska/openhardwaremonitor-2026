@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -206,6 +206,65 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
         dirty = true;
         return true;
       }
+    }
+
+    /// <summary>Replaces the rule with the same id (to change its actions). False when there is none.</summary>
+    public bool ReplaceCustomRule(CustomAlertRule rule) {
+      if (rule == null)
+        throw new ArgumentNullException(nameof(rule));
+      lock (sync) {
+        int index = FindCustomRule(rule.Id);
+        if (index < 0)
+          return false;
+        customRules[index] = rule;
+        SaveCustomRules();
+        dirty = true;
+        return true;
+      }
+    }
+
+    private const string ActionsKeyPrefix = "alerts.actions.";
+
+    /// <summary>A built-in rule's actions: a sound and sleep or shut down, never a program.</summary>
+    public AlertActions GetBuiltInActions(string ruleId) {
+      string text = settings.GetValue(ActionsKeyPrefix + ruleId, "") ?? "";
+      string? sound = null, power = null;
+      foreach (string part in text.Split(';')) {
+        int separator = part.IndexOf('=');
+        if (separator <= 0)
+          continue;
+        string key = part.Substring(0, separator).Trim();
+        string value = part.Substring(separator + 1).Trim();
+        if (key == "sound")
+          sound = value;
+        else if (key == "power")
+          power = value;
+      }
+      return AlertActions.Parse(sound, power, null);
+    }
+
+    public void SetBuiltInActions(string ruleId, AlertActions actions) {
+      if (!switches.ContainsKey(ruleId))
+        throw new ArgumentException("Not a built-in rule.", nameof(ruleId));
+      AlertActions safe = (actions ?? AlertActions.None).WithoutProgram();
+      if (safe.IsEmpty)
+        settings.Remove(ActionsKeyPrefix + ruleId);
+      else
+        settings.SetValue(ActionsKeyPrefix + ruleId, safe.Serialize());
+    }
+
+    /// <summary>
+    /// The actions of the rule behind an alert. A program comes only from a
+    /// rule the user made; a built-in rule never carries one.
+    /// </summary>
+    public AlertActions ActionsFor(AlertRecord record) {
+      if (record.RuleId == CustomRuleId) {
+        lock (sync) {
+          int index = record.CustomRuleId != null ? FindCustomRule(record.CustomRuleId) : -1;
+          return index >= 0 ? customRules[index].Actions : AlertActions.None;
+        }
+      }
+      return switches.ContainsKey(record.RuleId) ? GetBuiltInActions(record.RuleId) : AlertActions.None;
     }
 
     private int FindCustomRule(string id) {
@@ -460,6 +519,7 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
         Message = text.Message,
         HardwareName = text.HardwareName,
         SensorIdentifier = text.SensorIdentifier,
+        CustomRuleId = (watch as CustomWatch)?.CustomRuleId,
         Notify = notify
       };
       log.Enqueue(record);

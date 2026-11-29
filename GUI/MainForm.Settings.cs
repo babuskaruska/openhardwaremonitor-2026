@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -108,7 +108,8 @@ namespace OpenHardwareMonitor.GUI {
         "Theme, motion, the sensor list and the desktop gadget.", SettingsGlyph.Appearance, BuildAppearanceSettings);
       appearance.Reset = ResetAppearanceSettings;
       appearance.ResetSummary = "The theme follows Windows (after a restart), animations go on, the sensor list " +
-        "shows the Value and Max columns without hidden sensors, and the desktop gadget is closed.";
+        "shows the Value and Max columns and the marks for estimates without hidden sensors, and the desktop gadget " +
+        "is closed. Sensor customizations are kept.";
 
       SettingsCategory access = page.AddCategory(SettingsCategories.Access, "Hardware access",
         "How deep Open Hardware Monitor can read, and which hardware it reads at all.", SettingsGlyph.Access,
@@ -219,7 +220,7 @@ namespace OpenHardwareMonitor.GUI {
         () => Array.IndexOf(UpdateIntervals, poller.IntervalMilliseconds),
         index => SetUpdateInterval(UpdateIntervals[index]));
       measure.KeywordsForLastRow("polling refresh rate");
-      measure.AddButton("Minimum and maximum values", "Start recording lows and highs again (Ctrl+R).",
+      measure.AddButton("Minimum and maximum values", "Start recording lows, highs and averages again (Ctrl+R).",
         "Reset", () => resetMinMaxMenuItem_Click(this, EventArgs.Empty));
     }
 
@@ -266,8 +267,10 @@ namespace OpenHardwareMonitor.GUI {
       list.AddToggle("Max", "The highest reading since start or the last reset.", () => showMax.Value,
         value => showMax.Value = value);
       list.KeywordsForLastRow("column maximum");
+      BuildSensorListExtras(list); // MainForm.SensorCustomization.cs
       list.AddToggle("Show hidden sensors", "Include sensors hidden by default or by you.",
         () => showHiddenSensors.Value, value => showHiddenSensors.Value = value);
+      BuildSensorCustomizationSettings(page);
 
       if (gadget != null) {
         SettingsSection desktop = page.AddSection("Desktop gadget");
@@ -290,6 +293,8 @@ namespace OpenHardwareMonitor.GUI {
       showValue.Value = true;
       showMin.Value = false;
       showMax.Value = true;
+      showAverage.Value = false;
+      ShowMarks = true;
       showHiddenSensors.Value = false;
       showGadget.Value = false;
       UpdateRestartNotice();

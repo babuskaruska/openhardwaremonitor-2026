@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -292,8 +292,16 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         Value = Finite(sensor.Value),
         Min = Finite(sensor.Min),
         Max = Finite(sensor.Max),
-        History = CaptureHistory(sensor.Values, maxSamples)
+        History = CaptureHistory(sensor.Values, maxSamples),
+        Source = sensor.Source,
+        SourceDetail = sensor.SourceDetail,
+        Quality = sensor.Quality
       };
+      if (result.Quality != SensorQuality.Good)
+        result.QualityReason = sensor.QualityReason;
+      string? original = sensor.DefaultName;
+      if (original != null && original != result.Name)
+        result.OriginalName = original;
 
       List<DiagnosticParameter> parameters = new List<DiagnosticParameter>();
       IEnumerable<IParameter>? sourceParameters = sensor.Parameters;
@@ -458,6 +466,20 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     /// <summary>Statistics over the recorded history, or null when there is none.</summary>
     public DiagnosticHistory? History { get; internal set; }
+
+    /// <summary>Where the reading comes from (measured, computed, estimated, calibrated).</summary>
+    public SensorSource Source { get; internal set; }
+
+    /// <summary>How a non-measured reading is obtained, in plain words, or null.</summary>
+    public string? SourceDetail { get; internal set; }
+
+    public SensorQuality Quality { get; internal set; }
+
+    /// <summary>The most important quality problem in plain words, or null.</summary>
+    public string? QualityReason { get; internal set; }
+
+    /// <summary>The hardware's own name when the user renamed the sensor, else null.</summary>
+    public string? OriginalName { get; internal set; }
 
     public IReadOnlyList<DiagnosticParameter> Parameters { get; internal set; } =
       Array.Empty<DiagnosticParameter>();

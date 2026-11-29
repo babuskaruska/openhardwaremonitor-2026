@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -46,6 +46,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Optional 0..1 fill drawn as a segmented meter.</summary>
     public float? Fraction { get; }
+
+    /// <summary>
+    /// Drawn in a quieter ink: an estimate rather than a measurement (its
+    /// text starts with "≈").
+    /// </summary>
+    public bool Quiet { get; set; }
   }
 
   /// <summary>
@@ -491,7 +497,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private static bool SameReading(CardMetric a, CardMetric b) {
       return a.Value == b.Value && a.Severity == b.Severity &&
-        a.MeterSeverity == b.MeterSeverity;
+        a.MeterSeverity == b.MeterSeverity && a.Quiet == b.Quiet;
     }
 
     private static bool TrendEquals(float[]? a, float[]? b) {
@@ -940,7 +946,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             valueFontHeight);
           if (Dirty(valueRect)) {
             Color valueColor = metric.Severity == Severity.Normal
-              ? theme.Text : theme.ForSeverity(metric.Severity);
+              ? (metric.Quiet ? theme.TextSecondary : theme.Text) : theme.ForSeverity(metric.Severity);
             Write(g!, metric.Value, valueFont, valueRect, valueColor);
           }
           if (metric.Fraction.HasValue && i < metricBars.Count && Dirty(barRect))
@@ -975,7 +981,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
                 new RectangleF(x, y + (lineHeight - rowFontHeight) / 2,
                   inner - valueSize.Width - S(12), rowFontHeight), theme.TextSecondary);
               Color valueColor = row.Severity == Severity.Normal
-                ? theme.Text : theme.ForSeverity(row.Severity);
+                ? (row.Quiet ? theme.TextSecondary : theme.Text) : theme.ForSeverity(row.Severity);
               Write(g!, row.Value, rowValueFont, x + inner - valueSize.Width,
                 y + (lineHeight - rowValueFontHeight) / 2, valueColor);
               if (row.Fraction.HasValue && i < rowBars.Count)

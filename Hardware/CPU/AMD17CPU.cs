@@ -146,6 +146,10 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         this, settings);
       averageEffectiveClock = new Sensor("CPU Cores (Average Effective)",
         AverageEffectiveClockIndex, SensorType.Clock, this, settings);
+      ccdMaxTemperature.SetSource(SensorSource.Computed, "Computed: the highest of the CCD temperatures.");
+      ccdAverageTemperature.SetSource(SensorSource.Computed, "Computed: the average of the CCD temperatures.");
+      averageClock.SetSource(SensorSource.Computed, "Computed: the average of the core clocks.");
+      averageEffectiveClock.SetSource(SensorSource.Computed, "Computed: the average of the effective core clocks.");
 
       int cores = cpuid.Length;
       corePowers = new Sensor[cores];

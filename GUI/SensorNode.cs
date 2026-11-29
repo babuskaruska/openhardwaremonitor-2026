@@ -137,6 +137,40 @@ namespace OpenHardwareMonitor.GUI {
       get { return ValueToString(sensor.Max); }
     }
 
+    /// <summary>The running average since start or the last reset.</summary>
+    public string Average {
+      get { return ValueToString(sensor.Average); }
+    }
+
+    /// <summary>Settings key under the identifier for the place in its group.</summary>
+    public const string OrderSetting = "order";
+
+    /// <summary>
+    /// Where the sensor sits in its group: the place the user moved it to,
+    /// or its index from the hardware.
+    /// </summary>
+    public int SortKey {
+      get {
+        return settings.GetValue(new Identifier(sensor.Identifier, OrderSetting).ToString(), sensor.Index);
+      }
+      set {
+        string key = new Identifier(sensor.Identifier, OrderSetting).ToString();
+        if (value == sensor.Index)
+          settings.Remove(key);
+        else
+          settings.SetValue(key, value);
+      }
+    }
+
+    /// <summary>
+    /// The tooltip for this sensor: the original name after a rename, where
+    /// a reading that is not plainly measured comes from, a quality problem
+    /// and the reading before a correction. Null when there is nothing to say.
+    /// </summary>
+    public string ToolTip {
+      get { return Modern.SensorText.Explain(sensor, unitManager, ValueToString); }
+    }
+
     public override bool Equals(System.Object obj) {
       if (obj == null) 
         return false;

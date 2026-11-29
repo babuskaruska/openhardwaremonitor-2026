@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -278,7 +278,10 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       Line(md);
       Line(md, "Min and Max: since application start. Avg, Peak at and History: " +
         "recorded history window. Sensors marked *hidden* are hidden by default in " +
-        "the application's tree.");
+        "the application's tree. Readings are measured by the hardware unless the " +
+        "notes say *computed* (exact arithmetic on measured readings), *ESTIMATED* " +
+        "(modelled, not measured) or *calibrated* (the user's correction applied); " +
+        "a *quality* note means recent readings looked wrong.");
       Line(md);
 
       foreach (DiagnosticHardware hardware in snapshot.AllHardware()) {
@@ -333,6 +336,18 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     private static string SensorNotes(DiagnosticSensor sensor) {
       List<string> notes = new List<string>();
+      switch (sensor.Source) {
+        case SensorSource.Computed: notes.Add("computed"); break;
+        case SensorSource.Estimated: notes.Add("ESTIMATED, not measured"); break;
+        case SensorSource.Calibrated: notes.Add("calibrated by the user"); break;
+      }
+      if (sensor.Source != SensorSource.Measured && sensor.Source != SensorSource.NoReading &&
+        sensor.SourceDetail != null)
+        notes.Add(sensor.SourceDetail);
+      if (sensor.QualityReason != null)
+        notes.Add("quality: " + sensor.QualityReason);
+      if (sensor.OriginalName != null)
+        notes.Add("renamed from \"" + sensor.OriginalName + "\"");
       if (sensor.IsDefaultHidden)
         notes.Add("hidden");
       foreach (DiagnosticParameter parameter in sensor.Parameters) {

@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -608,11 +608,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
       model.HeroDecimals = 0;
       model.HeroValue = "–";
       model.HeroUnit = TemperatureUnitText;
-      model.HeroLabel = label;
+      model.HeroLabel = label + SourceSuffix(trend);
       model.HeroSeverity = severity;
       model.Trend = Trend(trend);
       model.TrendSensor = trend;
       model.TrendLabel = "Last 5 minutes";
+    }
+
+    /// <summary>"  ·  estimated" or "  ·  calibrated" after a hero's label; empty for a measured reading.</summary>
+    private static string SourceSuffix(ISensor? sensor) {
+      switch (sensor?.Source) {
+        case SensorSource.Estimated: return "  ·  estimated";
+        case SensorSource.Calibrated: return "  ·  calibrated";
+        default: return "";
+      }
+    }
+
+    /// <summary>
+    /// A metric from a sensor: an estimate reads "≈ 12 W" in a quieter ink,
+    /// so it is never mistaken for a measurement.
+    /// </summary>
+    internal static CardMetric FromSensor(string label, string value, ISensor? sensor,
+      Severity severity = Severity.Normal, float? fraction = null) {
+      bool estimated = sensor != null && sensor.Source == SensorSource.Estimated && value != "–";
+      return new CardMetric(label, estimated ? "≈ " + value : value, severity, fraction) { Quiet = estimated };
     }
 
     /// <summary>A temperature scale under the hero, given in °C and shown in the display unit.</summary>
@@ -630,7 +649,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       model.HeroDecimals = 0;
       model.HeroValue = "–";
       model.HeroUnit = "%";
-      model.HeroLabel = label;
+      model.HeroLabel = label + SourceSuffix(trend);
       model.HeroSeverity = severity;
       model.Trend = Trend(trend);
       model.TrendSensor = trend;
@@ -685,7 +704,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         SetScale(model, 20, tjMax, tjMax - 20, tjMax - 10);
         model.Metrics.Add(new CardMetric("Load", Percent(total?.Value),
           fraction: total?.Value / 100));
-        model.Metrics.Add(new CardMetric("Power", Watts(power?.Value)));
+        model.Metrics.Add(FromSensor("Power", Watts(power?.Value), power));
         if (hottest != null)
           model.Metrics.Add(new CardMetric("Hottest core", Temperature(hottest.Value),
             Heat(hottest.Value)));
@@ -748,7 +767,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Integrated graphics have no fan and often no power reading: leave
       // the cell out rather than showing a dash that reads as a fault.
       if (sensors.Exists(s => s.SensorType == SensorType.Power))
-        model.Metrics.Add(new CardMetric("Power", Watts(power?.Value)));
+        model.Metrics.Add(FromSensor("Power", Watts(power?.Value), power));
       if (sensors.Exists(s => s.SensorType == SensorType.Fan))
         model.Metrics.Add(new CardMetric("Fan", Rpm(fan?.Value)));
       if (HasValue(memoryUsed) && HasValue(memoryTotal) && memoryTotal!.Value > 0)

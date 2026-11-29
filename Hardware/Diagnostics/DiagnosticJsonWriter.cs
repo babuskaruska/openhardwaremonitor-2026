@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -294,6 +294,14 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       WriteNumber(w, "value", sensor.Value);
       WriteNumber(w, "minSinceAppStart", sensor.Min);
       WriteNumber(w, "maxSinceAppStart", sensor.Max);
+      w.WriteString("source", Integrations.SensorSample.SourceLabel(sensor.Source));
+      if (sensor.SourceDetail != null)
+        w.WriteString("sourceDetail", sensor.SourceDetail);
+      w.WriteString("quality", Integrations.SensorSample.QualityLabel(sensor.Quality));
+      if (sensor.QualityReason != null)
+        w.WriteString("qualityReason", sensor.QualityReason);
+      if (sensor.OriginalName != null)
+        w.WriteString("originalName", sensor.OriginalName);
 
       DiagnosticHistory? history = sensor.History;
       if (history == null) {

@@ -76,6 +76,43 @@ namespace OpenHardwareMonitor.Hardware {
     IEnumerable<SensorValue> Values { get; }
 
     IControl Control { get; }
+
+    // Confidence and customisation (1.0). Default members keep other
+    // implementations (test doubles, plug-ins) compiling unchanged.
+
+    /// <summary>Where the current reading comes from.</summary>
+    SensorSource Source { get { return Value.HasValue ? SensorSource.Measured : SensorSource.NoReading; } }
+
+    /// <summary>
+    /// How the reading is obtained, in plain words, for a non-measured
+    /// <see cref="Source"/> ("Worked out from …"); null when it is a plain
+    /// hardware reading.
+    /// </summary>
+    string SourceDetail { get { return null; } }
+
+    /// <summary>Problems seen in the recent readings; <see cref="SensorQuality.Good"/> when none.</summary>
+    SensorQuality Quality { get { return SensorQuality.Good; } }
+
+    /// <summary>The most important quality problem in plain words, or null.</summary>
+    string QualityReason { get { return null; } }
+
+    /// <summary>The average since the application started or the last reset.</summary>
+    float? Average { get { return null; } }
+
+    void ResetAverage() { }
+
+    /// <summary>The name the hardware gives the sensor, before any rename.</summary>
+    string DefaultName { get { return Name; } }
+
+    /// <summary>
+    /// The user's correction, applied to every reading before anything sees
+    /// it (the interface, logging, alerts, the web server, MQTT). Setting it
+    /// stores it in the settings.
+    /// </summary>
+    SensorCorrection Correction { get { return SensorCorrection.None; } set { } }
+
+    /// <summary>The last reading before the <see cref="Correction"/>.</summary>
+    float? RawValue { get { return Value; } }
   }
 
 }

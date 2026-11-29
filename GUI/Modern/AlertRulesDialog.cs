@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -190,17 +190,26 @@ namespace OpenHardwareMonitor.GUI.Modern {
       list = new SettingsSection("Your rules",
         rules.Count == 0 ? "No custom rules yet. Add one below." : null) { Theme = UiTheme };
       foreach (CustomAlertRule rule in rules) {
-        string id = rule.Id;
+        CustomAlertRule current = rule;
         // Rebuilding disposes the button, so it must not happen inside its own click.
-        list.AddButton(Title(rule), Detail(rule), "Remove",
-          () => BeginInvoke((Action)(() => {
-            engine.RemoveCustomRule(id);
-            RebuildList();
-          })));
+        list.AddButton(Title(rule), Detail(rule) + "  ·  " + rule.Actions.Describe(), "Edit…",
+          () => BeginInvoke((Action)(() => EditRule(current))));
       }
       scroller.Controls.Add(list);
       scroller.ResumeLayout(false);
       LayoutContent();
+    }
+
+    /// <summary>Actions and removal of one rule.</summary>
+    private void EditRule(CustomAlertRule rule) {
+      using (AlertActionsDialog dialog = new AlertActionsDialog(UiTheme, rule, Title(rule))) {
+        DialogResult result = dialog.ShowDialog(this);
+        if (dialog.RemoveRequested)
+          engine.RemoveCustomRule(rule.Id);
+        else if (result == DialogResult.OK && dialog.Result != null)
+          engine.ReplaceCustomRule(dialog.Result);
+      }
+      RebuildList();
     }
 
     private string Title(CustomAlertRule rule) {

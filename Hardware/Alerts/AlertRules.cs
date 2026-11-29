@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -52,6 +52,9 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     public string? HardwareName { get; internal set; }
 
     public string? SensorIdentifier { get; internal set; }
+
+    /// <summary>The <see cref="CustomAlertRule.Id"/> for a user-defined rule, else null.</summary>
+    public string? CustomRuleId { get; internal set; }
 
     /// <summary>
     /// Whether this entry deserves a notification: raised or escalated, and
@@ -134,12 +137,12 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     public const int MaxDurationSeconds = 24 * 60 * 60;
 
     public CustomAlertRule(string sensorIdentifier, AlertDirection direction,
-      float threshold, int durationSeconds)
+      float threshold, int durationSeconds, AlertActions? actions = null)
       : this(Guid.NewGuid().ToString("N").Substring(0, 12), sensorIdentifier,
-        direction, threshold, durationSeconds) { }
+        direction, threshold, durationSeconds, actions) { }
 
     internal CustomAlertRule(string id, string sensorIdentifier,
-      AlertDirection direction, float threshold, int durationSeconds) {
+      AlertDirection direction, float threshold, int durationSeconds, AlertActions? actions = null) {
       if (string.IsNullOrEmpty(id) || !IsLettersAndDigits(id))
         throw new ArgumentException("The id must be letters and digits.", nameof(id));
       // ';' separates fields in the settings string.
@@ -158,6 +161,15 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
       Direction = direction;
       Threshold = threshold;
       DurationSeconds = durationSeconds;
+      Actions = actions ?? AlertActions.None;
+    }
+
+    /// <summary>What the alert does besides its notification.</summary>
+    public AlertActions Actions { get; }
+
+    /// <summary>The same rule (same id) with other actions.</summary>
+    public CustomAlertRule WithActions(AlertActions actions) {
+      return new CustomAlertRule(Id, SensorIdentifier, Direction, Threshold, DurationSeconds, actions);
     }
 
     public string Id { get; }
@@ -187,15 +199,22 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
         ";sensor=" + SensorIdentifier +
         ";direction=" + (Direction == AlertDirection.Above ? "above" : "below") +
         ";threshold=" + Threshold.ToString("R", CultureInfo.InvariantCulture) +
-        ";duration=" + DurationSeconds.ToString(CultureInfo.InvariantCulture);
+        ";duration=" + DurationSeconds.ToString(CultureInfo.InvariantCulture) +
+        (Actions.IsEmpty ? "" : ";" + Actions.Serialize(Protect));
     }
+
+    /// <summary>Encrypts a program for the settings; replaceable in tests.</summary>
+    internal static Func<string, string> Protect = Integrations.SecretProtector.Protect;
+
+    /// <summary>Decrypts a program from the settings; replaceable in tests.</summary>
+    internal static Func<string, string?> Unprotect = Integrations.SecretProtector.Unprotect;
 
     public static bool TryParse(string? text, out CustomAlertRule? rule) {
       rule = null;
       if (string.IsNullOrWhiteSpace(text))
         return false;
 
-      string? id = null, sensor = null, direction = null;
+      string? id = null, sensor = null, direction = null, sound = null, power = null, run = null;
       float threshold = float.NaN;
       int duration = -1;
 
@@ -225,6 +244,15 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
               CultureInfo.InvariantCulture, out duration))
               return false;
             break;
+          case "sound":
+            sound = value;
+            break;
+          case "power":
+            power = value;
+            break;
+          case "run":
+            run = value;
+            break;
         }
       }
 
@@ -235,7 +263,7 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
       try {
         rule = new CustomAlertRule(id, sensor,
           direction == "above" ? AlertDirection.Above : AlertDirection.Below,
-          threshold, duration);
+          threshold, duration, AlertActions.Parse(sound, power, run, Unprotect));
         return true;
       } catch (ArgumentException) {
         return false;

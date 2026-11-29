@@ -1,4 +1,4 @@
-/*
+﻿/*
  
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -362,6 +362,8 @@ namespace OpenHardwareMonitor.Hardware.CPU {
           SensorType.Temperature, this, settings);
         coreAverageTemperature = new Sensor("CPU Core Average",
           coreTemperatures.Length + 2, SensorType.Temperature, this, settings);
+        coreMaxTemperature.SetSource(SensorSource.Computed, "Computed: the highest of the core temperatures.");
+        coreAverageTemperature.SetSource(SensorSource.Computed, "Computed: the average of the core temperatures.");
         ActivateSensor(coreMaxTemperature);
         ActivateSensor(coreAverageTemperature);
       }

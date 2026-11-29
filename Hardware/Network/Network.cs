@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -60,6 +60,11 @@ namespace OpenHardwareMonitor.Hardware.Network {
       dataDownloaded = new Sensor("Data Downloaded", 3, SensorType.Data, this, settings);
       uploadSpeed = new Sensor("Upload Speed", 7, SensorType.Throughput, this, settings);
       downloadSpeed = new Sensor("Download Speed", 8, SensorType.Throughput, this, settings);
+      const string rate = "Computed: the change of Windows' byte counter since the last reading.";
+      uploadSpeed.SetSource(SensorSource.Computed, rate);
+      downloadSpeed.SetSource(SensorSource.Computed, rate);
+      utilization.SetSource(SensorSource.Computed,
+        "Computed: upload and download together as a share of the link speed Windows reports.");
       ActivateSensor(uploadSpeed);
       ActivateSensor(downloadSpeed);
       ActivateSensor(dataUploaded);

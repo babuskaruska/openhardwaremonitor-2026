@@ -20,6 +20,12 @@ namespace OpenHardwareMonitor.Hardware {
     protected readonly ISettings settings;
     protected readonly ListSet<ISensor> active = new ListSet<ISensor>();
 
+    /// <summary>
+    /// Large moves of this device's load sensors, counted by
+    /// <see cref="Sensor"/> for the stuck-sensor check. Sensor thread only.
+    /// </summary>
+    internal int loadChanges;
+
     public Hardware(string name, Identifier identifier, ISettings settings) {
       this.settings = settings;
       this.identifier = identifier;
