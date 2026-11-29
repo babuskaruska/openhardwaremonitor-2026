@@ -12,7 +12,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using System.Threading;
 
 namespace OpenHardwareMonitor.Hardware.Stress {
 
@@ -176,6 +178,80 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         return false;
       since ??= now;
       return now - since.Value >= LossHold;
+    }
+  }
+
+  /// <summary>
+  /// The temperature safety stop for a benchmark: once a second it reads the
+  /// sensors the application already updates and, when a limit holds (the
+  /// processor above TjMax for 5 s, the graphics card at 90 °C, a cooling fan
+  /// stopped), cancels <see cref="Token"/> and keeps the reason. It never
+  /// writes anything.
+  /// </summary>
+  internal sealed class BenchmarkSafetyGuard : IDisposable {
+
+    private readonly CancellationTokenSource stop;
+    private readonly StressSensors? sensors;
+    private readonly StressSafety safety;
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly Timer? timer;
+    private int busy;
+    private volatile string? reason;
+
+    /// <param name="interval">How often to check; <see cref="Timeout.InfiniteTimeSpan"/> leaves it to <see cref="Check"/> (tests).</param>
+    public BenchmarkSafetyGuard(IComputer? computer, CancellationToken outer, TimeSpan interval) {
+      stop = CancellationTokenSource.CreateLinkedTokenSource(outer);
+      if (computer != null) {
+        try {
+          sensors = new StressSensors(computer, null);
+        } catch (Exception) {
+          sensors = null;
+        }
+      }
+      (double gpu, double hotSpot) = StressSafety.GpuLimitsFor(null, null);
+      safety = new StressSafety(StressSafety.CpuLimitFor(null, sensors?.CpuTjMax), gpu, hotSpot, true, false);
+      if (sensors != null && interval != Timeout.InfiniteTimeSpan)
+        timer = new Timer(_ => Check(clock.Elapsed), null, interval, interval);
+    }
+
+    public CancellationToken Token => stop.Token;
+
+    /// <summary>Why the benchmark was stopped, or null.</summary>
+    public string? StopReason => reason;
+
+    /// <summary>One check at <paramref name="now"/> (time since the start).</summary>
+    internal void Check(TimeSpan now) {
+      if (sensors == null || Interlocked.Exchange(ref busy, 1) != 0)
+        return;
+      try {
+        StressReading r = sensors.Read();
+        string? text = safety.Check(new SafetySample {
+          CpuTemperature = float.IsNaN(r.CpuTemperature) ? null : r.CpuTemperature,
+          GpuTemperature = float.IsNaN(r.GpuTemperature) ? null : r.GpuTemperature,
+          GpuHotSpot = float.IsNaN(r.GpuHotSpot) ? null : r.GpuHotSpot,
+          Fans = r.SafetyFans
+        }, now);
+        if (text != null && reason == null) {
+          reason = "The benchmark was stopped for safety. " + text;
+          try {
+            stop.Cancel();
+          } catch (ObjectDisposedException) {
+          }
+        }
+      } catch (Exception) {
+        // A sensor that cannot be read this second is checked again the next.
+      } finally {
+        Volatile.Write(ref busy, 0);
+      }
+    }
+
+    public void Dispose() {
+      if (timer != null) {
+        using var done = new ManualResetEvent(false);
+        if (timer.Dispose(done))
+          done.WaitOne(TimeSpan.FromSeconds(2));
+      }
+      stop.Dispose();
     }
   }
 }

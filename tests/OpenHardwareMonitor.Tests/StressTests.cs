@@ -299,6 +299,39 @@ namespace OpenHardwareMonitor.Tests {
   public class StressGpuTests {
 
     [Fact]
+    public void IntegratedGraphicsChecksAtMostAQuarterOfItsBudgetAnd2GiB() {
+      var s = new GpuStressEngine.Settings();
+      const long GiB = 1L << 30;
+      // A discrete card: 80 % of what is free after the reserve.
+      Assert.Equal((long)((8 * GiB - GiB - (512L << 20)) * 0.8), GpuStressEngine.VideoMemoryTarget(s, (8 * GiB, GiB), false));
+      // Integrated graphics with a 16 GiB budget (the computer's RAM): 2 GiB at most.
+      Assert.Equal(2 * GiB, GpuStressEngine.VideoMemoryTarget(s, (16 * GiB, GiB), true));
+      // A small budget: a quarter of it.
+      Assert.Equal(GiB, GpuStressEngine.VideoMemoryTarget(s, (4 * GiB, 0), true));
+      // Nothing free: nothing.
+      Assert.Equal(0, GpuStressEngine.VideoMemoryTarget(s, (GiB, GiB), true));
+    }
+
+    [Fact]
+    public void TheBenchmarkMeasuresTheCardWithTheMostVideoMemory() {
+      var list = new List<GpuAdapterInfo> {
+        new GpuAdapterInfo { DxgiIndex = 0, Name = "Integrated", DedicatedVideoMemory = 128L << 20 },
+        new GpuAdapterInfo { DxgiIndex = 1, Name = "Discrete", DedicatedVideoMemory = 8L << 30 },
+        new GpuAdapterInfo { DxgiIndex = 2, Name = "WARP", DedicatedVideoMemory = 16L << 30, IsSoftware = true }
+      };
+      Assert.Equal("Discrete", GpuStressEngine.ChooseBenchmarkAdapter(list)!.Name);
+      Assert.Null(GpuStressEngine.ChooseBenchmarkAdapter(new List<GpuAdapterInfo>()));
+    }
+
+    [Fact]
+    public void ADriverResetIsNoVerdictOnTheCard() {
+      string text = GpuStressEngine.DeviceResetMessage("Map (device removed: 0x887A0006) failed (0x887A0005).");
+      Assert.StartsWith("The graphics driver was reset during the test (by this test or another program; Map", text);
+      Assert.Contains("not proof that the graphics card is unstable", text);
+      Assert.Contains("run the test again", text);
+    }
+
+    [Fact]
     public void ComparerFindsTheOneWrongCopy() {
       const int Seeds = 8;
       uint[] results = new uint[Seeds * 5];
@@ -1041,6 +1074,24 @@ namespace OpenHardwareMonitor.Tests {
         if (Directory.Exists(folder))
           Directory.Delete(folder, true);
       }
+    }
+
+    [Fact]
+    public void BenchmarkStopsWhenTheProcessorStaysAboveItsLimit() {
+      var computer = new SimComputer();
+      var cpu = new SimHardware("Example CPU", HardwareType.CPU, "intelcpu", "0");
+      SimSensor temperature = cpu.Add("CPU Package", SensorType.Temperature);
+      temperature.Value = 70;
+      computer.Add(cpu);
+      using var guard = new BenchmarkSafetyGuard(computer, CancellationToken.None, Timeout.InfiniteTimeSpan);
+      guard.Check(TimeSpan.FromSeconds(1));
+      temperature.Value = 99;   // no TjMax known: the limit is 95 °C, held 5 s
+      guard.Check(TimeSpan.FromSeconds(2));
+      guard.Check(TimeSpan.FromSeconds(4));
+      Assert.False(guard.Token.IsCancellationRequested);
+      guard.Check(TimeSpan.FromSeconds(7));
+      Assert.True(guard.Token.IsCancellationRequested);
+      Assert.Equal("The benchmark was stopped for safety. Stopped: the processor reached 99 °C (limit 95 °C).", guard.StopReason);
     }
 
     [Fact]

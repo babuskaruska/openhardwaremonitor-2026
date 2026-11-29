@@ -883,14 +883,24 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         if (Interlocked.CompareExchange(ref benchmarkRunning, 1, 0) != 0)
           return Task.FromException<BenchmarkResult>(new InvalidOperationException("A benchmark is already running."));
       }
+      CancellationToken benchmarkToken = cancellation;
       // Not started with the token: a task cancelled before it runs never
       // runs its finally, which would leave the benchmark marked as running.
       return Task.Factory.StartNew(() => {
         try {
           cancellation.ThrowIfCancellationRequested();
+          // The processor phases load every core: the temperature safety
+          // stop watches them as it does a stability test.
+          using var guard = new BenchmarkSafetyGuard(computer, cancellation, SampleInterval);
+          benchmarkToken = guard.Token;
           var runner = new BenchmarkRunner();
           string cpuName = SystemSnapshot.Take(computer).Cpu;
-          BenchmarkResult result = runner.Run(progress, cancellation, MeasureGpu, cpuName, AppVersion());
+          BenchmarkResult result;
+          try {
+            result = runner.Run(progress, guard.Token, MeasureGpu, cpuName, AppVersion());
+          } catch (OperationCanceledException) when (guard.StopReason != null) {
+            throw new InvalidOperationException(guard.StopReason);
+          }
           benchmarks.Add(result);
           return result;
         } finally {
@@ -905,14 +915,16 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         } catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) {
           return (null, null);
         }
-        if (list.Count == 0)
+        // The card with the most dedicated video memory: a discrete card, not integrated graphics listed first.
+        GpuAdapterInfo? chosen = GpuStressEngine.ChooseBenchmarkAdapter(list);
+        if (chosen == null)
           return (null, null);
         try {
           using var gpu = new GpuStressEngine();
-          gpu.Open(list[0].DxgiIndex);
-          return (gpu.MeasureGflops(TimeSpan.FromSeconds(4), cancellation), list[0].Name);
+          gpu.Open(chosen.DxgiIndex);
+          return (gpu.MeasureGflops(TimeSpan.FromSeconds(4), benchmarkToken), chosen.Name);
         } catch (Exception ex) when (ex is D3D11Exception || ex is DllNotFoundException || ex is OutOfMemoryException) {
-          return (null, list[0].Name);
+          return (null, chosen.Name);
         }
       }
     }
