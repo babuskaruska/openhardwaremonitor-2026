@@ -120,6 +120,22 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void AClockSetFarForwardAndCorrectedDoesNotHideTheTraffic() {
+      using (Rig rig = new Rig()) {
+        rig.Run(TimeSpan.FromHours(1), 1, 0);
+        DateTime real = rig.Now;
+        rig.Now = real.AddDays(200);   // a wrong clock for a while
+        rig.Run(TimeSpan.FromHours(1), 1, 0);
+        rig.Now = real.AddHours(1);    // corrected
+        rig.Run(TimeSpan.FromHours(1), 2, 0);
+        NetworkUsageReport r = rig.Report();
+        // Everything lands on today, including what was counted on the wrong date.
+        Assert.Equal(4, Gb(r.TodayTotals.Down), 1);
+        Assert.Equal(r.Today, r.Daily[r.Daily.Count - 1].Date);
+      }
+    }
+
+    [Fact]
     public void ARestartOfTheAppCountsWhatMovedWhileItWasClosed() {
       using (Rig rig = new Rig()) {
         rig.Run(TimeSpan.FromHours(1), 4, 1);

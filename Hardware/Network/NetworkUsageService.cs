@@ -260,6 +260,16 @@ namespace OpenHardwareMonitor.Hardware.Network {
 
     private void Add(AdapterRecord r, DateTime today, double down, double up) {
       List<UsageDay> days = r.Days;
+      // Rows more than a day ahead come from a clock that was set far
+      // forward and corrected: hidden from every report (which stop at
+      // today), they would swallow all traffic until that date. Their bytes
+      // are folded into today.
+      while (days.Count > 0 && days[days.Count - 1].Date > today.AddDays(1)) {
+        down += days[days.Count - 1].Down;
+        up += days[days.Count - 1].Up;
+        days.RemoveAt(days.Count - 1);
+        dirty = true;
+      }
       int last = days.Count - 1;
       if (last < 0 || days[last].Date < today) {
         days.Add(new UsageDay(today, down, up));
