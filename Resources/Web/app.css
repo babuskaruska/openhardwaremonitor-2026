@@ -20,7 +20,7 @@
   --line-strong: #3a3c42;
   --text: #ecebe7;
   --text-2: #a3a29c;
-  --text-3: #6e6d68;
+  --text-3: #84837f;
   --accent: #4fd1b5;
   --good: #4fd1b5;
   --warm: #f2b33d;
@@ -46,12 +46,12 @@
     --line-strong: #c6c2b8;
     --text: #141414;
     --text-2: #5e5c57;
-    --text-3: #8d8a83;
-    --accent: #0f8c74;
-    --good: #0f8c74;
-    --warm: #b86e00;
+    --text-3: #716e69;
+    --accent: #0e816b;
+    --good: #0e816b;
+    --warm: #a26100;
     --hot: #d7261e;
-    --limit: #b86e00;
+    --limit: #a26100;
   }
 }
 

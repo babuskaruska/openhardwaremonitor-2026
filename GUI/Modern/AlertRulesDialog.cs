@@ -76,7 +76,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>A canonical value with its display unit, for example "81 °F".</summary>
     public static string Format(float value, SensorType type, TemperatureUnit unit) {
       string unitText = Unit(type, unit);
-      string number = Number(ToDisplay(value, type, unit), type);
+      float display = ToDisplay(value, type, unit);
+      // Read, never typed back: whole RPM and MHz with thousands separators,
+      // as on the overview ("1,005 RPM").
+      string number = type == SensorType.Fan || type == SensorType.Clock
+        ? display.ToString("#,0", CultureInfo.CurrentCulture) : Number(display, type);
       return unitText.Length == 0 ? number : number + " " + unitText;
     }
 
@@ -152,7 +156,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public AlertRulesDialog(Theme theme, AlertEngine engine,
       IReadOnlyList<AlertSensorChoice> sensors, UnitManager unitManager)
-      : base(theme, "Custom alerts",
+      : base(theme, "Custom alert rules",
         "Get an alert when a sensor stays above or below a value. Rules are checked after every sensor update.") {
       this.engine = engine;
       this.unitManager = unitManager;
