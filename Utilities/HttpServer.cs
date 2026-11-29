@@ -26,6 +26,7 @@ using System.Threading;
 using OpenHardwareMonitor.GUI;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Hardware.Integrations;
 using OpenHardwareMonitor.Hardware.Maintenance;
 
 namespace OpenHardwareMonitor.Utilities {
@@ -54,6 +55,7 @@ namespace OpenHardwareMonitor.Utilities {
 
     private const string RemoteSetting = "webServer.allowRemote";
     private const string TokenSetting = "webServer.accessToken";
+    private const string PrometheusSetting = "webServer.prometheus";
 
     // Shorter than the join in StopHTTPListener, so a request waiting on the
     // UI thread while that thread is shutting the server down gives up first
@@ -91,6 +93,7 @@ namespace OpenHardwareMonitor.Utilities {
     private Thread? listenerThread;
     private int listenerPort;
     private bool allowRemoteConnections;
+    private volatile bool prometheusEnabled;
 
     public HttpServer(Node root, Computer computer, ISynchronizeInvoke uiThread,
       PersistentSettings settings) {
@@ -101,6 +104,7 @@ namespace OpenHardwareMonitor.Utilities {
 
       listenerPort = settings.GetValue("listenerPort", 8085);
       allowRemoteConnections = settings.GetValue(RemoteSetting, false);
+      prometheusEnabled = settings.GetValue(PrometheusSetting, false);
 
       string token = settings.GetValue(TokenSetting, "");
       if (token.Length < 32) {
@@ -148,6 +152,19 @@ namespace OpenHardwareMonitor.Utilities {
           StopHTTPListener();
           StartHTTPListener();
         }
+      }
+    }
+
+    /// <summary>
+    /// Whether GET /metrics serves Prometheus metrics. Off by default; the
+    /// endpoint answers 404 until it is turned on. It follows the same access
+    /// rules as the API: this PC only, or the token from other devices.
+    /// </summary>
+    public bool PrometheusEnabled {
+      get { return prometheusEnabled; }
+      set {
+        prometheusEnabled = value;
+        settings.SetValue(PrometheusSetting, value);
       }
     }
 
@@ -326,6 +343,11 @@ namespace OpenHardwareMonitor.Utilities {
           return;
         case "api/v1/diagnostics.md":
           SendDiagnostics(response, true, headOnly);
+          return;
+        case "metrics":
+          if (!prometheusEnabled)
+            break;
+          SendMetrics(response, headOnly);
           return;
       }
 
@@ -709,6 +731,23 @@ namespace OpenHardwareMonitor.Utilities {
       Send(response, 200, markdown
         ? "text/markdown; charset=utf-8"
         : "application/json; charset=utf-8", body, headOnly);
+    }
+
+    /// <summary>
+    /// /metrics: every sensor in the Prometheus text format. The samples are
+    /// copied on the UI thread, like the JSON API; the text is written here.
+    /// </summary>
+    private void SendMetrics(HttpListenerResponse response, bool headOnly) {
+      List<SensorSample>? samples = OnUiThread(
+        () => SensorSamples.Collect(computer.Hardware), SnapshotTimeout);
+      if (samples == null) {
+        SendText(response, 503, "Sensor data is temporarily unavailable.",
+          headOnly);
+        return;
+      }
+      byte[] body = Encoding.UTF8.GetBytes(PrometheusExporter.Write(samples, GetVersion()));
+      response.AddHeader("Cache-Control", "no-store");
+      Send(response, 200, PrometheusExporter.ContentType, body, headOnly);
     }
 
     private static void SendText(HttpListenerResponse response, int status,
