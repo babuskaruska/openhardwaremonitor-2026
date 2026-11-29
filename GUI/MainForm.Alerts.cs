@@ -59,9 +59,14 @@ namespace OpenHardwareMonitor.GUI {
         return;
       // Cooling notifications open the Health page on the component they are about.
       string? cooling = record.RuleId == DiagnosticRules.CoolingWorse ? record.SensorIdentifier : null;
+      // Data cap notifications open the data usage details.
+      bool dataCap = record.RuleId == DiagnosticRules.DataCap;
       systemTray.ShowNotification(record.Title, record.Message,
         record.Severity == DiagnosticSeverity.Critical ? ToolTipIcon.Error : ToolTipIcon.Warning,
-        cooling == null ? BringWindowForward : () => {
+        dataCap ? () => {
+          BringWindowForward();
+          ShowNetworkUsage();
+        } : cooling == null ? BringWindowForward : () => {
           BringWindowForward();
           ShowHealthPage(cooling);
         });
@@ -151,6 +156,9 @@ namespace OpenHardwareMonitor.GUI {
         case DiagnosticRules.CoolingWorse:
           return "Cooling health finds a part clearly warmer than its learned baseline (dust, paste, a fan). " +
             "At most once a week per part.";
+        case DiagnosticRules.DataCap:
+          return "This PC's downloads (and uploads, if they count) reach 80 % and then 100 % of the monthly data " +
+            "cap set under Network data usage. Once each per billing cycle.";
         default:
           return "";
       }

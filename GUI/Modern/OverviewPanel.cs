@@ -141,6 +141,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Raised when the cooling chip in the header is clicked.</summary>
     public event EventHandler? CoolingRequested;
 
+    /// <summary>
+    /// Network data usage for the network module (a line for this month,
+    /// a table while its sheet is open), or null. Read on every update; it
+    /// must return a cached report.
+    /// </summary>
+    public Func<Hardware.Network.NetworkUsageReport?>? NetworkUsage { get; set; }
+
     /// <summary>Raised with the sensor behind a card's trend when the trend is clicked.</summary>
     public event EventHandler<ISensor>? HistoryRequested;
 
@@ -341,9 +348,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Add(firstDrive, BuildStorage,
           () => computer.Hardware.Where(h => h.HardwareType == HardwareType.HDD));
       IHardware? firstAdapter = all.FirstOrDefault(h => h.HardwareType == HardwareType.Network);
-      if (firstAdapter != null)
+      networkCard = null;
+      if (firstAdapter != null) {
         Add(firstAdapter, BuildNetwork,
           () => computer.Hardware.Where(h => h.HardwareType == HardwareType.Network), true);
+        networkCard = slots[slots.Count - 1].Card;
+      }
       foreach (IHardware battery in all.Where(h => h.HardwareType == HardwareType.Battery))
         Add(battery, () => BuildBattery(battery), () => new[] { battery }, true);
       foreach (IHardware cooler in all.Where(h => h.HardwareType == HardwareType.Cooler))

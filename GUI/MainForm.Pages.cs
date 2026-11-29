@@ -83,6 +83,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
       InitializeCoolingHealth(); // MainForm.Health.cs
+      InitializeExtras(); // MainForm.Extras.cs: drive wear, data usage, throttling
       InitializeIntroduction(); // MainForm.Welcome.cs
 
       SuspendLayout();
@@ -335,6 +336,7 @@ namespace OpenHardwareMonitor.GUI {
 
       BuildAlertSettings(page);
       BuildCoolingHealthSettings(page); // MainForm.Health.cs
+      BuildExtrasSettings(page); // MainForm.Extras.cs
 
       SettingsSection logging = page.AddSection("Logging");
       logging.AddToggle("Log sensors to a file", "Writes sensors (all, or the ones you choose) to a CSV file in the log folder.",

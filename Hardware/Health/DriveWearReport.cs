@@ -123,6 +123,11 @@ namespace OpenHardwareMonitor.Hardware.Health {
       get { return !double.IsNaN(Pace); }
     }
 
+    /// <summary>True when almost nothing was written lately (under 0.1 GB a day).</summary>
+    public bool IsIdle {
+      get { return HasPace && Pace < DriveWearEvaluator.IdlePace; }
+    }
+
     /// <summary>True while the pace rests on less than a week.</summary>
     public bool PaceIsEarly {
       get { return HasPace && PaceDays < DriveWearEvaluator.SettledPaceDays; }

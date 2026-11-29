@@ -40,6 +40,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly HealthMessageCard accessCard;
     private readonly HealthFooter footer;
     private readonly List<HealthCard> cards = new List<HealthCard>();
+    private readonly List<HealthBlock> extras = new List<HealthBlock>();
     private readonly Timer highlightTimer;
     private Theme theme = Theme.Current;
     private CoolingReport? report;
@@ -135,6 +136,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       footer.Theme = theme;
       foreach (HealthCard card in cards)
         card.Theme = theme;
+      foreach (HealthBlock block in extras)
+        block.Theme = theme;
       theme.ApplyScrollbars(scroller);
       Invalidate(true);
     }
@@ -276,6 +279,48 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return true;
     }
 
+    /// <summary>
+    /// The blocks below the cooling modules (drive wear, throttling), in
+    /// order. The owner keeps them and binds their data; the page places them.
+    /// </summary>
+    internal void SetExtras(IReadOnlyList<HealthBlock> blocks) {
+      bool same = blocks.Count == extras.Count;
+      for (int i = 0; same && i < blocks.Count; i++)
+        same = ReferenceEquals(blocks[i], extras[i]);
+      if (same) {
+        LayoutContent();
+        return;
+      }
+      scroller.SuspendLayout();
+      foreach (HealthBlock old in extras)
+        if (!Contains(blocks, old))
+          scroller.Controls.Remove(old);
+      extras.Clear();
+      foreach (HealthBlock block in blocks) {
+        block.Theme = theme;
+        if (block.Parent != scroller)
+          scroller.Controls.Add(block);
+        extras.Add(block);
+      }
+      scroller.ResumeLayout(false);
+      LayoutContent();
+    }
+
+    private static bool Contains(IReadOnlyList<HealthBlock> blocks, HealthBlock block) {
+      foreach (HealthBlock b in blocks)
+        if (ReferenceEquals(b, block))
+          return true;
+      return false;
+    }
+
+    /// <summary>Scrolls to a block below the cooling modules.</summary>
+    internal void Reveal(HealthBlock block) {
+      if (!extras.Contains(block))
+        return;
+      Point scroll = scroller.AutoScrollPosition;
+      scroller.AutoScrollPosition = new Point(0, Math.Max(0, block.Top - scroll.Y - S(4)));
+    }
+
     /// <summary>Scrolls to a component's module and marks it for a few seconds.</summary>
     public void Reveal(string? componentId) {
       HealthCard? card = cards.FirstOrDefault(c => c.ComponentId == componentId) ??
@@ -334,6 +379,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       y = bottoms.Max();
 
+      // Drive wear and throttling, full width, each heading with its modules.
+      foreach (HealthBlock block in extras) {
+        int h = block.MeasureHeight(width);
+        Place(block, margin, y, width, h);
+        y += h + gap;
+      }
+
       if (shown.Contains(footer)) {
         int h = footer.MeasureHeight(width);
         Place(footer, margin, y + S(4), width, h);
@@ -348,7 +400,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get {
         int bottom = 0;
         foreach (Control control in scroller.Controls)
-          if (shown.Contains(control) || control is HealthCard)
+          if (shown.Contains(control) || control is HealthCard || control is HealthBlock)
             bottom = Math.Max(bottom, control.Bottom - scroller.AutoScrollPosition.Y);
         return header.Height + bottom + S(Theme.PageMargin);
       }
