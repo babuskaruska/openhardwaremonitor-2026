@@ -578,19 +578,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
           initialFanControlMode = new byte[fanRpmRegister.Length];
           initialFanPwmCommand = new byte[fanRpmRegister.Length];
 
-          // initialize
-          const ushort initRegister = 0x180;
-          byte data = ReadByte(initRegister);
-          if ((data & 0x80) == 0) {
-            WriteByte(initRegister, (byte)(data | 0x80));
-          }
-
-          // enable SIO voltage
-          WriteByte(0x1BB, 0x61);
-          WriteByte(0x1BC, 0x62);
-          WriteByte(0x1BD, 0x63);
-          WriteByte(0x1BE, 0x64);
-          WriteByte(0x1BF, 0x65);
+          EnableNct668xMonitoring();
           break;
 
         case Chip.NCT6687DR:
@@ -648,19 +636,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
           initialFanControlMode = new byte[fanRpmRegister.Length];
           initialFanPwmCommand = new byte[fanRpmRegister.Length];
 
-          // initialize
-          const ushort initRegisterNct6687DR = 0x180;
-          byte dataNct6687DR = ReadByte(initRegisterNct6687DR);
-          if ((dataNct6687DR & 0x80) == 0) {
-            WriteByte(initRegisterNct6687DR, (byte)(dataNct6687DR | 0x80));
-          }
-
-          // enable SIO voltage -- address, value
-          WriteByte(0x1BB, 0x61);
-          WriteByte(0x1BC, 0x62);
-          WriteByte(0x1BD, 0x63);
-          WriteByte(0x1BE, 0x64);
-          WriteByte(0x1BF, 0x65);
+          EnableNct668xMonitoring();
           break;
       }
     }
@@ -694,63 +670,65 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
       if (!io.WaitIsaBusMutex(10))
         return;
+      try {
 
-      if (value.HasValue) {
-        SaveDefaultFanControl(index);
+        if (value.HasValue) {
+          SaveDefaultFanControl(index);
 
-        if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
-          // set manual mode
-          WriteByte(FAN_CONTROL_MODE_REG[index], 0);
+          if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
+            // set manual mode
+            WriteByte(FAN_CONTROL_MODE_REG[index], 0);
 
-          // set output value
-          WriteByte(FAN_PWM_COMMAND_REG[index], value.Value);
-        } else if (Chip is Chip.NCT6687DR) {
-          // NCT6687DR (MSI AM5/LGA1851): Direct PWM mode for all mapped fans.
-          // Set the manual-mode bit and the PWM command value in one BIOS-style
-          // fan-configuration phase so the EC cannot sample a half-updated state.
-          int bitPos = FAN_CONTROL_MODE_BIT[index];
-          byte bitMask = (byte)(0x01 << bitPos);
+            // set output value
+            WriteByte(FAN_PWM_COMMAND_REG[index], value.Value);
+          } else if (Chip is Chip.NCT6687DR) {
+            // NCT6687DR (MSI AM5/LGA1851): Direct PWM mode for all mapped fans.
+            // Set the manual-mode bit and the PWM command value in one BIOS-style
+            // fan-configuration phase so the EC cannot sample a half-updated state.
+            int bitPos = FAN_CONTROL_MODE_BIT[index];
+            byte bitMask = (byte)(0x01 << bitPos);
 
-          // Retry up to 3 times if EC rejects the configuration (INVALID bit)
-          for (int attempt = 0; attempt < 3; attempt++) {
-            if (!StartFanCfgUpdate(index))
-              break;
+            // Retry up to 3 times if EC rejects the configuration (INVALID bit)
+            for (int attempt = 0; attempt < 3; attempt++) {
+              if (!StartFanCfgUpdate(index))
+                break;
 
-            UpdateByte(FAN_CONTROL_MODE_REG[index], unchecked((byte)~bitMask), bitMask);
-            Set6687DRControl(index, value.Value);
+              UpdateByte(FAN_CONTROL_MODE_REG[index], unchecked((byte)~bitMask), bitMask);
+              Set6687DRControl(index, value.Value);
 
-            if (CompleteFanConfigUpdate(index))
-              break;
+              if (CompleteFanConfigUpdate(index))
+                break;
+            }
+          } else {
+            // NCT6683D / NCT6686D / NCT6687D (non-DR)
+            // Manual mode, bit(1 : set, 0 : unset)
+            // bit 0 : CPU Fan
+            // bit 1 : PUMP Fan
+            // bit 2 : SYS Fan 1
+            // bit 3 : SYS Fan 2
+            // bit 4 : SYS Fan 3
+            // bit 5 : SYS Fan 4
+            // bit 6 : SYS Fan 5
+            // bit 7 : SYS Fan 6
+            WriteByte(FAN_PWM_REQUEST_REG[index], NCT668X_FAN_CFG_REQUEST);
+            Thread.Sleep(50);
+
+            byte mode = ReadByte(FAN_CONTROL_MODE_REG[index]);
+            byte bitMask = (byte)(0x01 << index);
+            mode = (byte)(mode | bitMask);
+            WriteByte(FAN_CONTROL_MODE_REG[index], mode);
+
+            WriteByte(FAN_PWM_COMMAND_REG[index], value.Value);
+
+            WriteByte(FAN_PWM_REQUEST_REG[index], NCT668X_FAN_CFG_COMPLETE);
+            Thread.Sleep(50);
           }
         } else {
-          // NCT6683D / NCT6686D / NCT6687D (non-DR)
-          // Manual mode, bit(1 : set, 0 : unset)
-          // bit 0 : CPU Fan
-          // bit 1 : PUMP Fan
-          // bit 2 : SYS Fan 1
-          // bit 3 : SYS Fan 2
-          // bit 4 : SYS Fan 3
-          // bit 5 : SYS Fan 4
-          // bit 6 : SYS Fan 5
-          // bit 7 : SYS Fan 6
-          WriteByte(FAN_PWM_REQUEST_REG[index], NCT668X_FAN_CFG_REQUEST);
-          Thread.Sleep(50);
-
-          byte mode = ReadByte(FAN_CONTROL_MODE_REG[index]);
-          byte bitMask = (byte)(0x01 << index);
-          mode = (byte)(mode | bitMask);
-          WriteByte(FAN_CONTROL_MODE_REG[index], mode);
-
-          WriteByte(FAN_PWM_COMMAND_REG[index], value.Value);
-
-          WriteByte(FAN_PWM_REQUEST_REG[index], NCT668X_FAN_CFG_COMPLETE);
-          Thread.Sleep(50);
+          RestoreDefaultFanControl(index);
         }
-      } else {
-        RestoreDefaultFanControl(index);
+      } finally {
+        io.ReleaseIsaBusMutex();
       }
-
-      io.ReleaseIsaBusMutex();
     }
 
     public void Update() {
@@ -759,255 +737,257 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
       if (!io.WaitIsaBusMutex(10))
         return;
+      try {
 
-      DisableIOSpaceLock();
+        DisableIOSpaceLock();
 
-      for (int i = 0; i < Voltages.Length; i++) {
-        if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
-          float value = 0.008f * ReadByte(voltageRegisters[i]);
-          bool valid = value > 0;
+        for (int i = 0; i < Voltages.Length; i++) {
+          if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
+            float value = 0.008f * ReadByte(voltageRegisters[i]);
+            bool valid = value > 0;
 
-          // check if battery voltage monitor is enabled
-          if (valid && voltageRegisters[i] == voltageVBatRegister)
-            valid = (ReadByte(vBatMonitorControlRegister) & 0x01) > 0;
+            // check if battery voltage monitor is enabled
+            if (valid && voltageRegisters[i] == voltageVBatRegister)
+              valid = (ReadByte(vBatMonitorControlRegister) & 0x01) > 0;
 
-          Voltages[i] = valid ? value : null;
-        } else {
-          float value = 0.001f * ((16 * ReadByte(voltageRegisters[i])) + (ReadByte((ushort)(voltageRegisters[i] + 1)) >> 4));
+            Voltages[i] = valid ? value : null;
+          } else {
+            float value = 0.001f * ((16 * ReadByte(voltageRegisters[i])) + (ReadByte((ushort)(voltageRegisters[i] + 1)) >> 4));
 
-          Voltages[i] = i switch {
-            // 12V
-            0 => value * 12.0f,
-            // 5V
-            1 => value * 5.0f,
-            // DRAM
-            4 => value * 2.0f,
-            _ => value
-          };
+            Voltages[i] = i switch {
+              // 12V
+              0 => value * 12.0f,
+              // 5V
+              1 => value * 5.0f,
+              // DRAM
+              4 => value * 2.0f,
+              _ => value
+            };
+          }
         }
-      }
 
-      Log("Updating temperatures.");
-      long temperatureSourceMask = 0;
-      for (int k = 0; k < temperaturesSource.Length; k++) {
-        // NCT6701D reads fixed-source registers before source-selected ones; other chips keep the table order.
-        int i = temperatureReadOrder?[k] ?? k;
-        TemperatureSourceData ts = temperaturesSource[i];
-        int value;
-        SourceNct67Xxd source;
-        float? temperature;
+        Log("Updating temperatures.");
+        long temperatureSourceMask = 0;
+        for (int k = 0; k < temperaturesSource.Length; k++) {
+          // NCT6701D reads fixed-source registers before source-selected ones; other chips keep the table order.
+          int i = temperatureReadOrder?[k] ?? k;
+          TemperatureSourceData ts = temperaturesSource[i];
+          int value;
+          SourceNct67Xxd source;
+          float? temperature;
 
-        switch (Chip) {
-          case Chip.NCT6701D:
-            if (ts.Source is not SourceNct67Xxd configuredSource) {
-              Temperatures[i] = ts.Register == 0 ? null : DecodeNct6701Temperature(ReadByte(ts.Register));
-              break;
-            }
+          switch (Chip) {
+            case Chip.NCT6701D:
+              if (ts.Source is not SourceNct67Xxd configuredSource) {
+                Temperatures[i] = ts.Register == 0 ? null : DecodeNct6701Temperature(ReadByte(ts.Register));
+                break;
+              }
 
-            source = configuredSource;
-            if (ts.SourceRegister > 0) {
-              source = (SourceNct67Xxd)ReadByte(ts.SourceRegister);
+              source = configuredSource;
+              if (ts.SourceRegister > 0) {
+                source = (SourceNct67Xxd)ReadByte(ts.SourceRegister);
 
-              bool sourceIsMapped = false;
-              for (int j = 0; j < temperaturesSource.Length; j++) {
-                if (temperaturesSource[j].Source is SourceNct67Xxd mappedSource && mappedSource == source) {
-                  sourceIsMapped = true;
+                bool sourceIsMapped = false;
+                for (int j = 0; j < temperaturesSource.Length; j++) {
+                  if (temperaturesSource[j].Source is SourceNct67Xxd mappedSource && mappedSource == source) {
+                    sourceIsMapped = true;
+                    break;
+                  }
+                }
+
+                if (!sourceIsMapped)
                   break;
+              }
+
+              long sourceMask = 1L << (byte)source;
+              if ((temperatureSourceMask & sourceMask) > 0 || ts.Register == 0)
+                break;
+
+              temperature = DecodeNct6701Temperature(ReadByte(ts.Register));
+              if (!temperature.HasValue)
+                break;
+
+              temperatureSourceMask |= sourceMask;
+              for (int j = 0; j < Temperatures.Length; j++) {
+                if (temperaturesSource[j].Source is SourceNct67Xxd targetSource && targetSource == source)
+                  Temperatures[j] = temperature;
+              }
+
+              break;
+
+            case Chip.NCT610X:
+              value = (sbyte)ReadByte(ts.Register);
+              int half = (ReadByte(ts.HalfRegister) >> ts.HalfBit) & 0x1;
+              temperature = value + (0.5f * half);
+              Temperatures[i] = temperature;
+              break;
+
+            case Chip.NCT6687D:
+            case Chip.NCT6687DR:
+            case Chip.NCT6686D:
+            case Chip.NCT6683D:
+              value = (sbyte)ReadByte(ts.Register);
+              half = (ReadByte((ushort)(ts.Register + 1)) >> 7) & 0x1;
+              Temperatures[i] = value + (0.5f * half);
+              break;
+
+            case Chip.NCT6796D:
+            case Chip.NCT6796DR:
+            case Chip.NCT6796DS:
+            case Chip.NCT6797D:
+            case Chip.NCT6798D:
+            case Chip.NCT6799D:
+            case Chip.NCT5585D:
+              if (temperaturesSource[i].Register == 0) {
+                Log("Temperature register {0} skipped, address 0.", i);
+                continue;
+              }
+
+              value = (sbyte)ReadByte(temperaturesSource[i].Register) << 1;
+              Log("Temperature register {0} at 0x{1:X3} value (integer): {2}/2", i, ts.Register, value);
+              if (temperaturesSource[i].HalfBit > 0) {
+                value |= (ReadByte(temperaturesSource[i].HalfRegister) >> ts.HalfBit) & 0x1;
+                Log("Temperature register {0} value updated from 0x{1:X3} (fractional): {2}/2", i, ts.HalfRegister, value);
+              }
+
+              if (ts.SourceRegister > 0) {
+                source = (SourceNct67Xxd)(ReadByte(ts.SourceRegister) & 0x1F);
+                Log("Temperature register {0} source at 0x{1:X3}: {2:G} ({2:D})", i, ts.SourceRegister, source);
+              } else {
+                source = (SourceNct67Xxd)ts.Source;
+                Log("Temperature register {0} source register is 0, source set to: {1:G} ({1:D})", i, source);
+              }
+
+              // Skip reading when already filled, because later values are without fractional
+              if ((temperatureSourceMask & (1L << (byte)source)) > 0) {
+                Log("Temperature register {0} discarded, because source seen before.", i);
+                continue;
+              }
+
+              temperature = 0.5f * value;
+              Log("Temperature register {0} final temperature: {1}.", i, temperature);
+              if (temperature is > 125 or < -55) {
+                temperature = null;
+                Log("Temperature register {0} discarded: Out of range.", i);
+              } else {
+                temperatureSourceMask |= 1L << (byte)source;
+                Log("Temperature register {0} accepted.", i);
+              }
+
+              for (int j = 0; j < Temperatures.Length; j++) {
+                if ((SourceNct67Xxd)temperaturesSource[j].Source == source) {
+                  Temperatures[j] = temperature;
+                  Log("Temperature register {0}, value from source {1:G} ({1:D}), written at position {2}.", i, temperaturesSource[j].Source, j);
                 }
               }
 
-              if (!sourceIsMapped)
-                break;
-            }
-
-            long sourceMask = 1L << (byte)source;
-            if ((temperatureSourceMask & sourceMask) > 0 || ts.Register == 0)
               break;
 
-            temperature = DecodeNct6701Temperature(ReadByte(ts.Register));
-            if (!temperature.HasValue)
-              break;
-
-            temperatureSourceMask |= sourceMask;
-            for (int j = 0; j < Temperatures.Length; j++) {
-              if (temperaturesSource[j].Source is SourceNct67Xxd targetSource && targetSource == source)
-                Temperatures[j] = temperature;
-            }
-
-            break;
-
-          case Chip.NCT610X:
-            value = (sbyte)ReadByte(ts.Register);
-            int half = (ReadByte(ts.HalfRegister) >> ts.HalfBit) & 0x1;
-            temperature = value + (0.5f * half);
-            Temperatures[i] = temperature;
-            break;
-
-          case Chip.NCT6687D:
-          case Chip.NCT6687DR:
-          case Chip.NCT6686D:
-          case Chip.NCT6683D:
-            value = (sbyte)ReadByte(ts.Register);
-            half = (ReadByte((ushort)(ts.Register + 1)) >> 7) & 0x1;
-            Temperatures[i] = value + (0.5f * half);
-            break;
-
-          case Chip.NCT6796D:
-          case Chip.NCT6796DR:
-          case Chip.NCT6796DS:
-          case Chip.NCT6797D:
-          case Chip.NCT6798D:
-          case Chip.NCT6799D:
-          case Chip.NCT5585D:
-            if (temperaturesSource[i].Register == 0) {
-              Log("Temperature register {0} skipped, address 0.", i);
-              continue;
-            }
-
-            value = (sbyte)ReadByte(temperaturesSource[i].Register) << 1;
-            Log("Temperature register {0} at 0x{1:X3} value (integer): {2}/2", i, ts.Register, value);
-            if (temperaturesSource[i].HalfBit > 0) {
-              value |= (ReadByte(temperaturesSource[i].HalfRegister) >> ts.HalfBit) & 0x1;
-              Log("Temperature register {0} value updated from 0x{1:X3} (fractional): {2}/2", i, ts.HalfRegister, value);
-            }
-
-            if (ts.SourceRegister > 0) {
-              source = (SourceNct67Xxd)(ReadByte(ts.SourceRegister) & 0x1F);
-              Log("Temperature register {0} source at 0x{1:X3}: {2:G} ({2:D})", i, ts.SourceRegister, source);
-            } else {
-              source = (SourceNct67Xxd)ts.Source;
-              Log("Temperature register {0} source register is 0, source set to: {1:G} ({1:D})", i, source);
-            }
-
-            // Skip reading when already filled, because later values are without fractional
-            if ((temperatureSourceMask & (1L << (byte)source)) > 0) {
-              Log("Temperature register {0} discarded, because source seen before.", i);
-              continue;
-            }
-
-            temperature = 0.5f * value;
-            Log("Temperature register {0} final temperature: {1}.", i, temperature);
-            if (temperature is > 125 or < -55) {
-              temperature = null;
-              Log("Temperature register {0} discarded: Out of range.", i);
-            } else {
-              temperatureSourceMask |= 1L << (byte)source;
-              Log("Temperature register {0} accepted.", i);
-            }
-
-            for (int j = 0; j < Temperatures.Length; j++) {
-              if ((SourceNct67Xxd)temperaturesSource[j].Source == source) {
-                Temperatures[j] = temperature;
-                Log("Temperature register {0}, value from source {1:G} ({1:D}), written at position {2}.", i, temperaturesSource[j].Source, j);
+            default:
+              value = (sbyte)ReadByte(ts.Register) << 1;
+              if (ts.HalfBit > 0) {
+                value |= (ReadByte(ts.HalfRegister) >> ts.HalfBit) & 0x1;
               }
-            }
 
-            break;
+              source = (SourceNct67Xxd)ReadByte(ts.SourceRegister);
+              temperatureSourceMask |= 1L << (byte)source;
 
-          default:
-            value = (sbyte)ReadByte(ts.Register) << 1;
-            if (ts.HalfBit > 0) {
-              value |= (ReadByte(ts.HalfRegister) >> ts.HalfBit) & 0x1;
-            }
+              temperature = 0.5f * value;
+              if (temperature is > 125 or < -55)
+                temperature = null;
 
-            source = (SourceNct67Xxd)ReadByte(ts.SourceRegister);
-            temperatureSourceMask |= 1L << (byte)source;
+              for (int j = 0; j < Temperatures.Length; j++) {
+                if ((SourceNct67Xxd)temperaturesSource[j].Source == source)
+                  Temperatures[j] = temperature;
+              }
 
-            temperature = 0.5f * value;
-            if (temperature is > 125 or < -55)
-              temperature = null;
-
-            for (int j = 0; j < Temperatures.Length; j++) {
-              if ((SourceNct67Xxd)temperaturesSource[j].Source == source)
-                Temperatures[j] = temperature;
-            }
-
-            break;
-        }
-      }
-
-      for (int i = 0; i < temperaturesSource.Length; i++) {
-        TemperatureSourceData ts = temperaturesSource[i];
-        if (!ts.AlternateRegister.HasValue) {
-          Log("Alternate temperature register for temperature {0}, {1:G} ({1:D}), skipped, because address is null.", i, ts.Source);
-          continue;
-        }
-
-        if ((temperatureSourceMask & (1L << (byte)(SourceNct67Xxd)ts.Source)) > 0) {
-          Log("Alternate temperature register for temperature {0}, {1:G} ({1:D}), at 0x{2:X3} skipped, because value already set.", i, ts.Source, ts.AlternateRegister.Value);
-          continue;
-        }
-
-        float? temperature = (sbyte)ReadByte(ts.AlternateRegister.Value);
-        Log("Alternate temperature register for temperature {0}, {1:G} ({1:D}), at 0x{2:X3} final temperature: {3}.", i, ts.Source, ts.AlternateRegister.Value, temperature);
-
-        if (temperature is > 125 or <= 0) {
-          temperature = null;
-          Log("Alternate Temperature register for temperature {0}, {1:G} ({1:D}), discarded: Out of range.", i, ts.Source);
-        }
-
-        Temperatures[i] = temperature;
-      }
-
-      void Update13BitFan(int i, byte low, byte high) {
-        // No fan plugged in OR fan is at 0 RPM
-        if (Chip is Chip.NCT6687D && high == 0xFF && low == 0xF8) {
-          Fans[i] = 0;
-          return;
-        }
-
-        int count = (high << 5) | (low & 0x1F);
-        if (count < maxFanCount) {
-          if (count >= minFanCount) {
-            Fans[i] = 1.35e6f / count;
-          } else {
-            Fans[i] = null;
+              break;
           }
-        } else {
-          Fans[i] = 0;
         }
-      }
 
-      var fcrList = fanCountRegister?.ToList() ?? new List<ushort>();
+        for (int i = 0; i < temperaturesSource.Length; i++) {
+          TemperatureSourceData ts = temperaturesSource[i];
+          if (!ts.AlternateRegister.HasValue) {
+            Log("Alternate temperature register for temperature {0}, {1:G} ({1:D}), skipped, because address is null.", i, ts.Source);
+            continue;
+          }
 
-      for (int i = 0; i < Fans.Length; i++) {
-        if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
-          if (fanCountRegister != null) {
-            byte high = ReadByte(fanCountRegister[i]);
-            byte low = ReadByte((ushort)(fanCountRegister[i] + 1));
+          if ((temperatureSourceMask & (1L << (byte)(SourceNct67Xxd)ts.Source)) > 0) {
+            Log("Alternate temperature register for temperature {0}, {1:G} ({1:D}), at 0x{2:X3} skipped, because value already set.", i, ts.Source, ts.AlternateRegister.Value);
+            continue;
+          }
 
-            Update13BitFan(i, low, high);
+          float? temperature = (sbyte)ReadByte(ts.AlternateRegister.Value);
+          Log("Alternate temperature register for temperature {0}, {1:G} ({1:D}), at 0x{2:X3} final temperature: {3}.", i, ts.Source, ts.AlternateRegister.Value, temperature);
+
+          if (temperature is > 125 or <= 0) {
+            temperature = null;
+            Log("Alternate Temperature register for temperature {0}, {1:G} ({1:D}), discarded: Out of range.", i, ts.Source);
+          }
+
+          Temperatures[i] = temperature;
+        }
+
+        void Update13BitFan(int i, byte low, byte high) {
+          // No fan plugged in OR fan is at 0 RPM
+          if (Chip is Chip.NCT6687D && high == 0xFF && low == 0xF8) {
+            Fans[i] = 0;
+            return;
+          }
+
+          int count = (high << 5) | (low & 0x1F);
+          if (count < maxFanCount) {
+            if (count >= minFanCount) {
+              Fans[i] = 1.35e6f / count;
+            } else {
+              Fans[i] = null;
+            }
+          } else {
+            Fans[i] = 0;
+          }
+        }
+
+
+        for (int i = 0; i < Fans.Length; i++) {
+          if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
+            if (fanCountRegister != null) {
+              byte high = ReadByte(fanCountRegister[i]);
+              byte low = ReadByte((ushort)(fanCountRegister[i] + 1));
+
+              Update13BitFan(i, low, high);
+            } else {
+              byte high = ReadByte(fanRpmRegister[i]);
+              byte low = ReadByte((ushort)(fanRpmRegister[i] + 1));
+              int value = (high << 8) | low;
+
+              Fans[i] = value > minFanRpm ? value : 0;
+            }
           } else {
             byte high = ReadByte(fanRpmRegister[i]);
             byte low = ReadByte((ushort)(fanRpmRegister[i] + 1));
-            int value = (high << 8) | low;
 
-            Fans[i] = value > minFanRpm ? value : 0;
+            //13-bit fan ?
+            if (fanCountRegister != null &&
+              Array.IndexOf(fanCountRegister, fanRpmRegister[i]) >= 0) {
+              Update13BitFan(i, low, high);
+            } else {
+              Fans[i] = (high << 8) | low;
+            }
           }
-        } else {
-          byte high = ReadByte(fanRpmRegister[i]);
-          byte low = ReadByte((ushort)(fanRpmRegister[i] + 1));
+        }
 
-          //13-bit fan ?
-          if (fcrList.Contains(fanRpmRegister[i])) {
-            Update13BitFan(i, low, high);
+        for (int i = 0; i < Controls.Length; i++) {
+          if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
+            int value = ReadByte(FAN_PWM_OUT_REG[i]);
+            Controls[i] = value / 2.55f;
           } else {
-            Fans[i] = (high << 8) | low;
+            int value = ReadByte(FAN_PWM_OUT_REG[i]);
+            Controls[i] = (float)Math.Round(value / 2.55f);
           }
         }
+      } finally {
+        io.ReleaseIsaBusMutex();
       }
-
-      for (int i = 0; i < Controls.Length; i++) {
-        if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
-          int value = ReadByte(FAN_PWM_OUT_REG[i]);
-          Controls[i] = value / 2.55f;
-        } else {
-          int value = ReadByte(FAN_PWM_OUT_REG[i]);
-          Controls[i] = (float)Math.Round(value / 2.55f);
-        }
-      }
-
-      io.ReleaseIsaBusMutex();
     }
 
 
@@ -1026,145 +1006,147 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
       if (!io.WaitIsaBusMutex(100))
         return r.ToString();
+      try {
 
-      ushort[] addresses = {
-        0x000,
-        0x010,
-        0x020,
-        0x030,
-        0x040,
-        0x050,
-        0x060,
-        0x070,
-        0x0F0,
-        0x100,
-        0x110,
-        0x120,
-        0x130,
-        0x140,
-        0x150,
-        0x200,
-        0x210,
-        0x220,
-        0x230,
-        0x240,
-        0x250,
-        0x260,
-        0x300,
-        0x320,
-        0x330,
-        0x340,
-        0x360,
-        0x400,
-        0x410,
-        0x420,
-        0x440,
-        0x450,
-        0x460,
-        0x480,
-        0x490,
-        0x4B0,
-        0x4C0,
-        0x4F0,
-        0x500,
-        0x550,
-        0x560,
-        0x600,
-        0x610,
-        0x620,
-        0x630,
-        0x640,
-        0x650,
-        0x660,
-        0x670,
-        0x700,
-        0x710,
-        0x720,
-        0x730,
-        0x800,
-        0x820,
-        0x830,
-        0x840,
-        0x900,
-        0x920,
-        0x930,
-        0x940,
-        0x960,
-        0xA00,
-        0xA10,
-        0xA20,
-        0xA30,
-        0xA40,
-        0xA50,
-        0xA60,
-        0xA70,
-        0xB00,
-        0xB10,
-        0xB20,
-        0xB30,
-        0xB50,
-        0xB60,
-        0xB70,
-        0xC00,
-        0xC10,
-        0xC20,
-        0xC30,
-        0xC50,
-        0xC60,
-        0xC70,
-        0xD00,
-        0xD10,
-        0xD20,
-        0xD30,
-        0xD50,
-        0xD60,
-        0xE00,
-        0xE10,
-        0xE20,
-        0xE30,
-        0xF00,
-        0xF10,
-        0xF20,
-        0xF30,
-        0x8040,
-        0x80F0
-      };
+        ushort[] addresses = {
+          0x000,
+          0x010,
+          0x020,
+          0x030,
+          0x040,
+          0x050,
+          0x060,
+          0x070,
+          0x0F0,
+          0x100,
+          0x110,
+          0x120,
+          0x130,
+          0x140,
+          0x150,
+          0x200,
+          0x210,
+          0x220,
+          0x230,
+          0x240,
+          0x250,
+          0x260,
+          0x300,
+          0x320,
+          0x330,
+          0x340,
+          0x360,
+          0x400,
+          0x410,
+          0x420,
+          0x440,
+          0x450,
+          0x460,
+          0x480,
+          0x490,
+          0x4B0,
+          0x4C0,
+          0x4F0,
+          0x500,
+          0x550,
+          0x560,
+          0x600,
+          0x610,
+          0x620,
+          0x630,
+          0x640,
+          0x650,
+          0x660,
+          0x670,
+          0x700,
+          0x710,
+          0x720,
+          0x730,
+          0x800,
+          0x820,
+          0x830,
+          0x840,
+          0x900,
+          0x920,
+          0x930,
+          0x940,
+          0x960,
+          0xA00,
+          0xA10,
+          0xA20,
+          0xA30,
+          0xA40,
+          0xA50,
+          0xA60,
+          0xA70,
+          0xB00,
+          0xB10,
+          0xB20,
+          0xB30,
+          0xB50,
+          0xB60,
+          0xB70,
+          0xC00,
+          0xC10,
+          0xC20,
+          0xC30,
+          0xC50,
+          0xC60,
+          0xC70,
+          0xD00,
+          0xD10,
+          0xD20,
+          0xD30,
+          0xD50,
+          0xD60,
+          0xE00,
+          0xE10,
+          0xE20,
+          0xE30,
+          0xF00,
+          0xF10,
+          0xF20,
+          0xF30,
+          0x8040,
+          0x80F0
+        };
 
-      r.AppendLine("Hardware Monitor Registers");
-      r.AppendLine();
-      r.AppendLine("        00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F");
-      r.AppendLine();
+        r.AppendLine("Hardware Monitor Registers");
+        r.AppendLine();
+        r.AppendLine("        00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F");
+        r.AppendLine();
 
-      if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
-        foreach (ushort address in addresses) {
-          r.Append(" ");
-          r.Append(address.ToString("X4", CultureInfo.InvariantCulture));
-          r.Append("  ");
-          for (ushort j = 0; j <= 0xF; j++) {
+        if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
+          foreach (ushort address in addresses) {
             r.Append(" ");
-            r.Append(ReadByte((ushort)(address | j)).ToString("X2", CultureInfo.InvariantCulture));
-          }
+            r.Append(address.ToString("X4", CultureInfo.InvariantCulture));
+            r.Append("  ");
+            for (ushort j = 0; j <= 0xF; j++) {
+              r.Append(" ");
+              r.Append(ReadByte((ushort)(address | j)).ToString("X2", CultureInfo.InvariantCulture));
+            }
 
-          r.AppendLine();
-        }
-      } else {
-        for (int i = 0; i <= 0xFF; i++) {
-          r.Append(" ");
-          r.Append((i << 4).ToString("X4", CultureInfo.InvariantCulture));
-          r.Append("  ");
-          for (int j = 0; j <= 0xF; j++) {
-            ushort address = (ushort)(i << 4 | j);
+            r.AppendLine();
+          }
+        } else {
+          for (int i = 0; i <= 0xFF; i++) {
             r.Append(" ");
-            r.Append(ReadByte(address).ToString("X2", CultureInfo.InvariantCulture));
-          }
+            r.Append((i << 4).ToString("X4", CultureInfo.InvariantCulture));
+            r.Append("  ");
+            for (int j = 0; j <= 0xF; j++) {
+              ushort address = (ushort)(i << 4 | j);
+              r.Append(" ");
+              r.Append(ReadByte(address).ToString("X2", CultureInfo.InvariantCulture));
+            }
 
-          r.AppendLine();
+            r.AppendLine();
+          }
         }
+
+        r.AppendLine();
+      } finally {
+        io.ReleaseIsaBusMutex();
       }
-
-      r.AppendLine();
-
-      io.ReleaseIsaBusMutex();
 
       return r.ToString();
     }
@@ -1246,6 +1228,31 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
         //free access for other instances
         io.WriteIoPort((ushort)(port + EC_SPACE_PAGE_REGISTER_OFFSET), EC_SPACE_PAGE_SELECT);
+      }
+    }
+
+    /// <summary>
+    /// The only writes this class makes without being asked, at detection,
+    /// on the NCT6683D, NCT6686D and NCT6687D(-R) (after LibreHardwareMonitor):
+    /// bit 7 of 0x180 starts the embedded controller's monitoring, and
+    /// 0x1BB-0x1BF route the five Super I/O voltage inputs (SIO, VTT, VREF,
+    /// VSB, AVSB) into the voltage registers read in <see cref="Update"/>.
+    /// Without them those readings stay at zero on boards whose firmware
+    /// leaves monitoring off. Each register is written only when it does not
+    /// already hold the value, so a board whose firmware set them up sees no
+    /// write at all. The detection code holds the ISA bus mutex.
+    /// </summary>
+    private void EnableNct668xMonitoring() {
+      const ushort initRegister = 0x180;
+      byte data = ReadByte(initRegister);
+      if ((data & 0x80) == 0)
+        WriteByte(initRegister, (byte)(data | 0x80));
+
+      for (int i = 0; i < 5; i++) {
+        ushort register = (ushort)(0x1BB + i);
+        byte value = (byte)(0x61 + i);
+        if (ReadByte(register) != value)
+          WriteByte(register, value);
       }
     }
 
