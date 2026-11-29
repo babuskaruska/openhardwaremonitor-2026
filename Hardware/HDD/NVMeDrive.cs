@@ -25,7 +25,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
   /// "SMART / Health Information Log Page". Counters are 128-bit; only the
   /// low 64 bits are read, which is ample for any real drive.
   /// </summary>
-  internal sealed class NVMeDrive : Hardware, IHardwareSpecs {
+  internal sealed class NVMeDrive : Hardware, IHardwareSpecs, IDriveCapacity {
 
     // Offsets within the 512-byte health log page.
     private const int OffsetCriticalWarning = 0;
@@ -40,6 +40,11 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     private const int OffsetUnsafeShutdowns = 144;
     private const int OffsetMediaErrors = 160;
     private const int OffsetTemperatureSensor1 = 200;
+    private const int OffsetThermalTransitions1 = 216;
+    private const int OffsetThermalTransitions2 = 220;
+
+    // Identify Controller: total NVM capacity in bytes (128-bit, low half read).
+    private const int OffsetTotalCapacity = 280;
 
     private const int TemperatureSensorCount = 8;
 
@@ -62,6 +67,8 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     private readonly Sensor powerOnHours;
     private readonly Sensor powerCycles;
     private readonly Sensor unsafeShutdowns;
+    private readonly Sensor thermalThrottleEvents;
+    private readonly double? capacityGigabytes;
     private readonly Sensor? usedSpace;
 
     private int updateCounter;
@@ -73,7 +80,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     private const int UpdateDivider = 30;
 
     private NVMeDrive(NVMeDevice device, string name, string firmwareRevision,
-      int index, string[] logicalDrives, ISettings settings)
+      int index, string[] logicalDrives, ulong capacityBytes, ISettings settings)
       : base(name, new Identifier("nvme",
         index.ToString(CultureInfo.InvariantCulture)), settings) {
 
@@ -93,6 +100,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
         }
       }
       driveInfos = infos.ToArray();
+      capacityGigabytes = capacityBytes > 0 ? capacityBytes / 1e9 : DriveCapacity.FromVolumes(driveInfos);
 
       int i = 0;
       temperature = new Sensor("Temperature", i++, SensorType.Temperature,
@@ -128,6 +136,11 @@ namespace OpenHardwareMonitor.Hardware.HDD {
       // drive's lifetime. Anything above zero is worth knowing about.
       mediaErrors = new Sensor("Media Errors", 3, SensorType.Factor, this,
         settings);
+      // How often the drive slowed itself down because it was too hot: the
+      // two thermal management transition counters of the health log.
+      // Drives without thermal management report zero.
+      thermalThrottleEvents = new Sensor("Thermal Throttle Events", 4,
+        SensorType.Factor, this, settings);
 
       if (driveInfos.Length > 0)
         usedSpace = new Sensor("Used Space", 0, SensorType.Load, this,
@@ -137,6 +150,11 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     }
 
     public string FirmwareRevision { get; }
+
+    /// <summary>The drive's total capacity from Identify Controller, else its volumes.</summary>
+    public double? CapacityGigabytes {
+      get { return capacityGigabytes; }
+    }
 
     public IReadOnlyList<HardwareSpec> GetSpecs() {
       SpecList specs = new SpecList().Group("Drive")
@@ -187,8 +205,10 @@ namespace OpenHardwareMonitor.Hardware.HDD {
         logicalDrives = new string[0];
       }
 
+      ulong capacity = identify.Length >= OffsetTotalCapacity + 8
+        ? BitConverter.ToUInt64(identify, OffsetTotalCapacity) : 0;
       return new NVMeDrive(device, model.Trim(), firmware.Trim(), index,
-        logicalDrives, settings);
+        logicalDrives, capacity, settings);
     }
 
     public override HardwareType HardwareType {
@@ -273,6 +293,12 @@ namespace OpenHardwareMonitor.Hardware.HDD {
 
       mediaErrors.Value = ReadUInt64(log, OffsetMediaErrors);
       ActivateSensor(mediaErrors);
+
+      if (log.Length >= OffsetThermalTransitions2 + 4) {
+        thermalThrottleEvents.Value = (float)BitConverter.ToUInt32(log, OffsetThermalTransitions1) +
+          BitConverter.ToUInt32(log, OffsetThermalTransitions2);
+        ActivateSensor(thermalThrottleEvents);
+      }
     }
 
     private void UpdateUsedSpace() {

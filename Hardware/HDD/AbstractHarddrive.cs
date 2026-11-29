@@ -18,7 +18,7 @@ using System.Text;
 using OpenHardwareMonitor.Collections;
 
 namespace OpenHardwareMonitor.Hardware.HDD {
-  internal abstract class AbstractHarddrive : Hardware, IHardwareSpecs {
+  internal abstract class AbstractHarddrive : Hardware, IHardwareSpecs, IDriveCapacity {
 
     private const int UPDATE_DIVIDER = 30; // update only every 30s
 
@@ -79,6 +79,11 @@ namespace OpenHardwareMonitor.Hardware.HDD {
       driveInfos = driveInfoList.ToArray();
 
       CreateSensors();
+    }
+
+    /// <summary>The size of the drive's volumes; SMART does not report the capacity.</summary>
+    public double? CapacityGigabytes {
+      get { return DriveCapacity.FromVolumes(driveInfos); }
     }
 
     public IReadOnlyList<HardwareSpec> GetSpecs() {
