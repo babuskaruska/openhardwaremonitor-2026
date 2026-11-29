@@ -183,7 +183,7 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(43, s.Max);
       Assert.Equal(SensorSource.Calibrated, s.Source);
       Assert.Contains("+ 2 °C", s.SourceDetail);
-      Assert.Equal("1;2;;", settings.GetValue("/test/0/temperature/0/correction", null));
+      Assert.Equal("1;2;;", settings.GetValue("/test/0/temperature/0/correction", null!));
 
       // A new sensor object (next start) reads it back.
       Sensor again = new Sensor("Chipset", 0, SensorType.Temperature, hw, settings);

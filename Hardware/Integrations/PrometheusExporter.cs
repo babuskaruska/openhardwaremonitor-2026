@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -25,8 +25,9 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
   /// conventions ask for: temperatures in Celsius, clocks in hertz, data in
   /// bytes, timings in seconds. Loads, fan outputs, levels and humidity are
   /// ratios from 0 to 1 (Prometheus' "_ratio" convention), not percent.
-  /// Every sample carries the labels hardware, hardware_type, sensor and id;
-  /// the identifier is stable, the names follow what the user renamed them to.
+  /// Every sample carries the labels hardware, hardware_type, sensor, id and
+  /// source (measured, computed, estimated or calibrated); the identifier is
+  /// stable, the names follow what the user renamed them to.
   /// Sensors without a reading are left out instead of being exported as NaN.
   /// </summary>
   public static class PrometheusExporter {
@@ -183,6 +184,8 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
       AppendLabelValue(text, sample.SensorName);
       text.Append("\",id=\"");
       AppendLabelValue(text, sample.SensorId);
+      text.Append("\",source=\"");
+      text.Append(SensorSample.SourceLabel(sample.Source));
       text.Append("\"} ");
       text.Append(FormatValue(sample.Value!.Value, scale));
       text.Append('\n');

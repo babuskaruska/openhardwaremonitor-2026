@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -28,14 +28,39 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
     string SensorId,
     string SensorName,
     SensorType SensorType,
-    float? Value) {
+    float? Value,
+    SensorSource Source = SensorSource.Measured,
+    SensorQuality Quality = SensorQuality.Good) {
 
     /// <summary>Reads one sensor. Call it under the hardware lock.</summary>
     public static SensorSample From(ISensor sensor) {
       IHardware hardware = sensor.Hardware;
       return new SensorSample(hardware.Identifier.ToString(), hardware.Name,
         hardware.HardwareType, sensor.Identifier.ToString(), sensor.Name,
-        sensor.SensorType, sensor.Value);
+        sensor.SensorType, sensor.Value, sensor.Source, sensor.Quality);
+    }
+
+    /// <summary>"measured", "computed", "estimated", "calibrated" or "none", for exports.</summary>
+    public static string SourceLabel(SensorSource source) {
+      switch (source) {
+        case SensorSource.Computed: return "computed";
+        case SensorSource.Estimated: return "estimated";
+        case SensorSource.Calibrated: return "calibrated";
+        case SensorSource.NoReading: return "none";
+        default: return "measured";
+      }
+    }
+
+    /// <summary>"good", or the problems joined by commas ("stuck,gaps"), for exports.</summary>
+    public static string QualityLabel(SensorQuality quality) {
+      if (quality == SensorQuality.Good)
+        return "good";
+      string text = "";
+      if ((quality & SensorQuality.OutOfRange) != 0) text += ",out_of_range";
+      if ((quality & SensorQuality.Stuck) != 0) text += ",stuck";
+      if ((quality & SensorQuality.Unstable) != 0) text += ",unstable";
+      if ((quality & SensorQuality.Gaps) != 0) text += ",gaps";
+      return text.Substring(1);
     }
   }
 
