@@ -606,8 +606,32 @@ namespace OpenHardwareMonitor.GUI {
         new Point(m.X, m.Y)
       );
       treeView.SelectedNode = info.Node;
-      if (info.Node != null) {
-        SensorNode node = info.Node.Tag as SensorNode;
+      ShowTreeContextMenu(info.Node, new Point(m.X, m.Y));
+    }
+
+    /// <summary>
+    /// The menu key (or Shift+F10) opens the selected sensor's menu, as a
+    /// right-click does, under its row.
+    /// </summary>
+    private bool ShowTreeContextMenuFromKeyboard() {
+      TreeNodeAdv selected = treeView.SelectedNode;
+      if (selected == null)
+        return false;
+      treeView.EnsureVisible(selected);
+      int x = Math.Min(treeView.ClientSize.Width / 4, 200);
+      for (int y = 0; y < treeView.ClientSize.Height; y += 2) {
+        if (treeView.GetNodeAt(new Point(x, y)) == selected) {
+          ShowTreeContextMenu(selected, new Point(x, y + Math.Max(4, treeView.RowHeight - 2)));
+          return true;
+        }
+      }
+      ShowTreeContextMenu(selected, new Point(x, 0));
+      return true;
+    }
+
+    private void ShowTreeContextMenu(TreeNodeAdv treeNode, Point location) {
+      if (treeNode != null) {
+        SensorNode node = treeNode.Tag as SensorNode;
         if (node != null && node.Sensor != null) {
           treeContextMenu.Items.Clear();
           treeContextMenu.Items.Add(new ToolStripMenuItem("Show history", null,
@@ -707,10 +731,10 @@ namespace OpenHardwareMonitor.GUI {
             treeContextMenu.Items.Add(controlItem);
           }
 
-          treeContextMenu.Show(treeView, new Point(m.X, m.Y));
+          treeContextMenu.Show(treeView, location);
         }
 
-        HardwareNode hardwareNode = info.Node.Tag as HardwareNode;
+        HardwareNode hardwareNode = treeNode.Tag as HardwareNode;
         if (hardwareNode != null && hardwareNode.Hardware != null) {
           treeContextMenu.Items.Clear();
 
@@ -722,7 +746,7 @@ namespace OpenHardwareMonitor.GUI {
             treeContextMenu.Items.Add(item);
           }
 
-          treeContextMenu.Show(treeView, new Point(m.X, m.Y));
+          treeContextMenu.Show(treeView, location);
         }
       }
     }

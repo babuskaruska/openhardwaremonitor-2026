@@ -152,7 +152,8 @@ Defined in `GUI/Modern/Animator.cs` (`Motion` constants and `Easing`).
 * Put enthusiast data in Details sheets, grouped and labelled.
 * Keep keyboard paths: Ctrl+1..5 for pages (shown as numbers in the bar),
   Escape to go back or close a dialog, Enter to open a module, Space for its
-  Details, F10 for the ⋯ menu. Tab stops only where something can be done,
+  Details, F10 for the ⋯ menu, the menu key (Shift+F10) for a sensor's menu.
+  Tab stops only where something can be done,
   in reading order, with a visible focus ring.
 * Cache fonts, brushes, paths and bitmaps; repaint only what changed.
 

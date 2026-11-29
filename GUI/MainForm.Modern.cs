@@ -269,6 +269,11 @@ namespace OpenHardwareMonitor.GUI {
           // key that opens a window's menu in Windows opens it.
           navigation.ShowMore();
           return true;
+        case Keys.Apps:
+        case Keys.Shift | Keys.F10:
+          if (treeView.Focused && ShowTreeContextMenuFromKeyboard())
+            return true;
+          break;
       }
       return base.ProcessCmdKey(ref msg, keyData);
     }
