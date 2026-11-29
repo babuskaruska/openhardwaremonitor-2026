@@ -48,10 +48,26 @@ namespace OpenHardwareMonitor.Tests {
         filter ?? PrivacyFilter.None, () => Time, flushDelay ?? NoTimer);
     }
 
+    // Reads while the logger may be writing (the background flush), so it
+    // shares the file and treats a momentary lock as "not yet": the callers
+    // poll. File.ReadAllLines failed now and then on the build agents.
     private static int CountEntries(string path) {
-      return File.Exists(path)
-        ? File.ReadAllLines(path).Count(line => line.StartsWith("2026-", StringComparison.Ordinal))
-        : 0;
+      if (!File.Exists(path))
+        return 0;
+      try {
+        using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+          FileShare.ReadWrite | FileShare.Delete))
+        using (StreamReader reader = new StreamReader(stream)) {
+          int count = 0;
+          string? line;
+          while ((line = reader.ReadLine()) != null)
+            if (line.StartsWith("2026-", StringComparison.Ordinal))
+              count++;
+          return count;
+        }
+      } catch (IOException) {
+        return -1;
+      }
     }
 
     // ---- log file ---------------------------------------------------------------
