@@ -189,10 +189,22 @@ namespace OpenHardwareMonitor.Tests {
       engine.AllDevicesEffect = new LightingEffect(LightingEffectKind.Static, RgbColor.White);
       engine.ControlEnabled = true;
       Assert.True(FakeOpenRgbServer.WaitUntil(() => backend.SentCount == 1));
+      // A wake-up queued while the worker started can render one more frame
+      // (unchanged, so nothing is sent). Wait until the worker has settled;
+      // reading the counter between those two frames made this test flaky.
       long frames = engine.FramesRendered;
+      for (int i = 0; i < 40; i++) {
+        Thread.Sleep(50);
+        long now = engine.FramesRendered;
+        if (now == frames)
+          break;
+        frames = now;
+      }
+      Assert.True(frames <= 3, "The worker kept rendering a static effect: " + frames + " frames.");
       Thread.Sleep(200);
       // No frames at all while nothing changes.
       Assert.Equal(frames, engine.FramesRendered);
+      Assert.Equal(1, backend.SentCount);
       engine.AllDevicesEffect = new LightingEffect(LightingEffectKind.Static, new RgbColor(1, 2, 3));
       Assert.True(FakeOpenRgbServer.WaitUntil(() => backend.SentCount == 2));
       engine.ControlEnabled = false;
