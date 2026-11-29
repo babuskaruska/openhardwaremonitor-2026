@@ -51,7 +51,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     public WheaWatcher(DateTime sinceUtc, Func<string, IEnumerable<WheaRecord>>? source = null) {
       this.sinceUtc = sinceUtc;
-      this.source = source ?? ReadLog;
+      this.source = source ?? (query => ReadLog(query));
     }
 
     /// <summary>Why the log could not be read, once it failed; null while it works.</summary>
@@ -154,7 +154,12 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     // ---- reading ----------------------------------------------------------------
 
-    private static IEnumerable<WheaRecord> ReadLog(string query) {
+    /// <summary>
+    /// Reads System log records matching an XPath query, with messages
+    /// formatted by <paramref name="provider"/>; the hardware reports use it
+    /// for unexpected restarts and stop errors too.
+    /// </summary>
+    internal static List<WheaRecord> ReadLog(string query, string provider = Provider, int max = 200) {
       var list = new List<WheaRecord>();
       IntPtr results = NativeMethods.EvtQuery(IntPtr.Zero, "System", query,
         NativeMethods.EvtQueryChannelPath | NativeMethods.EvtQueryForwardDirection);
@@ -162,9 +167,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         throw new Win32Exception(Marshal.GetLastWin32Error());
       IntPtr publisher = IntPtr.Zero;
       try {
-        publisher = NativeMethods.EvtOpenPublisherMetadata(IntPtr.Zero, Provider, null, 0, 0);
+        publisher = NativeMethods.EvtOpenPublisherMetadata(IntPtr.Zero, provider, null, 0, 0);
         IntPtr[] events = new IntPtr[16];
-        while (list.Count < 200) {
+        while (list.Count < max) {
           if (!NativeMethods.EvtNext(results, events.Length, events, 0, 0, out int returned)) {
             int error = Marshal.GetLastWin32Error();
             if (error == NativeMethods.ErrorNoMoreItems)
