@@ -53,7 +53,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public AboutDialog(Theme theme)
       : base(theme, "About", "") {
-      ClientSize = new Size(Px(560), Px(620));
+      ClientSize = new Size(Px(560), Px(700));
       MinimumSize = new Size(Px(460), Px(440));
       Header.Visible = false;
 
