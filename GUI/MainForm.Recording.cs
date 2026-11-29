@@ -159,6 +159,14 @@ namespace OpenHardwareMonitor.GUI {
         if (interactive)
           ModernMessage.Show(this, "Recording not saved", "The recording could not be saved: " +
             ex.Message, "Not saved", Severity.Hot);
+      } catch (Exception ex) {
+        // An async void method: anything escaping here is rethrown on the UI
+        // thread as an unhandled error, with the crash dialog, even while
+        // the application is closing.
+        ApplicationLog.Error("Recording could not be saved.", ex);
+        if (interactive && !IsDisposed)
+          ModernMessage.Show(this, "Recording not saved", "The recording could not be saved: " +
+            ex.Message, "Not saved", Severity.Hot);
       } finally {
         savingRecording = false;
         if (!IsDisposed)

@@ -30,6 +30,7 @@ namespace OpenHardwareMonitor.GUI {
 
     private AutoUpdater? autoUpdater;
     private SemanticVersion? announcedStaged;
+    private bool restartingAsAdministrator;
 
     /// <summary>Called from InitializeMaintenance, after the update checker exists.</summary>
     private void InitializeAutoUpdate() {
@@ -89,7 +90,14 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>The quiet moment: the user is closing the application anyway.</summary>
     private void InstallStagedUpdateOnExit(object? sender, FormClosedEventArgs e) {
       AutoUpdater? updater = autoUpdater;
-      if (updater == null || installingUpdate)
+      // A restart as administrator has already started this version again;
+      // that copy installs the update itself when it starts.
+      if (updater == null || installingUpdate || restartingAsAdministrator)
+        return;
+      // While Windows shuts down, a process that takes too long is ended,
+      // possibly between the two renames, which would leave no program file.
+      // The next start installs the update before any window instead.
+      if (e.CloseReason == CloseReason.WindowsShutDown)
         return;
       try {
         StagedUpdate? staged = updater.TakeForInstall();

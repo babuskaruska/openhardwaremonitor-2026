@@ -444,6 +444,9 @@ namespace OpenHardwareMonitor.GUI {
         // The administrator prompt was declined.
         return;
       }
+      // The new copy already runs this version's file; an update installed
+      // on the way out would make it count as the update's first start.
+      restartingAsAdministrator = true;
       Close();
     }
   }
