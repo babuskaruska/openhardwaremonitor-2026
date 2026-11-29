@@ -334,8 +334,10 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         return;
       uint tctlRaw = 0, tfn = 0, corePlane = 0, socPlane = 0;
       bool tctlValid, tfnValid = false, coreValid = false, socValid = false;
-      uint[] ccdRaw = new uint[ccdLayout.Count];
-      bool[] ccdValid = new bool[ccdLayout.Count];
+      if (ccdRaw.Length != ccdLayout.Count) {
+        ccdRaw = new uint[ccdLayout.Count];
+        ccdValid = new bool[ccdLayout.Count];
+      }
       try {
         tctlValid = module.TryReadSmn(ZenDecoding.ThmTconCurTmp, out tctlRaw);
         if (sviLayout.HasValue) {
@@ -413,9 +415,20 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       lastPackageTime = now;
     }
 
+    // Kept between updates so the readings neither allocate nor build a new
+    // closure every second.
+    private uint[] ccdRaw = Array.Empty<uint>();
+    private bool[] ccdValid = Array.Empty<bool>();
+    private Action<int, int>? readCoreCounters;
+
     private void UpdateCores() {
+      ForEachThread(readCoreCounters ??= ReadCoreCounters);
+      UpdateCoreSensors();
+    }
+
+    private void ReadCoreCounters(int core, int thread) {
       AmdFamily17Module module = zen!;
-      ForEachThread((core, thread) => {
+      {
         if (thread == 0) {
           ulong energy = 0;
           coreEnergyValid[core] = energyUnit > 0 &&
@@ -430,8 +443,10 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         countersValid[core][thread] =
           module.TryReadMsr(ZenDecoding.MsrMperfReadOnly, out mperf[core][thread]) &
           module.TryReadMsr(ZenDecoding.MsrAperfReadOnly, out aperf[core][thread]);
-      });
+      }
+    }
 
+    private void UpdateCoreSensors() {
       double bus = busClock.Value.HasValue && busClock.Value.Value > 0
         ? busClock.Value.Value : 100.0;
       float totalPower = 0;

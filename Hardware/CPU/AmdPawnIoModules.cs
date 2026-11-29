@@ -30,10 +30,27 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       this.module = module ?? throw new ArgumentNullException(nameof(module));
     }
 
+    // A sensor update reads several registers per core: one pair of
+    // buffers per thread instead of two new arrays per read.
+    [ThreadStatic] private static ulong[]? input;
+    [ThreadStatic] private static ulong[]? output;
+
+    private static ulong[] Input(ulong value) {
+      ulong[] buffer = input ??= new ulong[1];
+      buffer[0] = value;
+      return buffer;
+    }
+
+    private static ulong[] Output() {
+      ulong[] buffer = output ??= new ulong[1];
+      buffer[0] = 0;
+      return buffer;
+    }
+
     public bool TryReadMsr(uint index, out ulong value) {
-      ulong[] output = new ulong[1];
-      bool ok = module.Execute("ioctl_read_msr", new ulong[] { index }, output, out _);
-      value = ok ? output[0] : 0;
+      ulong[] result = Output();
+      bool ok = module.Execute("ioctl_read_msr", Input(index), result, out _);
+      value = ok ? result[0] : 0;
       return ok;
     }
 
@@ -42,9 +59,9 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     /// fabric's index/data pair. The caller should hold the PCI bus mutex.
     /// </summary>
     public bool TryReadSmn(uint address, out uint value) {
-      ulong[] output = new ulong[1];
-      bool ok = module.Execute("ioctl_read_smn", new ulong[] { address }, output, out _);
-      value = ok ? (uint)output[0] : 0;
+      ulong[] result = Output();
+      bool ok = module.Execute("ioctl_read_smn", Input(address), result, out _);
+      value = ok ? (uint)result[0] : 0;
       return ok;
     }
   }
