@@ -693,6 +693,33 @@ learning off (what was learned is kept) or deletes everything learned. Export
 for AI includes a Cooling health section, and the web server offers the
 report at `/api/v1/cooling`.
 
+### Drives, throttling and network data
+
+Three more things the app learns in the background, each in its own small file
+in the data folder. Nothing leaves the PC; Settings turns each off.
+
+- **Drive wear forecast** (Health page › Drives): one row a day per SSD with its
+  lifetime writes and health counters (`drive-wear.json`). It learns how much
+  you write a day over 30 and 90 days and says, for example, "At your pace of
+  38 GB a day, this drive's rated endurance lasts about 41 more years." The
+  forecast uses the drive's own wear indicator: measured on this drive once the
+  indicator has moved twice while the app watched, else its lifetime writes
+  against the percentage used, else a typical endurance for its capacity
+  (labelled as typical). New media errors are Worse; spare blocks near the
+  drive's limit, an old error count or a worn indicator are worth watching;
+  unsafe shutdowns and heat slowdowns of the drive are noted.
+- **Throttling log** (Health page › Throttling): every time the processor or
+  graphics card is held back, from the limit flags the drivers report (Intel
+  thermal, PL1/PL2 and PROCHOT; AMD PPT, TDC, EDC and thermal; NVIDIA power,
+  thermal and hardware slowdown), with its length, peak temperature and power,
+  and the program in front when it started (`throttle-log.json`, 90 days or
+  5000 episodes). "Today: CPU power-limited 4 min (PL1) during 'game.exe'".
+  Export for AI includes it, and heat throttling becomes a finding.
+- **Network data usage** (the overview's network module, Settings › Network
+  data usage): downloads and uploads per adapter per day, across restarts and
+  reboots (`network-usage.json`); today, this month (or billing cycle) and the
+  last 30 days, with an optional monthly data cap that alerts at 80 % and 100 %.
+
 ## Sensor history
 
 Every sensor keeps 24 hours of readings. Open a sensor's history by clicking the
@@ -767,6 +794,7 @@ Settings → Web server → Port and connection link.
 | `GET /api/v1/diagnostics` | The Export for AI snapshot as JSON |
 | `GET /api/v1/diagnostics.md` | The same snapshot as Markdown |
 | `GET /api/v1/cooling` | The cooling health report: verdicts, bands, findings and weekly trends (see [Cooling health](#cooling-health)) |
+| `GET /api/v1/network-usage` | Network data usage: today, the billing cycle and 30 days per adapter, daily bytes and the data cap |
 | `GET /metrics` | Prometheus metrics, when turned on (see [Integrations](#integrations)) |
 
 Security defaults:
