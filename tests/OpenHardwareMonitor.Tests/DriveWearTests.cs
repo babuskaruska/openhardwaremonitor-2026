@@ -134,7 +134,7 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(50, rate30, 6);
       (double rate90, int span90) = DriveWearEvaluator.Rate(days, today, 90);
       Assert.InRange(span90, 89, 91);
-      Assert.InRange(rate90, 35, 37);
+      Assert.Equal(33, rate90, 6);   // 51 days at 20 and 39 at 50
     }
 
     [Fact]
