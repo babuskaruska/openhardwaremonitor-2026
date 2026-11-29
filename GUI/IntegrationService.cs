@@ -399,6 +399,8 @@ namespace OpenHardwareMonitor.GUI {
       }
       // Under the hardware lock (briefly), so an update already running on
       // the sensor thread cannot claim the slot again after the release.
+      if (!osd.HoldsSlot)
+        return;
       bool locked = System.Threading.Monitor.TryEnter(hardwareLock, 1000);
       try {
         if (osd.HoldsSlot)
