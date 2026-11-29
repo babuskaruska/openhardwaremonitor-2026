@@ -15,6 +15,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace OpenHardwareMonitor.Hardware.CPU {
   internal class GenericCPU : Hardware, ICpuDetails, IHardwareSpecs {
@@ -35,6 +36,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
 
     private double timeStampCounterFrequency;
     private ProcessorFrequency processorFrequency;
+    private Task<ProcessorFrequency> processorFrequencyOpening;
     
 
     private readonly Vendor vendor;
@@ -277,7 +279,20 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       if (coreClocks == null)
         return false;
 
-      processorFrequency ??= new ProcessorFrequency(cpuid);
+      if (processorFrequency == null) {
+        // Opening the performance counter query takes about 0.3 s, most of
+        // the time hardware detection took. It opens on the thread pool
+        // instead, and the clocks appear from the first update after.
+        processorFrequencyOpening ??= Task.Run(() => new ProcessorFrequency(cpuid));
+        if (!processorFrequencyOpening.IsCompleted)
+          return false;
+        try {
+          processorFrequency = processorFrequencyOpening.GetAwaiter().GetResult();
+        } catch (Exception) {
+          processorFrequency = ProcessorFrequency.Unavailable;
+        }
+        processorFrequencyOpening = null;
+      }
       if (!processorFrequency.IsAvailable)
         return false;
 
@@ -292,6 +307,16 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     }
 
     public override void Close() {
+      Task<ProcessorFrequency> opening = processorFrequencyOpening;
+      processorFrequencyOpening = null;
+      if (opening != null) {
+        try {
+          if (opening.Wait(1000))
+            opening.Result.Dispose();
+        } catch (Exception) {
+          // It failed to open; nothing to release.
+        }
+      }
       processorFrequency?.Dispose();
       processorFrequency = null;
       base.Close();

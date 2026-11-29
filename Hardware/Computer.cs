@@ -10,9 +10,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace OpenHardwareMonitor.Hardware {
 
@@ -82,47 +85,130 @@ namespace OpenHardwareMonitor.Hardware {
       if (open)
         return;
 
+      Stopwatch clock = Stopwatch.StartNew();
+      timings.Clear();
+
       this.smbios = new SMBIOS();
 
       Ring0.Open();
+      timings.Add(("SMBIOS and driver", clock.ElapsedMilliseconds));
 
       AddGroups();
 
       open = true;
     }
 
+    private readonly List<(string Name, long Milliseconds)> timings =
+      new List<(string, long)>();
+
+    /// <summary>
+    /// How long the last <see cref="Open"/> spent on each part, for the
+    /// application log: "SMBIOS and driver 12 ms, Processor 140 ms, ...".
+    /// Parts detected in parallel overlap.
+    /// </summary>
+    public string OpenTimings {
+      get {
+        StringBuilder text = new StringBuilder();
+        lock (timings)
+          foreach ((string name, long milliseconds) in timings) {
+            if (text.Length > 0)
+              text.Append(", ");
+            text.Append(name).Append(' ')
+              .Append(milliseconds.ToString(CultureInfo.InvariantCulture)).Append(" ms");
+          }
+        return text.ToString();
+      }
+    }
+
+    private IGroup[] Timed(string name, Func<IGroup[]> create) {
+      Stopwatch clock = Stopwatch.StartNew();
+      IGroup[] created = create();
+      lock (timings)
+        timings.Add((name, clock.ElapsedMilliseconds));
+      return created;
+    }
+
+    /// <summary>
+    /// Detects every enabled kind of hardware. The processor, memory,
+    /// motherboard and serial fan controllers are detected here, one after
+    /// the other: the first three share the ISA bus and SMBus. Graphics
+    /// cards, drives, network adapters, batteries and USB devices go
+    /// through their own drivers and Windows interfaces, so they are
+    /// detected on worker threads at the same time. Groups are added, and
+    /// HardwareAdded raised, in the same order as always.
+    /// </summary>
     private void AddGroups() {
-      if (mainboardEnabled)
-        Add(new Mainboard.MainboardGroup(smbios, settings));
+      // An ISettings implementation need not be thread-safe; the groups
+      // detected in parallel share it through a lock.
+      ISettings settings = new SynchronizedSettings(this.settings);
 
-      if (cpuEnabled)
-        Add(new CPU.CPUGroup(settings));
-
-      if (ramEnabled)
-        Add(new RAM.RAMGroup(smbios, settings));
-
-      if (gpuEnabled) {
-        Add(new ATI.ATIGroup(settings));
-        Add(new Nvidia.NvidiaGroup(settings));
-        Add(new Gpu.IntelGpuGroup(settings));
+      Task<IGroup[]> Start(bool enabled, string name, Func<IGroup[]> create) {
+        return enabled ? Task.Run(() => Timed(name, create)) : null;
       }
 
-      if (fanControllerEnabled) {
-        Add(new TBalancer.TBalancerGroup(settings));
-        Add(new Heatmaster.HeatmasterGroup(settings));
+      Task<IGroup[]>[] parallel = {
+        Start(gpuEnabled, "Graphics", () => new IGroup[] {
+          new ATI.ATIGroup(settings), new Nvidia.NvidiaGroup(settings),
+          new Gpu.IntelGpuGroup(settings) }),
+        Start(hddEnabled, "Drives", () => new IGroup[] {
+          new HDD.HarddriveGroup(settings) }),
+        Start(networkEnabled, "Network", () => new IGroup[] {
+          new Network.NetworkGroup(settings) }),
+        Start(batteryEnabled, "Battery", () => new IGroup[] {
+          new Battery.BatteryGroup(settings) }),
+        Start(controllerEnabled, "USB devices", () => new IGroup[] {
+          new Controller.ControllerGroup(settings) }),
+      };
+
+      try {
+        if (mainboardEnabled)
+          AddAll(Timed("Motherboard", () => new IGroup[] {
+            new Mainboard.MainboardGroup(smbios, settings) }));
+
+        if (cpuEnabled)
+          AddAll(Timed("Processor", () => new IGroup[] { new CPU.CPUGroup(settings) }));
+
+        if (ramEnabled)
+          AddAll(Timed("Memory", () => new IGroup[] {
+            new RAM.RAMGroup(smbios, settings) }));
+
+        AddAll(Wait(ref parallel[0]));
+
+        if (fanControllerEnabled)
+          AddAll(Timed("Fan controllers", () => new IGroup[] {
+            new TBalancer.TBalancerGroup(settings),
+            new Heatmaster.HeatmasterGroup(settings) }));
+
+        for (int i = 1; i < parallel.Length; i++)
+          AddAll(Wait(ref parallel[i]));
+      } finally {
+        // Something failed: detection ends here, as it always did, and the
+        // groups detected in parallel that were not added are released.
+        foreach (Task<IGroup[]> task in parallel) {
+          if (task == null)
+            continue;
+          try {
+            foreach (IGroup group in task.GetAwaiter().GetResult())
+              group.Close();
+          } catch (Exception) {
+            // Its own failure; the first one is the one reported.
+          }
+        }
       }
+    }
 
-      if (hddEnabled)
-        Add(new HDD.HarddriveGroup(settings));
+    private static IGroup[] Wait(ref Task<IGroup[]> task) {
+      if (task == null)
+        return Array.Empty<IGroup>();
+      Task<IGroup[]> running = task;
+      task = null;
+      // Rethrows the group's own exception rather than an AggregateException.
+      return running.GetAwaiter().GetResult();
+    }
 
-      if (networkEnabled)
-        Add(new Network.NetworkGroup(settings));
-
-      if (batteryEnabled)
-        Add(new Battery.BatteryGroup(settings));
-
-      if (controllerEnabled)
-        Add(new Controller.ControllerGroup(settings));
+    private void AddAll(IGroup[] created) {
+      foreach (IGroup group in created)
+        Add(group);
     }
 
     public void Reset() {
@@ -130,6 +216,8 @@ namespace OpenHardwareMonitor.Hardware {
         return;
 
       RemoveGroups();
+      lock (timings)
+        timings.Clear();
       AddGroups();
     }
 
@@ -519,6 +607,36 @@ namespace OpenHardwareMonitor.Hardware {
     public void Traverse(IVisitor visitor) {
       foreach (IHardware hardware in Hardware)
         hardware.Accept(visitor);
+    }
+
+    private sealed class SynchronizedSettings : ISettings {
+
+      private readonly ISettings inner;
+      private readonly object sync = new object();
+
+      public SynchronizedSettings(ISettings inner) {
+        this.inner = inner;
+      }
+
+      public bool Contains(string name) {
+        lock (sync)
+          return inner.Contains(name);
+      }
+
+      public void SetValue(string name, string value) {
+        lock (sync)
+          inner.SetValue(name, value);
+      }
+
+      public string GetValue(string name, string value) {
+        lock (sync)
+          return inner.GetValue(name, value);
+      }
+
+      public void Remove(string name) {
+        lock (sync)
+          inner.Remove(name);
+      }
     }
 
     private class Settings : ISettings {

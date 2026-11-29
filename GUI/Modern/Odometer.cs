@@ -39,6 +39,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private Font? measuredFont;
     private float digitWidth;
+    private int fontHeight;
     private readonly float[] charWidths = new float[128];
     private readonly float[] glyphWidths = new float[10];
 
@@ -57,7 +58,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public Odometer(Control owner) {
-      roll = new AnimatedValue(owner, Motion.Medium, Easing.OutCubic);
+      // The last quarter of the roll moves the digits by less than half a
+      // pixel; it ends there instead of repainting for nothing.
+      roll = new AnimatedValue(owner, Motion.Medium, Easing.OutCubic) { SettleWithin = 0.015f };
       roll.Set(1);
     }
 
@@ -88,6 +91,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (ReferenceEquals(font, measuredFont))
         return;
       measuredFont = font;
+      fontHeight = font.Height;
       Array.Clear(charWidths);
       digitWidth = 0;
       for (char c = '0'; c <= '9'; c++) {
@@ -118,16 +122,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return width;
     }
 
+    /// <summary>Width of the wider of the current and the previous text.</summary>
+    public float MeasureWidest(Font font) {
+      EnsureMetrics(font);
+      float now = 0, before = 0;
+      foreach (char c in current)
+        now += CharWidth(c, font);
+      foreach (char c in previous)
+        before += CharWidth(c, font);
+      return Math.Max(now, before);
+    }
+
     /// <summary>
     /// Draws at <paramref name="origin"/> (top left). <paramref name="background"/>
     /// is the colour behind, used to fade rolling digits in and out.
     /// </summary>
-    public void Draw(Graphics g, Font font, PointF origin, Color color, Color background) {
+    /// <param name="batch">When active, the digits are queued on it instead of drawn at once.</param>
+    public void Draw(Graphics g, Font font, PointF origin, Color color, Color background,
+      TextBatch? batch = null) {
+      bool queue = batch != null && batch.Active;
       EnsureMetrics(font);
       float t = roll.Value;
       bool rolling = t < 1 && previous.Length > 0;
       float x = origin.X;
-      int height = font.Height;
+      int height = fontHeight;
       for (int i = 0; i < current.Length; i++) {
         char c = current[i];
         float width = CharWidth(c, font);
@@ -138,7 +156,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
         // Digits are centred in their cell; other characters sit at its left.
         float offset = (c >= '0' && c <= '9') ? (width - glyphWidths[c - '0']) / 2 : 0;
         if (!changes) {
-          TextRenderer.DrawText(g, Str(c), font, new Point((int)Math.Round(x + offset), (int)origin.Y), color, Flags);
+          Point at = new Point((int)Math.Round(x + offset), (int)origin.Y);
+          if (queue)
+            batch!.Draw(Str(c), font, at, color, Flags);
+          else
+            TextRenderer.DrawText(g, Str(c), font, at, color, Flags);
+        } else if (queue) {
+          Rectangle cell = Rectangle.Round(new RectangleF(x - 1, origin.Y, width + 2, height));
+          float travel = height * 0.72f;
+          float newY = origin.Y + direction * (1 - t) * travel;
+          float oldY = origin.Y - direction * t * travel;
+          if ((old >= '0' && old <= '9')) {
+            float oldOffset = (width - glyphWidths[old - '0']) / 2;
+            batch!.Draw(Str(old), font,
+              new Point((int)Math.Round(x + oldOffset), (int)Math.Round(oldY)),
+              Theme.Blend(background, color, 1 - t), Flags, cell);
+          }
+          batch!.Draw(Str(c), font,
+            new Point((int)Math.Round(x + offset), (int)Math.Round(newY)),
+            Theme.Blend(background, color, t), Flags, cell);
         } else {
           GraphicsState state = g.Save();
           g.SetClip(new RectangleF(x - 1, origin.Y, width + 2, height), CombineMode.Intersect);

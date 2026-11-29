@@ -86,6 +86,37 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    /// <summary>
+    /// The NVIDIA update reads through native buffers rather than marshalled
+    /// structures (which allocate their arrays on every call), takes the
+    /// clocks from NVML and samples PCIe traffic without a task per update.
+    /// Runs only on a machine with an NVIDIA GPU.
+    /// </summary>
+    [Fact]
+    public void NvidiaGpuUpdateAllocatesNothing() {
+      Hardware.Nvidia.NvidiaGroup group = new Hardware.Nvidia.NvidiaGroup(new TestSettings());
+      try {
+        foreach (IHardware gpu in group.Hardware) {
+          // Long enough apart for the PCIe sample on the thread pool to
+          // finish, so its sensors are activated before measuring; then
+          // until every sensor has stored its first history sample (every
+          // four readings), which allocates its history once.
+          for (int i = 0; i < 6; i++) {
+            gpu.Update();
+            System.Threading.Thread.Sleep(40);
+          }
+          for (int i = 0; i < 6; i++)
+            gpu.Update();
+          long before = GC.GetAllocatedBytesForCurrentThread();
+          for (int i = 0; i < 8; i++)
+            gpu.Update();
+          Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+      } finally {
+        group.Close();
+      }
+    }
+
     [Fact]
     public void PackedHistoryKeepsTimesToAQuarterSecond() {
       DateTime time = new DateTime(2026, 11, 29, 0, 30, 15, 123, DateTimeKind.Utc);

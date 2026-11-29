@@ -211,15 +211,37 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    /// <summary>Refreshes every card. Call after each sensor update.</summary>
-    public void UpdateValues() {
+    /// <summary>
+    /// True when updates were skipped because the overview could not be
+    /// seen; the owner calls <see cref="UpdateValues"/> with force when it
+    /// shows again.
+    /// </summary>
+    public bool ValuesPending { get; private set; }
+
+    /// <summary>
+    /// Refreshes every card. Call after each sensor update. While the
+    /// overview cannot be seen (another page, minimised, in the tray) only
+    /// the trends are recorded; <paramref name="force"/> refreshes anyway.
+    /// </summary>
+    public void UpdateValues(bool force = false) {
       RecordHistory();
+      if (!force && !Animator.IsOnScreen(this)) {
+        ValuesPending = true;
+        return;
+      }
+      ValuesPending = false;
       bool rebuilt = rebuildPending;
       if (rebuildPending)
         Rebuild();
 
+      // The header repaints only when its text or state changed.
+      string title = header.Title, subtitle = header.Subtitle, chip = header.Chip;
+      Severity chipSeverity = header.ChipSeverity;
+      bool chipClickable = header.ChipClickable;
       UpdateHeader();
-      header.Invalidate();
+      if (header.Title != title || header.Subtitle != subtitle || header.Chip != chip ||
+        header.ChipSeverity != chipSeverity || header.ChipClickable != chipClickable)
+        header.Invalidate();
 
       foreach (CardSlot slot in slots)
         Refresh(slot);

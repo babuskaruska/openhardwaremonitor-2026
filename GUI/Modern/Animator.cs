@@ -225,6 +225,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>The part of the owner that changes with this value.</summary>
     public Func<Rectangle>? InvalidateRegion { get; set; }
 
+    /// <summary>
+    /// Ends the motion as soon as the value is this close to its target,
+    /// for eased motion whose tail moves too little to see. Zero (the
+    /// default) runs the full duration.
+    /// </summary>
+    public float SettleWithin { get; set; }
+
     public float Target {
       get { return to; }
     }
@@ -282,11 +289,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         running = false;
         return false;
       }
-      InvalidateOwner();
-      if (Animator.Now - startTime >= durationSeconds) {
+      if (Animator.Now - startTime >= durationSeconds ||
+        (SettleWithin > 0 && Math.Abs(to - Value) <= SettleWithin)) {
         running = false;
+        InvalidateOwner();
         return false;
       }
+      InvalidateOwner();
       return true;
     }
   }

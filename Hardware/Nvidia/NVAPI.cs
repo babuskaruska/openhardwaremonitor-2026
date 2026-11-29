@@ -458,6 +458,30 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     public delegate NvStatus NvAPI_GPU_ClientFanCoolersSetControlDelegate(
       NvPhysicalGpuHandle gpuHandle, ref NvFanCoolersControl control);
 
+    // The same functions taking a native buffer instead of a structure, for
+    // the readings taken every second: marshalling a structure with arrays
+    // allocates new arrays on every call.
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate NvStatus NvAPI_GPU_GetThermalSettingsRawDelegate(
+      NvPhysicalGpuHandle gpuHandle, int sensorIndex, IntPtr gpuThermalSettings);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate NvStatus NvAPI_GPU_QueryRawDelegate(
+      NvPhysicalGpuHandle gpuHandle, IntPtr data);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate NvStatus NvAPI_DisplayQueryRawDelegate(
+      NvDisplayHandle displayHandle, IntPtr data);
+
+    public static readonly NvAPI_GPU_GetThermalSettingsRawDelegate
+      NvAPI_GPU_GetThermalSettingsRaw;
+    public static readonly NvAPI_GPU_QueryRawDelegate
+      NvAPI_GPU_GetDynamicPstatesInfoExRaw;
+    public static readonly NvAPI_GPU_QueryRawDelegate
+      NvAPI_GPU_ClientFanCoolersGetStatusRaw;
+    public static readonly NvAPI_DisplayQueryRawDelegate
+      NvAPI_GetDisplayDriverMemoryInfoRaw;
+
     private static readonly bool available;
     private static readonly nvapi_QueryInterfaceDelegate nvapi_QueryInterface;
     private static readonly NvAPI_InitializeDelegate NvAPI_Initialize;
@@ -596,6 +620,10 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
         GetDelegate(0x35AED5E8, out NvAPI_GPU_ClientFanCoolersGetStatus);
         GetDelegate(0x814B209F, out NvAPI_GPU_ClientFanCoolersGetControl);
         GetDelegate(0xA58971A5, out NvAPI_GPU_ClientFanCoolersSetControl);
+        GetDelegate(0xE3640A56, out NvAPI_GPU_GetThermalSettingsRaw);
+        GetDelegate(0x60DED2ED, out NvAPI_GPU_GetDynamicPstatesInfoExRaw);
+        GetDelegate(0x35AED5E8, out NvAPI_GPU_ClientFanCoolersGetStatusRaw);
+        GetDelegate(0x774AA982, out NvAPI_GetDisplayDriverMemoryInfoRaw);
 
         available = true;
       }

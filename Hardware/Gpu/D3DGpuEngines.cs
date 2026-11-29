@@ -24,8 +24,25 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
   /// name (a GPU often has several copy engines) are shown as one sensor
   /// with the load of the busiest. The update allocates nothing: it reuses
   /// one native buffer and only needs the adapter LUID, no open handle.
+  ///
+  /// Each statistics query costs about 0.2 ms on current NVIDIA drivers, and
+  /// a GPU has a dozen or more engine nodes, so querying all of them every
+  /// second was the most expensive sensor reading of the application. Nodes
+  /// that were idle at their last reading are therefore read only on every
+  /// <see cref="FullScanInterval"/>th update; busy nodes, and every node on
+  /// those updates, are read each time. A node that wakes up is noticed
+  /// within that interval, and its first load is the average since it was
+  /// last read, so no work goes uncounted. Video memory is read every
+  /// update where it is the GPU's only memory reading, and every
+  /// <see cref="SharedMemoryInterval"/>th update where the vendor reports it.
   /// </summary>
   internal sealed class D3DGpuEngines {
+
+    /// <summary>Every how many updates idle engine nodes are read.</summary>
+    public const int FullScanInterval = 4;
+
+    /// <summary>Every how many updates memory is read next to a vendor memory sensor.</summary>
+    public const int SharedMemoryInterval = 3;
 
     private readonly uint luidLow;
     private readonly int luidHigh;
@@ -33,6 +50,10 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
     private readonly int[] nodeIds;
     private readonly int[] nodeGroup;
     private readonly long[] previousRunning;
+    private readonly long[] previousTime;
+    private readonly bool[] idle;
+    private readonly int memoryInterval;
+    private int updates;
     private readonly float[] groupLoad;
     private readonly Sensor[] engines;
     private readonly Sensor? total;
@@ -42,7 +63,6 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
     private readonly Sensor? dedicatedTotal;
     private readonly Action<ISensor> activate;
     private IntPtr buffer;
-    private long previousTimestamp;
     private bool primed;
 
     /// <param name="hardware">The GPU the sensors belong to.</param>
@@ -84,6 +104,9 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
       nodeIds = new int[adapter.Nodes.Length];
       nodeGroup = new int[adapter.Nodes.Length];
       previousRunning = new long[adapter.Nodes.Length];
+      previousTime = new long[adapter.Nodes.Length];
+      idle = new bool[adapter.Nodes.Length];
+      memoryInterval = withTotals ? 1 : SharedMemoryInterval;
       int group = 0, n = 0;
       foreach (KeyValuePair<string, List<int>> pair in groups) {
         engines[group] = new Sensor(pair.Key, loadIndex + group,
@@ -122,21 +145,30 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
       get { return engines; }
     }
 
+    /// <summary>Engine nodes read by the last update, for tests.</summary>
+    internal int LastNodeQueries { get; private set; }
+
     /// <summary>Reads the counters. Call under the hardware lock.</summary>
     public void Update() {
       if (buffer == IntPtr.Zero)
         return;
 
-      UpdateMemory();
+      if (updates % memoryInterval == 0)
+        UpdateMemory();
+      int queries = 0;
 
+      bool fullScan = !primed || updates % FullScanInterval == 0;
+      updates++;
       long timestamp = Stopwatch.GetTimestamp();
-      double elapsed = (timestamp - previousTimestamp) * 1e7 / Stopwatch.Frequency;
-      bool haveDelta = primed && elapsed > 0;
       Array.Clear(groupLoad);
       bool ok = true;
       for (int i = 0; i < nodeIds.Length; i++) {
+        // An idle node counts as idle until the next full scan reads it.
+        if (!fullScan && idle[i])
+          continue;
         D3DDisplayDevice.PrepareStatistics(buffer,
           D3DDisplayDevice.QUERYSTATISTICS_NODE, luidLow, luidHigh, nodeIds[i]);
+        queries++;
         if (D3DDisplayDevice.D3DKMTQueryStatistics(buffer) !=
           D3DDisplayDevice.STATUS_SUCCESS)
         {
@@ -146,19 +178,24 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
         // RunningTime is in 100 ns units.
         long running = Marshal.ReadInt64(buffer, D3DDisplayDevice.StatisticsResult +
           D3DDisplayDevice.NodeRunningTime);
-        if (haveDelta) {
-          float load = (float)(100.0 * (running - previousRunning[i]) / elapsed);
+        double elapsed = (timestamp - previousTime[i]) * 1e7 / Stopwatch.Frequency;
+        if (primed && elapsed > 0) {
+          long busy = running - previousRunning[i];
+          idle[i] = busy <= 0;
+          float load = (float)(100.0 * busy / elapsed);
           if (load > groupLoad[nodeGroup[i]])
             groupLoad[nodeGroup[i]] = Math.Min(load, 100f);
         }
         previousRunning[i] = running;
+        previousTime[i] = timestamp;
       }
-      previousTimestamp = timestamp;
+      LastNodeQueries = queries;
 
       if (!ok) {
         // The adapter went away (driver update or reset); show no readings
         // rather than stale ones until it answers again.
         primed = false;
+        Array.Clear(idle);
         for (int i = 0; i < engines.Length; i++)
           engines[i].Value = null;
         if (total != null)
@@ -166,7 +203,7 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
         return;
       }
 
-      if (!haveDelta) {
+      if (!primed) {
         primed = true;
         return;
       }

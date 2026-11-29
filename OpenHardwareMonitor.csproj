@@ -21,6 +21,16 @@
     <!-- See Aga.Controls.csproj: designer-serialization guidance does not
          apply to controls driven entirely from code. -->
     <NoWarn>$(NoWarn);WFO1000;WFO5001;WFO5002;WFO5003</NoWarn>
+    <!--
+      No profile-guided tier. Hot methods otherwise go from ReadyToRun code
+      through an instrumented tier before the optimised one, and that second
+      round of compiling was the largest single cost of an idle window in its
+      first minutes. Measured side by side over five minutes on the overview:
+      1.19 % of a core instead of 1.68 %, first minute 1.9 % instead of 4.0 %,
+      working set 3 MB smaller. Steady-state code differs too little to see
+      in an application that spends its time in drivers and GDI.
+    -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>

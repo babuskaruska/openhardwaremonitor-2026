@@ -70,6 +70,13 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     private uint bufferSize;
     private long lastSample;
 
+    /// <summary>A reader whose query could not be opened.</summary>
+    public static readonly ProcessorFrequency Unavailable = new ProcessorFrequency();
+
+    private ProcessorFrequency() {
+      logicalProcessors = Array.Empty<int>();
+    }
+
     public ProcessorFrequency(CPUID[][] cpuid) {
       logicalProcessors = new int[cpuid.Length];
       for (int i = 0; i < cpuid.Length; i++)

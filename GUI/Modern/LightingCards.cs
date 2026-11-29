@@ -300,7 +300,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       DrawRing(g);
 
+      // A frame of the turning ring repaints only the ring; the wrapped
+      // text beside it cost most of each frame (about 3 ms, 20 times a
+      // second, for as long as the page shows this card).
       float left = TextLeft;
+      if (e.ClipRectangle.Right < left - S(2))
+        return;
       int textWidth = (int)Math.Max(S(160), Width - left - S(30));
       float y = S(34);
       TextRenderer.DrawText(g, Title, titleFont!, new Point((int)left, (int)y), theme.Text,
@@ -352,10 +357,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float angle = rotation + i * sweep;
         RgbColor c = RgbColor.FromHsv(i * sweep, 1, 1);
         Color color = LightingStyle.ToColor(c);
-        using (Pen glow = new Pen(Color.FromArgb(55, color), S(16)))
-          g.DrawArc(glow, glowRect, angle, sweep + 0.5f);
-        using (Pen pen = new Pen(color, S(7)))
-          g.DrawArc(pen, bodyRect, angle + 2, sweep - 4);
+        g.DrawArc(PaintCache.Pen(Color.FromArgb(55, color), S(16)), glowRect, angle, sweep + 0.5f);
+        g.DrawArc(PaintCache.Pen(color, S(7)), bodyRect, angle + 2, sweep - 4);
       }
     }
 
