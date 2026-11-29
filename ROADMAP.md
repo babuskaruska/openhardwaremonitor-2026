@@ -13,6 +13,9 @@ Principles, in this order:
 4. **Light.** About 1 % of one CPU core at idle, and it should stay there.
 5. **Then** beautiful and smart.
 
+Every diagnostic conclusion shows its **evidence, confidence and limits**.
+The application never calls a part faulty on too little sensor data.
+
 Status: ✅ released · 🔨 in progress · 📋 planned.
 
 ## ✅ Released so far (0.10 – 0.17)
@@ -31,12 +34,15 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - **Test page:** processor, core-by-core, memory, graphics card and power
   stability tests that check results, not only heat; Windows hardware error
   (WHEA) monitoring; safety limits; **certificates** for passed 30- and
-  60-minute runs; quick benchmarks with history; storage speed test.
+  60-minute runs; quick benchmarks with history; storage speed test;
+  **automatic comparison** of every new benchmark with earlier runs, so a
+  loss of performance is noticed.
 - **Test history:** every stability run is kept, with its result and any
   Windows hardware errors, so memory and processor stability can be followed
   over time (for example after a BIOS update or a new memory setting).
-- **Sensor confidence:** every reading marked measured, estimated, calibrated
-  or unsupported.
+- **Sensor confidence and data quality:** every reading marked measured,
+  estimated, calibrated or unsupported, with its quality: gaps, unstable or
+  stuck readings, and the limits of the measurement.
 - Sensor customisation: rename, hide, offsets, an average column, reset of
   minimum, maximum and average.
 - **Calibration wizard:** step by step, compare a reading with a physical
@@ -46,7 +52,11 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - **Hardware report and PC health report:** full inventory (HTML, CSV, XML)
   and a health report with component health, sensor coverage, problems found
   and test results, measured values clearly apart from estimates. Useful when
-  selling or buying a used PC.
+  selling or buying a used PC. **Compare two reports**, for example before and
+  after a repair or an upgrade.
+- **Diagnostic bundle:** one ZIP with the inventory, chosen sensor history,
+  benchmarks, the health report and relevant Windows hardware errors; you
+  choose exactly what goes in.
 - **Trust Center:** what the application can access, what it stores and
   where, what uses the network, update verification and driver status.
 - Back up and restore all settings and learned data; **portable mode**
@@ -75,12 +85,17 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - **Crash analysis:** Windows crashes, unexpected restarts and hardware errors
   next to the temperatures and power at that moment.
 - **Timeline:** benchmark results, temperatures, BIOS, driver and hardware
-  changes on one line, so a slowdown can be traced to its cause.
+  changes on one line, so a slowdown can be traced to its cause. **Hardware
+  changes are detected automatically** (a new graphics card, memory, drive or
+  BIOS) and marked on it.
+- **Temperature anomalies:** unusual temperature behaviour compared with
+  earlier readings at a similar load.
 - **Compare with the past:** today's readings against the same load a week, a
   month or a year ago, for any part, not only cooling.
 - **Power supply indicators:** drift of the +12 V, +5 V and +3.3 V rails and
   power anomalies, only where the hardware reports them reliably, and marked
-  as approximate when read through the motherboard.
+  as approximate when read through the motherboard. Shown with their source;
+  never a verdict that the power supply is faulty from these alone.
 - **Long-term reliability score:** one summary of the PC's health, always
   shown with the data it rests on and what was not measured.
 - Fan wear (the same setting, falling speed), power anomalies, a weekly
