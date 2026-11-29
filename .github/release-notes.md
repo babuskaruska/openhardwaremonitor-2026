@@ -25,6 +25,11 @@ The executable is not code-signed, so SmartScreen may say "Windows protected you
 - **Told once, not nagged:** when a part becomes Worse, a Windows notification (at most once a week per part, rule "Cooling got worse" in Settings › Alerts) that opens the part on the Health page, and a small "Cooling: CPU worse" chip on the overview.
 - **Everywhere else:** Export for AI and `/api/v1/diagnostics` gain a Cooling health section and findings; the web server serves the full report, with trends, at `GET /api/v1/cooling`; a recording report compares the run's heavy-load cooling with the learned baseline.
 - Settings › Cooling health turns learning off (what was learned is kept), starts a new baseline or deletes everything learned.
+- **Smaller fixes:**
+  - changing MQTT settings no longer freezes the window for up to 1.5 s while an unreachable broker times out, and the new connection opens only after the old one has closed, so Home Assistant does not briefly show the PC as offline;
+  - the network module's download reading uses kbit/s, Mbit/s or Gbit/s like its rows (no more "0.0 Mbit/s" next to "71 kbit/s");
+  - AMD processors: register reads reuse their buffers, so a sensor update no longer creates over a hundred small arrays on a 16-core Ryzen.
+- The tabs are now Overview, Sensors, Fans, Health, Lighting and Settings (Ctrl+1 to Ctrl+6).
 
 ## Not yet tested
 
