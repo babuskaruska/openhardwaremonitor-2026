@@ -21,7 +21,9 @@ The executable is not code-signed, so SmartScreen may say "Windows protected you
   - **Memory**: most of the free memory, filled and checked with patterns;
   - **Graphics card**: verified compute and video memory through Direct3D 11;
   - **Power**: processor and graphics card together, for the power supply and the cooling.
-  - Safety limits stop a run by themselves (a few degrees under each part's limit, a stopped fan, a power problem); Stop or Esc stops it any time, and the rest of the app stays usable. Windows hardware errors (WHEA) during the run are counted.
+  - Safety limits stop a run by themselves (just above the processor's own thermal limit, which it is built to run at; a few degrees under the graphics card's; a stopped fan; a power problem); Stop or Esc stops it any time, and the rest of the app stays usable. The result says how long the processor sat at its thermal limit.
+  - Windows hardware errors (WHEA) during the run are classified: uncorrected errors and corrected processor, cache or memory errors fail the run; a corrected PCI Express error becomes a note naming the device.
+  - Without full sensor access the result says the processor temperature was not measured, instead of claiming no limit was reached.
 - **Certificates** for passed 30- and 60-minute runs: an image and a web page with the system, the run and its peaks, and a checksum. **Verify** shows whether a certificate was edited.
 - **Test history**: every run is kept with its result, the BIOS version and the memory speed, so "first pass since the BIOS changed" or "failed after the memory speed changed" is visible.
 - **Benchmarks** of about a minute (processor on one and all cores, memory bandwidth and latency, graphics card) and a **storage speed** test on a temporary file, each compared with your earlier runs, so a loss of speed is noticed.
@@ -33,6 +35,9 @@ The executable is not code-signed, so SmartScreen may say "Windows protected you
 - **Trust and privacy**: what the application can read, what it changes on your hardware, what it keeps and where, what uses the network, and how updates are verified.
 - **Nothing lost on updates**: every data file and settings key from 0.12 onwards is tested to survive an update; a settings file that cannot be read is set aside and the backup used, never deleted. **Back up and restore** saves settings and everything learned in one file.
 - **Portable mode** keeps the data next to the program, for a USB stick. **Safe mode** starts without fan control, lighting and integrations after repeated crashes, or when you hold Shift or start with `--safe`.
+- **Security and privacy:** Export for AI, Report a problem, the technical report and `SensorDump --report` no longer carry serial numbers or the system UUID; Windows DLLs are loaded from System32 only; every release file has a GitHub build provenance attestation (`gh attestation verify`, see SECURITY.md). The repository now has LICENSE, NOTICE.md, SECURITY.md, CONTRIBUTING.md and a code of conduct.
+- **Renamed sensors keep working:** the stress safety limits, cooling health, drive wear, the power estimate, reports, MQTT, the overview, recordings, fan curve defaults and temperature lighting find their sensors by the hardware's name, so a sensor you renamed is not lost.
+- **Prometheus:** where each reading comes from is in a separate `ohm_sensor_info` series, so calibrating a sensor no longer breaks its series.
 - **Smaller changes:** the Record button shrinks to its dot in narrow windows and the window keeps at least 760 × 480 pixels, so the eight tabs never sit under the buttons; empty energy fields show the default they stand for; dates read the same everywhere; the top bar is readable by screen readers.
 - The tabs are now Overview, Sensors, Fans, Health, Energy, Test, Lighting and Settings (Ctrl+1 to Ctrl+8).
 

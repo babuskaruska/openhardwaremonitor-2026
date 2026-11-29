@@ -17,7 +17,7 @@
   <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/babuskaruska/openhardwaremonitor-2026/total?color=3fb950"></a>
   <img alt="Windows 10 and 11, x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4">
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512bd4">
-  <a href="License.html"><img alt="License: MPL 2.0" src="https://img.shields.io/badge/license-MPL%202.0-orange"></a>
+  <a href="LICENSE"><img alt="License: MPL 2.0" src="https://img.shields.io/badge/license-MPL%202.0-orange"></a>
 </p>
 
 <p align="center">
@@ -214,7 +214,11 @@ computer is called GAMING-PC); they are not measurements of a real PC.
 **Built to be trusted**
 - No WinRing0 and no runtime code generation. Low-level access goes only
   through PawnIO, a signed driver, and only if you install it.
-- Updates are checked against the release's SHA-256 checksums.
+- Updates are checked against the release's SHA-256 checksums, and every
+  release file carries a GitHub build provenance attestation
+  (`gh attestation verify`, see [SECURITY.md](SECURITY.md)).
+- Exports, reports and the diagnostic bundle leave out serial numbers and the
+  system UUID unless you ask for them in the hardware report.
 - Crash reports and logs replace your user name and computer name with
   placeholders.
 - The web server listens on localhost only unless you allow other devices.
@@ -875,7 +879,8 @@ overclocker or a repair shop would:
   the cooling.
 
 Every result is checked, so a test reports a wrong result instead of only
-getting hot. Safety limits (a few degrees under each part's own limit, a
+getting hot. Safety limits (just above the processor's own thermal limit,
+which it is built to run at, a few degrees under the graphics card's, a
 stopped fan, a power problem) stop a run by itself, and Stop or Esc stops it
 any time; the rest of the app stays usable while it runs. The result says in
 plain words what happened and what to do, for example "P-core 7 returned a
@@ -1306,7 +1311,7 @@ was tested with no driver installed:
 
 "Verified" means it was run on the test PC above; "off-screen" means the page
 was rendered by a test harness without opening a window; "unit tests" means
-automated tests only (1,687 tests in `tests/OpenHardwareMonitor.Tests`, all
+automated tests only (1,767 tests in `tests/OpenHardwareMonitor.Tests`, all
 passing for 1.0.0). What comes next is in the [roadmap](ROADMAP.md).
 
 Reports from other hardware are welcome. Please include the output of
@@ -1314,9 +1319,14 @@ Reports from other hardware are welcome. Please include the output of
 
 ## License
 
-Mozilla Public License 2.0; see `License.html`. Open Hardware Monitor is
+Mozilla Public License 2.0; see [LICENSE](LICENSE), and [NOTICE.md](NOTICE.md)
+for the bundled components and their licences. Open Hardware Monitor is
 copyright © 2009–2020 Michael Möller and contributors. Much of the hardware
 support since 0.14 comes from
 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
 (MPL 2.0), copyright LibreHardwareMonitor and contributors. USB devices use
 [HidSharp](https://www.zer7.com/software/hidsharp) (Apache 2.0).
+
+To report a security problem, see [SECURITY.md](SECURITY.md); to contribute,
+see [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md).
