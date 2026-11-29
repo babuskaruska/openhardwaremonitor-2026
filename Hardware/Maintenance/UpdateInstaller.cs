@@ -188,14 +188,22 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           byte[] chunk = new byte[256 * 1024];
           long total = 0;
           int read;
+          // Network reads return a few kilobytes at a time; reporting each
+          // one flooded the window with thousands of updates and froze it.
+          int reportedPercent = -1;
           while ((read = await input.ReadAsync(chunk.AsMemory(), token).ConfigureAwait(false)) > 0) {
             total += read;
             if (total > MaxExecutableBytes || (expected > 0 && total > expected))
               throw new UpdateInstallException("The download is larger than the release says.");
             sha.TransformBlock(chunk, 0, read, null, 0);
             await output.WriteAsync(chunk.AsMemory(0, read), token).ConfigureAwait(false);
-            if (expected > 0)
-              progress?.Report((double)total / expected);
+            if (expected > 0 && progress != null) {
+              int percent = (int)(total * 100 / expected);
+              if (percent != reportedPercent) {
+                reportedPercent = percent;
+                progress.Report((double)total / expected);
+              }
+            }
           }
           sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
           if (expected > 0 && total != expected)

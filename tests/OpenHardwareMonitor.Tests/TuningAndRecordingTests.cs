@@ -166,8 +166,10 @@ namespace OpenHardwareMonitor.Tests {
 
     private sealed class FakeHandler : HttpMessageHandler {
       private readonly Dictionary<string, byte[]> responses;
-      public FakeHandler(Dictionary<string, byte[]> responses) {
+      private readonly int chunkSize;
+      public FakeHandler(Dictionary<string, byte[]> responses, int chunkSize = 0) {
         this.responses = responses;
+        this.chunkSize = chunkSize;
       }
       public List<string> Requested { get; } = new List<string>();
       protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
@@ -176,10 +178,33 @@ namespace OpenHardwareMonitor.Tests {
         Requested.Add(url);
         Assert.Contains("OpenHardwareMonitor/", request.Headers.UserAgent.ToString());
         HttpResponseMessage response = responses.TryGetValue(url, out byte[]? body)
-          ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) }
+          ? new HttpResponseMessage(HttpStatusCode.OK) {
+              Content = chunkSize > 0
+                ? new StreamContent(new TrickleStream(body, chunkSize))
+                : new ByteArrayContent(body)
+            }
           : new HttpResponseMessage(HttpStatusCode.NotFound);
         response.RequestMessage = request;
         return Task.FromResult(response);
+      }
+    }
+
+    /// <summary>Returns at most a few kilobytes per read, like a network stream.</summary>
+    private sealed class TrickleStream : MemoryStream {
+      private readonly int chunk;
+      public TrickleStream(byte[] data, int chunk) : base(data, false) {
+        this.chunk = chunk;
+      }
+      public override int Read(byte[] buffer, int offset, int count) {
+        return base.Read(buffer, offset, Math.Min(count, chunk));
+      }
+      public override ValueTask<int> ReadAsync(Memory<byte> buffer,
+        CancellationToken cancellationToken = default) {
+        return base.ReadAsync(buffer.Slice(0, Math.Min(buffer.Length, chunk)), cancellationToken);
+      }
+      public override Task<int> ReadAsync(byte[] buffer, int offset, int count,
+        CancellationToken cancellationToken) {
+        return base.ReadAsync(buffer, offset, Math.Min(count, chunk), cancellationToken);
       }
     }
 
@@ -197,6 +222,35 @@ namespace OpenHardwareMonitor.Tests {
       Assert.True(SemanticVersion.TryParse("v9.0.0", out SemanticVersion? version));
       return new ReleaseInfo("v9.0.0", version!, "v9.0.0",
         "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/tag/v9.0.0");
+    }
+
+    /// <summary>
+    /// A network stream hands over a few kilobytes per read. Progress must
+    /// still be reported at most once per percent: 0.13 reported every read,
+    /// thousands of times, and its window froze while it caught up.
+    /// </summary>
+    [Fact]
+    public async Task ReportsProgressAtMostOncePerPercent() {
+      byte[] exe = new byte[4 * 1024 * 1024];
+      new Random(7).NextBytes(exe);
+      FakeHandler handler = new FakeHandler(new Dictionary<string, byte[]> {
+        ["https://api.github.com/repos/babuskaruska/openhardwaremonitor-2026/releases/tags/v9.0.0"] =
+          Encoding.UTF8.GetBytes(ReleaseJson(exe.Length)),
+        [SumsUrl] = Encoding.UTF8.GetBytes(Hash(exe) + "  OpenHardwareMonitor.exe\n"),
+        [ExeUrl] = exe
+      }, chunkSize: 4096);
+      string folder = TempFolder();
+      try {
+        string current = Path.Combine(folder, "OpenHardwareMonitor.exe");
+        File.WriteAllText(current, "old executable");
+        List<double> progress = new List<double>();
+        await new UpdateInstaller("1.0.0", handler).DownloadAsync(Release(), current,
+          new SynchronousProgress(progress), CancellationToken.None);
+        Assert.InRange(progress.Count, 2, 101);
+        Assert.Equal(1.0, progress.Last(), 3);
+      } finally {
+        Directory.Delete(folder, true);
+      }
     }
 
     [Fact]

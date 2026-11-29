@@ -169,7 +169,7 @@ namespace OpenHardwareMonitor.GUI {
     // ---- settings -----------------------------------------------------------------
 
     private void BuildUpdateSettings(SettingsPanel page) {
-      SettingsSection updates = page.AddSection("Updates",
+      SettingsSection updates = updatesSection = page.AddSection("Updates",
         "Open Hardware Monitor checks for new versions. It installs one when you choose Install, " +
         "or by itself when automatic installation is on.");
       updates.AddToggle("Check for updates", "Looks for a new release on GitHub once a day.",
@@ -272,10 +272,20 @@ namespace OpenHardwareMonitor.GUI {
       ShowPage(SettingsPageIndex);
     }
 
+    private SettingsSection? updatesSection;
+
     private void SetInstallStatus(string? status) {
+      if (status == installStatus)
+        return;
       installStatus = status;
-      if (settingsPage != null && settingsPage.Visible)
-        settingsPage.RefreshValues();
+      // Only the Updates rows: refreshing the whole page re-reads every
+      // setting (Start with Windows, PawnIO), far too slow to do per percent.
+      if (settingsPage != null && settingsPage.Visible) {
+        if (updatesSection != null)
+          updatesSection.RefreshValues();
+        else
+          settingsPage.RefreshValues();
+      }
     }
 
     private async void InstallAvailableUpdate() {
