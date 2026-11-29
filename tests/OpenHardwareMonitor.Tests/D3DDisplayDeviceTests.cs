@@ -128,6 +128,38 @@ namespace OpenHardwareMonitor.Tests {
       }
     }
 
+    /// <summary>
+    /// Engine nodes that were idle are read only on full scans, every
+    /// FullScanInterval updates; a full scan reads them all, and loads stay
+    /// within range on every update in between.
+    /// </summary>
+    [Fact]
+    public void FullScansReadEveryEngineNode() {
+      IReadOnlyList<D3DAdapter> adapters = D3DDisplayDevice.GetAdapters();
+      if (adapters.Count == 0 || adapters[0].Nodes.Length == 0)
+        return;
+      TestHardware hardware = new TestHardware();
+      D3DGpuEngines engines = new D3DGpuEngines(hardware, adapters[0],
+        new TestSettings(), hardware.Activate, 0, 0, false, false);
+      try {
+        engines.Update();
+        Assert.Equal(adapters[0].Nodes.Length, engines.LastNodeQueries);
+        for (int i = 1; i <= 3 * D3DGpuEngines.FullScanInterval; i++) {
+          System.Threading.Thread.Sleep(5);
+          engines.Update();
+          if (i % D3DGpuEngines.FullScanInterval == 0)
+            Assert.Equal(adapters[0].Nodes.Length, engines.LastNodeQueries);
+          else
+            Assert.InRange(engines.LastNodeQueries, 0, adapters[0].Nodes.Length);
+          foreach (ISensor sensor in hardware.Sensors)
+            if (sensor.SensorType == SensorType.Load)
+              Assert.InRange(sensor.Value ?? 0, 0f, 100f);
+        }
+      } finally {
+        engines.Close();
+      }
+    }
+
     [Theory]
     [InlineData("Intel(R) UHD Graphics 770", "Intel UHD Graphics 770")]
     [InlineData("Intel(R) Arc(TM) A770 Graphics", "Intel Arc A770 Graphics")]

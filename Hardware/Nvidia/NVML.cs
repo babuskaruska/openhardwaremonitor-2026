@@ -61,6 +61,23 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     public static readonly nvmlDeviceGetClocksEventReasonsDelegate
       NvmlDeviceGetClocksThrottleReasons;
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate NvmlReturn nvmlDeviceGetClockInfoDelegate(
+      NvmlDevice device, NvmlClockType type, out uint megahertz);
+    /// <summary>
+    /// The current clock of one domain in MHz. The driver keeps it at hand,
+    /// so it costs microseconds where NvAPI_GPU_GetAllClockFrequencies
+    /// takes about two milliseconds; both report the same values.
+    /// </summary>
+    public static readonly nvmlDeviceGetClockInfoDelegate NvmlDeviceGetClockInfo;
+
+    public enum NvmlClockType : int {
+      Graphics = 0,
+      SM = 1,
+      Memory = 2,
+      Video = 3
+    }
+
     // Bits of the clocks event (throttle) reasons.
     public const ulong ReasonSoftwarePowerCap = 0x4;
     public const ulong ReasonHardwareSlowdown = 0x8;
@@ -130,6 +147,9 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       NvmlDeviceGetClocksThrottleReasons =
         CreateDelegate<nvmlDeviceGetClocksEventReasonsDelegate>(
         "nvmlDeviceGetCurrentClocksThrottleReasons");
+      NvmlDeviceGetClockInfo =
+        CreateDelegate<nvmlDeviceGetClockInfoDelegate>(
+        "nvmlDeviceGetClockInfo");
     }
 
     private static bool initialized;

@@ -12,12 +12,13 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading.Tasks;
+using System.Threading;
 using OpenHardwareMonitor.Hardware.Gpu;
 
 namespace OpenHardwareMonitor.Hardware.Nvidia {
-  internal class NvidiaGPU : Hardware {
+  internal class NvidiaGPU : Hardware, IThreadPoolWorkItem {
 
     private readonly int adapterIndex;
     private readonly NvPhysicalGpuHandle handle;
@@ -55,13 +56,56 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     // does, per counter. On the sensor thread that stalled every update that
     // sampled it by about 60 ms, so it is sampled on a worker instead and each
     // update shows the latest finished sample.
-    private Task pcieSample;
+    // Set while no PCIe sample runs on the thread pool.
+    private readonly ManualResetEventSlim pcieIdle = new ManualResetEventSlim(true);
     private volatile float pcieRx = float.NaN;
     private volatile float pcieTx = float.NaN;
     private volatile bool closing;
     // True while this session has commanded a manual fan level, so that exit
     // only restores automatic control when this program changed it.
     private bool wroteManualFanLevel;
+
+    // The readings taken every second go through one native buffer (see
+    // NVAPI's raw delegates), so an update allocates nothing.
+    private static readonly int ThermalSize = Marshal.SizeOf(typeof(NvGPUThermalSettings));
+    private static readonly int ThermalSensors =
+      (int)Marshal.OffsetOf(typeof(NvGPUThermalSettings), nameof(NvGPUThermalSettings.Sensor));
+    private static readonly int SensorSize = Marshal.SizeOf(typeof(NvSensor));
+    private static readonly int SensorCurrentTemp =
+      (int)Marshal.OffsetOf(typeof(NvSensor), nameof(NvSensor.CurrentTemp));
+    private static readonly int PstatesSize = Marshal.SizeOf(typeof(NvDynamicPstatesInfoEx));
+    private static readonly int PstatesDomains = (int)Marshal.OffsetOf(
+      typeof(NvDynamicPstatesInfoEx), nameof(NvDynamicPstatesInfoEx.UtilizationDomains));
+    private static readonly int DomainSize = Marshal.SizeOf(typeof(NvUtilizationDomainEx));
+    private static readonly int DomainPresent =
+      (int)Marshal.OffsetOf(typeof(NvUtilizationDomainEx), nameof(NvUtilizationDomainEx.Present));
+    private static readonly int DomainPercentage =
+      (int)Marshal.OffsetOf(typeof(NvUtilizationDomainEx), nameof(NvUtilizationDomainEx.Percentage));
+    private static readonly int CoolersSize = Marshal.SizeOf(typeof(NvFanCoolersStatus));
+    private static readonly int CoolersCount =
+      (int)Marshal.OffsetOf(typeof(NvFanCoolersStatus), nameof(NvFanCoolersStatus.Count));
+    private static readonly int CoolersItems =
+      (int)Marshal.OffsetOf(typeof(NvFanCoolersStatus), nameof(NvFanCoolersStatus.Items));
+    private static readonly int ItemRpm =
+      (int)Marshal.OffsetOf(typeof(NvFanCoolersStatusItem), nameof(NvFanCoolersStatusItem.CurrentRpm));
+    private static readonly int ItemLevel =
+      (int)Marshal.OffsetOf(typeof(NvFanCoolersStatusItem), nameof(NvFanCoolersStatusItem.CurrentLevel));
+    private static readonly int MemorySize = Marshal.SizeOf(typeof(NvDisplayDriverMemoryInfo));
+    private static readonly int MemoryValues = (int)Marshal.OffsetOf(
+      typeof(NvDisplayDriverMemoryInfo), nameof(NvDisplayDriverMemoryInfo.Values));
+    private static readonly int QueryBufferSize =
+      Math.Max(Math.Max(ThermalSize, PstatesSize), Math.Max(CoolersSize, MemorySize));
+    private static readonly byte[] Zeroes = new byte[QueryBufferSize];
+
+    // Both names of the NVML clocks event reasons query, newest first.
+    private static readonly NVML.nvmlDeviceGetClocksEventReasonsDelegate[] limitQueries = {
+      NVML.NvmlDeviceGetClocksEventReasons, NVML.NvmlDeviceGetClocksThrottleReasons };
+
+    private IntPtr queryBuffer;
+    // NVML reports the clocks from values the driver keeps (microseconds);
+    // NvAPI_GPU_GetAllClockFrequencies takes about 2 ms. False after NVML
+    // failed once, and the NVAPI path is used from then on.
+    private bool nvmlClocks = true;
 
     public NvidiaGPU(int adapterIndex, NvPhysicalGpuHandle handle,
       NvDisplayHandle? displayHandle, ISettings settings,
@@ -72,6 +116,7 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       this.adapterIndex = adapterIndex;
       this.handle = handle;
       this.displayHandle = displayHandle;
+      queryBuffer = Marshal.AllocHGlobal(QueryBufferSize);
 
       NvGPUThermalSettings thermalSettings = GetThermalSettings();
       temperatures = new Sensor[thermalSettings.Count];
@@ -242,6 +287,29 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     /// video engine clock instead.
     /// </summary>
     private void UpdateClocks() {
+      if (nvmlClocks && device.HasValue && NVML.NvmlDeviceGetClockInfo != null) {
+        try {
+          if (NVML.NvmlDeviceGetClockInfo(device.Value, NVML.NvmlClockType.Graphics,
+              out uint core) == NVML.NvmlReturn.Success &&
+            NVML.NvmlDeviceGetClockInfo(device.Value, NVML.NvmlClockType.Memory,
+              out uint memory) == NVML.NvmlReturn.Success) {
+            clocks[0].Value = core;
+            clocks[1].Value = memory;
+            if (NVML.NvmlDeviceGetClockInfo(device.Value, NVML.NvmlClockType.Video,
+              out uint video) == NVML.NvmlReturn.Success) {
+              clocks[2].Value = video;
+              ActivateSensor(clocks[2]);
+            } else {
+              clocks[2].Value = null;
+            }
+            return;
+          }
+        } catch (Exception) {
+          // A driver without the export.
+        }
+        nvmlClocks = false;
+      }
+
       if (TryGetClockFrequencies(out NvClockFrequencies frequencies)) {
         SetClock(clocks[0], frequencies, NvPublicClock.Graphics);
         SetClock(clocks[1], frequencies, NvPublicClock.Memory);
@@ -295,10 +363,73 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       return null;
     }
 
-    public override void Update() {
-      NvGPUThermalSettings settings = GetThermalSettings();
+    /// <summary>Zeroes the query buffer and writes the version (and count) a query expects.</summary>
+    private IntPtr PrepareQuery(int size, uint version, int count = -1, int countOffset = 4) {
+      Marshal.Copy(Zeroes, 0, queryBuffer, size);
+      Marshal.WriteInt32(queryBuffer, 0, (int)version);
+      if (count >= 0)
+        Marshal.WriteInt32(queryBuffer, countOffset, count);
+      return queryBuffer;
+    }
+
+    private void UpdateTemperatures() {
+      if (NVAPI.NvAPI_GPU_GetThermalSettingsRaw == null) {
+        NvGPUThermalSettings settings = GetThermalSettings();
+        foreach (Sensor sensor in temperatures)
+          sensor.Value = settings.Sensor[sensor.Index].CurrentTemp;
+        return;
+      }
+      IntPtr data = PrepareQuery(ThermalSize, NVAPI.GPU_THERMAL_SETTINGS_VER,
+        NVAPI.MAX_THERMAL_SENSORS_PER_GPU);
+      // As before, a failed query reads as zeroes.
+      if (NVAPI.NvAPI_GPU_GetThermalSettingsRaw(handle, (int)NvThermalTarget.ALL, data)
+        != NvStatus.OK)
+        PrepareQuery(ThermalSize, 0);
       foreach (Sensor sensor in temperatures)
-        sensor.Value = settings.Sensor[sensor.Index].CurrentTemp;
+        sensor.Value = (uint)Marshal.ReadInt32(queryBuffer,
+          ThermalSensors + sensor.Index * SensorSize + SensorCurrentTemp);
+    }
+
+    private bool UpdateLoadsRaw() {
+      if (NVAPI.NvAPI_GPU_GetDynamicPstatesInfoExRaw == null)
+        return false;
+      IntPtr data = PrepareQuery(PstatesSize, NVAPI.GPU_DYNAMIC_PSTATES_INFO_EX_VER);
+      if (NVAPI.NvAPI_GPU_GetDynamicPstatesInfoExRaw(handle, data) != NvStatus.OK)
+        return false;
+      for (int i = 0; i < loads.Length; i++) {
+        int domain = PstatesDomains + i * DomainSize;
+        if (Marshal.ReadInt32(data, domain + DomainPresent) != 0) {
+          loads[i].Value = Marshal.ReadInt32(data, domain + DomainPercentage);
+          ActivateSensor(loads[i]);
+        }
+      }
+      return true;
+    }
+
+    /// <summary>Count, and level and speed of the first cooler, or a count of 0.</summary>
+    private int ReadFanCoolers(out uint level, out uint rpm) {
+      level = rpm = 0;
+      if (NVAPI.NvAPI_GPU_ClientFanCoolersGetStatusRaw == null) {
+        NvFanCoolersStatus status = GetFanCoolersStatus();
+        if (status.Count > 0) {
+          level = status.Items[0].CurrentLevel;
+          rpm = status.Items[0].CurrentRpm;
+        }
+        return (int)status.Count;
+      }
+      IntPtr data = PrepareQuery(CoolersSize, NVAPI.GPU_FAN_COOLERS_STATUS_VER);
+      if (NVAPI.NvAPI_GPU_ClientFanCoolersGetStatusRaw(handle, data) != NvStatus.OK)
+        return 0;
+      int count = Marshal.ReadInt32(data, CoolersCount);
+      if (count > 0) {
+        level = (uint)Marshal.ReadInt32(data, CoolersItems + ItemLevel);
+        rpm = (uint)Marshal.ReadInt32(data, CoolersItems + ItemRpm);
+      }
+      return count;
+    }
+
+    public override void Update() {
+      UpdateTemperatures();
 
       bool tachReadingOk = false;
       if (NVAPI.NvAPI_GPU_GetTachReading != null && 
@@ -311,18 +442,8 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
 
       UpdateClocks();
 
-      var infoEx = new NvDynamicPstatesInfoEx();
-      infoEx.Version = NVAPI.GPU_DYNAMIC_PSTATES_INFO_EX_VER;
-      infoEx.UtilizationDomains = 
-        new NvUtilizationDomainEx[NVAPI.NVAPI_MAX_GPU_UTILIZATIONS];
-      if (NVAPI.NvAPI_GPU_GetDynamicPstatesInfoEx != null &&
-        NVAPI.NvAPI_GPU_GetDynamicPstatesInfoEx(handle, ref infoEx) == NvStatus.OK) {
-        for (int i = 0; i < loads.Length; i++) {
-          if (infoEx.UtilizationDomains[i].Present) {
-            loads[i].Value = infoEx.UtilizationDomains[i].Percentage;
-            ActivateSensor(loads[i]);
-          }
-        }
+      if (UpdateLoadsRaw()) {
+        // Read through the native buffer.
       } else {
         var info = new NvDynamicPstatesInfo();
         info.Version = NVAPI.GPU_DYNAMIC_PSTATES_INFO_VER;
@@ -339,38 +460,38 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
         }
       }
 
-      var coolerSettings = GetCoolerSettings();
       var coolerSettingsOk = false;
-      if (coolerSettings.Count > 0) {
-        control.Value = coolerSettings.Cooler[0].CurrentLevel;
-        ActivateSensor(control);
-        coolerSettingsOk = true;
-      } 
-      
-      if (!tachReadingOk || !coolerSettingsOk) {       
-        var coolersStatus = GetFanCoolersStatus();
-        if (coolersStatus.Count > 0) {
+      // The legacy cooler interface answered nothing at start on GPUs that
+      // use the client fan coolers, so it is not asked every second.
+      if (!useClientFanCoolers) {
+        var coolerSettings = GetCoolerSettings();
+        if (coolerSettings.Count > 0) {
+          control.Value = coolerSettings.Cooler[0].CurrentLevel;
+          ActivateSensor(control);
+          coolerSettingsOk = true;
+        }
+      }
+
+      if (!tachReadingOk || !coolerSettingsOk) {
+        if (ReadFanCoolers(out uint coolerLevel, out uint coolerRpm) > 0) {
           if (!coolerSettingsOk) {
-            control.Value = coolersStatus.Items[0].CurrentLevel;
+            control.Value = coolerLevel;
             ActivateSensor(control);
             coolerSettingsOk = true;
           }
           if (!tachReadingOk) {
-            fan.Value = coolersStatus.Items[0].CurrentRpm;
+            fan.Value = coolerRpm;
             ActivateSensor(fan);
             tachReadingOk = true;
           }
         }
       }
 
-      NvDisplayDriverMemoryInfo memoryInfo = new NvDisplayDriverMemoryInfo();
-      memoryInfo.Version = NVAPI.DISPLAY_DRIVER_MEMORY_INFO_VER;
-      memoryInfo.Values = new uint[NVAPI.MAX_MEMORY_VALUES_PER_GPU];
-      if (NVAPI.NvAPI_GetDisplayDriverMemoryInfo != null && displayHandle.HasValue &&
-        NVAPI.NvAPI_GetDisplayDriverMemoryInfo(displayHandle.Value, ref memoryInfo) ==
-        NvStatus.OK) {
-        uint totalMemory = memoryInfo.Values[0];
-        uint freeMemory = memoryInfo.Values[4];
+      if (NVAPI.NvAPI_GetDisplayDriverMemoryInfoRaw != null && displayHandle.HasValue &&
+        NVAPI.NvAPI_GetDisplayDriverMemoryInfoRaw(displayHandle.Value,
+          PrepareQuery(MemorySize, NVAPI.DISPLAY_DRIVER_MEMORY_INFO_VER)) == NvStatus.OK) {
+        uint totalMemory = (uint)Marshal.ReadInt32(queryBuffer, MemoryValues);
+        uint freeMemory = (uint)Marshal.ReadInt32(queryBuffer, MemoryValues + 4 * 4);
         float usedMemory = Math.Max(totalMemory - freeMemory, 0);
         memoryFree.Value = (float)freeMemory/ 1024;
         memoryAvail.Value = (float)totalMemory/ 1024;
@@ -411,8 +532,20 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
         pcieThroughputTx.Value = tx;
         ActivateSensor(pcieThroughputTx);
       }
-      if (pcieSample == null || pcieSample.IsCompleted)
-        pcieSample = Task.Run(SamplePcieThroughput);
+      // NVML samples PCIe traffic for about 20 ms, so it runs on the thread
+      // pool; queuing this object instead of a delegate allocates nothing.
+      if (!closing && pcieIdle.IsSet) {
+        pcieIdle.Reset();
+        ThreadPool.UnsafeQueueUserWorkItem(this, false);
+      }
+    }
+
+    void IThreadPoolWorkItem.Execute() {
+      try {
+        SamplePcieThroughput();
+      } finally {
+        pcieIdle.Set();
+      }
     }
 
     private void SamplePcieThroughput() {
@@ -700,8 +833,7 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
         return;
       ulong reasons = 0;
       bool read = false;
-      foreach (NVML.nvmlDeviceGetClocksEventReasonsDelegate query in new[] {
-        NVML.NvmlDeviceGetClocksEventReasons, NVML.NvmlDeviceGetClocksThrottleReasons }) {
+      foreach (NVML.nvmlDeviceGetClocksEventReasonsDelegate query in limitQueries) {
         if (query == null)
           continue;
         try {
@@ -802,11 +934,12 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     public override void Close() {
       // NVML shuts down after this; let a sample in progress finish first.
       closing = true;
-      try {
-        pcieSample?.Wait(500);
-      } catch (AggregateException) {
-      }
+      pcieIdle.Wait(500);
       d3dEngines?.Close();
+      IntPtr buffer = queryBuffer;
+      queryBuffer = IntPtr.Zero;
+      if (buffer != IntPtr.Zero)
+        Marshal.FreeHGlobal(buffer);
       if (this.fanControl != null) {
         this.fanControl.ControlModeChanged -= ControlModeChanged;
         this.fanControl.SoftwareControlValueChanged -=
