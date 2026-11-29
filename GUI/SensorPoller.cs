@@ -42,6 +42,19 @@ namespace OpenHardwareMonitor.GUI {
 
     private const int RefreshTimeoutMilliseconds = 2000;
 
+    /// <summary>
+    /// Garbage allowed between two young-generation collections. The
+    /// runtime sizes that budget for throughput from the processor's cache
+    /// (tens of megabytes on current desktops), so an always-on monitor
+    /// that allocates a few dozen kilobytes a second kept committing memory
+    /// for many minutes before its first collection: about 10 MB more
+    /// private memory after four minutes, and growing. Collecting the young
+    /// generation once this much has been allocated takes well under a
+    /// millisecond, every minute or so, and keeps the memory flat.
+    /// </summary>
+    internal const long YoungGenerationBudget = 4 * 1024 * 1024;
+    private long allocatedAtLastCollection;
+
     private readonly IComputer computer;
     private readonly Control owner;
     private readonly Action afterUpdate;
@@ -162,6 +175,7 @@ namespace OpenHardwareMonitor.GUI {
         }
         double end = clock.Elapsed.TotalMilliseconds;
         LastUpdateMilliseconds = end - start;
+        CollectYoungGarbage();
 
         // Keep a steady cadence; if an update overran, start the next one
         // after a short breather rather than immediately.
@@ -180,6 +194,14 @@ namespace OpenHardwareMonitor.GUI {
         WaitHandle.WaitAny(new WaitHandle[] { refreshed, stop.WaitHandle },
           RefreshTimeoutMilliseconds);
       }
+    }
+
+    private void CollectYoungGarbage() {
+      long allocated = GC.GetTotalAllocatedBytes(false);
+      if (allocated - allocatedAtLastCollection < YoungGenerationBudget)
+        return;
+      allocatedAtLastCollection = allocated;
+      GC.Collect(0, GCCollectionMode.Forced, true, false);
     }
 
     private void RefreshOnUiThread() {
