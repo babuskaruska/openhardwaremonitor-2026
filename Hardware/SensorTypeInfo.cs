@@ -56,6 +56,7 @@ namespace OpenHardwareMonitor.Hardware {
         case SensorType.Current:
         case SensorType.Throughput:
         case SensorType.Data:
+        case SensorType.Timing:
           return 2;
         case SensorType.Clock:
         case SensorType.Frequency:
