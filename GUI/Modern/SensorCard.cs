@@ -182,6 +182,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Point pointerDownAt;
     private readonly List<RectangleF> metricBarRegions = new List<RectangleF>();
     private readonly List<RectangleF> rowBarRegions = new List<RectangleF>();
+    // Whole metric cells and list rows, so a changed reading repaints only itself.
+    private readonly List<RectangleF> metricCellRegions = new List<RectangleF>();
+    private readonly List<RectangleF> rowRegions = new List<RectangleF>();
+
+    // Text of a paint is drawn in one batch (see TextBatch). Painting is
+    // single-threaded and never nested, so the modules share one.
+    private static readonly TextBatch textBatch = new TextBatch();
+
+    // The height for the last width asked, until the layout changes.
+    private int preferredWidth = -1;
+    private int preferredHeight;
+
+    private string? badgeMeasured;
+    private Font? badgeMeasuredFont;
+    private Size badgeTextSize;
 
     // Per paint: the dirty rectangle (empty means everything) and where the
     // content origin sits in control coordinates.
@@ -267,6 +282,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (expanded == value)
           return;
         expanded = value;
+        preferredWidth = -1;
         chevron.Set(value ? 1 : 0);
         Invalidate();
         ExpandedChanged?.Invoke(this, EventArgs.Empty);
@@ -278,6 +294,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       set {
         theme = value;
         BackColor = theme.Background;
+        preferredWidth = -1;
         DiscardChrome();
         Invalidate();
       }
@@ -293,7 +310,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Height of the module at a given width.</summary>
     public int GetPreferredHeight(int width) {
-      return (int)Math.Ceiling(Render(null, width));
+      // The overview asks after every update; the answer only changes with
+      // the layout, so the measuring pass runs only then.
+      if (width != preferredWidth || fontDpi != DeviceDpi) {
+        preferredHeight = (int)Math.Ceiling(Render(null, width));
+        preferredWidth = width;
+      }
+      return preferredHeight;
     }
 
     /// <summary>Fades the module in and lets it rise into place after <paramref name="delaySeconds"/>.</summary>
@@ -336,18 +359,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
     // ---- model changes ------------------------------------------------------
 
     private void ApplyModel(CardModel next) {
+      CardModel previous = model;
+      bool layout = !hasModel || LayoutChanged(previous, next);
+      string previousText = odometer.Text;
       if (next.HeroNumber.HasValue) {
         bool animate = hasModel && model.HeroNumber.HasValue;
-        odometer.Set(next.HeroNumber.Value.ToString("F" + next.HeroDecimals,
-          CultureInfo.CurrentCulture), next.HeroNumber.Value, animate);
-        needle.Set(next.HeroNumber.Value, animate);
+        float number = next.HeroNumber.Value;
+        odometer.Set(number.ToString(HeroFormat(next.HeroDecimals),
+          CultureInfo.CurrentCulture), number, animate);
+        // The needle exists only on a scale. Without one, moving it would
+        // repaint the whole module on every frame for nothing; one that
+        // would move by less than half a pixel stays put as well.
+        if (next.HasScale && (!animate || layout || NeedleMoves(next, number)))
+          needle.Set(number, animate && !layout);
       } else {
         odometer.Set(next.HeroValue, float.NaN, false);
       }
 
+      bool severityChanged = hasModel && next.HeroSeverity != model.HeroSeverity;
       if (!hasModel) {
         previousSeverity = next.HeroSeverity;
-      } else if (next.HeroSeverity != model.HeroSeverity) {
+      } else if (severityChanged) {
         // Colour cross-fade and a single soft ping when a reading moves into
         // (or out of) a warm or hot range - not on every change, which with
         // readings updating each second would mean constant motion.
@@ -367,10 +399,90 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       model = next;
       hasModel = true;
-      AccessibleName = next.Title;
-      AccessibleDescription = (odometer.Text + " " + next.HeroUnit + " " +
-        next.HeroLabel).Trim();
-      Invalidate();
+      if (layout || !ReferenceEquals(previousText, odometer.Text)) {
+        AccessibleName = next.Title;
+        AccessibleDescription = (odometer.Text + " " + next.HeroUnit + " " +
+          next.HeroLabel).Trim();
+      }
+
+      if (layout) {
+        preferredWidth = -1;
+        Invalidate();
+        return;
+      }
+      // The same layout: repaint only what changed. The odometer, the needle
+      // and the meters repaint their own regions as they move.
+      if (severityChanged && !scaleRegion.IsEmpty)
+        Invalidate(RegionFor(scaleRegion));
+      if (next.Trend != null && !TrendEquals(previous.Trend, next.Trend))
+        InvalidateRegion(trendRegion);
+      for (int i = 0; i < next.Metrics.Count; i++)
+        if (!SameReading(previous.Metrics[i], next.Metrics[i]))
+          InvalidateRegion(i < metricCellRegions.Count ? metricCellRegions[i] : RectangleF.Empty);
+      for (int i = 0; i < next.Rows.Count; i++)
+        if (!SameReading(previous.Rows[i], next.Rows[i]))
+          InvalidateRegion(i < rowRegions.Count ? rowRegions[i] : RectangleF.Empty);
+    }
+
+    private static readonly string[] heroFormats = { "F0", "F1", "F2", "F3" };
+
+    private static string HeroFormat(int decimals) {
+      return decimals >= 0 && decimals < heroFormats.Length
+        ? heroFormats[decimals] : "F" + decimals.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A region recorded by the last paint, or everything if there is none yet.</summary>
+    private void InvalidateRegion(RectangleF region) {
+      if (region.IsEmpty)
+        Invalidate();
+      else
+        Invalidate(RegionFor(region));
+    }
+
+    private bool NeedleMoves(CardModel next, float target) {
+      if (scaleRegion.IsEmpty)
+        return true;
+      float min = next.ScaleMin!.Value, max = next.ScaleMax!.Value;
+      float from = Math.Max(min, Math.Min(max, needle.Target));
+      float to = Math.Max(min, Math.Min(max, target));
+      return Math.Abs(to - from) / (max - min) * scaleRegion.Width >= 0.5f;
+    }
+
+    private static bool SameReading(CardMetric a, CardMetric b) {
+      return a.Value == b.Value && a.Severity == b.Severity;
+    }
+
+    private static bool TrendEquals(float[]? a, float[]? b) {
+      if (a == null || b == null || a.Length != b.Length)
+        return false;
+      return a.AsSpan().SequenceEqual(b);
+    }
+
+    /// <summary>
+    /// True when the next model needs a new layout and a full repaint:
+    /// anything other than readings, severities and the trend changed.
+    /// </summary>
+    internal static bool LayoutChanged(CardModel a, CardModel b) {
+      if (a.Badge != b.Badge || a.Title != b.Title || a.Subtitle != b.Subtitle ||
+        a.HeroNumber.HasValue != b.HeroNumber.HasValue || a.HasHero != b.HasHero ||
+        a.HeroUnit != b.HeroUnit || a.HeroLabel != b.HeroLabel ||
+        a.HasScale != b.HasScale || a.ScaleMin != b.ScaleMin || a.ScaleMax != b.ScaleMax ||
+        a.ScaleWarm != b.ScaleWarm || a.ScaleHot != b.ScaleHot || a.ScaleStep != b.ScaleStep ||
+        a.Note != b.Note || a.TrendLabel != b.TrendLabel ||
+        !ReferenceEquals(a.TrendSensor, b.TrendSensor) ||
+        (a.Trend != null && a.Trend.Length > 1) != (b.Trend != null && b.Trend.Length > 1) ||
+        a.Specs.Count > 0 || b.Specs.Count > 0 ||
+        a.Metrics.Count != b.Metrics.Count || a.Rows.Count != b.Rows.Count)
+        return true;
+      for (int i = 0; i < a.Metrics.Count; i++)
+        if (a.Metrics[i].Label != b.Metrics[i].Label ||
+          a.Metrics[i].Fraction.HasValue != b.Metrics[i].Fraction.HasValue)
+          return true;
+      for (int i = 0; i < a.Rows.Count; i++)
+        if (a.Rows[i].Label != b.Rows[i].Label ||
+          a.Rows[i].Fraction.HasValue != b.Rows[i].Fraction.HasValue)
+          return true;
+      return false;
     }
 
     private void SyncBars(List<AnimatedValue> bars, List<CardMetric> items,
@@ -434,6 +546,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void OnDpiChangedAfterParent(EventArgs e) {
       base.OnDpiChangedAfterParent(e);
       fontDpi = 0;
+      preferredWidth = -1;
       DiscardChrome();
       Invalidate();
     }
@@ -489,9 +602,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       GraphicsState state = g.Save();
       g.TranslateTransform(originX, originY);
-      Render(g, (int)Math.Round(surface.Width + 1), hoverAmount);
-      g.Restore(state);
-      paintClip = Rectangle.Empty;
+      textBatch.Begin();
+      textBatch.Offset = new Point((int)originX, (int)originY);
+      try {
+        Render(g, (int)Math.Round(surface.Width + 1), hoverAmount);
+      } catch {
+        textBatch.Cancel();
+        throw;
+      } finally {
+        g.Restore(state);
+        paintClip = Rectangle.Empty;
+      }
+      // Text goes on top of the shapes, through one device context.
+      textBatch.Flush(g, e.ClipRectangle);
 
       if (enter < 1)
         g.FillRectangle(PaintCache.Brush(Color.FromArgb((int)Math.Round((1 - enter) * 255),
@@ -536,14 +659,36 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return content;
     }
 
-    private void Write(Graphics g, string text, Font font, float x, float y, Color color) {
-      TextRenderer.DrawText(g, text, font, new Point((int)Math.Round(x), (int)Math.Round(y)), color, Flags);
+    private static void Write(Graphics g, string text, Font font, float x, float y, Color color) {
+      Point at = new Point((int)Math.Round(x), (int)Math.Round(y));
+      if (textBatch.Active)
+        textBatch.Draw(text, font, at, color, Flags);
+      else
+        TextRenderer.DrawText(g, text, font, at, color, Flags);
     }
 
-    private void Write(Graphics g, string text, Font font, RectangleF bounds, Color color,
+    private static void Write(Graphics g, string text, Font font, RectangleF bounds, Color color,
       TextFormatFlags extra = TextFormatFlags.Default) {
-      TextRenderer.DrawText(g, text, font, Rectangle.Round(bounds), color,
+      Write(g, text, font, Rectangle.Round(bounds), color,
         Flags | TextFormatFlags.EndEllipsis | extra);
+    }
+
+    private static void Write(Graphics g, string text, Font font, Rectangle bounds, Color color,
+      TextFormatFlags flags) {
+      if (textBatch.Active)
+        textBatch.Draw(text, font, bounds, color, flags);
+      else
+        TextRenderer.DrawText(g, text, font, bounds, color, flags);
+    }
+
+    private Size BadgeTextSize() {
+      if (!ReferenceEquals(badgeMeasured, model.Badge) ||
+        !ReferenceEquals(badgeMeasuredFont, badgeFont)) {
+        badgeTextSize = TextRenderer.MeasureText(model.Badge, badgeFont!, Size.Empty, Flags);
+        badgeMeasured = model.Badge;
+        badgeMeasuredFont = badgeFont;
+      }
+      return badgeTextSize;
     }
 
     private void Rule(Graphics g, float y, float width) {
@@ -568,7 +713,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Header: code box, title, caption subtitle, Details toggle.
       float headerHeight = titleFont!.Height + S(2) + captionFont!.Height;
       float toggleWidth = detailsSize.Width + S(26);
-      Size badgeText = TextRenderer.MeasureText(model.Badge, badgeFont!, Size.Empty, Flags);
+      Size badgeText = BadgeTextSize();
       float badgeWidth = Math.Max(S(30), badgeText.Width + S(10));
       float titleX = x + badgeWidth + S(10);
       float titleWidth = Math.Max(S(40), width - pad - titleX - toggleWidth - S(10));
@@ -623,7 +768,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Color heroColor = ColorMath.Lerp(HeroColor(previousSeverity),
             HeroColor(model.HeroSeverity), mix);
           Color behind = ColorMath.Lerp(theme.Surface, theme.SurfaceHover, hoverAmount);
-          odometer.Draw(g!, heroFont, new PointF(x - S(1), y), heroColor, behind);
+          odometer.Draw(g!, heroFont, new PointF(x - S(1), y), heroColor, behind, textBatch);
           float heroWidth = odometer.Measure(heroFont);
           float baseline = y + Theme.Ascent(heroFont);
           Write(g!, model.HeroUnit, unitFont!, x + heroWidth + S(4),
@@ -665,8 +810,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       // Secondary readings in a grid under a rule.
-      if (drawing)
+      if (drawing) {
         metricBarRegions.Clear();
+        metricCellRegions.Clear();
+      }
       if (model.Metrics.Count > 0) {
         y += S(14);
         if (drawing && anything && Dirty(new RectangleF(0, y - S(1), width, S(2))))
@@ -688,15 +835,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (!drawing)
             continue;
           metricBarRegions.Add(metric.Fraction.HasValue ? ToControl(barRect) : RectangleF.Empty);
-          if (!Dirty(new RectangleF(cx, cy, cellWidth, cellHeight)))
+          RectangleF cell = new RectangleF(cx, cy, cellWidth, cellHeight);
+          metricCellRegions.Add(ToControl(cell));
+          if (!Dirty(cell))
             continue;
-          Write(g!, Theme.Caption(metric.Label), captionFont,
-            new RectangleF(cx, cy, cellWidth, captionFont.Height), theme.TextTertiary);
-          Color valueColor = metric.Severity == Severity.Normal
-            ? theme.Text : theme.ForSeverity(metric.Severity);
-          Write(g!, metric.Value, valueFont,
-            new RectangleF(cx, cy + captionFont.Height + S(3), cellWidth, valueFont.Height), valueColor);
-          if (metric.Fraction.HasValue && i < metricBars.Count)
+          // Each part on its own, so a moving meter does not redraw the text above it.
+          RectangleF captionRect = new RectangleF(cx, cy, cellWidth, captionFont.Height);
+          if (Dirty(captionRect))
+            Write(g!, Theme.Caption(metric.Label), captionFont, captionRect, theme.TextTertiary);
+          RectangleF valueRect = new RectangleF(cx, cy + captionFont.Height + S(3), cellWidth,
+            valueFont.Height);
+          if (Dirty(valueRect)) {
+            Color valueColor = metric.Severity == Severity.Normal
+              ? theme.Text : theme.ForSeverity(metric.Severity);
+            Write(g!, metric.Value, valueFont, valueRect, valueColor);
+          }
+          if (metric.Fraction.HasValue && i < metricBars.Count && Dirty(barRect))
             DrawMeter(g!, barRect, metricBars[i].Value, metric.Severity);
         }
         int rows = (count + columns - 1) / columns;
@@ -704,8 +858,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       // List rows (fans, drives, rails).
-      if (drawing)
+      if (drawing) {
         rowBarRegions.Clear();
+        rowRegions.Clear();
+      }
       if (model.Rows.Count > 0) {
         y += S(14);
         if (drawing && anything && Dirty(new RectangleF(0, y - S(1), width, S(2))))
@@ -719,6 +875,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           RectangleF barRect = new RectangleF(x, y + lineHeight + S(4), inner, S(3));
           if (drawing) {
             rowBarRegions.Add(row.Fraction.HasValue ? ToControl(barRect) : RectangleF.Empty);
+            rowRegions.Add(ToControl(new RectangleF(x, y, inner, rowHeight)));
             if (Dirty(new RectangleF(x, y, inner, rowHeight))) {
               Size valueSize = TextRenderer.MeasureText(row.Value, rowValueFont, Size.Empty, Flags);
               Write(g!, row.Label, rowFont,
@@ -744,7 +901,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           new Size((int)inner, int.MaxValue),
           TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
         if (drawing && Dirty(new RectangleF(x, y, inner, noteSize.Height)))
-          TextRenderer.DrawText(g!, model.Note, noteFont!,
+          Write(g!, model.Note!, noteFont!,
             new Rectangle((int)x, (int)y, (int)inner, noteSize.Height),
             theme.TextSecondary, WrapFlags);
         y += noteSize.Height;
