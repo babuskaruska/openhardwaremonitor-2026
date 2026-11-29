@@ -180,8 +180,17 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       b.IdleWh = Positive(row[i + 11]);
       b.HeavySeconds = Positive(row[i + 12]);
       b.HeavyWh = Positive(row[i + 13]);
-      // A bucket can hold at most its own length; more means a damaged row.
-      return b.Seconds <= b.LengthHours * 3600 + 60 && b.Wh < 1e7;
+      // A bucket covers at most its own length of clock time, but a clock set
+      // back within the hour makes it count real seconds twice: keep the
+      // energy (it was used) and cap the time, rather than drop the hour.
+      double length = b.LengthHours * 3600;
+      if (b.Seconds > length + 60) {
+        double k = length / b.Seconds;
+        b.Seconds = length;
+        b.IdleSeconds *= k;
+        b.HeavySeconds *= k;
+      }
+      return b.Wh < 1e7;
     }
 
     private static double Positive(JsonElement e) {
