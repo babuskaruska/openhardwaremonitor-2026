@@ -41,6 +41,26 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     internal IReadOnlyList<CacheFacts>? Caches { get; set; }
     internal (string? Version, string? Date)? Bios { get; set; }
     internal SMBIOS? Smbios { get; set; }
+    /// <summary>Serial numbers to use instead of the firmware's, so tests never read this PC's.</summary>
+    internal SerialNumbers? Serials { get; set; }
+  }
+
+  /// <summary>The machine's serial numbers, read from SMBIOS only when the user asked for them.</summary>
+  internal sealed class SerialNumbers {
+    public string? System { get; init; }
+    public string? Board { get; init; }
+    public List<(string Slot, string Serial)> Modules { get; } = new List<(string, string)>();
+
+    public static SerialNumbers From(SMBIOS? smbios) {
+      SerialNumbers s = new SerialNumbers {
+        System = smbios?.System?.SerialNumber,
+        Board = smbios?.Board?.SerialNumber
+      };
+      foreach (SMBIOS.MemoryDevice m in smbios?.MemoryDevices ?? Array.Empty<SMBIOS.MemoryDevice>())
+        if (m.IsInstalled)
+          s.Modules.Add((string.IsNullOrWhiteSpace(m.DeviceLocator) ? "Module" : m.DeviceLocator.Trim(), m.SerialNumber ?? ""));
+      return s;
+    }
   }
 
   /// <summary>
@@ -71,6 +91,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         roots = Array.Empty<IHardware>();
       }
       SMBIOS? smbios = options.Smbios ?? (computer as Computer)?.Smbios;
+      SerialNumbers? serials = options.IncludeSerialNumbers ? options.Serials ?? SerialNumbers.From(smbios) : null;
 
       // ---- system -----------------------------------------------------------------------
       DiagnosticSystemInfo system = options.System ?? DiagnosticSystemInfo.Current();
@@ -87,14 +108,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         .Add("Version", report.AppVersion)
         .Add("Runtime", system.DotNetRuntime)
         .Add("Process", system.ProcessArchitecture);
-      if (smbios?.System != null) {
-        InventoryGroup product = os.Group("Computer");
-        product.Add("Manufacturer", Clean(smbios.System.ManufacturerName))
+      if (smbios?.System != null)
+        os.Group("Computer")
+          .Add("Manufacturer", Clean(smbios.System.ManufacturerName))
           .Add("Product", Clean(smbios.System.ProductName))
           .Add("Family", Clean(smbios.System.Family));
-        if (options.IncludeSerialNumbers)
-          product.Add("Serial number", Clean(smbios.System.SerialNumber), true);
-      }
+      if (serials != null)
+        os.Group("Computer").Add("Serial number", Clean(serials.System), true);
       systemSection.Devices.Add(os);
       report.Sections.Add(systemSection);
 
@@ -110,8 +130,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (d.Find("BIOS version") == null)
           firmware.Add("BIOS version", biosVersion);
         firmware.Add("BIOS date", biosDate);
-        if (options.IncludeSerialNumbers && smbios?.Board != null)
-          d.Group("Board").Add("Serial number", Clean(smbios.Board.SerialNumber), true);
+        if (serials != null)
+          d.Group("Board").Add("Serial number", Clean(serials.Board), true);
         foreach (IHardware sub in h.SubHardware ?? Array.Empty<IHardware>()) {
           string kind = sub.HardwareType == HardwareType.EmbeddedController ? "Embedded controller" : "Sensor chip";
           if (sub.HardwareType == HardwareType.SuperIO && d.Find("Chip 1") != null)
@@ -177,14 +197,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (used.HasValue && available.HasValue)
           summary.Add("Usable by Windows", (used.Value + available.Value).ToString("0.#", c) + " GB");
         AddSpecs(d, h);
-        if (options.IncludeSerialNumbers && h is RAM.GenericRAM withModules) {
-          foreach (SMBIOS.MemoryDevice m in withModules.Modules) {
-            if (!m.IsInstalled)
-              continue;
-            string slot = string.IsNullOrWhiteSpace(m.DeviceLocator) ? "Module" : m.DeviceLocator.Trim();
-            d.Group(slot).Add("Serial number", Clean(m.SerialNumber), true);
-          }
-        }
+        if (serials != null)
+          foreach ((string slot, string serial) in serials.Modules)
+            d.Group(slot).Add("Serial number", Clean(serial), true);
         memory.Devices.Add(d);
         foreach (IHardware dimm in h.SubHardware ?? Array.Empty<IHardware>()) {
           InventoryDevice m = new InventoryDevice(dimm.Name, "RAM");
