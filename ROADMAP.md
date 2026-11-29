@@ -28,7 +28,7 @@ and an in-game overlay; cooling health over months; whole-PC power and
 electricity cost with exchange prices; SSD wear forecast, network data usage
 and a throttling log; verified in-place updates with automatic roll-back.
 
-## 🔨 1.0 — Everything in one place
+## ✅ 1.0 — Everything in one place
 
 - Settings in clear categories, with search.
 - **Test page:** processor, core-by-core, memory, graphics card and power
@@ -69,6 +69,34 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - A full audit of hardware access, safety, data, updates, security and the
   interface.
 
+## 🔨 1.0.1 — Trust and safety first
+
+Before new features: updates that cannot be faked, fans that stay safe when
+something goes badly wrong, and real hardware verified by the community.
+
+- **Signed updates:** every release's checksum list is signed with a key only
+  the release workflow holds; the application checks the signature with the
+  public key built into it and installs nothing unsigned.
+- **Hardened release pipeline:** GitHub Actions pinned to exact commits and
+  kept current by Dependabot; build provenance attestations on every file;
+  code signing through the SignPath Foundation programme once approved.
+- **Fan safety when things go wrong:** a small watchdog hands the fans back to
+  the hardware's own control when Open Hardware Monitor is killed or stops
+  responding; a fan that loses its temperature sensor goes to a safe speed; at
+  start, fans left in manual mode by a crash are reset first. Tested by
+  killing and freezing the application and removing sensors on purpose.
+- **Help verify your hardware:** one button collects an anonymous hardware and
+  sensor report, shows exactly what is in it, and opens a ready-made report on
+  GitHub; the goal is physically verified support for Intel, AMD, NVIDIA,
+  Radeon and many boards.
+- **Check my PC:** one button with a plain answer: what is fine, what needs
+  attention, what could not be measured, and how sure each conclusion is.
+- **Before and after maintenance:** "I am about to clean or repaste" saves a
+  snapshot and a new cooling baseline; afterwards the application shows
+  whether temperatures really improved, at the same loads.
+- **Lighter in the tray:** when the window stays hidden, the interface frees
+  what it does not need, so the background cost is as small as possible.
+
 ## 📋 1.1 — Game lab
 
 - Frame rate, frame times, 1 % and 0.1 % lows (PresentMon method, no
@@ -76,6 +104,8 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - Game sessions: per game, average frame rate, temperatures, power and cost.
 - Bottleneck hints: processor, graphics card, memory or heat.
 - Performance per watt.
+- **One-click game profile:** a quiet desktop profile, and stronger cooling
+  while a game runs, switched automatically.
 
 ## 📋 1.2 — Long history and the PC doctor
 
@@ -98,6 +128,14 @@ and a throttling log; verified in-place updates with automatic roll-back.
   never a verdict that the power supply is faulty from these alone.
 - **Long-term reliability score:** one summary of the PC's health, always
   shown with the data it rests on and what was not measured.
+- **Before and after a BIOS or driver change:** did a new BIOS or graphics
+  driver change temperatures, power or performance at the same load?
+- **Automatic problem timeline in words**, for example "the graphics card runs
+  6 °C warmer since the driver update on 3 March" or "SSD errors started
+  rising on 12 April", always with the evidence.
+- **Power supply diagnostics:** where the power supply reports over USB
+  (Corsair, MSI and others), its load, efficiency, temperature and fan, next
+  to the rail readings.
 - Fan wear (the same setting, falling speed), power anomalies, a weekly
   health summary.
 
