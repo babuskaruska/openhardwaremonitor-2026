@@ -21,7 +21,14 @@ namespace OpenHardwareMonitor.Hardware {
     GpuAti,    
     TBalancer,
     Heatmaster,
-    HDD
+    HDD,
+    GpuIntel,
+    Network,
+    Battery,
+    Psu,
+    Cooler,
+    EmbeddedController,
+    PowerMonitor
   }
 
   public interface IHardware : IElement {

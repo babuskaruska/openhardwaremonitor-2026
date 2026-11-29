@@ -29,6 +29,14 @@ namespace OpenHardwareMonitor.Hardware {
     SmallData, // MB = 2^20 Bytes
     Throughput, // MB/s = 2^20 Bytes/s
     Limit, // 1 while a limit (thermal, power, current) holds the hardware back, else 0
+    Current, // A
+    Frequency, // Hz
+    Energy, // mWh
+    TimeSpan, // s
+    Timing, // ns
+    Noise, // dBA
+    Conductivity, // µS/cm
+    Humidity, // %
   }
 
   public struct SensorValue {

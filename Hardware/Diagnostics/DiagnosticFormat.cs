@@ -35,7 +35,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         case SensorType.Data: return "GB";
         case SensorType.SmallData: return "MB";
         case SensorType.Throughput: return "MB/s";
-        default: return "";
+        default: return SensorTypeInfo.Unit(type);
       }
     }
 
@@ -53,7 +53,10 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
           break;
         case SensorType.Limit:
           return value >= 0.5 ? "active" : "no";
-        default: format = "0.0"; break;
+        default:
+          int decimals = SensorTypeInfo.Decimals(type);
+          format = decimals == 0 ? "0" : decimals == 2 ? "0.00" : "0.0";
+          break;
       }
       return value.ToString(format, CultureInfo.InvariantCulture);
     }

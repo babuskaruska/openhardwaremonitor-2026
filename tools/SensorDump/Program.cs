@@ -290,7 +290,8 @@ namespace OpenHardwareMonitor.Tools.SensorDump {
         case SensorType.Limit:
           return value >= 0.5 ? "active" : "no";
         default:
-          return value.ToString("F2", CultureInfo.InvariantCulture);
+          return string.Format(CultureInfo.InvariantCulture,
+            SensorTypeInfo.Format(sensor.SensorType), value);
       }
     }
   }

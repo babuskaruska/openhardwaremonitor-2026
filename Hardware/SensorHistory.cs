@@ -309,7 +309,7 @@ namespace OpenHardwareMonitor.Hardware {
         case SensorType.Limit:
           return 0;
         default:
-          return 1;
+          return SensorTypeInfo.Decimals(sensorType);
       }
     }
 

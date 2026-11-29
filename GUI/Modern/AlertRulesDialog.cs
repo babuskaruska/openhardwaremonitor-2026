@@ -41,7 +41,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SensorType.Data: return "GB";
         case SensorType.SmallData: return "MB";
         case SensorType.Throughput: return "MB/s";
-        default: return "";
+        default: return SensorTypeInfo.Unit(type);
       }
     }
 

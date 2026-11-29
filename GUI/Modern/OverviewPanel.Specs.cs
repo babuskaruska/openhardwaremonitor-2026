@@ -31,7 +31,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       (SensorType.Clock, "Clocks"),
       (SensorType.Load, "Load"),
       (SensorType.Power, "Power"),
+      (SensorType.Energy, "Energy"),
       (SensorType.Voltage, "Voltages"),
+      (SensorType.Current, "Currents"),
       (SensorType.Fan, "Fans"),
       (SensorType.Control, "Fan control"),
       (SensorType.Throughput, "Throughput"),
@@ -40,6 +42,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       (SensorType.Level, "Levels"),
       (SensorType.Factor, "Factors"),
       (SensorType.Flow, "Flow"),
+      (SensorType.Frequency, "Frequencies"),
+      (SensorType.TimeSpan, "Times"),
+      (SensorType.Timing, "Timings"),
+      (SensorType.Noise, "Noise"),
+      (SensorType.Humidity, "Humidity"),
+      (SensorType.Conductivity, "Conductivity"),
       (SensorType.Limit, "Limits")
     };
 
@@ -155,7 +163,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SensorType.Data: return v >= 1000 ? (v / 1024).ToString("F1", c) + " TB" : v.ToString("F1", c) + " GB";
         case SensorType.SmallData: return v >= 1024 ? (v / 1024).ToString("F1", c) + " GB" : v.ToString("F0", c) + " MB";
         case SensorType.Throughput: return v < 1 ? (v * 1024).ToString("F0", c) + " KB/s" : v.ToString("F1", c) + " MB/s";
-        default: return Math.Abs(v - Math.Round(v)) < 0.0005f ? v.ToString("N0", c) : v.ToString("F2", c);
+        case SensorType.Factor: return Math.Abs(v - Math.Round(v)) < 0.0005f ? v.ToString("N0", c) : v.ToString("F2", c);
+        default: return string.Format(c, SensorTypeInfo.Format(sensor.SensorType), v);
       }
     }
   }

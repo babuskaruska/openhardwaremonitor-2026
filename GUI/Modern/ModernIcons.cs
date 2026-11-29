@@ -68,6 +68,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SensorType.SmallData: return Get("data", ink, DrawCylinder);
         case SensorType.Throughput: return Get("throughput", ink, DrawArrows);
         case SensorType.Limit: return Get("limit", ink, DrawGauge);
+        case SensorType.Current: return Get("voltage", ink, DrawBolt);
+        case SensorType.Frequency:
+        case SensorType.TimeSpan:
+        case SensorType.Timing: return Get("clock", ink, DrawClock);
+        case SensorType.Energy: return Get("power", ink, DrawPlug);
+        case SensorType.Humidity:
+        case SensorType.Conductivity: return Get("flow", ink, DrawDrop);
+        case SensorType.Noise: return Get("throughput", ink, DrawArrows);
         default: return Get("generic", ink, DrawDevice);
       }
     }

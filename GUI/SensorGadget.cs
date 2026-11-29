@@ -658,7 +658,8 @@ namespace OpenHardwareMonitor.GUI {
                   }
                   break;
                 default:
-                  formatted = string.Format(format, sensor.Value);
+                  formatted = string.Format(format.Length > 0 ? format
+                    : SensorTypeInfo.Format(sensor.SensorType), sensor.Value);
                   break;
               }
             } else {

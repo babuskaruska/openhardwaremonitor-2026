@@ -80,7 +80,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SensorType.Throughput: return new HistoryUnit("MB/s", 2, 1);
         // 0 or 1 per reading, so an average reads as the share of time limited.
         case SensorType.Limit: return new HistoryUnit("%", 0, 100, percent: true, scale: 100);
-        default: return new HistoryUnit("", 2, 1);
+        default: return new HistoryUnit(SensorTypeInfo.Unit(sensorType), SensorTypeInfo.Decimals(sensorType), 1);
       }
     }
 
