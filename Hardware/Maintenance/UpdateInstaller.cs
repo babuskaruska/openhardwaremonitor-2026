@@ -444,7 +444,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         try {
           File.Move(source, destination);
           return;
-        } catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) &&
+        } catch (IOException ex) when (
+          // Access denied (no rights to the folder) does not pass by waiting.
           !(ex is FileNotFoundException) && !(ex is DirectoryNotFoundException) &&
           attempt < MoveRetryDelaysMilliseconds.Length && File.Exists(source) &&
           !File.Exists(destination)) {
