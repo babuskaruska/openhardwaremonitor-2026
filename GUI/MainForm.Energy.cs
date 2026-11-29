@@ -50,6 +50,11 @@ namespace OpenHardwareMonitor.GUI {
     // The live reading, smoothed lightly so one-second spikes do not jump
     // the digits, and the last five minutes of it for the page's trend.
     private double energyWatts = double.NaN;
+    // What the readouts show: it follows the smoothed reading only when that
+    // moved by 2 W (1 % above 200 W) or after five seconds, so an idle PC does
+    // not roll its digits every second.
+    private double energyShown = double.NaN;
+    private int energyHold;
     private readonly float[] energyTrend = new float[EnergyTrendLength];
     private int energyTrendCount, energyTrendNext;
 
@@ -205,6 +210,13 @@ namespace OpenHardwareMonitor.GUI {
         energyWatts = double.NaN;
       else
         energyWatts = double.IsNaN(energyWatts) ? watts : energyWatts + (watts - energyWatts) * 0.6;
+      if (double.IsNaN(energyWatts)) {
+        energyShown = double.NaN;
+      } else if (double.IsNaN(energyShown) || Math.Abs(energyWatts - energyShown) >= Math.Max(2, energyShown * 0.01) ||
+        ++energyHold >= 5) {
+        energyShown = energyWatts;
+        energyHold = 0;
+      }
       energyTrend[energyTrendNext] = (float)energyWatts;
       energyTrendNext = (energyTrendNext + 1) % EnergyTrendLength;
       if (energyTrendCount < EnergyTrendLength)
@@ -213,16 +225,16 @@ namespace OpenHardwareMonitor.GUI {
       // The page works only while it can be seen.
       if (energyPage != null && Animator.IsOnScreen(energyPage)) {
         RefreshEnergyPage();
-        energyPage.SetLive(energyWatts, energyTrend, energyTrendCount, energyTrendNext);
+        energyPage.SetLive(energyShown, energyTrend, energyTrendCount, energyTrendNext);
       }
     }
 
     /// <summary>For the overview's readout: cheap, allocation-free except once a minute.</summary>
     private (double Watts, string? Caption) OverviewPower() {
       EnergyService? service = energy;
-      if (service == null || !service.Enabled || double.IsNaN(energyWatts))
+      if (service == null || !service.Enabled || double.IsNaN(energyShown))
         return (double.NaN, null);
-      return (energyWatts, EnergyTodayCaption(service));
+      return (energyShown, EnergyTodayCaption(service));
     }
 
     /// <summary>"Today 1.24 kWh · 21 c", from the report at most once a minute (or after a change).</summary>
@@ -274,7 +286,7 @@ namespace OpenHardwareMonitor.GUI {
         return;
       ShowPage(index);
       RefreshEnergyPage();
-      energyPage.SetLive(energyWatts, energyTrend, energyTrendCount, energyTrendNext);
+      energyPage.SetLive(energyShown, energyTrend, energyTrendCount, energyTrendNext);
     }
 
     /// <summary>Opens Settings and scrolls to the Energy section.</summary>
@@ -314,7 +326,7 @@ namespace OpenHardwareMonitor.GUI {
         service.ReloadSettings();
       });
       if (!value)
-        energyWatts = double.NaN;
+        energyWatts = energyShown = double.NaN;
       RefreshEnergyPrices();
       RefreshEnergyPage();
     }
@@ -577,7 +589,7 @@ namespace OpenHardwareMonitor.GUI {
         return "Off. What was recorded is kept.";
       if (!EnergyLoaded)
         return "Starting.";
-      string now = double.IsNaN(energyWatts) ? "No power reading yet" : EnergyText.Watts(energyWatts) + " from the wall";
+      string now = double.IsNaN(energyShown) ? "No power reading yet" : EnergyText.Watts(energyShown) + " from the wall";
       string? today = EnergyTodayCaption(service);
       return now + (today != null ? "  ·  " + today.Substring(0, 1).ToLowerInvariant() + today.Substring(1) : "") + ".";
     }

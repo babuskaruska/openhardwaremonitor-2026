@@ -299,7 +299,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         S(6) + Measure("W", heroUnitFont).Width;
       figureBounds = new Rectangle(pad, y, reserve, heroFont.Height);
       int trendLeft = pad + reserve + S(32);
-      int trendWidth = Math.Min(S(300), pad + left - trendLeft);
+      int trendWidth = Math.Min(S(440), pad + left - trendLeft);
       trendBounds = trendWidth >= S(90)
         ? new Rectangle(trendLeft, y + S(14), trendWidth, heroFont.Height - S(30))
         : Rectangle.Empty;

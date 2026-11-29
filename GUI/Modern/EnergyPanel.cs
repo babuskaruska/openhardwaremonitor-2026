@@ -50,6 +50,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Theme theme = Theme.Current;
     private Action? stateAction;
     private EnergyReport? report;
+    private string? slowShape;
+    private DateTime slowBoundUtc;
 
     // Which parts are on; kept here because a child's Visible reads false
     // while the page itself is hidden, and the page lays out before it shows.
@@ -215,12 +217,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
         : null;
 
       hero.Bind(value);
-      usage.Bind(value);
       bool showPrices = value.PriceMode == PriceMode.Spot || (value.PriceMode == PriceMode.DayNight && value.Prices.Count > 0);
-      if (showPrices)
-        prices.Bind(value);
-      insights.Bind(value);
-      footer.Bind(value);
+      // The hero follows every reading; the charts and sentences change with
+      // the hour or new prices, so they are rebound every ten seconds, or at
+      // once when the shape of the report changed (settings, a new day, prices).
+      string shape = value.PriceMode + "|" + value.Prices.Count + "|" + value.Hours.Count + "|" + value.Days.Count + "|" +
+        value.CurrencyCode + "|" + value.TypicalIdleWatts + "|" + value.TypicalHeavyWatts + "|" + (value.Today == null) +
+        "|" + value.PriceProblem + "|" + value.PricesUpdatedUtc + "|" + shown.Contains(usage);
+      DateTime now = DateTime.UtcNow;
+      if (shape != slowShape || (now - slowBoundUtc).Duration() >= TimeSpan.FromSeconds(10)) {
+        slowShape = shape;
+        slowBoundUtc = now;
+        usage.Bind(value);
+        if (showPrices)
+          prices.Bind(value);
+        insights.Bind(value);
+        footer.Bind(value);
+      }
 
       Show(hero, true);
       Show(priceNotice, value.PriceMode == PriceMode.None);
@@ -543,7 +556,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           ? Math.Max(1, Math.Round(covered * 60)).ToString("0", CultureInfo.CurrentCulture) + " minutes so far). "
           : covered.ToString(covered < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture) + " hours so far). ");
       string next = how + hours + "Everything stays on this PC, in energy-history.json in the data folder.";
-      showCalibrate = source != PowerSource.MeasuredPsu;
+      showCalibrate = source != PowerSource.MeasuredPsu && report.Now != null;
       calibrateButton.Visible = showCalibrate;
       if (next == text)
         return;

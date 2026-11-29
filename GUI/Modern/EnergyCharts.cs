@@ -331,8 +331,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return plotArea.Bottom + pad;
     }
 
+    /// <summary>An axis label with no more decimals than the step needs: "400 Wh", "2 kWh", "2.5 kWh".</summary>
     private string AxisLabel(double kWh) {
-      return EnergyText.Energy(kWh);
+      CultureInfo c = CultureInfo.CurrentCulture;
+      if (kWh == 0)
+        return axisTop >= 1 ? "0" + EnergyText.Space + "kWh" : "0" + EnergyText.Space + "Wh";
+      if (axisTop < 1)
+        return (kWh * 1000).ToString(axisStep * 1000 < 1 ? "0.0" : "0", c) + EnergyText.Space + "Wh";
+      string format = Math.Abs(axisStep - Math.Round(axisStep)) < 1e-9 ? "N0"
+        : Math.Abs(axisStep * 10 - Math.Round(axisStep * 10)) < 1e-9 ? "0.0" : "0.00";
+      return kWh.ToString(format, c) + EnergyText.Space + "kWh";
     }
 
     private string PriceLabel(double axisValue) {
@@ -491,7 +499,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           continue;
         float x = plot.Left + i * slot + (slot - barWidth) / 2;
         float bottom = plot.Bottom;
-        bool dim = hover >= 0 && hover != i;
+        bool dim = hover >= 0 && hover < slots.Length && hover != i;
         for (int k = 0; k < s.Groups.Length; k++) {
           double v = s.Groups[k];
           if (v <= 0)
