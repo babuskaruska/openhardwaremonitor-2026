@@ -10,9 +10,11 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Threading.Tasks;
+using OpenHardwareMonitor.Hardware.Gpu;
 
 namespace OpenHardwareMonitor.Hardware.Nvidia {
   internal class NvidiaGPU : Hardware {
@@ -46,6 +48,8 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     };
     private readonly Control fanControl;
     private readonly bool useClientFanCoolers;
+    // Engine loads and video memory from the Windows graphics kernel.
+    private readonly D3DGpuEngines d3dEngines;
 
     // NVML samples PCIe throughput over a 20 ms window and blocks while it
     // does, per counter. On the sensor thread that stalled every update that
@@ -60,7 +64,8 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
     private bool wroteManualFanLevel;
 
     public NvidiaGPU(int adapterIndex, NvPhysicalGpuHandle handle,
-      NvDisplayHandle? displayHandle, ISettings settings)
+      NvDisplayHandle? displayHandle, ISettings settings,
+      IReadOnlyList<D3DAdapter> d3dAdapters = null)
       : base(GetName(handle), new Identifier("nvidiagpu",
           adapterIndex.ToString(CultureInfo.InvariantCulture)), settings) 
     {
@@ -158,6 +163,15 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
                 settings);
           }
         }
+      }
+
+      if (d3dAdapters != null && NVAPI.NvAPI_GPU_GetBusId != null &&
+        NVAPI.NvAPI_GPU_GetBusId(handle, out uint d3dBusId) == NvStatus.OK)
+      {
+        D3DAdapter adapter = D3DDisplayDevice.Find(d3dAdapters, 0x10DE, (int)d3dBusId);
+        if (adapter != null)
+          d3dEngines = new D3DGpuEngines(this, adapter, settings, ActivateSensor,
+            10, 10, false, false);
       }
 
       Update();
@@ -381,6 +395,8 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       UpdateLimits();
 
       UpdatePcieThroughput();
+
+      d3dEngines?.Update();
     }
 
     private void UpdatePcieThroughput() {
@@ -790,6 +806,7 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
         pcieSample?.Wait(500);
       } catch (AggregateException) {
       }
+      d3dEngines?.Close();
       if (this.fanControl != null) {
         this.fanControl.ControlModeChanged -= ControlModeChanged;
         this.fanControl.SoftwareControlValueChanged -=
