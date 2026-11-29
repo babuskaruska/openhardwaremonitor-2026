@@ -1,16 +1,21 @@
 /*
- 
+
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
   file, You can obtain one at http://mozilla.org/MPL/2.0/.
- 
+
   Copyright (C) 2009-2020 Michael Möller <mmoeller@openhardwaremonitor.org>
-	
+  Copyright (C) LibreHardwareMonitor and Contributors.
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
 */
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
+using OpenHardwareMonitor.Hardware.Gpu;
 
 namespace OpenHardwareMonitor.Hardware.ATI {
   internal sealed class ATIGPU : Hardware {
@@ -43,14 +48,35 @@ namespace OpenHardwareMonitor.Hardware.ATI {
     private readonly Sensor coreLoad;
     private readonly Sensor memoryLoad;
     private readonly Sensor controlSensor;
+    private readonly Sensor temperatureSoc;
+    private readonly Sensor memoryUsed;
+    private readonly Sensor memoryFree;
+    private readonly Sensor memoryTotal;
     private readonly Control fanControl;
+    private bool wroteManualFanLevel;
 
     private IntPtr context;
     private readonly int overdriveVersion;
+    private readonly bool overdriveSupported;
+    private readonly int familyId;
 
-    public ATIGPU(string name, int adapterIndex, int busNumber, 
-      int deviceNumber, IntPtr context, ISettings settings) 
-      : base(name, new Identifier("atigpu", 
+    // PMLog device logging (Vega and later): the driver writes the readings
+    // into shared memory at pmLogAddress; supportedLogSensors lists them.
+    private uint pmLogDevice;
+    private IntPtr pmLogAddress;
+    private readonly bool[] supportedLogSensors = new bool[ADL2.PMLogMaxSensors];
+    // Reused buffer for ADL2_New_QueryPMLogData_Get (Overdrive 8).
+    private IntPtr od8Buffer;
+    private bool od8Valid;
+    private bool pmLogFresh;
+    private readonly bool hasVramUsage;
+
+    private readonly D3DGpuEngines d3dEngines;
+
+    public ATIGPU(string name, int adapterIndex, int busNumber,
+      int deviceNumber, IntPtr context, ISettings settings,
+      IReadOnlyList<D3DAdapter> d3dAdapters = null)
+      : base(name, new Identifier("atigpu",
         adapterIndex.ToString(CultureInfo.InvariantCulture)), settings)
     {
       this.adapterIndex = adapterIndex;
@@ -59,19 +85,20 @@ namespace OpenHardwareMonitor.Hardware.ATI {
 
       this.context = context;
 
-      if (ADL.ADL_Overdrive_Caps(adapterIndex, out _, out _,
-        out overdriveVersion) != ADLStatus.OK)
-      {
-        overdriveVersion = -1;
-      }
+      overdriveVersion = DetectOverdrive(out overdriveSupported);
 
-      this.temperatureCore = 
+      if (context != IntPtr.Zero && ADL2.Exists("ADL2_GcnAsicInfo_Get") &&
+        ADL2.ADL2_GcnAsicInfo_Get(context, adapterIndex, out ADLGcnInfo gcn) ==
+        ADLStatus.OK)
+        familyId = gcn.ASICFamilyId;
+
+      this.temperatureCore =
         new Sensor("GPU Core", 0, SensorType.Temperature, this, settings);
-      this.temperatureMemory = 
+      this.temperatureMemory =
         new Sensor("GPU Memory", 1, SensorType.Temperature, this, settings);
-      this.temperatureVrmCore = 
+      this.temperatureVrmCore =
         new Sensor("GPU VRM Core", 2, SensorType.Temperature, this, settings);
-      this.temperatureVrmMemory = 
+      this.temperatureVrmMemory =
         new Sensor("GPU VRM Memory", 3, SensorType.Temperature, this, settings);
       this.temperatureVrmMemory0 =
         new Sensor("GPU VRM Memory #1", 4, SensorType.Temperature, this, settings);
@@ -81,9 +108,9 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         new Sensor("GPU VRM SOC", 6, SensorType.Temperature, this, settings);
       this.temperatureLiquid =
         new Sensor("GPU Liquid", 7, SensorType.Temperature, this, settings);
-      this.temperaturePlx = 
+      this.temperaturePlx =
         new Sensor("GPU PLX", 8, SensorType.Temperature, this, settings);
-      this.temperatureHotSpot = 
+      this.temperatureHotSpot =
         new Sensor("GPU Hot Spot", 9, SensorType.Temperature, this, settings);
 
       this.powerTotal = new Sensor("GPU Total", 0, SensorType.Power, this, settings);
@@ -107,26 +134,161 @@ namespace OpenHardwareMonitor.Hardware.ATI {
 
       this.controlSensor = new Sensor("GPU Fan", 0, SensorType.Control, this, settings);
 
+      this.temperatureSoc =
+        new Sensor("GPU SOC", 10, SensorType.Temperature, this, settings);
+      this.memoryFree = new Sensor("GPU Memory Free", 1, SensorType.SmallData, this, settings);
+      this.memoryUsed = new Sensor("GPU Memory Used", 2, SensorType.SmallData, this, settings);
+      this.memoryTotal = new Sensor("GPU Memory Total", 3, SensorType.SmallData, this, settings);
+
+      if (context != IntPtr.Zero) {
+        if (ADL2.Exists("ADL2_Adapter_MemoryInfoX4_Get")) {
+          IntPtr info = Marshal.AllocHGlobal(ADL2.MemoryInfoX4Size);
+          try {
+            if (ADL2.ADL2_Adapter_MemoryInfoX4_Get(context, adapterIndex, info) ==
+              ADLStatus.OK)
+            {
+              long bytes = Marshal.ReadInt64(info);
+              if (bytes > 0) {
+                memoryTotal.Value = bytes / (1024f * 1024f);
+                ActivateSensor(memoryTotal);
+              }
+            }
+          } finally {
+            Marshal.FreeHGlobal(info);
+          }
+        }
+        hasVramUsage = ADL2.Exists("ADL2_Adapter_DedicatedVRAMUsage_Get");
+        if (ADL2.Exists("ADL2_New_QueryPMLogData_Get"))
+          od8Buffer = Marshal.AllocHGlobal(ADL2.PMLogDataOutputSize);
+        if (AmdSensorData.UsePmLogForFamily(familyId))
+          StartPmLog();
+      }
+
+      if (d3dAdapters != null) {
+        D3DAdapter adapter = D3DDisplayDevice.Find(d3dAdapters, ADL.ATI_VENDOR_ID, busNumber);
+        if (adapter != null)
+          d3dEngines = new D3DGpuEngines(this, adapter, settings, ActivateSensor,
+            10, 10, false, false);
+      }
+
       ADLFanSpeedInfo afsi = new ADLFanSpeedInfo();
       if (ADL.ADL_Overdrive5_FanSpeedInfo_Get(adapterIndex, 0, ref afsi)
-        != ADLStatus.OK) 
+        != ADLStatus.OK)
       {
         afsi.MaxPercent = 100;
         afsi.MinPercent = 0;
       }
 
-      this.fanControl = new Control(controlSensor, settings, afsi.MinPercent, 
+      this.fanControl = new Control(controlSensor, settings, afsi.MinPercent,
         afsi.MaxPercent);
       this.fanControl.ControlModeChanged += ControlModeChanged;
-      this.fanControl.SoftwareControlValueChanged += 
+      this.fanControl.SoftwareControlValueChanged +=
         SoftwareControlValueChanged;
-      ControlModeChanged(fanControl);
+      // Only re-apply a manual level chosen in an earlier session. Default
+      // means hands off: forcing the driver's automatic mode at every start
+      // would fight any other utility that manages the fan.
+      if (fanControl.ControlMode == ControlMode.Software)
+        ControlModeChanged(fanControl);
       this.controlSensor.Control = fanControl;
-      Update();                   
+      Update();
+    }
+
+    /// <summary>
+    /// The Overdrive version: from ADL(2)_Overdrive_Caps, else 6 when the
+    /// Overdrive 6 capabilities answer, else 5 when activity reporting
+    /// works; -1 when none does.
+    /// </summary>
+    private int DetectOverdrive(out bool supported) {
+      supported = false;
+      if (ADL.ADL_Overdrive_Caps(adapterIndex, out int isSupported, out _,
+        out int version) == ADLStatus.OK)
+      {
+        supported = isSupported != 0;
+        return version;
+      }
+      if (context == IntPtr.Zero)
+        return -1;
+      if (ADL2.Exists("ADL2_Overdrive_Caps") && ADL2.ADL2_Overdrive_Caps(context,
+        adapterIndex, out isSupported, out _, out version) == ADLStatus.OK)
+      {
+        supported = isSupported != 0;
+        return version;
+      }
+      if (ADL2.Exists("ADL2_Overdrive6_Capabilities_Get")) {
+        // ADLOD6Capabilities: iCapabilities first, 44 bytes in all.
+        IntPtr caps = Marshal.AllocHGlobal(64);
+        try {
+          Marshal.WriteInt32(caps, 0, 0);
+          if (ADL2.ADL2_Overdrive6_Capabilities_Get(context, adapterIndex, caps) ==
+            ADLStatus.OK && Marshal.ReadInt32(caps) > 0)
+          {
+            supported = true;
+            return 6;
+          }
+        } finally {
+          Marshal.FreeHGlobal(caps);
+        }
+      }
+      try {
+        if (ADL.ADL_Overdrive5_ODParameters_Get(adapterIndex,
+          out ADLODParameters parameters) == ADLStatus.OK &&
+          parameters.ActivityReportingSupported > 0)
+        {
+          supported = true;
+          return 5;
+        }
+      } catch (EntryPointNotFoundException) {
+      } catch (DllNotFoundException) {
+      }
+      return -1;
+    }
+
+    private void StartPmLog() {
+      if (!ADL2.Exists("ADL2_Adapter_PMLog_Support_Get") ||
+        !ADL2.Exists("ADL2_Device_PMLog_Device_Create") ||
+        !ADL2.Exists("ADL2_Adapter_PMLog_Start"))
+        return;
+      IntPtr support = Marshal.AllocHGlobal(ADL2.PMLogSupportInfoSize);
+      IntPtr start = Marshal.AllocHGlobal(ADL2.PMLogStartInputSize);
+      try {
+        for (int i = 0; i < ADL2.PMLogSupportInfoSize; i += 4)
+          Marshal.WriteInt32(support, i, 0);
+        for (int i = 0; i < ADL2.PMLogStartInputSize; i += 4)
+          Marshal.WriteInt32(start, i, 0);
+        uint device = 0;
+        if (ADL2.ADL2_Device_PMLog_Device_Create(context, adapterIndex, ref device) !=
+          ADLStatus.OK || device == 0)
+          return;
+        pmLogDevice = device;
+        if (ADL2.ADL2_Adapter_PMLog_Support_Get(context, adapterIndex, support) !=
+          ADLStatus.OK)
+          return;
+        // Ask for every sensor the GPU supports, once a second.
+        int count = 0;
+        for (; count < ADL2.PMLogMaxSensors - 1; count++) {
+          ushort id = (ushort)Marshal.ReadInt16(support, count * 2);
+          if (id == (ushort)ADLPMLogSensor.MaxTypes)
+            break;
+          Marshal.WriteInt16(start, count * 2, (short)id);
+          if (id < supportedLogSensors.Length)
+            supportedLogSensors[id] = true;
+        }
+        Marshal.WriteInt16(start, count * 2, (short)ADLPMLogSensor.MaxTypes);
+        Marshal.WriteInt32(start, ADL2.PMLogMaxSensors * 2, 1000);
+        if (ADL2.ADL2_Adapter_PMLog_Start(context, adapterIndex, start,
+          out IntPtr address, pmLogDevice) == ADLStatus.OK && address != IntPtr.Zero)
+          pmLogAddress = address;
+        else
+          Array.Clear(supportedLogSensors);
+      } finally {
+        Marshal.FreeHGlobal(start);
+        Marshal.FreeHGlobal(support);
+      }
     }
 
     private void SoftwareControlValueChanged(IControl control) {
-      if (control.ControlMode == ControlMode.Software) {        
+      if (control.ControlMode == ControlMode.Software) {
+        wroteManualFanLevel = true;
         ADLFanSpeedValue adlf = new ADLFanSpeedValue();
         adlf.SpeedType = ADL.ADL_DL_FANCTRL_SPEED_TYPE_PERCENT;
         adlf.Flags = ADL.ADL_DL_FANCTRL_FLAG_USER_DEFINED_SPEED;
@@ -163,25 +325,24 @@ namespace OpenHardwareMonitor.Hardware.ATI {
       get { return HardwareType.GpuAti; }
     }
 
-    private void GetODNTemperature(ADLODNTemperatureType type, 
-      Sensor sensor) 
+    private void GetODNTemperature(ADLODNTemperatureType type,
+      Sensor sensor)
     {
+      float? value = null;
       if (ADL.ADL2_OverdriveN_Temperature_Get(context, adapterIndex,
-        type, out int temperature) == ADLStatus.OK) 
-      {
-        sensor.Value = 0.001f * temperature;
+        type, out int temperature) == ADLStatus.OK)
+        value = AmdSensorData.OverdriveNTemperature(type, temperature);
+      sensor.Value = value;
+      if (value.HasValue)
         ActivateSensor(sensor);
-      } else {
-        sensor.Value = null;
-      }
     }
 
-    private void GetOD6Power(ADLODNCurrentPowerType type, Sensor sensor) 
+    private void GetOD6Power(ADLODNCurrentPowerType type, Sensor sensor)
     {
-      if (ADL.ADL2_Overdrive6_CurrentPower_Get(context, adapterIndex, type, 
-        out int power) == ADLStatus.OK) 
+      if (ADL.ADL2_Overdrive6_CurrentPower_Get(context, adapterIndex, type,
+        out int power) == ADLStatus.OK)
       {
-        sensor.Value = power * (1.0f / 0xFF);
+        sensor.Value = AmdSensorData.Overdrive6Power(power);
         ActivateSensor(sensor);
       } else {
         sensor.Value = null;
@@ -211,7 +372,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         r.Append(" Enabled: ");
         r.AppendLine(enabled.ToString(CultureInfo.InvariantCulture));
         r.Append(" Version: ");
-        r.AppendLine(version.ToString(CultureInfo.InvariantCulture));        
+        r.AppendLine(version.ToString(CultureInfo.InvariantCulture));
       } catch (Exception e) {
         r.AppendLine(" Status: " + e.Message);
       }
@@ -257,11 +418,11 @@ namespace OpenHardwareMonitor.Hardware.ATI {
       r.AppendLine();
       try {
         var adlt = new ADLTemperature();
-        var status = ADL.ADL_Overdrive5_Temperature_Get(adapterIndex, 0, 
+        var status = ADL.ADL_Overdrive5_Temperature_Get(adapterIndex, 0,
           ref adlt);
         r.Append(" Status: ");
         r.AppendLine(status.ToString());
-        r.AppendFormat(" Value: {0}{1}", 
+        r.AppendFormat(" Value: {0}{1}",
           0.001f * adlt.Temperature, Environment.NewLine);
       } catch (Exception e) {
         r.AppendLine(" Status: " + e.Message);
@@ -334,7 +495,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
               r.AppendFormat(" Power[{0}].Status: {1}{2}", pt,
                 status.ToString(), Environment.NewLine);
             }
-          }          
+          }
         } catch (EntryPointNotFoundException) {
           r.AppendLine(" Status: Entry point not found");
         } catch (Exception e) {
@@ -371,46 +532,46 @@ namespace OpenHardwareMonitor.Hardware.ATI {
       if (context != IntPtr.Zero) {
         r.AppendLine("OverdriveN Performance Status");
         r.AppendLine();
-        try {          
-          var status = ADL.ADL2_OverdriveN_PerformanceStatus_Get(context, 
+        try {
+          var status = ADL.ADL2_OverdriveN_PerformanceStatus_Get(context,
             adapterIndex, out var ps);
           r.Append(" Status: ");
           r.AppendLine(status.ToString());
-          r.AppendFormat(" CoreClock: {0}{1}", 
+          r.AppendFormat(" CoreClock: {0}{1}",
             ps.CoreClock, Environment.NewLine);
-          r.AppendFormat(" MemoryClock: {0}{1}", 
+          r.AppendFormat(" MemoryClock: {0}{1}",
             ps.MemoryClock, Environment.NewLine);
-          r.AppendFormat(" DCEFClock: {0}{1}", 
+          r.AppendFormat(" DCEFClock: {0}{1}",
             ps.DCEFClock, Environment.NewLine);
-          r.AppendFormat(" GFXClock: {0}{1}", 
+          r.AppendFormat(" GFXClock: {0}{1}",
             ps.GFXClock, Environment.NewLine);
-          r.AppendFormat(" UVDClock: {0}{1}", 
+          r.AppendFormat(" UVDClock: {0}{1}",
             ps.UVDClock, Environment.NewLine);
-          r.AppendFormat(" VCEClock: {0}{1}", 
+          r.AppendFormat(" VCEClock: {0}{1}",
             ps.VCEClock, Environment.NewLine);
-          r.AppendFormat(" GPUActivityPercent: {0}{1}", 
+          r.AppendFormat(" GPUActivityPercent: {0}{1}",
             ps.GPUActivityPercent, Environment.NewLine);
-          r.AppendFormat(" CurrentCorePerformanceLevel: {0}{1}", 
+          r.AppendFormat(" CurrentCorePerformanceLevel: {0}{1}",
             ps.CurrentCorePerformanceLevel, Environment.NewLine);
-          r.AppendFormat(" CurrentMemoryPerformanceLevel: {0}{1}", 
+          r.AppendFormat(" CurrentMemoryPerformanceLevel: {0}{1}",
             ps.CurrentMemoryPerformanceLevel, Environment.NewLine);
-          r.AppendFormat(" CurrentDCEFPerformanceLevel: {0}{1}", 
+          r.AppendFormat(" CurrentDCEFPerformanceLevel: {0}{1}",
             ps.CurrentDCEFPerformanceLevel, Environment.NewLine);
-          r.AppendFormat(" CurrentGFXPerformanceLevel: {0}{1}", 
+          r.AppendFormat(" CurrentGFXPerformanceLevel: {0}{1}",
             ps.CurrentGFXPerformanceLevel, Environment.NewLine);
-          r.AppendFormat(" UVDPerformanceLevel: {0}{1}", 
+          r.AppendFormat(" UVDPerformanceLevel: {0}{1}",
             ps.UVDPerformanceLevel, Environment.NewLine);
-          r.AppendFormat(" VCEPerformanceLevel: {0}{1}", 
+          r.AppendFormat(" VCEPerformanceLevel: {0}{1}",
             ps.VCEPerformanceLevel, Environment.NewLine);
-          r.AppendFormat(" CurrentBusSpeed: {0}{1}", 
+          r.AppendFormat(" CurrentBusSpeed: {0}{1}",
             ps.CurrentBusSpeed, Environment.NewLine);
-          r.AppendFormat(" CurrentBusLanes: {0}{1}", 
+          r.AppendFormat(" CurrentBusLanes: {0}{1}",
             ps.CurrentBusLanes, Environment.NewLine);
-          r.AppendFormat(" MaximumBusLanes: {0}{1}", 
+          r.AppendFormat(" MaximumBusLanes: {0}{1}",
             ps.MaximumBusLanes, Environment.NewLine);
-          r.AppendFormat(" VDDC: {0}{1}", 
+          r.AppendFormat(" VDDC: {0}{1}",
             ps.VDDC, Environment.NewLine);
-          r.AppendFormat(" VDDCI: {0}{1}", 
+          r.AppendFormat(" VDDCI: {0}{1}",
             ps.VDDCI, Environment.NewLine);
         } catch (EntryPointNotFoundException) {
           r.AppendLine(" Status: Entry point not found");
@@ -424,7 +585,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         r.AppendLine("Performance Metrics");
         r.AppendLine();
         try {
-          var status = ADL.ADL2_New_QueryPMLogData_Get(context, adapterIndex, 
+          var status = ADL.ADL2_New_QueryPMLogData_Get(context, adapterIndex,
             out var data);
           if (status == ADLStatus.OK) {
             for (int i = 0; i < data.Sensors.Length; i++) {
@@ -450,44 +611,82 @@ namespace OpenHardwareMonitor.Hardware.ATI {
       return r.ToString();
     }
 
-    private void GetPMLog(ADLPMLogDataOutput data, 
-      ADLSensorType sensorType, Sensor sensor, float factor = 1.0f) 
-    {
-      int i = (int)sensorType;
-      if (i < data.Sensors.Length && data.Sensors[i].Supported) {
-        sensor.Value = data.Sensors[i].Value * factor;
+    /// <summary>
+    /// A PMLog reading: from the device log when the sensor is in it and the
+    /// log is live, else from the Overdrive 8 query. Unsupported sensors
+    /// keep no value.
+    /// </summary>
+    private bool GetPMLog(ADLPMLogSensor type, Sensor sensor, float factor = 1.0f) {
+      int i = (int)type;
+      if (pmLogFresh && supportedLogSensors[i] &&
+        AmdSensorData.TryGetLogValue(pmLogAddress, i, out uint logged))
+      {
+        sensor.Value = logged * factor;
         ActivateSensor(sensor);
+        return true;
       }
+      if (od8Valid && i < ADL2.PMLogMaxSensors &&
+        Marshal.ReadInt32(od8Buffer, 4 + i * 8) != 0)
+      {
+        sensor.Value = Marshal.ReadInt32(od8Buffer, 8 + i * 8) * factor;
+        ActivateSensor(sensor);
+        return true;
+      }
+      sensor.Value = null;
+      return false;
+    }
+
+    private bool ReadPMLog() {
+      pmLogFresh = false;
+      od8Valid = false;
+      if (pmLogAddress != IntPtr.Zero) {
+        ulong updated = (ulong)Marshal.ReadInt64(pmLogAddress, ADL2.PMLogDataLastUpdated);
+        uint rate = (uint)Marshal.ReadInt32(pmLogAddress, ADL2.PMLogDataSampleRate);
+        pmLogFresh = AmdSensorData.IsLogFresh(updated, rate, DateTime.Now);
+      }
+      if (od8Buffer != IntPtr.Zero) {
+        Marshal.WriteInt32(od8Buffer, 0, ADL2.PMLogDataOutputSize);
+        od8Valid = ADL2.ADL2_New_QueryPMLogData_Get(context, adapterIndex, od8Buffer) ==
+          ADLStatus.OK;
+      }
+      return pmLogFresh || od8Valid;
     }
 
     public override void Update() {
-      if (context != IntPtr.Zero && overdriveVersion >= 8 && 
-        ADL.ADL2_New_QueryPMLogData_Get(context, adapterIndex, 
-        out var data) == ADLStatus.OK) 
+      d3dEngines?.Update();
+      UpdateMemory();
+
+      if (context != IntPtr.Zero && (overdriveVersion >= 8 || !overdriveSupported) &&
+        ReadPMLog())
       {
-        GetPMLog(data, ADLSensorType.TEMPERATURE_EDGE, temperatureCore);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_MEM, temperatureMemory);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_VRVDDC, temperatureVrmCore);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_VRMVDD, temperatureVrmMemory);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_VRMVDD0, temperatureVrmMemory0);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_VRMVDD1, temperatureVrmMemory1);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_VRSOC, temperatureVrmSoc);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_LIQUID, temperatureLiquid);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_PLX, temperaturePlx);
-        GetPMLog(data, ADLSensorType.TEMPERATURE_HOTSPOT, temperatureHotSpot);
-        GetPMLog(data, ADLSensorType.GFX_POWER, powerCore);
-        GetPMLog(data, ADLSensorType.ASIC_POWER, powerTotal);
-        GetPMLog(data, ADLSensorType.SOC_POWER, powerSoc);
-        GetPMLog(data, ADLSensorType.FAN_RPM, fan);
-        GetPMLog(data, ADLSensorType.CLK_GFXCLK, coreClock);
-        GetPMLog(data, ADLSensorType.CLK_MEMCLK, memoryClock);
-        GetPMLog(data, ADLSensorType.CLK_SOCCLK, socClock);
-        GetPMLog(data, ADLSensorType.GFX_VOLTAGE, coreVoltage, 0.001f);
-        GetPMLog(data, ADLSensorType.MEM_VOLTAGE, memoryVoltage, 0.001f);
-        GetPMLog(data, ADLSensorType.SOC_VOLTAGE, socVoltage, 0.001f);
-        GetPMLog(data, ADLSensorType.INFO_ACTIVITY_GFX, coreLoad);
-        GetPMLog(data, ADLSensorType.INFO_ACTIVITY_MEM, memoryLoad);
-        GetPMLog(data, ADLSensorType.FAN_PERCENTAGE, controlSensor);
+        if (!GetPMLog(ADLPMLogSensor.TemperatureEdge, temperatureCore))
+          GetPMLog(ADLPMLogSensor.TemperatureGfx, temperatureCore);
+        GetPMLog(ADLPMLogSensor.TemperatureMemory, temperatureMemory);
+        GetPMLog(ADLPMLogSensor.TemperatureVrVddc, temperatureVrmCore);
+        GetPMLog(ADLPMLogSensor.TemperatureVrMvdd, temperatureVrmMemory);
+        GetPMLog(ADLPMLogSensor.TemperatureVrMvdd0, temperatureVrmMemory0);
+        GetPMLog(ADLPMLogSensor.TemperatureVrMvdd1, temperatureVrmMemory1);
+        GetPMLog(ADLPMLogSensor.TemperatureVrSoc, temperatureVrmSoc);
+        GetPMLog(ADLPMLogSensor.TemperatureLiquid, temperatureLiquid);
+        GetPMLog(ADLPMLogSensor.TemperaturePlx, temperaturePlx);
+        GetPMLog(ADLPMLogSensor.TemperatureHotSpot, temperatureHotSpot);
+        GetPMLog(ADLPMLogSensor.TemperatureSoc, temperatureSoc);
+        GetPMLog(ADLPMLogSensor.GfxPower, powerCore);
+        ADLPMLogSensor total = AmdSensorData.TotalPowerSensor(familyId);
+        if (!GetPMLog(total, powerTotal))
+          GetPMLog(total == ADLPMLogSensor.BoardPower ? ADLPMLogSensor.AsicPower :
+            ADLPMLogSensor.BoardPower, powerTotal);
+        GetPMLog(ADLPMLogSensor.SocPower, powerSoc);
+        GetPMLog(ADLPMLogSensor.FanRpm, fan);
+        GetPMLog(ADLPMLogSensor.ClockGfx, coreClock);
+        GetPMLog(ADLPMLogSensor.ClockMemory, memoryClock);
+        GetPMLog(ADLPMLogSensor.ClockSoc, socClock);
+        GetPMLog(ADLPMLogSensor.GfxVoltage, coreVoltage, 0.001f);
+        GetPMLog(ADLPMLogSensor.MemoryVoltage, memoryVoltage, 0.001f);
+        GetPMLog(ADLPMLogSensor.SocVoltage, socVoltage, 0.001f);
+        GetPMLog(ADLPMLogSensor.ActivityGfx, coreLoad);
+        GetPMLog(ADLPMLogSensor.ActivityMemory, memoryLoad);
+        GetPMLog(ADLPMLogSensor.FanPercentage, controlSensor);
       } else {
         if (context != IntPtr.Zero && overdriveVersion >= 7) {
           GetODNTemperature(ADLODNTemperatureType.CORE, temperatureCore);
@@ -500,7 +699,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         } else {
           ADLTemperature adlt = new ADLTemperature();
           if (ADL.ADL_Overdrive5_Temperature_Get(adapterIndex, 0, ref adlt)
-            == ADLStatus.OK) 
+            == ADLStatus.OK)
           {
             temperatureCore.Value = 0.001f * adlt.Temperature;
             ActivateSensor(temperatureCore);
@@ -519,7 +718,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         ADLFanSpeedValue adlf = new ADLFanSpeedValue();
         adlf.SpeedType = ADL.ADL_DL_FANCTRL_SPEED_TYPE_RPM;
         if (ADL.ADL_Overdrive5_FanSpeed_Get(adapterIndex, 0, ref adlf)
-          == ADLStatus.OK) 
+          == ADLStatus.OK)
         {
           fan.Value = adlf.FanSpeed;
           ActivateSensor(fan);
@@ -530,7 +729,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         adlf = new ADLFanSpeedValue();
         adlf.SpeedType = ADL.ADL_DL_FANCTRL_SPEED_TYPE_PERCENT;
         if (ADL.ADL_Overdrive5_FanSpeed_Get(adapterIndex, 0, ref adlf)
-          == ADLStatus.OK) 
+          == ADLStatus.OK)
         {
           controlSensor.Value = adlf.FanSpeed;
           ActivateSensor(controlSensor);
@@ -540,7 +739,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
 
         ADLPMActivity adlp = new ADLPMActivity();
         if (ADL.ADL_Overdrive5_CurrentActivity_Get(adapterIndex, ref adlp)
-          == ADLStatus.OK) 
+          == ADLStatus.OK)
         {
           if (adlp.EngineClock > 0) {
             coreClock.Value = 0.01f * adlp.EngineClock;
@@ -578,13 +777,48 @@ namespace OpenHardwareMonitor.Hardware.ATI {
       }
     }
 
+    private void UpdateMemory() {
+      if (!hasVramUsage)
+        return;
+      if (ADL2.ADL2_Adapter_DedicatedVRAMUsage_Get(context, adapterIndex,
+        out int usedMB) == ADLStatus.OK && usedMB >= 0)
+      {
+        memoryUsed.Value = usedMB;
+        ActivateSensor(memoryUsed);
+        if (memoryTotal.Value > 0) {
+          memoryFree.Value = Math.Max(0, memoryTotal.Value.Value - usedMB);
+          ActivateSensor(memoryFree);
+        }
+      } else {
+        memoryUsed.Value = null;
+        memoryFree.Value = null;
+      }
+    }
+
     public override void Close() {
       this.fanControl.ControlModeChanged -= ControlModeChanged;
       this.fanControl.SoftwareControlValueChanged -=
         SoftwareControlValueChanged;
 
-      if (this.fanControl.ControlMode != ControlMode.Undefined)
+      // Hand the fan back only when this session set a manual level.
+      if (wroteManualFanLevel)
         SetDefaultFanSpeed();
+
+      d3dEngines?.Close();
+      try {
+        if (pmLogAddress != IntPtr.Zero && pmLogDevice != 0)
+          ADL2.ADL2_Adapter_PMLog_Stop(context, adapterIndex, pmLogDevice);
+        if (pmLogDevice != 0)
+          ADL2.ADL2_Device_PMLog_Device_Destroy(context, pmLogDevice);
+      } catch (EntryPointNotFoundException) {
+      } catch (DllNotFoundException) {
+      }
+      pmLogAddress = IntPtr.Zero;
+      pmLogDevice = 0;
+      if (od8Buffer != IntPtr.Zero) {
+        Marshal.FreeHGlobal(od8Buffer);
+        od8Buffer = IntPtr.Zero;
+      }
       base.Close();
     }
   }
