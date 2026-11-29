@@ -184,7 +184,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       CancellationToken cancellationToken) {
       try {
         string downloaded = await installer().DownloadAsync(release, executable, null,
-          cancellationToken).ConfigureAwait(false);
+          cancellationToken, UpdateInstaller.StagingDownloadSuffix).ConfigureAwait(false);
         // Verified by DownloadAsync; keep the hash to check again before installing.
         string sha = ComputeSha256(downloaded);
         long size = new FileInfo(downloaded).Length;

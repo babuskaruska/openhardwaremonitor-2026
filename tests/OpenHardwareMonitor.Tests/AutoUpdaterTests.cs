@@ -110,6 +110,26 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public async Task TheBackgroundDownloadDoesNotShareAFileWithInstallFromSettings() {
+      FakeGitHub github = new FakeGitHub();
+      byte[] newExe = Encoding.ASCII.GetBytes("new executable v0.13.0");
+      github.Publish("v0.13.0", newExe);
+      ReleaseInfo release = await CheckAsync("0.12.0+04e4d78", github);
+      AutoUpdater updater = Updater("0.12.0+04e4d78", github);
+      updater.Enabled = true;
+
+      // Install, clicked in Settings, is downloading into its own file.
+      StagedUpdate? staged;
+      using (FileStream manual = new FileStream(current + UpdateInstaller.DownloadSuffix,
+        FileMode.Create, FileAccess.Write, FileShare.None))
+        staged = await updater.StageAsync(release, CancellationToken.None);
+
+      Assert.NotNull(staged);
+      Assert.Equal(newExe, File.ReadAllBytes(updater.StagedPath));
+      Assert.Null(updater.LastProblem);
+    }
+
+    [Fact]
     public async Task DownloadsInTheBackgroundAndInstallsInPlace() {
       FakeGitHub github = new FakeGitHub();
       byte[] newExe = Encoding.ASCII.GetBytes("new executable v0.13.0");
@@ -126,6 +146,7 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(newExe, File.ReadAllBytes(updater.StagedPath));
       Assert.Equal("old executable", File.ReadAllText(current));
       Assert.False(File.Exists(current + ".download"));
+      Assert.False(File.Exists(current + UpdateInstaller.StagingDownloadSuffix));
 
       // The next start (or exit) installs it.
       AutoUpdater atStart = Updater("0.12.0+04e4d78", github);
