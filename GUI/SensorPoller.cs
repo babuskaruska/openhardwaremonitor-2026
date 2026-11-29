@@ -129,9 +129,11 @@ namespace OpenHardwareMonitor.GUI {
           Stopwatch opening = Stopwatch.StartNew();
           try {
             initialize();
+            string timings = (computer as Computer)?.OpenTimings ?? "";
             ApplicationLog.Info("Hardware opened in " +
               opening.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) +
-              " ms. Sensor access: " + DescribeAccess());
+              " ms" + (timings.Length > 0 ? " (" + timings + ")" : "") +
+              ". Sensor access: " + DescribeAccess());
           } catch (Exception ex) {
             LastError = ex;
             ApplicationLog.Error("Opening the hardware failed.", ex);

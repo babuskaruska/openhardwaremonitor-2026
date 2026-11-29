@@ -78,7 +78,7 @@ namespace OpenHardwareMonitor.GUI {
       };
       InitializeMaintenance();
       InitializeLighting(); // MainForm.Lighting.cs
-      BuildSettings(settingsPage);
+      ScheduleSettingsBuild();
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
 
@@ -124,8 +124,10 @@ namespace OpenHardwareMonitor.GUI {
 
       if (to == fansPage)
         fansPage.UpdateValues();
-      if (to == settingsPage)
+      if (to == settingsPage) {
+        EnsureSettingsBuilt();
         settingsPage.RefreshValues();
+      }
 
       ViewTransition.Switch(from, to, forward);
       overviewMenuItem.Checked = index == 0;
@@ -223,6 +225,32 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     // ---- settings ---------------------------------------------------------------
+
+    private bool settingsBuilt;
+    private Timer? settingsBuildTimer;
+
+    /// <summary>
+    /// Filling the settings page takes about 180 ms, which delayed the first
+    /// paint of the window and the start of hardware detection. It is
+    /// filled two seconds after start instead, or when first shown if that
+    /// is sooner. Until then the page is empty and RefreshValues does nothing.
+    /// </summary>
+    private void ScheduleSettingsBuild() {
+      settingsBuildTimer = new Timer { Interval = 2000 };
+      settingsBuildTimer.Tick += delegate { EnsureSettingsBuilt(); };
+      settingsBuildTimer.Start();
+    }
+
+    private void EnsureSettingsBuilt() {
+      settingsBuildTimer?.Dispose();
+      settingsBuildTimer = null;
+      if (settingsBuilt || settingsPage == null)
+        return;
+      settingsBuilt = true;
+      BuildSettings(settingsPage);
+      if (settingsPage.Visible)
+        settingsPage.RefreshValues();
+    }
 
     private void BuildSettings(SettingsPanel page) {
       SettingsSection general = page.AddSection("General");
