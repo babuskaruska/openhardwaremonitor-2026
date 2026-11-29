@@ -132,14 +132,29 @@ namespace OpenHardwareMonitor.GUI {
       System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer {
         Interval = ConfirmUpdateDelayMilliseconds
       };
+      bool confirmed = false;
+      System.Diagnostics.Stopwatch running = System.Diagnostics.Stopwatch.StartNew();
+      void Confirm(string how) {
+        if (confirmed)
+          return;
+        confirmed = true;
+        UpdateInstaller.ConfirmUpdate(executable);
+        ApplicationLog.Info("Version " + Application.ProductVersion + " " + how + "; the " +
+          "previous version was removed.");
+      }
       timer.Tick += delegate {
         timer.Stop();
         timer.Dispose();
-        UpdateInstaller.ConfirmUpdate(executable);
-        ApplicationLog.Info("Version " + Application.ProductVersion + " runs normally; the " +
-          "previous version was removed.");
+        Confirm("runs normally");
       };
-      FormClosed += delegate { timer.Dispose(); };
+      FormClosed += delegate {
+        timer.Dispose();
+        // A normal close after a short run also proves the version works;
+        // otherwise a few quick starts and closes would roll back a good
+        // update. A crash never gets here.
+        if (running.Elapsed >= TimeSpan.FromSeconds(10))
+          Confirm("closed normally");
+      };
       timer.Start();
     }
 
