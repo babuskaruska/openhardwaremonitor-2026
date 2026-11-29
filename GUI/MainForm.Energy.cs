@@ -25,9 +25,11 @@ namespace OpenHardwareMonitor.GUI {
 
   /// <summary>
   /// Energy in the application: the engine samples on the sensor thread
-  /// (PollOnSensorThread); this part loads and saves its history off the UI
-  /// thread, fetches exchange prices when they are chosen, feeds the Energy
-  /// page and the overview's power readout, and builds Settings › Energy.
+  /// (PollOnSensorThread) and saves its history by itself every ten minutes;
+  /// this part loads it off the UI thread, saves it on exit, asks for
+  /// exchange prices when they are chosen, adds the "This PC" sensors, feeds
+  /// the Energy page and the overview's power readout, and builds
+  /// Settings › Energy.
   ///
   /// Cost while idle: one smoothed number and a ring of 300 floats per
   /// sensor update. The page does nothing while hidden; the overview reads
@@ -36,13 +38,13 @@ namespace OpenHardwareMonitor.GUI {
   partial class MainForm {
 
     private const int EnergyTrendLength = 300;
-    private static readonly TimeSpan EnergySaveInterval = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan EnergyPriceInterval = TimeSpan.FromMinutes(15);
+    // The engine throttles itself (and does nothing unless the exchange price is chosen).
+    private static readonly TimeSpan EnergyPriceInterval = TimeSpan.FromSeconds(60);
 
     private EnergyService? energy;
-    private Task? energyLoad, energySave, energyPrices;
+    private Task? energyLoad, energyPrices;
     private readonly CancellationTokenSource energyCancel = new CancellationTokenSource();
-    private System.Windows.Forms.Timer? energySaveTimer, energyPriceTimer, energyReloadTimer;
+    private System.Windows.Forms.Timer? energyPriceTimer, energyReloadTimer;
     private EnergyPanel? energyPage;
     private SettingsSection? energySection;
     private int energyChangeQueued;
@@ -66,11 +68,19 @@ namespace OpenHardwareMonitor.GUI {
     private void InitializeEnergy() {
       energy = new EnergyService(computer, settings, AppDataPaths.Root);
       EnergyService service = energy;
+      // "This PC" (wall power, parts, energy today and in total) as ordinary
+      // sensors for the tray, gadget, logging and integrations. Before the
+      // sensor thread opens the computer.
+      service.AttachSensors(computer);
+      server.Energy = service;
+      DiagnosticsExport.EnergyReport = () => service.Report();
 
       // The history grows to a few hundred kilobytes; read it off the UI thread.
       energyLoad = Task.Run(() => {
         try {
           service.Load();
+          if (service.LoadProblem != null)
+            ApplicationLog.Warning("Energy: " + service.LoadProblem);
         } catch (Exception ex) {
           NonFatalErrors.Report("Energy", ex);
         }
@@ -80,12 +90,10 @@ namespace OpenHardwareMonitor.GUI {
         UiThread.Redirect(RefreshEnergyPrices);
       }, System.Threading.Tasks.TaskScheduler.Default);
 
-      energySaveTimer = new System.Windows.Forms.Timer { Interval = (int)EnergySaveInterval.TotalMilliseconds };
-      energySaveTimer.Tick += delegate { SaveEnergy(); };
-      energySaveTimer.Start();
+      // The engine saves its history every ten minutes by itself while it changed.
 
-      // Exchange prices: checked every quarter hour; the engine downloads only
-      // when today's or tomorrow's are missing or stale.
+      // Exchange prices: asked every minute; the engine downloads only when
+      // today's or tomorrow's are missing or stale, and backs off on failures.
       energyPriceTimer = new System.Windows.Forms.Timer { Interval = (int)EnergyPriceInterval.TotalMilliseconds };
       energyPriceTimer.Tick += delegate { RefreshEnergyPrices(); };
       energyPriceTimer.Start();
@@ -99,19 +107,15 @@ namespace OpenHardwareMonitor.GUI {
       };
 
       service.Changed += OnEnergyChanged;
-      // TODO(energy-engine): server.Energy = service;  (web API /api/v1/energy)
-      // TODO(energy-engine): DiagnosticsExport.EnergyReport = () => service.Report();  (Export for AI)
       InitializeEnergyPage(service);
 
       // After the sensor thread has stopped (MainForm_FormClosed runs first).
       FormClosed += delegate {
-        energySaveTimer.Dispose();
         energyPriceTimer.Dispose();
         energyReloadTimer.Dispose();
         energyCancel.Cancel();
         try {
           energyLoad?.Wait(TimeSpan.FromSeconds(5));
-          energySave?.Wait(TimeSpan.FromSeconds(5));
         } catch (AggregateException) {
         }
         try {
@@ -125,20 +129,6 @@ namespace OpenHardwareMonitor.GUI {
 
     private bool EnergyLoaded {
       get { return energyLoad == null || energyLoad.IsCompleted; }
-    }
-
-    private void SaveEnergy() {
-      EnergyService? service = energy;
-      if (service == null || !EnergyLoaded || (energySave != null && !energySave.IsCompleted))
-        return;
-      energySave = Task.Run(() => {
-        try {
-          if (!service.Save())
-            ApplicationLog.Warning("Energy: the history could not be saved.");
-        } catch (Exception ex) {
-          NonFatalErrors.Report("Energy", ex);
-        }
-      });
     }
 
     private PriceMode EnergyPriceMode {
@@ -308,23 +298,31 @@ namespace OpenHardwareMonitor.GUI {
         RunEnergyAction(() => service.Calibrate(dialog.Watts));
       }
       settingsPage?.RefreshValues();
+      // The engine limits the correction to between half and double the estimate.
+      double factor = EnergyCalibration();
+      if (Math.Abs(factor - EnergyService.MaxCalibration) < 1e-6 || Math.Abs(factor - EnergyService.MinCalibration) < 1e-6)
+        ModernMessage.Show(this, "Calibration limited",
+          "The wall meter reading is far from the estimate, so the correction was limited to " +
+          (factor > 1 ? "double" : "half") + " the estimate. Check that only this PC (and the monitor, if you added " +
+          "its watts) is plugged into the meter, and that the PC was at a steady load.", "Limited", Severity.Warm);
+    }
+
+    private double EnergyCalibration() {
+      string value = settings.GetValue(EnergyService.CalibrationSetting, "1");
+      return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double factor) &&
+        double.IsFinite(factor) && factor > 0 ? factor : 1;
     }
 
     private bool IsEnergyCalibrated() {
-      string value = settings.GetValue(EnergyService.CalibrationSetting, "1");
-      return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double factor) &&
-        Math.Abs(factor - 1) > 1e-6;
+      return Math.Abs(EnergyCalibration() - 1) > 1e-6;
     }
 
     private void SetEnergyEnabled(bool value) {
       EnergyService? service = energy;
       if (service == null)
         return;
-      settings.SetValue(EnergyService.EnabledSetting, value ? "true" : "false");
-      RunEnergyAction(() => {
-        service.Enabled = value;
-        service.ReloadSettings();
-      });
+      // The service stores the setting itself.
+      RunEnergyAction(() => service.Enabled = value);
       if (!value)
         energyWatts = energyShown = double.NaN;
       RefreshEnergyPrices();
@@ -391,17 +389,21 @@ namespace OpenHardwareMonitor.GUI {
       section.AddEditor("Price area", "The exchange's bidding zone, for example EE for Estonia.", EnergyAreaPicker());
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
       section.AddEditor("Extra per kWh", "Added to the exchange price before VAT: your seller's margin, the network " +
-        "fee and excise, in " + currency + " per kWh, for example " + Example(0.09) + ".",
+        "fee and excise, in euros per kWh, for example " + Example(0.09) + ".",
         EnergyField(EnergyService.SpotExtraSetting, 90, v => v >= -10 && v < 100));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
-      section.AddEditor("VAT (%)", "Applied to the exchange price and the extra, for example 24.",
+      section.AddEditor("VAT (%)", "Applied to the exchange price and the extra. Empty uses the usual rate of the " +
+        "area" + (EnergyService.DefaultVatPercent(EnergyService.DefaultSpotArea) is double vat
+          ? " (" + vat.ToString("0.##", CultureInfo.CurrentCulture) + " % for " + EnergyService.DefaultSpotArea + ")" : "") + ".",
         EnergyField(EnergyService.VatSetting, 70, v => v >= 0 && v <= 100));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
       section.AddInfo("About the exchange price", () =>
-        "Day-ahead prices are downloaded once or twice a day from a public price service. Only the price area is " +
-        "asked for; nothing about this PC is sent.");
+        "Day-ahead prices in euros are downloaded once or twice a day from a public price service (Elering for " +
+        "the Baltics and Finland, Energy-Charts elsewhere). Only the price area is asked for; nothing about this PC " +
+        "is sent.");
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
-      section.AddEditor("Currency", "For prices and costs.", EnergyCurrencyPicker());
+      section.AddEditor("Currency", "For a fixed or day and night price. The exchange price is always in euros.",
+        EnergyCurrencyPicker());
 
       // The estimate.
       section.AddEditor("Power supply efficiency (%)", "How much of what it takes from the wall reaches the parts. " +
@@ -424,10 +426,14 @@ namespace OpenHardwareMonitor.GUI {
       section.AddEditor("Monitor (W)", "Added to the total when the monitor should count; see its label or the " +
         "manufacturer's sheet. 0 leaves it out.",
         EnergyField(EnergyService.MonitorWattsSetting, 70, v => v >= 0 && v <= 1000));
-      section.AddButton("Wall meter", null, "Calibrate…", ShowEnergyCalibration, ButtonKind.Secondary, null,
-        () => IsEnergyCalibrated()
-          ? "Calibrated: every figure is scaled to match the wall meter reading you entered."
-          : "Enter what a plug-in wall meter shows, and every figure is scaled to match it.");
+      section.AddButton("Wall meter", null, "Calibrate…", ShowEnergyCalibration, ButtonKind.Secondary,
+        () => !service.HasPowerSupplyTelemetry,
+        () => service.HasPowerSupplyTelemetry
+          ? "Your power supply measures what it takes from the wall, so no calibration is needed."
+          : IsEnergyCalibrated()
+            ? "Calibrated: every figure is scaled by " + EnergyCalibration().ToString("0.00", CultureInfo.CurrentCulture) +
+              " to match the wall meter reading you entered."
+            : "Enter what a plug-in wall meter shows, and every figure is scaled to match it.");
       section.AddButton("Calibration", "Go back to the estimate from the sensors alone.", "Clear", () => {
         RunEnergyAction(service.ClearCalibration);
         section.RefreshValues();

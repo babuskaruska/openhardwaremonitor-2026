@@ -548,14 +548,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
         : "The figure from the wall adds the processor's and the graphics card's own power sensors, an estimate for " +
           "the motherboard, memory, drives and fans, and the power supply's losses. " +
           (source == PowerSource.Calibrated
-            ? "It is scaled to match the wall meter reading you entered. "
+            ? "It is scaled by " + report.CalibrationFactor.ToString("0.00", CultureInfo.CurrentCulture) +
+              " to match the wall meter reading you entered. "
             : "A plug-in wall meter makes it exact: calibrate once and every figure follows. ");
+      string priced = report.PriceMode == PriceMode.None ? ""
+        : "Costs use the price of each moment; energy recorded before a price was set is priced when one is. ";
       double covered = report.AllTime?.CoveredHours ?? 0;
       string hours = covered <= 0 ? "Energy is counted while Open Hardware Monitor runs. "
         : "Energy is counted while Open Hardware Monitor runs (" + (covered < 1
           ? Math.Max(1, Math.Round(covered * 60)).ToString("0", CultureInfo.CurrentCulture) + " minutes so far). "
           : covered.ToString(covered < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture) + " hours so far). ");
-      string next = how + hours + "Everything stays on this PC, in energy-history.json in the data folder.";
+      string next = how + hours + priced + "Everything stays on this PC, in energy-history.json in the data folder.";
       showCalibrate = source != PowerSource.MeasuredPsu && report.Now != null;
       calibrateButton.Visible = showCalibrate;
       if (next == text)

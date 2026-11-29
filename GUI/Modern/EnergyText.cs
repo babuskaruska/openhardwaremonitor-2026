@@ -420,6 +420,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>The average price behind the report's monthly figures, per kWh; null without a price.</summary>
     public static double? AveragePrice(EnergyReport report) {
+      if (report.AveragePricePerKWh is double average && double.IsFinite(average))
+        return average;
       if (report.IdleAllMonthCost is double idleCost && report.TypicalIdleWatts is double idle && idle > 0.5)
         return idleCost / (idle * 24 * 30 / 1000);
       if (report.HeavyHourCost is double heavyCost && report.TypicalHeavyWatts is double heavy && heavy > 0.5)

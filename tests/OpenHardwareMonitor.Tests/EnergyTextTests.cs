@@ -213,6 +213,14 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void TheEnginesAveragePriceWins() {
+      EnergyReport report = new EnergyReport { TypicalIdleWatts = 68, IdleAllMonthCost = 9, AveragePricePerKWh = 0.2 };
+      Assert.Equal(0.2, EnergyText.AveragePrice(report)!.Value, 9);
+      // (68 − 2) W × 8 h × 30 days = 15.84 kWh at 0.20 €.
+      Assert.Equal(3.168, EnergyText.SleepSavingsPerMonth(report)!.Value, 6);
+    }
+
+    [Fact]
     public void MonthChangeNeedsADayOfDataInBoth() {
       Dictionary<string, double> none = new Dictionary<string, double>();
       EnergyReport report = new EnergyReport {

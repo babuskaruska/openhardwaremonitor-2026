@@ -353,8 +353,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Add(cooler, () => BuildCooler(cooler), () => new[] { cooler }, true);
       foreach (IHardware psu in all.Where(h => h.HardwareType == HardwareType.Psu))
         Add(psu, () => BuildPsu(psu), () => new[] { psu }, true);
+      // "This PC" (the energy engine's wall power) is the readout in the header, not a module.
       foreach (IHardware other in all.Where(h => h.HardwareType == HardwareType.TBalancer ||
-        h.HardwareType == HardwareType.Heatmaster || h.HardwareType == HardwareType.PowerMonitor))
+        h.HardwareType == HardwareType.Heatmaster ||
+        (h.HardwareType == HardwareType.PowerMonitor && h.Identifier.ToString() != "/pc")))
         Add(other, () => BuildGeneric(other), () => new[] { other }, true);
       ApplyCompactPolicy();
 
