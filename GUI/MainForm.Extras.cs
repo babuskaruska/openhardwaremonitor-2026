@@ -38,6 +38,7 @@ namespace OpenHardwareMonitor.GUI {
     private NetworkUsageService? networkUsage;
     private ThrottleLogService? throttleLog;
     private Task? extrasLoad;
+    private volatile bool extrasLoaded;
     private Task? extrasMaintenance;
     private System.Windows.Forms.Timer? extrasTimer;
     private System.Windows.Forms.Timer? extrasViewTimer;
@@ -59,6 +60,7 @@ namespace OpenHardwareMonitor.GUI {
         RunExtras("Drive wear", () => { drives.Load(); Warn("Drive wear", drives.LoadProblem); });
         RunExtras("Network data usage", () => { usage.Load(); Warn("Network data usage", usage.LoadProblem); });
         RunExtras("Throttling log", () => { throttling.Load(); Warn("Throttling log", throttling.LoadProblem); });
+        extrasLoaded = true;
         RunExtras("Network data usage", () => usage.Evaluate());
         RunExtras("Throttling log", () => throttling.Evaluate());
       });
@@ -103,6 +105,13 @@ namespace OpenHardwareMonitor.GUI {
           extrasLoad?.Wait(TimeSpan.FromSeconds(5));
           extrasMaintenance?.Wait(TimeSpan.FromSeconds(5));
         } catch (AggregateException) {
+        }
+        // Not loaded yet (a stalled disk at start-up): saving now would
+        // write a nearly empty history over the real file.
+        if (!extrasLoaded) {
+          ApplicationLog.Warning("Drive wear, network data usage and the throttling log were not saved: " +
+            "they were still loading when the application closed.");
+          return;
         }
         if (!drives.Save())
           ApplicationLog.Warning("Drive wear: the history could not be saved.");

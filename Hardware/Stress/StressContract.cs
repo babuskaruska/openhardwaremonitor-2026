@@ -75,7 +75,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public int GpuAdapter { get; init; }
     /// <summary>Stop at the first error (default) or keep counting errors.</summary>
     public bool StopOnError { get; init; } = true;
-    /// <summary>Stop when a processor reaches this (°C); null = TjMax − 5 or 95.</summary>
+    /// <summary>Stop when a processor reaches this (°C); null = TjMax + 1 (above TjMax, held 5 s), or 95 when TjMax is unknown.</summary>
     public double? CpuTemperatureLimit { get; init; }
     /// <summary>Stop when the graphics card (core or hot spot) reaches this (°C); null = 90 core / 105 hot spot.</summary>
     public double? GpuTemperatureLimit { get; init; }

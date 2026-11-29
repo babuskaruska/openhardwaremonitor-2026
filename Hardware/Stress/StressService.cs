@@ -75,6 +75,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// <summary>Tests only: the minimum length for a certificate.</summary>
     internal TimeSpan CertificateMinimumForTests { get; set; } = CertificateMinimum;
 
+    /// <summary>Tests only: replaces the Windows event log as the source of hardware error records.</summary>
+    internal Func<string, IEnumerable<WheaRecord>>? WheaSourceForTests { get; set; }
+
     /// <summary>Tests only: the run's sample interval.</summary>
     internal TimeSpan SampleInterval { get; set; } = TimeSpan.FromSeconds(1);
 
@@ -112,7 +115,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// <summary>True on Windows, where every test can at least be tried (a test that cannot run ends as CouldNotRun with a reason).</summary>
     public bool IsAvailable => System.OperatingSystem.IsWindows();
 
-    /// <summary>The processor limit used when <see cref="StressOptions.CpuTemperatureLimit"/> is null: TjMax − 5 when the processor reports TjMax, else 95 °C.</summary>
+    /// <summary>The processor limit used when <see cref="StressOptions.CpuTemperatureLimit"/> is null: TjMax + 1 when the processor reports TjMax (it runs at TjMax by design), else 95 °C.</summary>
     public double DefaultCpuTemperatureLimit {
       get {
         double? tjMax = null;
@@ -293,6 +296,17 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       public volatile string? Detail;
       public volatile string ThroughputUnit = "";
       public double CpuThroughput, GpuThroughput;
+      /// <summary>Corrected device errors (WHEA) by component, coordinator thread only.</summary>
+      public readonly Dictionary<string, int> DeviceWhea = new Dictionary<string, int>();
+      /// <summary>Plain notes for the result and the certificate (thermal limit, device errors, sensor access).</summary>
+      public readonly List<string> Notes = new List<string>();
+      /// <summary>Results lines added by the coordinator (time at the thermal limit, device errors).</summary>
+      public readonly List<KeyValuePair<string, string>> ExtraResults = new List<KeyValuePair<string, string>>();
+      /// <summary>False when a test that loads the processor could not read its temperature.</summary>
+      public bool CpuTemperatureMeasured = true;
+      public bool GpuTemperatureMeasured = true;
+      /// <summary>The account of the time at the thermal limit, or null.</summary>
+      public string? ThermalNote;
 
       public SeriesBuffer Get(string id) {
         foreach (SeriesBuffer s in Series)
@@ -343,6 +357,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       StressCertificate? certificate = null;
       StressOutcome outcome = StressOutcome.CouldNotRun;
       string? message = null;
+      bool engineStillRunning = false;
       try {
         GpuAdapterInfo? adapter = null;
         if (LoadsGpu(options.Kind)) {
@@ -360,9 +375,14 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         (double gpuLimit, double hotSpotLimit) = StressSafety.GpuLimitsFor(options.GpuTemperatureLimit, options.GpuHotSpotLimit);
         var safety = new StressSafety(cpuLimit, gpuLimit, hotSpotLimit, LoadsCpu(options.Kind), LoadsGpu(options.Kind));
         throttle = new ThrottleTracker(sensors?.CpuTjMax.HasValue == true ? sensors.CpuTjMax - 1 : null);
-        var whea = new WheaWatcher(state.StartedUtc.AddSeconds(-2));
-        if (LoadsCpu(options.Kind) && sensors != null && !sensors.HasCpuTemperature)
-          run.Info("The processor temperature cannot be read (it needs full sensor access), so the temperature safety stop cannot work for the processor.");
+        DateTime wheaSince = state.StartedUtc.AddSeconds(-2);
+        var whea = new WheaWatcher(wheaSince, WheaSourceForTests);
+        if (LoadsCpu(options.Kind) && (sensors == null || !sensors.HasCpuTemperature)) {
+          state.CpuTemperatureMeasured = false;
+          run.Info(CpuNotMeasured + ".");
+        }
+        if (LoadsGpu(options.Kind) && (sensors == null || !sensors.HasGpuTemperature))
+          state.GpuTemperatureMeasured = false;
 
         if (!run.Token.IsCancellationRequested)
           StartEngines(state, adapter, engines, disposables);
@@ -430,7 +450,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
           if (now >= nextWhea) {
             nextWhea = now + TimeSpan.FromSeconds(10);
-            PollWhea(whea, run, ref wheaProblemShown);
+            PollWhea(whea, state, ref wheaProblemShown);
           }
           if (run.Elapsed >= options.Duration)
             run.RequestStop(StressOutcome.Passed, null);
@@ -439,7 +459,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         run.Phase = "finishing";
         foreach (Thread t in engines)
           t.Join(TimeSpan.FromSeconds(30));
-        PollWhea(whea, run, ref wheaProblemShown);
+        PollWhea(whea, state, ref wheaProblemShown);
+        AddRunNotes(state, whea, wheaSince, sensors, throttle);
 
         outcome = run.RequestedOutcome ?? StressOutcome.Cancelled;
         message = run.RequestedMessage;
@@ -453,6 +474,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           message = "Windows logged hardware errors during the test: the system is not stable at these settings.";
         } else if (outcome == StressOutcome.Passed) {
           message = "Passed: no errors in " + StressText.Duration(options.Duration.TotalSeconds) + ".";
+          foreach (string note in state.Notes)
+            message += " " + note;
         }
         if (outcome == StressOutcome.Passed && QualifiesForCertificate(state))
           certificate = IssueCertificate(state, sensors, throttle);
@@ -463,6 +486,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         foreach (Thread t in engines)
           t.Join(TimeSpan.FromSeconds(30));
       } finally {
+        // An engine thread that did not stop in time may still be using its
+        // native memory or Direct3D device: freeing them now would crash the
+        // whole application, so they are left to the process instead.
+        foreach (Thread t in engines)
+          engineStillRunning |= t.IsAlive;
+        if (engineStillRunning)
+          disposables.Clear();
         foreach (IDisposable d in disposables) {
           try {
             d.Dispose();
@@ -482,7 +512,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         lastStatus = final;
         current = null;
       }
-      run.Dispose();
+      if (!engineStillRunning)
+        run.Dispose();   // a late engine still reads its token
       try {
         Finished?.Invoke(this, certificate);
       } catch (Exception) {
@@ -491,14 +522,80 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     private static float? Nullable(float v) => float.IsNaN(v) ? null : v;
 
-    private static void PollWhea(WheaWatcher whea, StressRun run, ref bool problemShown) {
+    /// <summary>"Processor temperature not measured ...": a Base-tier run has no processor temperature limit.</summary>
+    internal const string CpuNotMeasured =
+      "Processor temperature not measured (no full sensor access); no temperature safety limit for the processor";
+    internal const string GpuNotMeasured =
+      "Graphics card temperature not measured; no temperature safety limit for the graphics card";
+
+    private static void PollWhea(WheaWatcher whea, RunState state, ref bool problemShown) {
+      StressRun run = state.Run;
       foreach (WheaRecord r in whea.Poll()) {
+        (WheaClass kind, string component) = WheaWatcher.Classify(r);
+        if (kind == WheaClass.DeviceCorrected) {
+          state.DeviceWhea.TryGetValue(component, out int n);
+          state.DeviceWhea[component] = n + 1;
+          if (n == 0)
+            run.AddEvent("whea-device", component + " reported a corrected error (Windows event " +
+              r.EventId.ToString(CultureInfo.InvariantCulture) + "). A device report, not a processor or memory error: it does not fail the test.");
+          continue;
+        }
         (string text, int logical) = WheaWatcher.Describe(r, run.Topology);
         run.Whea(text, logical >= 0 ? logical : null);
       }
       if (whea.Problem != null && !problemShown) {
         problemShown = true;
         run.Info(whea.Problem);
+      }
+    }
+
+    /// <summary>
+    /// The notes and results lines the coordinator adds at the end: the time
+    /// at the processor's thermal limit, corrected device errors (compared
+    /// with the same time before the run) and missing temperatures.
+    /// </summary>
+    private static void AddRunNotes(RunState state, WheaWatcher whea, DateTime wheaSince, StressSensors? sensors,
+      ThrottleTracker? throttle) {
+      CultureInfo c = CultureInfo.InvariantCulture;
+      double runSeconds = state.Run.Elapsed.TotalSeconds;
+      // Only where the limit is known (TjMax) or a thermal flag was seen: else "0 s" would be a guess.
+      if (LoadsCpu(state.Options.Kind) && throttle != null && state.CpuTemperatureMeasured &&
+        (sensors?.CpuTjMax != null || throttle.CpuThermalSeconds > 0)) {
+        state.ExtraResults.Add(new KeyValuePair<string, string>("Time at thermal limit",
+          ThrottleTracker.ThermalShare(throttle.CpuThermalSeconds, runSeconds)));
+        state.ThermalNote = ThrottleTracker.ThermalSentence(throttle.CpuThermalSeconds, runSeconds, sensors?.CpuTjMax);
+        if (state.ThermalNote != null)
+          state.Notes.Add(state.ThermalNote);
+      }
+      if (state.DeviceWhea.Count > 0) {
+        TimeSpan length = DateTime.UtcNow - wheaSince;
+        var before = new Dictionary<string, int>();
+        foreach (WheaRecord r in whea.ReadBetween(wheaSince - length, wheaSince)) {
+          (WheaClass kind, string component) = WheaWatcher.Classify(r);
+          if (kind != WheaClass.DeviceCorrected)
+            continue;
+          before.TryGetValue(component, out int n);
+          before[component] = n + 1;
+        }
+        var parts = new List<string>();
+        foreach (KeyValuePair<string, int> d in state.DeviceWhea) {
+          before.TryGetValue(d.Key, out int earlier);
+          string note = WheaWatcher.DeviceNote(d.Key, d.Value, earlier);
+          state.Notes.Add(note);
+          if (WheaWatcher.ClearlyMore(d.Value, earlier))
+            state.Run.AddEvent("warning", note);
+          parts.Add(d.Value.ToString("#,0", c) + " (" + d.Key + ")");
+        }
+        state.ExtraResults.Add(new KeyValuePair<string, string>("Corrected device errors (WHEA)", string.Join(", ", parts)));
+      }
+      if (!state.CpuTemperatureMeasured) {
+        state.Notes.Add(CpuNotMeasured + ".");
+        state.ExtraResults.Add(new KeyValuePair<string, string>("Processor temperature",
+          "Not measured (no full sensor access); no temperature safety limit"));
+      }
+      if (!state.GpuTemperatureMeasured) {
+        state.Notes.Add(GpuNotMeasured + ".");
+        state.ExtraResults.Add(new KeyValuePair<string, string>("Graphics card temperature", "Not measured; no temperature safety limit"));
       }
     }
 
@@ -636,6 +733,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       void Add(string key, string value) => results.Add(new KeyValuePair<string, string>(key, value));
       Add("Wrong results", "0");
       Add("Windows hardware errors (WHEA)", "0");
+      foreach (KeyValuePair<string, string> extra in state.ExtraResults)
+        Add(extra.Key, extra.Value);
       if (o.Kind == StressKind.CpuCoreCycle) {
         IReadOnlyList<StressCoreResult> cores = run.CoreResults();
         Add("Cores", cores.Count.ToString(c) + " of " + cores.Count.ToString(c) + " passed, " +
@@ -669,8 +768,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         foreach (var t in throttle.Totals())
           if (t.Seconds >= 5)
             notes.Add(ThrottleTracker.Describe(t.Device, t.Name, t.Seconds, o.Duration.TotalSeconds));
-      if (sensors != null && LoadsCpu(o.Kind) && !sensors.HasCpuTemperature)
-        notes.Add("The processor temperature could not be read during the test (it needs full sensor access).");
+      notes.AddRange(state.Notes);
 
       var series = new List<StressSeries>();
       int step = 1;
@@ -696,8 +794,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Kind = o.Kind,
         Intensity = o.Kind == StressKind.Power ? StressIntensity.Extreme : o.Intensity,
         Duration = TimeSpan.FromSeconds(Math.Round(o.Duration.TotalSeconds)),
-        Summary = "No wrong results in " + StressText.Duration(o.Duration.TotalSeconds) +
-          ", no Windows hardware errors, and no safety limit reached.",
+        Summary = CertificateSummary(o.Duration, state.CpuTemperatureMeasured, state.GpuTemperatureMeasured, state.ThermalNote),
         System = systemPairs,
         Results = results,
         Notes = notes,
@@ -705,6 +802,21 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Series = series
       };
       return WithChecksum(cert);
+    }
+
+    /// <summary>
+    /// The certificate's summary. "No safety limit reached" only when every
+    /// temperature under test was measured; otherwise it says which was not.
+    /// </summary>
+    internal static string CertificateSummary(TimeSpan duration, bool cpuMeasured, bool gpuMeasured, string? thermal) {
+      string text = "No wrong results in " + StressText.Duration(duration.TotalSeconds) + " and no Windows hardware errors";
+      if (cpuMeasured && gpuMeasured)
+        text += ", and no safety limit reached.";
+      else
+        text += ". " + (!cpuMeasured ? CpuNotMeasured : GpuNotMeasured) + ".";
+      if (thermal != null)
+        text += " " + thermal;
+      return text;
     }
 
     internal static StressCertificate WithChecksum(StressCertificate c) {
@@ -771,17 +883,30 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         if (Interlocked.CompareExchange(ref benchmarkRunning, 1, 0) != 0)
           return Task.FromException<BenchmarkResult>(new InvalidOperationException("A benchmark is already running."));
       }
+      CancellationToken benchmarkToken = cancellation;
+      // Not started with the token: a task cancelled before it runs never
+      // runs its finally, which would leave the benchmark marked as running.
       return Task.Factory.StartNew(() => {
         try {
+          cancellation.ThrowIfCancellationRequested();
+          // The processor phases load every core: the temperature safety
+          // stop watches them as it does a stability test.
+          using var guard = new BenchmarkSafetyGuard(computer, cancellation, SampleInterval);
+          benchmarkToken = guard.Token;
           var runner = new BenchmarkRunner();
           string cpuName = SystemSnapshot.Take(computer).Cpu;
-          BenchmarkResult result = runner.Run(progress, cancellation, MeasureGpu, cpuName, AppVersion());
+          BenchmarkResult result;
+          try {
+            result = runner.Run(progress, guard.Token, MeasureGpu, cpuName, AppVersion());
+          } catch (OperationCanceledException) when (guard.StopReason != null) {
+            throw new InvalidOperationException(guard.StopReason);
+          }
           benchmarks.Add(result);
           return result;
         } finally {
           Interlocked.Exchange(ref benchmarkRunning, 0);
         }
-      }, cancellation, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+      }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
       (double?, string?) MeasureGpu() {
         List<GpuAdapterInfo> list;
@@ -790,14 +915,16 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         } catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) {
           return (null, null);
         }
-        if (list.Count == 0)
+        // The card with the most dedicated video memory: a discrete card, not integrated graphics listed first.
+        GpuAdapterInfo? chosen = GpuStressEngine.ChooseBenchmarkAdapter(list);
+        if (chosen == null)
           return (null, null);
         try {
           using var gpu = new GpuStressEngine();
-          gpu.Open(list[0].DxgiIndex);
-          return (gpu.MeasureGflops(TimeSpan.FromSeconds(4), cancellation), list[0].Name);
+          gpu.Open(chosen.DxgiIndex);
+          return (gpu.MeasureGflops(TimeSpan.FromSeconds(4), benchmarkToken), chosen.Name);
         } catch (Exception ex) when (ex is D3D11Exception || ex is DllNotFoundException || ex is OutOfMemoryException) {
-          return (null, list[0].Name);
+          return (null, chosen.Name);
         }
       }
     }

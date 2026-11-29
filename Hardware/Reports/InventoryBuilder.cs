@@ -512,7 +512,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     private static float? FindValue(IHardware h, SensorType type, string name) {
       foreach (ISensor s in Sensors(h))
-        if (s.SensorType == type && s.Name == name && s.Value.HasValue && float.IsFinite(s.Value.Value))
+        if (s.SensorType == type && s.DefaultName == name && s.Value.HasValue && float.IsFinite(s.Value.Value))
           return s.Value;
       return null;
     }

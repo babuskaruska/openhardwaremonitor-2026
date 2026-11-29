@@ -30,6 +30,8 @@ namespace OpenHardwareMonitor {
 
     [STAThread]
     public static void Main(string[] args) {
+      // Windows DLLs from System32 only, never from the application folder.
+      Hardware.SystemLibraries.UseSystem32For(typeof(Program).Assembly);
       // Before anything else, so that a problem during start-up leaves a trace.
       ApplicationLog.Open();
       try {

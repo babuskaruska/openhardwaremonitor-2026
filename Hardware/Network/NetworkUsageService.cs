@@ -94,6 +94,32 @@ namespace OpenHardwareMonitor.Hardware.Network {
 
     public NetworkUsageService(IComputer computer, ISettings settings, string dataDirectory)
       : this(computer, settings, dataDirectory, null, null, null) {
+      BootId = ReadBootId;
+    }
+
+    /// <summary>
+    /// Windows' boot counter, which tells a restart of the application from a
+    /// reboot without the clock: the wall clock can be stepped within one
+    /// boot (time sync, a dual-boot clock in UTC), which moves a boot time
+    /// worked out from it. Null when it is unknown; then the boot time is
+    /// compared. Simulations leave it null or set their own.
+    /// </summary>
+    internal Func<long?> BootId { get; set; } = () => null;
+
+    private const string BootIdKey = @"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters";
+
+    /// <summary>HKLM\...\PrefetchParameters\BootId (a DWORD readable without administrator rights), or null.</summary>
+    internal static long? ReadBootId() {
+      if (!System.OperatingSystem.IsWindows())
+        return null;
+      try {
+        using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(BootIdKey);
+        object? value = key?.GetValue("BootId");
+        return value is int i ? (long)(uint)i : (long?)null;
+      } catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException ||
+        ex is IOException) {
+        return null;
+      }
     }
 
     /// <param name="bootTimeUtc">When the computer started; for simulations.</param>
@@ -208,6 +234,7 @@ namespace OpenHardwareMonitor.Hardware.Network {
           return;
         DateTime today = HealthFile.LocalDate(utc, zone);
         DateTime boot = DateTime.MinValue;
+        long? bootId = null;
         foreach (AdapterBinding b in bindings) {
           float? d = b.Down.Value, u = b.Up.Value;
           if (!d.HasValue || !u.HasValue || float.IsNaN(d.Value) || float.IsNaN(u.Value) || d.Value < 0 || u.Value < 0)
@@ -219,11 +246,14 @@ namespace OpenHardwareMonitor.Hardware.Network {
             addDown = down >= b.LastDown ? down - b.LastDown : down;   // a reset counts from zero
             addUp = up >= b.LastUp ? up - b.LastUp : up;
           } else {
-            if (boot == DateTime.MinValue)
+            if (boot == DateTime.MinValue) {
               boot = bootClock();
-            (addDown, addUp) = b.SkipFirst ? (0, 0) : FirstReading(r, down, up, boot, today);
+              bootId = BootId();
+            }
+            (addDown, addUp) = b.SkipFirst ? (0, 0) : FirstReading(r, down, up, boot, bootId, today);
             b.SkipFirst = false;
             r.CounterBootUtc = boot;
+            r.CounterBootId = bootId;
             b.Primed = true;
           }
           b.LastDown = down;
@@ -242,9 +272,13 @@ namespace OpenHardwareMonitor.Hardware.Network {
 
     /// <summary>What to count at the first reading of a session, in counter units.</summary>
     private (double Down, double Up) FirstReading(AdapterRecord r, double down, double up, DateTime boot,
-      DateTime today) {
+      long? bootId, DateTime today) {
       bool known = !double.IsNaN(r.CounterDown) && !double.IsNaN(r.CounterUp);
-      bool sameBoot = known && (boot - r.CounterBootUtc).Duration() <= SameBoot;
+      // Windows' boot counter decides when both readings have it; the boot
+      // time worked out from the clock only when one does not.
+      bool sameBoot = known && (bootId.HasValue && r.CounterBootId.HasValue
+        ? bootId.Value == r.CounterBootId.Value
+        : (boot - r.CounterBootUtc).Duration() <= SameBoot);
       if (sameBoot)
         // The application restarted: count what moved while it was closed.
         return (down >= r.CounterDown ? down - r.CounterDown : down, up >= r.CounterUp ? up - r.CounterUp : up);
@@ -260,6 +294,16 @@ namespace OpenHardwareMonitor.Hardware.Network {
 
     private void Add(AdapterRecord r, DateTime today, double down, double up) {
       List<UsageDay> days = r.Days;
+      // Rows more than a day ahead come from a clock that was set far
+      // forward and corrected: hidden from every report (which stop at
+      // today), they would swallow all traffic until that date. Their bytes
+      // are folded into today.
+      while (days.Count > 0 && days[days.Count - 1].Date > today.AddDays(1)) {
+        down += days[days.Count - 1].Down;
+        up += days[days.Count - 1].Up;
+        days.RemoveAt(days.Count - 1);
+        dirty = true;
+      }
       int last = days.Count - 1;
       if (last < 0 || days[last].Date < today) {
         days.Add(new UsageDay(today, down, up));
@@ -293,8 +337,8 @@ namespace OpenHardwareMonitor.Hardware.Network {
         ISensor? down = null, up = null;
         foreach (ISensor s in hardware.Sensors)
           if (s.SensorType == SensorType.Data) {
-            if (s.Name == "Data Downloaded") down = s;
-            else if (s.Name == "Data Uploaded") up = s;
+            if (s.DefaultName == "Data Downloaded") down = s;
+            else if (s.DefaultName == "Data Uploaded") up = s;
           }
         if (down == null || up == null)
           continue;

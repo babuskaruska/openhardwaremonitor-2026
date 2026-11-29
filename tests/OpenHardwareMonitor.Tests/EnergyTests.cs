@@ -962,6 +962,22 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void AnHourWithTheClockSetBackSurvivesSavingAndLoading() {
+      using EnergyRig rig = new EnergyRig(EnergyRig.Local(2026, 11, 3, 10));
+      rig.AddMeteredPsu(360);
+      rig.Run(EnergyRig.Local(2026, 11, 3, 10, 58), 5);
+      rig.Now = rig.Now.AddMinutes(-5);   // the clock is corrected back within the hour
+      rig.Run(EnergyRig.Local(2026, 11, 3, 10, 59).AddSeconds(55), 5);
+      double before = rig.Service.Report().Today!.KWh;
+      Assert.True(before > 0.36 * 3700 / 3600);   // more real seconds than the clock hour holds
+      Assert.True(rig.Service.Save());
+      rig.Recreate();
+      rig.Service.Load();
+      Assert.Null(rig.Service.LoadProblem);
+      Assert.Equal(before, rig.Service.Report().Today!.KWh, 6);
+    }
+
+    [Fact]
     public void EnergySampledBeforeLoadingIsKept() {
       using EnergyRig rig = new EnergyRig(EnergyRig.Local(2026, 11, 3, 10));
       rig.AddMeteredPsu(360);

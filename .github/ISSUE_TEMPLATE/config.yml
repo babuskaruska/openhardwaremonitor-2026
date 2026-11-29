@@ -6,3 +6,9 @@ contact_links:
   - name: Releases
     url: https://github.com/babuskaruska/openhardwaremonitor-2026/releases
     about: Check whether a newer version already fixes the problem.
+  - name: Report a security problem privately
+    url: https://github.com/babuskaruska/openhardwaremonitor-2026/security/advisories/new
+    about: Please do not open a public issue for security problems; see SECURITY.md.
+  - name: Roadmap
+    url: https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/ROADMAP.md
+    about: See what is planned before suggesting a feature.

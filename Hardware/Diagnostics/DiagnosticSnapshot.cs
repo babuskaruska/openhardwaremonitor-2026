@@ -28,6 +28,14 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     public bool IncludeReport { get; set; } = true;
 
     /// <summary>
+    /// Removes the user and computer names, profile paths, e-mail and
+    /// network addresses from everything the writers produce. Null means
+    /// <see cref="Maintenance.PrivacyFilter.Current"/>; pass
+    /// <see cref="Maintenance.PrivacyFilter.None"/> only for local, unshared use.
+    /// </summary>
+    public Maintenance.PrivacyFilter? Privacy { get; set; }
+
+    /// <summary>
     /// How many of the most recent history samples per sensor to keep as raw
     /// time/value pairs (JSON only). Statistics always cover the whole history.
     /// </summary>
@@ -82,6 +90,10 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     private const int MaxHardwareDepth = 8;
 
     internal DiagnosticSnapshot() { }
+
+    /// <summary>Applied by the JSON and Markdown writers to every piece of text.</summary>
+    public Maintenance.PrivacyFilter Privacy { get; internal set; } =
+      Maintenance.PrivacyFilter.Current;
 
     /// <summary>Local export time, including the UTC offset.</summary>
     public DateTimeOffset ExportTime { get; internal set; }
@@ -162,6 +174,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       options ??= new DiagnosticCaptureOptions();
 
       DiagnosticSnapshot snapshot = new DiagnosticSnapshot();
+      snapshot.Privacy = options.Privacy ?? Maintenance.PrivacyFilter.Current;
       List<string> errors = new List<string>();
 
       snapshot.ExportTime = options.Now ?? DateTimeOffset.Now;

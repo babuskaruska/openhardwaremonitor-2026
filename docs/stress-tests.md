@@ -30,19 +30,35 @@ is not stable at its current settings.
 - **Graphics card** — Direct3D 11 compute: long multiply-add chains, each seed
   computed by many threads across the card and compared copy by copy, with a
   sample re-computed on the processor using the card's rounding. Most of the
-  free video memory is written with patterns and checked. Each dispatch is
-  kept near 40 ms, far below the Windows GPU watchdog (2 s).
+  free video memory is written with patterns and checked (on integrated
+  graphics, which uses the computer's RAM, at most a quarter of its budget
+  and 2 GiB). Each dispatch is kept near 40 ms, far below the Windows GPU
+  watchdog (2 s). If Windows resets the graphics driver during the test, the
+  result says so and suggests a re-run: Windows resets it for every program
+  when one of them hangs the card, so a single reset is no verdict on it.
 - **Power** — the processor (Extreme) and graphics card tests together.
 
 During every run the engine samples the sensors once a second, notes
 throttling from the limit sensors, and reads the System event log for Windows
-hardware error records (WHEA-Logger). Any such record fails the run.
+hardware error records (WHEA-Logger). An uncorrected error, or a corrected
+processor, cache, memory or machine-check error, fails the run. A corrected
+error that a device reports (PCI Express, event 17) is listed as a note naming
+the device, not a failure; the note says so when the device reported clearly
+more errors during the run than in the same time before it.
 
-**Safety stops** (it never writes to hardware): the processor at its limit
-(TjMax − 5, else 95 °C) for 2 s; the graphics card at 90 °C or its hot spot at
-105 °C for 2 s; a processor or graphics card fan that was spinning under load
+**Safety stops** (it never writes to hardware): the processor above its
+TjMax (TjMax + 1, else 95 °C when TjMax is unknown; your own limit wins) for
+5 s; the graphics card at 90 °C or its hot spot at 105 °C for 2 s; a processor or graphics card fan that was spinning under load
 reading 0 RPM for 3 s; a temperature that could be read at the start and then
 cannot be read for 5 s.
+
+A modern processor runs at TjMax by design and slows itself to stay there, so
+that is reported, not stopped: the result and the certificate give the **time
+at thermal limit** (at or above TjMax − 1, or with the thermal throttling
+flag on) and, when it was long, say plainly that the cooling is at its limit.
+Without full sensor access the processor temperature is not measured; the
+result and certificate then say there was no temperature safety limit for the
+processor, never "no safety limit reached".
 
 ## Benchmarks
 
@@ -55,7 +71,12 @@ cannot be read for 5 s.
   copy counts each byte copied once) over up to 1 GB; latency by pointer
   chasing through one random cycle over 256 MB, including the page-table walks
   that random access over that much memory needs with 4 KiB pages.
-- **Graphics card**: FP32 GFLOPS of the verified multiply-add shader.
+- **Graphics card**: FP32 GFLOPS of the verified multiply-add shader, on the
+  card with the most dedicated video memory (a discrete card before
+  integrated graphics).
+
+The benchmark watches the same temperature safety stops as a stability test
+while it runs and stops with the reason when one holds.
 - **Storage**: a temporary file (default 1 GiB, 256 MiB–4 GiB) opened without
   the Windows cache, filled with random data, then sequential 1 MiB at queue
   depth 8 and random 4 KiB at queue depths 32 and 1, about 5 s each. MB/s use

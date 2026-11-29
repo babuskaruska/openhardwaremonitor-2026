@@ -107,6 +107,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Build provenance: proves each file was built by this workflow from
+      # this repository (gh attestation verify, see SECURITY.md).
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -117,6 +121,12 @@ jobs:
         with:
           name: OpenHardwareMonitor
           path: dist
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.exe
+            dist/*.zip
 
       - uses: softprops/action-gh-release@v2
         with:

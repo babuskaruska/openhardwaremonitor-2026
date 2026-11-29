@@ -84,11 +84,22 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       return Path.Combine(root, FolderName);
     }
 
+    /// <summary>True when <paramref name="folder"/> is a junction or symbolic link.</summary>
+    internal static bool IsRedirected(string folder) {
+      return (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0;
+    }
+
     /// <summary>Removes test files an earlier run could not (a crash with the file still open is handled by Windows).</summary>
     public static int CleanUp(string folder) {
       int removed = 0;
       if (!Directory.Exists(folder))
         return 0;
+      try {
+        if (IsRedirected(folder))
+          return 0;
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        return 0;
+      }
       try {
         foreach (string file in Directory.GetFiles(folder, FilePrefix + "*.tmp")) {
           try {
@@ -112,6 +123,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       };
       try {
         Directory.CreateDirectory(folder);
+        // This process usually runs as administrator, and anyone may create
+        // a folder at the root of a second drive: a junction there would send
+        // the test file (and the clean-up) into a folder of the attacker's
+        // choosing, such as System32.
+        if (IsRedirected(folder))
+          return Problem("The test folder " + folder + " is a link to another place, so no test file was written. " +
+            "Delete it and try again.");
         if (!folder.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase))
           File.SetAttributes(folder, File.GetAttributes(folder) | FileAttributes.Hidden);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {

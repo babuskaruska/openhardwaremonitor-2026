@@ -16,7 +16,7 @@ body:
         dotnet run --project tools/SensorDump -c Release > sensordump.txt
         ```
 
-        Do not add `--report`: that text report contains the raw firmware tables, which hold serial numbers. Please look any file over before you post it.
+        For a board or chip that is not recognised, add `--report`: the text report includes the raw firmware tables with their serial numbers, asset tags and system UUID blanked, and your user and computer names replaced. Never add `--include-serials` for a public issue. Please look any file over before you post it.
 
   - type: input
     id: version

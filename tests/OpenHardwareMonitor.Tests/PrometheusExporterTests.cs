@@ -42,6 +42,8 @@ namespace OpenHardwareMonitor.Tests {
       public Dictionary<string, string> Help = new Dictionary<string, string>();
       public Dictionary<string, string> Types = new Dictionary<string, string>();
       public List<ParsedSample> Samples = new List<ParsedSample>();
+      /// <summary>The ohm_sensor_info series, kept apart from the readings.</summary>
+      public List<ParsedSample> Info = new List<ParsedSample>();
     }
 
     private static readonly Regex MetricName = new Regex("^[a-zA-Z_:][a-zA-Z0-9_:]*$");
@@ -140,7 +142,7 @@ namespace OpenHardwareMonitor.Tests {
         string key = sample.Name + "|" + string.Join("|",
           sample.Labels.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + p.Value));
         Assert.True(series.Add(key), "duplicate series " + key);
-        parsed.Samples.Add(sample);
+        (sample.Name == "ohm_sensor_info" ? parsed.Info : parsed.Samples).Add(sample);
       }
       return parsed;
     }
@@ -239,6 +241,34 @@ namespace OpenHardwareMonitor.Tests {
       Parsed parsed = Parse(text);
       Assert.Equal("Fine", Assert.Single(parsed.Samples).Labels["sensor"]);
       Assert.DoesNotContain("ohm_temperature_celsius", text);
+    }
+
+    [Fact]
+    public void TheSourceIsASeparateInfoSeriesSoCalibratingKeepsTheReadingSeries() {
+      SensorSample measured = Sample("CPU Package", SensorType.Power, 65f);
+      Parsed before = Parse(PrometheusExporter.Write(new[] { measured }));
+      Parsed after = Parse(PrometheusExporter.Write(new[] { measured with { Source = SensorSource.Calibrated } }));
+
+      ParsedSample reading = Assert.Single(before.Samples);
+      Assert.False(reading.Labels.ContainsKey("source"));
+      Assert.Equal(reading.Labels, Assert.Single(after.Samples).Labels);
+
+      ParsedSample info = Assert.Single(before.Info);
+      Assert.Equal(new[] { "id", "source" }, info.Labels.Keys.OrderBy(k => k, StringComparer.Ordinal));
+      Assert.Equal(reading.Labels["id"], info.Labels["id"]);
+      Assert.Equal("measured", info.Labels["source"]);
+      Assert.Equal(1, info.Value);
+      Assert.Equal("calibrated", Assert.Single(after.Info).Labels["source"]);
+      Assert.Equal("gauge", before.Types["ohm_sensor_info"]);
+    }
+
+    [Fact]
+    public void SensorsWithoutAReadingHaveNoInfoSeries() {
+      Parsed parsed = Parse(PrometheusExporter.Write(new[] {
+        Sample("None", SensorType.Temperature, null),
+        Sample("Fine", SensorType.Voltage, 1.2f),
+      }));
+      Assert.Equal("/intelcpu/0/voltage/0", Assert.Single(parsed.Info).Labels["id"]);
     }
 
     [Fact]

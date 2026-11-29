@@ -543,7 +543,27 @@ namespace OpenHardwareMonitor.Hardware {
         ReportHardware(subHardware, w);
     }
 
+    /// <summary>
+    /// The technical report. The raw SMBIOS table in it has its serial
+    /// numbers, asset tags and system UUID blanked; see
+    /// <see cref="GetReport(bool)"/>.
+    /// </summary>
     public string GetReport() {
+      return GetReport(false);
+    }
+
+    /// <summary>
+    /// The technical report; <paramref name="includeSerialNumbers"/> keeps
+    /// the raw SMBIOS table complete. Only for an explicit request.
+    /// </summary>
+    public string GetReport(bool includeSerialNumbers) {
+      if (!includeSerialNumbers)
+        return BuildReport();
+      using (SMBIOS.IncludeIdentifiersInReports())
+        return BuildReport();
+    }
+
+    private string BuildReport() {
 
       using (StringWriter w = new StringWriter(CultureInfo.InvariantCulture)) {
 

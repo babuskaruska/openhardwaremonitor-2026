@@ -87,7 +87,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         }
         return ReportSensorSource.Estimated;
       }
-      if (sensor.Name.IndexOf("estimated", StringComparison.OrdinalIgnoreCase) >= 0)
+      if (sensor.DefaultName.IndexOf("estimated", StringComparison.OrdinalIgnoreCase) >= 0)
         return ReportSensorSource.Estimated;
       return ReportSensorSource.Measured;
     }

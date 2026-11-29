@@ -136,22 +136,22 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       foreach (ISensor s in SensorsOf(cpu)) {
         switch (s.SensorType) {
           case SensorType.Temperature:
-            if (cpuTemperature == null || CpuTemperatureRank(s.Name) > CpuTemperatureRank(cpuTemperature.Name))
+            if (cpuTemperature == null || CpuTemperatureRank(s.DefaultName) > CpuTemperatureRank(cpuTemperature.DefaultName))
               cpuTemperature = s;
             break;
           case SensorType.Power:
-            if (IsLimitLike(s.Name))
+            if (IsLimitLike(s.DefaultName))
               break;
-            if (cpuPower == null || s.Name == "CPU Package")
+            if (cpuPower == null || s.DefaultName == "CPU Package")
               cpuPower = s;
             break;
           case SensorType.Clock:
-            if (s.Name == "Bus Speed")
+            if (s.DefaultName == "Bus Speed")
               break;
-            if (s.Name.IndexOf("Average Effective", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (s.DefaultName.IndexOf("Average Effective", StringComparison.OrdinalIgnoreCase) >= 0)
               cpuAverageClock = s;
-            else if (s.Name.IndexOf("Effective", StringComparison.OrdinalIgnoreCase) < 0 &&
-              s.Name.IndexOf("Average", StringComparison.OrdinalIgnoreCase) < 0)
+            else if (s.DefaultName.IndexOf("Effective", StringComparison.OrdinalIgnoreCase) < 0 &&
+              s.DefaultName.IndexOf("Average", StringComparison.OrdinalIgnoreCase) < 0)
               cpuClocks.Add(s);
             break;
           case SensorType.Limit:
@@ -165,19 +165,19 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       foreach (ISensor s in SensorsOf(gpu)) {
         switch (s.SensorType) {
           case SensorType.Temperature:
-            if (s.Name == "GPU Hot Spot" || s.Name.IndexOf("Hot Spot", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (s.DefaultName == "GPU Hot Spot" || s.DefaultName.IndexOf("Hot Spot", StringComparison.OrdinalIgnoreCase) >= 0)
               gpuHotSpot = s;
-            else if (s.Name == "GPU Core" || gpuTemperature == null && s.Name.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) < 0)
+            else if (s.DefaultName == "GPU Core" || gpuTemperature == null && s.DefaultName.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) < 0)
               gpuTemperature = s;
             break;
           case SensorType.Power:
-            if (IsLimitLike(s.Name))
+            if (IsLimitLike(s.DefaultName))
               break;
-            if (gpuPower == null || s.Name == "GPU Power" || s.Name == "GPU Package")
+            if (gpuPower == null || s.DefaultName == "GPU Power" || s.DefaultName == "GPU Package")
               gpuPower = s;
             break;
           case SensorType.Clock:
-            if (s.Name == "GPU Core")
+            if (s.DefaultName == "GPU Core")
               gpuClock = s;
             break;
           case SensorType.Limit:
@@ -196,13 +196,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           if (isGpu) {
             if (ReferenceEquals(root, gpu))
               safetyFans.Add((s, true));
-          } else if (root.HardwareType == HardwareType.Cooler || IsCpuCoolingFan(s.Name)) {
+          } else if (root.HardwareType == HardwareType.Cooler || IsCpuCoolingFan(s.DefaultName)) {
             safetyFans.Add((s, false));
           }
         } else if (s.SensorType == SensorType.Power && root.HardwareType == HardwareType.PowerMonitor &&
-          s.Name.IndexOf("wall", StringComparison.OrdinalIgnoreCase) >= 0) {
+          s.DefaultName.IndexOf("wall", StringComparison.OrdinalIgnoreCase) >= 0) {
           wall = s;
-        } else if (s.SensorType == SensorType.Data && root.HardwareType == HardwareType.RAM && s.Name == "Used Memory") {
+        } else if (s.SensorType == SensorType.Data && root.HardwareType == HardwareType.RAM && s.DefaultName == "Used Memory") {
           memoryUsed = s;
         }
       }
@@ -296,6 +296,12 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         cpuThermalFlag |= l.Item1 == ThrottleDevice.Cpu && ThrottleLogService.Classify(l.Item2).Reason == ThrottleReason.Thermal;
       if (!cpuThermalFlag && cpuThermalLimit.HasValue && !float.IsNaN(r.CpuTemperature) && r.CpuTemperature >= cpuThermalLimit.Value)
         now.Add((ThrottleDevice.Cpu, "Thermal (temperature limit)"));
+      foreach (var l in now) {
+        if (l.Item1 == ThrottleDevice.Cpu && ThrottleLogService.Classify(l.Item2).Reason == ThrottleReason.Thermal) {
+          CpuThermalSeconds += dt;
+          break;
+        }
+      }
       var started = new List<(ThrottleDevice, string)>();
       foreach (var l in now) {
         seconds.TryGetValue(l, out double s);
@@ -307,6 +313,39 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       foreach (var l in now)
         active.Add(l);
       return started;
+    }
+
+    /// <summary>
+    /// Seconds the processor spent at its thermal limit: at or above
+    /// TjMax − 1, or with its thermal throttling flag on (counted once
+    /// however many flags were on).
+    /// </summary>
+    public double CpuThermalSeconds { get; private set; }
+
+    /// <summary>
+    /// The plain account of the time at the thermal limit, or null when the
+    /// processor never reached it: "The processor ran at its thermal limit
+    /// (100 °C) for 38 % of the test and slowed itself to stay there; the
+    /// cooling is at its limit."
+    /// </summary>
+    public static string? ThermalSentence(double seconds, double runSeconds, double? tjMax) {
+      if (seconds < 1 || runSeconds <= 0)
+        return null;
+      CultureInfo c = CultureInfo.InvariantCulture;
+      double share = Math.Min(1, seconds / runSeconds);
+      string limit = tjMax.HasValue ? " (" + tjMax.Value.ToString("0", c) + " °C)" : "";
+      if (share >= 0.1)
+        return "The processor ran at its thermal limit" + limit + " for " + Math.Round(100 * share).ToString("0", c) +
+          " % of the test and slowed itself to stay there; the cooling is at its limit.";
+      return "The processor reached its thermal limit" + limit + " for " + StressText.Duration(seconds) +
+        " and slowed itself briefly to stay there.";
+    }
+
+    /// <summary>"12 min 30 s (21 % of the test)", for the results.</summary>
+    public static string ThermalShare(double seconds, double runSeconds) {
+      string share = runSeconds > 0
+        ? " (" + Math.Round(100 * Math.Min(1, seconds / runSeconds)).ToString("0", CultureInfo.InvariantCulture) + " % of the test)" : "";
+      return StressText.Duration(seconds) + share;
     }
 
     /// <summary>Seconds held back by each limit, longest first.</summary>

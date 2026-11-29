@@ -25,9 +25,12 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
   /// conventions ask for: temperatures in Celsius, clocks in hertz, data in
   /// bytes, timings in seconds. Loads, fan outputs, levels and humidity are
   /// ratios from 0 to 1 (Prometheus' "_ratio" convention), not percent.
-  /// Every sample carries the labels hardware, hardware_type, sensor, id and
-  /// source (measured, computed, estimated or calibrated); the identifier is
-  /// stable, the names follow what the user renamed them to.
+  /// Every sample carries the labels hardware, hardware_type, sensor and id;
+  /// the identifier is stable, the names follow what the user renamed them
+  /// to. Where a reading comes from (measured, computed, estimated or
+  /// calibrated) is in a separate ohm_sensor_info{id, source} 1 series: as a
+  /// label on the readings it would start a new series, and break graphs and
+  /// alerts, whenever a sensor is calibrated or its correction removed.
   /// Sensors without a reading are left out instead of being exported as NaN.
   /// </summary>
   public static class PrometheusExporter {
@@ -146,6 +149,23 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
             AppendSample(text, family.Name, otherFamily.Scale, sample);
         }
       }
+
+      if (byType.Count > 0) {
+        text.Append("# HELP ohm_sensor_info Where each reading comes from: measured, computed, estimated or calibrated. ")
+          .Append("Join it to a reading on the id label.\n");
+        text.Append("# TYPE ohm_sensor_info gauge\n");
+        HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (List<SensorSample> list in byType.Values)
+          foreach (SensorSample sample in list) {
+            if (!ids.Add(sample.SensorId))
+              continue;
+            text.Append("ohm_sensor_info{id=\"");
+            AppendLabelValue(text, sample.SensorId);
+            text.Append("\",source=\"");
+            text.Append(SensorSample.SourceLabel(sample.Source));
+            text.Append("\"} 1\n");
+          }
+      }
       return text.ToString();
     }
 
@@ -184,8 +204,6 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
       AppendLabelValue(text, sample.SensorName);
       text.Append("\",id=\"");
       AppendLabelValue(text, sample.SensorId);
-      text.Append("\",source=\"");
-      text.Append(SensorSample.SourceLabel(sample.Source));
       text.Append("\"} ");
       text.Append(FormatValue(sample.Value!.Value, scale));
       text.Append('\n');

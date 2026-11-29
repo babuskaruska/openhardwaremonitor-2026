@@ -25,6 +25,7 @@ namespace OpenHardwareMonitor.Tests {
     public SimSensor(SimHardware hardware, string name, SensorType type, int index) {
       Hardware = hardware;
       Name = name;
+      DefaultName = name;
       SensorType = type;
       Index = index;
       Identifier = new Identifier(hardware.Identifier, type.ToString().ToLowerInvariant(),
@@ -34,7 +35,9 @@ namespace OpenHardwareMonitor.Tests {
     public IHardware Hardware { get; }
     public SensorType SensorType { get; }
     public Identifier Identifier { get; }
+    /// <summary>As the user renamed it; <see cref="DefaultName"/> keeps the hardware's name.</summary>
     public string Name { get; set; }
+    public string DefaultName { get; }
     public int Index { get; }
     public bool IsDefaultHidden { get { return false; } }
     public IReadOnlyArray<IParameter> Parameters { get { return null!; } }
