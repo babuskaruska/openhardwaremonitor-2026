@@ -65,70 +65,89 @@ namespace OpenHardwareMonitor.Hardware {
 
         this.memoryDevices = new MemoryDevice[0];
       } else {
-        List<Structure> structureList = new List<Structure>();
-        List<MemoryDevice> memoryDeviceList = new List<MemoryDevice>();
-
         raw = ReadRawTable(out version);
+        Parse(raw, out table, out biosInformation, out systemInformation,
+          out baseBoardInformation, out processorInformation, out memoryDevices);
+      }
+    }
 
-        if (raw != null && raw.Length > 0) {
-          int offset = 0;
-          byte type = raw[offset];
-          while (offset + 4 < raw.Length && type != 127) {
+    /// <summary>Parses a raw table, for tests: no firmware is read.</summary>
+    internal SMBIOS(byte[] raw, Version version) {
+      this.raw = raw;
+      this.version = version;
+      Parse(raw, out table, out biosInformation, out systemInformation,
+        out baseBoardInformation, out processorInformation, out memoryDevices);
+    }
 
-            type = raw[offset];
-            int length = raw[offset + 1];
-            // Handles are little-endian words; this used to be read big-endian.
-            ushort handle = (ushort)(raw[offset + 2] | (raw[offset + 3] << 8));
+    private static void Parse(byte[] raw, out Structure[] table,
+      out BIOSInformation biosInformation, out SystemInformation systemInformation,
+      out BaseBoardInformation baseBoardInformation,
+      out ProcessorInformation processorInformation, out MemoryDevice[] memoryDevices) {
+      List<Structure> structureList = new List<Structure>();
+      List<MemoryDevice> memoryDeviceList = new List<MemoryDevice>();
+      biosInformation = null;
+      systemInformation = null;
+      baseBoardInformation = null;
+      processorInformation = null;
 
-            // Every structure is at least its 4-byte header. A shorter length
-            // means a corrupt table, and walking on would parse garbage.
-            if (length < 4 || offset + length > raw.Length)
-              break;
-            byte[] data = new byte[length];
-            Array.Copy(raw, offset, data, 0, length);
-            offset += length;
+      if (raw != null && raw.Length > 0) {
+        int offset = 0;
+        byte type = raw[offset];
+        while (offset + 4 < raw.Length && type != 127) {
 
-            List<string> stringsList = new List<string>();
-            if (offset < raw.Length && raw[offset] == 0)
-              offset++;
+          type = raw[offset];
+          int length = raw[offset + 1];
+          // Handles are little-endian words; this used to be read big-endian.
+          ushort handle = (ushort)(raw[offset + 2] | (raw[offset + 3] << 8));
 
+          // Every structure is at least its 4-byte header. A shorter length
+          // means a corrupt table, and walking on would parse garbage.
+          if (length < 4 || offset + length > raw.Length)
+            break;
+          byte[] data = new byte[length];
+          Array.Copy(raw, offset, data, 0, length);
+          offset += length;
+
+          List<string> stringsList = new List<string>();
+          if (offset < raw.Length && raw[offset] == 0)
+            offset++;
+
+          while (offset < raw.Length && raw[offset] != 0) {
+            StringBuilder sb = new StringBuilder();
             while (offset < raw.Length && raw[offset] != 0) {
-              StringBuilder sb = new StringBuilder();
-              while (offset < raw.Length && raw[offset] != 0) {
-                sb.Append((char)raw[offset]); offset++;
-              }
-              offset++;
-              stringsList.Add(sb.ToString());
+              sb.Append((char)raw[offset]); offset++;
             }
             offset++;
-            switch (type) {
-              case 0x00:
-                this.biosInformation = new BIOSInformation(
-                  type, handle, data, stringsList.ToArray());
-                structureList.Add(this.biosInformation); break;
-              case 0x01:
-                this.systemInformation = new SystemInformation(
-                  type, handle, data, stringsList.ToArray());
-                structureList.Add(this.systemInformation); break;
-              case 0x02: this.baseBoardInformation = new BaseBoardInformation(
-                  type, handle, data, stringsList.ToArray());
-                structureList.Add(this.baseBoardInformation); break;
-              case 0x04: this.processorInformation = new ProcessorInformation(
-                  type, handle, data, stringsList.ToArray());
-                structureList.Add(this.processorInformation); break;
-              case 0x11: MemoryDevice m = new MemoryDevice(
-                  type, handle, data, stringsList.ToArray());
-                memoryDeviceList.Add(m);
-                structureList.Add(m); break;
-              default: structureList.Add(new Structure(
-                type, handle, data, stringsList.ToArray())); break;
-            }
+            stringsList.Add(sb.ToString());
+          }
+          offset++;
+          switch (type) {
+            case 0x00:
+              biosInformation = new BIOSInformation(
+                type, handle, data, stringsList.ToArray());
+              structureList.Add(biosInformation); break;
+            case 0x01:
+              systemInformation = new SystemInformation(
+                type, handle, data, stringsList.ToArray());
+              structureList.Add(systemInformation); break;
+            case 0x02: baseBoardInformation = new BaseBoardInformation(
+                type, handle, data, stringsList.ToArray());
+              structureList.Add(baseBoardInformation); break;
+            case 0x04: processorInformation = new ProcessorInformation(
+                type, handle, data, stringsList.ToArray());
+              structureList.Add(processorInformation); break;
+            case 0x11: MemoryDevice m = new MemoryDevice(
+                type, handle, data, stringsList.ToArray());
+              memoryDeviceList.Add(m);
+              structureList.Add(m); break;
+            default: structureList.Add(new Structure(
+              type, handle, data, stringsList.ToArray())); break;
           }
         }
-
-        memoryDevices = memoryDeviceList.ToArray();
-        table = structureList.ToArray();
       }
+
+      memoryDevices = memoryDeviceList.ToArray();
+      table = structureList.ToArray();
     }
 
     /// <summary>
@@ -160,7 +179,39 @@ namespace OpenHardwareMonitor.Hardware {
       return data;
     }
 
+    [ThreadStatic]
+    private static bool reportIdentifiers;
+
+    /// <summary>
+    /// Lets <see cref="GetReport()"/> calls on this thread include the
+    /// serial numbers, asset tags and system UUID in the raw table, until the
+    /// returned scope is disposed. Only for an explicit request by the user.
+    /// </summary>
+    internal static IDisposable IncludeIdentifiersInReports() {
+      bool previous = reportIdentifiers;
+      reportIdentifiers = true;
+      return new ReportScope(previous);
+    }
+
+    private sealed class ReportScope : IDisposable {
+      private readonly bool previous;
+      private bool disposed;
+      public ReportScope(bool previous) { this.previous = previous; }
+      public void Dispose() {
+        if (!disposed) {
+          disposed = true;
+          reportIdentifiers = previous;
+        }
+      }
+    }
+
+    /// <summary>The report, without serial numbers unless a scope from
+    /// <see cref="IncludeIdentifiersInReports"/> is open on this thread.</summary>
     public string GetReport() {
+      return GetReport(reportIdentifiers);
+    }
+
+    public string GetReport(bool includeIdentifiers) {
       StringBuilder r = new StringBuilder();
 
       if (version != null) {
@@ -249,8 +300,10 @@ namespace OpenHardwareMonitor.Hardware {
       }
 
       if (raw != null) {
-        string base64 = Convert.ToBase64String(raw);
-        r.AppendLine("SMBIOS Table");
+        string base64 = Convert.ToBase64String(
+          includeIdentifiers ? raw : MaskIdentifiers(raw));
+        r.AppendLine(includeIdentifiers ? "SMBIOS Table"
+          : "SMBIOS Table (serial numbers, asset tags and the system UUID blanked)");
         r.AppendLine();
 
         for (int i = 0; i < Math.Ceiling(base64.Length / 64.0); i++) {
@@ -267,6 +320,71 @@ namespace OpenHardwareMonitor.Hardware {
       }
 
       return r.ToString();
+    }
+
+    /// <summary>
+    /// A copy of a raw table with the fields that identify this one machine
+    /// blanked: serial numbers and asset tags (system, board, chassis,
+    /// processor, memory, battery, power supply), the system UUID and the OEM
+    /// strings. Strings keep their length (filled with '*') so the table still
+    /// decodes; the UUID becomes zeros. Everything else, which is what a
+    /// developer needs to support a board, is unchanged.
+    /// </summary>
+    internal static byte[] MaskIdentifiers(byte[] raw) {
+      if (raw == null)
+        return null;
+      byte[] copy = (byte[])raw.Clone();
+      int offset = 0;
+      while (offset + 4 <= copy.Length) {
+        byte type = copy[offset];
+        int length = copy[offset + 1];
+        if (length < 4 || offset + length > copy.Length)
+          break;
+
+        int[] stringFields;
+        int clearFrom = 0, clearTo = 0;  // formatted bytes [from, to) to zero
+        bool allStrings = false;
+        switch (type) {
+          case 0x01: stringFields = new[] { 0x07 }; clearFrom = 0x08; clearTo = 0x18; break;
+          case 0x02: stringFields = new[] { 0x07, 0x08 }; break;
+          case 0x03: stringFields = new[] { 0x07, 0x08 }; break;
+          case 0x04: stringFields = new[] { 0x20, 0x21 }; break;
+          case 0x0B: stringFields = Array.Empty<int>(); allStrings = true; break;
+          case 0x11: stringFields = new[] { 0x18, 0x19 }; break;
+          case 0x16: stringFields = new[] { 0x07 }; clearFrom = 0x10; clearTo = 0x12; break;
+          case 0x27: stringFields = new[] { 0x08, 0x09 }; break;
+          default: stringFields = Array.Empty<int>(); break;
+        }
+
+        HashSet<int> masked = new HashSet<int>();
+        foreach (int field in stringFields)
+          if (field < length && copy[offset + field] != 0)
+            masked.Add(copy[offset + field]);
+        for (int i = clearFrom; i < clearTo && i < length; i++)
+          copy[offset + i] = 0;
+
+        int p = offset + length;
+        if (p + 1 < copy.Length && copy[p] == 0 && copy[p + 1] == 0) {
+          p += 2;                       // no strings: double terminator
+        } else {
+          int number = 1;
+          while (p < copy.Length && copy[p] != 0) {
+            bool mask = allStrings || masked.Contains(number);
+            while (p < copy.Length && copy[p] != 0) {
+              if (mask)
+                copy[p] = (byte)'*';
+              p++;
+            }
+            p++;                        // string terminator
+            number++;
+          }
+          p++;                          // set terminator
+        }
+        if (type == 127)
+          break;
+        offset = p;
+      }
+      return copy;
     }
 
     public BIOSInformation BIOS {

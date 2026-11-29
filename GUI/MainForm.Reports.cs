@@ -353,7 +353,7 @@ namespace OpenHardwareMonitor.GUI {
         case DiagnosticBundle.ExportForAi: {
           DiagnosticSnapshot snapshot = poller.RunLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
             ApplicationName = "Open Hardware Monitor",
-            // The full text report carries the raw SMBIOS table, serial numbers included; the bundle leaves it out.
+            // The bundle has its own hardware report; the long text report adds nothing to it.
             IncludeReport = false,
             RecentAlerts = alerts.GetRecentAlerts(),
             Cooling = TryGet(DiagnosticsExport.CoolingReport, "Cooling health"),
@@ -362,10 +362,12 @@ namespace OpenHardwareMonitor.GUI {
             NetworkUsage = TryGet(DiagnosticsExport.NetworkUsageReport, "Network data usage"),
             StressMarkdown = TryGet(DiagnosticsExport.StressSummary, "Stress tests")
           }));
-          PrivacyFilter privacy = PrivacyFilter.Current;
+          // The writers scrub every value with the snapshot's privacy filter
+          // (PrivacyFilter.Current). Scrubbing the serialized JSON text instead
+          // would miss paths, whose backslashes are escaped there.
           return new[] {
-            new BundleFile("export-for-ai/diagnostics.md", privacy.Scrub(DiagnosticMarkdownWriter.ToMarkdown(snapshot))),
-            new BundleFile("export-for-ai/diagnostics.json", privacy.Scrub(Encoding.UTF8.GetString(DiagnosticJsonWriter.ToUtf8Bytes(snapshot))))
+            new BundleFile("export-for-ai/diagnostics.md", DiagnosticMarkdownWriter.ToMarkdown(snapshot)),
+            new BundleFile("export-for-ai/diagnostics.json", Encoding.UTF8.GetString(DiagnosticJsonWriter.ToUtf8Bytes(snapshot)))
           };
         }
       }
