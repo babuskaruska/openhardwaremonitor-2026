@@ -124,6 +124,28 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void ARecordingKeepsTheHardwaresNameOfARenamedSensor() {
+      // The recording report finds CPU Package, GPU Core and the rest by the
+      // hardware's name; the user's name is only shown.
+      SimComputer computer = new SimComputer();
+      SimHardware cpu = new SimHardware("Example CPU", HardwareType.CPU, "intelcpu", "0");
+      cpu.Add("CPU Package", SensorType.Temperature).Value = 71;
+      RenameAll(cpu);
+      computer.Add(cpu);
+      DateTime now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+      Hardware.Recording.SensorRecorder recorder = new Hardware.Recording.SensorRecorder(computer, () => now);
+      recorder.Start();
+      for (int i = 0; i < 3; i++) {
+        now = now.AddSeconds(1);
+        recorder.Tick();
+      }
+      Hardware.Recording.RecordedSensor package = Assert.Single(recorder.Stop().Sensors,
+        s => s.SensorType == SensorType.Temperature);
+      Assert.Equal("CPU Package", package.DefaultName);
+      Assert.Equal("My cpu package", package.Name);
+    }
+
+    [Fact]
     public void RenamingSensorsKeepsThemInTheDefaultMqttSet() {
       SimHardware gpu = new SimHardware("Example GeForce", HardwareType.GpuNvidia, "gpu-nvidia", "0");
       SimSensor load = gpu.Add("GPU Core", SensorType.Load);

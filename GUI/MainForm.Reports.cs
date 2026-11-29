@@ -392,9 +392,9 @@ namespace OpenHardwareMonitor.GUI {
           return;
         bool key = sensor.SensorType == SensorType.Temperature || sensor.SensorType == SensorType.Power ||
           sensor.SensorType == SensorType.Fan ||
-          (sensor.SensorType == SensorType.Load && (sensor.Name.Contains("Total") || sensor.Name == "GPU Core" || sensor.Name == "Memory")) ||
-          (sensor.SensorType == SensorType.Clock && (sensor.Name == "GPU Core" || sensor.Name.StartsWith("P-Core #1", StringComparison.Ordinal) ||
-            sensor.Name == "CPU Core #1"));
+          (sensor.SensorType == SensorType.Load && (sensor.DefaultName.Contains("Total") || sensor.DefaultName == "GPU Core" || sensor.DefaultName == "Memory")) ||
+          (sensor.SensorType == SensorType.Clock && (sensor.DefaultName == "GPU Core" || sensor.DefaultName.StartsWith("P-Core #1", StringComparison.Ordinal) ||
+            sensor.DefaultName == "CPU Core #1"));
         if (key && !sensor.IsDefaultHidden)
           list.Add(sensor);
       }));

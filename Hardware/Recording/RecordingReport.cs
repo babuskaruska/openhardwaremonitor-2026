@@ -116,7 +116,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
         a.Stats[sensor] = Compute(sensor, IsGpu(sensor.HardwareType) ? a.GpuLoad : a.CpuLoad);
 
       List<RecordedSensor> cores = recording.Sensors.Where(s => s.HardwareType == HardwareType.CPU &&
-        s.SensorType == SensorType.Temperature && s.Name != "CPU Package").ToList();
+        s.SensorType == SensorType.Temperature && s.DefaultName != "CPU Package").ToList();
       double[] hottest = new double[n];
       for (int i = 0; i < n; i++) {
         double max = double.NaN;
@@ -139,11 +139,11 @@ namespace OpenHardwareMonitor.Hardware.Recording {
     private static bool[] GpuBusyMask(SensorRecording r, int n) {
       bool[] mask = new bool[n];
       foreach (RecordedSensor load in r.Sensors.Where(s => IsGpu(s.HardwareType) &&
-        s.SensorType == SensorType.Load && s.Name == "GPU Core")) {
+        s.SensorType == SensorType.Load && s.DefaultName == "GPU Core")) {
         RecordedSensor? power = r.Sensors.FirstOrDefault(s => s.HardwareName == load.HardwareName &&
-          s.SensorType == SensorType.Power && s.Name == "GPU Power");
+          s.SensorType == SensorType.Power && s.DefaultName == "GPU Power");
         RecordedSensor? limit = r.Sensors.FirstOrDefault(s => s.HardwareName == load.HardwareName &&
-          s.SensorType == SensorType.Power && s.Name == "GPU Power Limit");
+          s.SensorType == SensorType.Power && s.DefaultName == "GPU Power Limit");
         for (int i = 0; i < n; i++) {
           if (i < load.values.Count && load.values[i] >= GpuLoadThreshold) {
             mask[i] = true;
@@ -209,7 +209,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
     private static RecordedSensor? Find(SensorRecording r, HardwareType hardware, SensorType type,
       string name) {
       return r.Sensors.FirstOrDefault(s => s.HardwareType == hardware && s.SensorType == type &&
-        s.Name == name);
+        s.DefaultName == name);
     }
 
     private static bool[] LoadMask(RecordedSensor? load, int n) {
@@ -319,7 +319,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
 
       // Drives that report errors: worth a look whatever the workload.
       foreach (RecordedSensor errors in r.Sensors.Where(s => s.HardwareType == HardwareType.HDD &&
-        s.Name == "Media Errors")) {
+        s.DefaultName == "Media Errors")) {
         RecordedStats s = a.Stats[errors];
         if (s.Count == 0 || !(s.Max > 0))
           continue;
@@ -465,7 +465,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
 
     private static RecordedSensor? OnSameHardware(Analysis a, RecordedSensor of, SensorType type, string name) {
       return a.Recording.Sensors.FirstOrDefault(s => s.HardwareName == of.HardwareName &&
-        s.SensorType == type && s.Name == name);
+        s.SensorType == type && s.DefaultName == name);
     }
 
     /// <summary>
@@ -495,7 +495,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       double loadSum = 0, max = double.NaN;
       int loadCount = 0;
       foreach (RecordedSensor clock in a.Recording.Sensors.Where(s => s.HardwareType == HardwareType.CPU &&
-        s.SensorType == SensorType.Clock && s.Name.StartsWith(prefix, StringComparison.Ordinal))) {
+        s.SensorType == SensorType.Clock && s.DefaultName.StartsWith(prefix, StringComparison.Ordinal))) {
         RecordedStats s = a.Stats[clock];
         if (s.LoadCount > 0) {
           loadSum += s.LoadAverage * s.LoadCount;
@@ -542,7 +542,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       foreach (string gpu in SummarizeGpus(a))
         a.Summary.Add(gpu);
       foreach (RecordedSensor errors in r.Sensors.Where(s => s.HardwareType == HardwareType.HDD &&
-        s.Name == "Media Errors" && a.Stats[s].Max > 0))
+        s.DefaultName == "Media Errors" && a.Stats[s].Max > 0))
         a.Summary.Add("Drive: " + errors.HardwareName + " reports " + Number(a.Stats[errors].Max, 0) +
           " media errors; keep a backup.");
     }
@@ -587,11 +587,11 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       foreach (string card in r.Sensors.Where(s => IsGpu(s.HardwareType)).Select(s => s.HardwareName)
         .Distinct()) {
         RecordedSensor? thermal = r.Sensors.FirstOrDefault(s => s.HardwareName == card &&
-          s.SensorType == SensorType.Limit && s.Name == "GPU Thermal Slowdown");
+          s.SensorType == SensorType.Limit && s.DefaultName == "GPU Thermal Slowdown");
         RecordedSensor? power = r.Sensors.FirstOrDefault(s => s.HardwareName == card &&
-          s.SensorType == SensorType.Limit && s.Name == "GPU Power Limit Reached");
+          s.SensorType == SensorType.Limit && s.DefaultName == "GPU Power Limit Reached");
         RecordedSensor? temperature = r.Sensors.FirstOrDefault(s => s.HardwareName == card &&
-          s.SensorType == SensorType.Temperature && s.Name == "GPU Core");
+          s.SensorType == SensorType.Temperature && s.DefaultName == "GPU Core");
         double thermalShare = thermal != null && a.Stats[thermal].LoadCount > 0 ? a.Stats[thermal].LoadAverage : 0;
         double powerShare = power != null && a.Stats[power].LoadCount > 0 ? a.Stats[power].LoadAverage : 0;
         List<string> parts = new List<string>();
@@ -930,7 +930,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       };
       HashSet<RecordedSensor> seen = new HashSet<RecordedSensor>();
       foreach (var w in wanted) {
-        foreach (RecordedSensor s in r.Sensors.Where(s => s.SensorType == w.Type && s.Name == w.Name &&
+        foreach (RecordedSensor s in r.Sensors.Where(s => s.SensorType == w.Type && s.DefaultName == w.Name &&
           (w.Hardware == null ? IsGpu(s.HardwareType) : s.HardwareType == w.Hardware))) {
           if (seen.Add(s))
             yield return s;
@@ -949,7 +949,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       SensorRecording r = a.Recording;
       foreach (string prefix in new[] { "P-Core", "E-Core", "CPU Core" }) {
         List<RecordedSensor> clocks = r.Sensors.Where(s => s.HardwareType == HardwareType.CPU &&
-          s.SensorType == SensorType.Clock && s.Name.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+          s.SensorType == SensorType.Clock && s.DefaultName.StartsWith(prefix, StringComparison.Ordinal)).ToList();
         if (clocks.Count == 0)
           continue;
         double loadSum = 0, max = double.NaN;

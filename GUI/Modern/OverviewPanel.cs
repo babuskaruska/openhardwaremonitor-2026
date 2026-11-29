@@ -495,7 +495,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static ISensor? Find(IEnumerable<ISensor> sensors, SensorType type,
       string name) {
       return sensors.FirstOrDefault(s => s.SensorType == type &&
-        string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        string.Equals(s.DefaultName, name, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool Contains(string text, string fragment) {
@@ -669,7 +669,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       CardModel model = new CardModel { Badge = "CPU", Title = CleanName(cpu.Name) };
 
       int cores = sensors.Count(s => s.SensorType == SensorType.Load &&
-        !string.Equals(s.Name, "CPU Total", StringComparison.OrdinalIgnoreCase));
+        !string.Equals(s.DefaultName, "CPU Total", StringComparison.OrdinalIgnoreCase));
       model.Subtitle = cores > 0 ? "Processor  ·  " + cores + " cores" : "Processor";
       if (cpu is IHardwareSpecs facts) {
         try {
@@ -685,9 +685,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ISensor? total = Find(sensors, SensorType.Load, "CPU Total");
       List<ISensor> temperatures = sensors
         .Where(s => s.SensorType == SensorType.Temperature && HasValue(s)).ToList();
-      ISensor? package = temperatures.FirstOrDefault(s => Contains(s.Name, "Package")) ??
-        temperatures.FirstOrDefault(s => Contains(s.Name, "Tctl")) ??
-        temperatures.FirstOrDefault(s => Contains(s.Name, "Tdie"));
+      ISensor? package = temperatures.FirstOrDefault(s => Contains(s.DefaultName, "Package")) ??
+        temperatures.FirstOrDefault(s => Contains(s.DefaultName, "Tctl")) ??
+        temperatures.FirstOrDefault(s => Contains(s.DefaultName, "Tdie"));
       ISensor? hottest = temperatures.Where(s => s != package)
         .OrderByDescending(s => s.Value).FirstOrDefault();
       ISensor? power = Find(sensors, SensorType.Power, "CPU Package") ??
@@ -715,7 +715,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           AtLeast(total?.Value, 85, 97), total);
         ISensor? fastest = sensors
           .Where(s => s.SensorType == SensorType.Clock && HasValue(s) &&
-            !Contains(s.Name, "Bus"))
+            !Contains(s.DefaultName, "Bus"))
           .OrderByDescending(s => s.Value).FirstOrDefault();
         model.Metrics.Add(new CardMetric("Fastest core", fastest?.Value != null
           ? (fastest.Value.Value / 1000).ToString("F2", CultureInfo.CurrentCulture) + " GHz"
@@ -857,7 +857,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         model.Rows.Add(new CardMetric(fan.Name, Rpm(fan.Value)));
 
       foreach (ISensor voltage in voltages) {
-        bool core = Contains(voltage.Name, "VCore");
+        bool core = Contains(voltage.DefaultName, "VCore");
         float? nominal = NominalVoltage(voltage.Name);
         if (!core && !nominal.HasValue)
           continue;

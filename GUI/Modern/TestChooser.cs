@@ -878,8 +878,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
             TestText.Temperature(environment.GpuHotSpotLimitDefault, environment.Fahrenheit));
         else
           Hide(gpuLimitField);
-        string note = "A stopped fan or a power problem also ends the test. Defaults are a few degrees under each " +
-          "part's own limit.";
+        string note = "A stopped fan or a power problem also ends the test. The processor's default is just above " +
+          "its own thermal limit (TjMax), which it is built to run at; the graphics card's is a few degrees under its limit.";
         int h = WrapHeight(note, SmallFont, area.Width);
         labels.Add((note, new Rectangle(area.Left, ly, area.Width, h), Style.Note));
         return ly - area.Top + h;

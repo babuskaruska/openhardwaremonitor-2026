@@ -106,10 +106,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private static bool IsCoreSensor(ISensor sensor) {
-      return sensor.Name.StartsWith("P-Core #", StringComparison.Ordinal) ||
-        sensor.Name.StartsWith("E-Core #", StringComparison.Ordinal) ||
-        sensor.Name.StartsWith("CPU Core #", StringComparison.Ordinal) ||
-        sensor.Name == "CPU Core";
+      return sensor.DefaultName.StartsWith("P-Core #", StringComparison.Ordinal) ||
+        sensor.DefaultName.StartsWith("E-Core #", StringComparison.Ordinal) ||
+        sensor.DefaultName.StartsWith("CPU Core #", StringComparison.Ordinal) ||
+        sensor.DefaultName == "CPU Core";
     }
 
     /// <summary>One row per core: clock, temperature, load and VID side by side.</summary>
@@ -132,7 +132,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SpecGroup table = new SpecGroup(prefix + "Cores", columns.ToArray());
       foreach (string core in cores) {
         string Value(SensorType type, string name) {
-          ISensor? sensor = sensors.FirstOrDefault(s => s.SensorType == type && s.Name == name);
+          ISensor? sensor = sensors.FirstOrDefault(s => s.SensorType == type && s.DefaultName == name);
           return sensor == null ? "–" : Format(sensor, sensor.Value);
         }
         List<string> cells = new List<string> { core.Replace("CPU Core", "Core") };
