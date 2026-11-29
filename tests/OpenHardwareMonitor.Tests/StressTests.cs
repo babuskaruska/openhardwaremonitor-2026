@@ -25,6 +25,12 @@ using Xunit;
 
 namespace OpenHardwareMonitor.Tests {
 
+  /// <summary>Tests that load the processor run on their own, so timing and allocation tests elsewhere are not disturbed.</summary>
+  [CollectionDefinition(Name, DisableParallelization = true)]
+  public sealed class StressLoadCollection {
+    public const string Name = "Stress load";
+  }
+
   public class StressKernelTests {
 
     private static IEnumerable<CpuVectorPath> SupportedPaths() {
@@ -93,6 +99,7 @@ namespace OpenHardwareMonitor.Tests {
     }
   }
 
+  [Collection(StressLoadCollection.Name)]
   public class StressTopologyTests {
 
     /// <summary>A RelationProcessorCore record: efficiency class and the group-0 mask of its threads.</summary>
@@ -672,6 +679,7 @@ namespace OpenHardwareMonitor.Tests {
     }
   }
 
+  [Collection(StressLoadCollection.Name)]
   public class StressStorageTests {
 
     [Fact]
@@ -808,6 +816,7 @@ namespace OpenHardwareMonitor.Tests {
     }
   }
 
+  [Collection(StressLoadCollection.Name)]
   public class StressServiceTests {
 
     [Fact]
