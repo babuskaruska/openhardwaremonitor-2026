@@ -34,6 +34,9 @@ namespace OpenHardwareMonitor.GUI {
     // the timer only asks; UpdateChecker allows one request per 24 hours.
     private const int FirstUpdateCheckDelayMilliseconds = 30 * 1000;
     private const int UpdateTimerIntervalMilliseconds = 60 * 60 * 1000;
+    // A new version that has run this long is trusted, and the previous one
+    // it could roll back to is removed.
+    private const int ConfirmUpdateDelayMilliseconds = 60 * 1000;
 
     private UpdateChecker updateChecker = null!;
     private System.Windows.Forms.Timer? updateTimer;
@@ -98,8 +101,13 @@ namespace OpenHardwareMonitor.GUI {
       // Left behind by an update; its presence means this start is the new version.
       string? executable = InstallableExecutable;
       if (executable != null) {
-        bool updated = File.Exists(executable + ".old");
+        PendingUpdateState pending = Program.PendingUpdate;
+        // Versions before 0.14 left only the ".old" file, without a marker.
+        bool updated = pending == PendingUpdateState.FirstStart ||
+          (pending == PendingUpdateState.None && File.Exists(executable + ".old"));
         UpdateInstaller.CleanUp(executable);
+        if (pending != PendingUpdateState.None)
+          ConfirmUpdateLater(executable);
         if (updated) {
           ApplicationLog.Info("Updated to " + Application.ProductVersion + ".");
           string notes = ReleaseNotesUrl();
@@ -114,6 +122,25 @@ namespace OpenHardwareMonitor.GUI {
 
       // Announce an update found in an earlier session once subscribers exist.
       SynchronizationContext.Current?.Post(_ => OnUpdateStateChanged(), null);
+    }
+
+    /// <summary>
+    /// Once this version has run for a minute, it is kept: the previous
+    /// version it could roll back to is removed.
+    /// </summary>
+    private void ConfirmUpdateLater(string executable) {
+      System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer {
+        Interval = ConfirmUpdateDelayMilliseconds
+      };
+      timer.Tick += delegate {
+        timer.Stop();
+        timer.Dispose();
+        UpdateInstaller.ConfirmUpdate(executable);
+        ApplicationLog.Info("Version " + Application.ProductVersion + " runs normally; the " +
+          "previous version was removed.");
+      };
+      FormClosed += delegate { timer.Dispose(); };
+      timer.Start();
     }
 
     /// <summary>The release page of the running version, for "what is new".</summary>
@@ -260,11 +287,15 @@ namespace OpenHardwareMonitor.GUI {
         OpenAvailableUpdate();
         return;
       }
-      if (MessageBox.Show(this, "Download version " + update.Version + " from GitHub, " +
-        "check it against the release's checksums, and restart Open Hardware Monitor " +
-        "with it?\n\nWhile it restarts, fans are on automatic control for a moment.",
-        "Install update", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) !=
-        DialogResult.OK)
+      UpdateDialog.Choice choice;
+      using (UpdateDialog dialog = new UpdateDialog(uiTheme, update,
+        updateChecker.RunningVersion?.ToString() ?? Application.ProductVersion))
+        choice = dialog.Ask(this);
+      if (choice == UpdateDialog.Choice.ReleasePage) {
+        OpenAvailableUpdate();
+        return;
+      }
+      if (choice != UpdateDialog.Choice.Install)
         return;
 
       installingUpdate = true;
@@ -295,15 +326,28 @@ namespace OpenHardwareMonitor.GUI {
         Close();
       } catch (UpdateInstallException ex) {
         ApplicationLog.Warning("Update to " + version + " failed: " + ex.Message);
-        MessageBox.Show(this, ex.Message, "Install update", MessageBoxButtons.OK,
-          MessageBoxIcon.Warning);
+        OfferReleasePage(ex.Message);
       } catch (OperationCanceledException) {
         // Closing.
+      } catch (Exception ex) {
+        // An update must never take the application down; this copy is unchanged.
+        ApplicationLog.Error("Update to " + version + " failed.", ex);
+        OfferReleasePage("Something unexpected went wrong: " + ex.Message +
+          "\n\nThis version is unchanged.");
       } finally {
         installingUpdate = false;
         if (!IsDisposed)
           SetInstallStatus(null);
       }
+    }
+
+    private void OfferReleasePage(string problem) {
+      if (IsDisposed)
+        return;
+      if (MessageBox.Show(this, problem + "\n\nOpen the release page to download the new " +
+        "version yourself?", "Install update", MessageBoxButtons.YesNo,
+        MessageBoxIcon.Warning) == DialogResult.Yes)
+        OpenAvailableUpdate();
     }
 
     private void SkipAvailableUpdate() {

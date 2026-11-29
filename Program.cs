@@ -25,6 +25,9 @@ namespace OpenHardwareMonitor {
     private const string SingleInstanceMutexName =
       @"Local\OpenHardwareMonitor.SingleInstance";
 
+    /// <summary>Whether this start belongs to a freshly installed update.</summary>
+    internal static PendingUpdateState PendingUpdate { get; private set; }
+
     [STAThread]
     public static void Main(string[] args) {
       // Before anything else, so that a problem during start-up leaves a trace.
@@ -66,6 +69,11 @@ namespace OpenHardwareMonitor {
         }
         LogStart();
 
+        // A new version that keeps failing to start is replaced by the
+        // previous one, which then starts instead.
+        if (RollBackFailedUpdate())
+          return;
+
         // A downloaded update installs here, before anything else starts.
         if (AutomaticUpdates.InstallStagedAndRestart())
           return;
@@ -87,6 +95,42 @@ namespace OpenHardwareMonitor {
 
         GC.KeepAlive(mutex);
       }
+    }
+
+    /// <summary>
+    /// Counts this start if an update awaits confirmation, and restores the
+    /// previous version when the new one has failed to start too often.
+    /// True when the restored version was started and this process should exit.
+    /// </summary>
+    private static bool RollBackFailedUpdate() {
+      string executable = System.Environment.ProcessPath;
+      if (executable == null || !string.Equals(System.IO.Path.GetFileName(executable),
+        UpdateInstaller.ExecutableName, StringComparison.OrdinalIgnoreCase))
+        return false;
+      PendingUpdate = UpdateInstaller.CheckPendingUpdate(executable);
+      if (PendingUpdate != PendingUpdateState.RolledBack)
+        return false;
+      ApplicationLog.Warning("Version " + Application.ProductVersion + " failed to start " +
+        UpdateInstaller.MaxUnconfirmedStarts + " times, so the previous version was restored.");
+      try {
+        PersistentSettings settings = new PersistentSettings();
+        string configuration = MainForm.GetConfigurationPath();
+        settings.Load(configuration);
+        UpdateInstaller.RememberFailedVersion(settings, Application.ProductVersion);
+        settings.Save(configuration);
+      } catch (Exception) {
+        // The restored version may offer the failed one again; nothing worse.
+      }
+      try {
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(executable,
+          "--wait-for-pid " + System.Environment.ProcessId) {
+          UseShellExecute = false,
+          WorkingDirectory = System.IO.Path.GetDirectoryName(executable) ?? ""
+        });
+      } catch (Exception ex) {
+        ApplicationLog.Warning("The restored version could not be started: " + ex.Message);
+      }
+      return true;
     }
 
     /// <summary>

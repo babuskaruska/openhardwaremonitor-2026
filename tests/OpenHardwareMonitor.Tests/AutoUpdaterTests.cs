@@ -144,6 +144,9 @@ namespace OpenHardwareMonitor.Tests {
       UpdateInstaller.CleanUp(current);
       Assert.Null(restarted.Staged);
       Assert.Null(restarted.TakeForInstall());
+      // The previous version stays until the new one confirms it runs.
+      Assert.True(File.Exists(current + ".old"));
+      UpdateInstaller.ConfirmUpdate(current);
       Assert.False(File.Exists(current + ".old"));
     }
 

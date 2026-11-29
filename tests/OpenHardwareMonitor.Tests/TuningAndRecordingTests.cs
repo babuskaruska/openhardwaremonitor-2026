@@ -224,6 +224,8 @@ namespace OpenHardwareMonitor.Tests {
         Assert.Equal("new executable", File.ReadAllText(current));
         Assert.Equal("old executable", File.ReadAllText(current + ".old"));
         UpdateInstaller.CleanUp(current);
+        Assert.True(File.Exists(current + ".old"), "kept until the new version confirms");
+        UpdateInstaller.ConfirmUpdate(current);
         Assert.False(File.Exists(current + ".old"));
       } finally {
         Directory.Delete(folder, true);

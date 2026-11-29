@@ -376,3 +376,55 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
   }
 }
+
+namespace OpenHardwareMonitor.GUI.Modern {
+
+  /// <summary>
+  /// Confirms installing an update and says exactly where it comes from and
+  /// what protects the user, so installing from inside the application is as
+  /// trustworthy as downloading from the release page (which it also offers).
+  /// </summary>
+  internal sealed class UpdateDialog : ModernDialog {
+
+    public enum Choice { Cancel, Install, ReleasePage }
+
+    private Choice choice = Choice.Cancel;
+
+    public UpdateDialog(Theme theme, ReleaseInfo update, string runningVersion)
+      : base(theme, "Install version " + update.Version,
+        "From the official release on GitHub. You have version " + runningVersion + ".") {
+      ClientSize = new Size(Px(640), Px(600));
+      MinimumSize = new Size(Px(520), Px(560));
+
+      SettingsPanel sheet = new SettingsPanel { Theme = theme, ShowHeader = false };
+      SettingsSection details = sheet.AddSection("What happens");
+      details.AddInfo("Source", () => "github.com/" + UpdateChecker.Repository + ", release " +
+        update.Tag + ". Open Hardware Monitor downloads only from this address.");
+      details.AddInfo("Check", () => "The file is compared with the release's SHA-256 " +
+        "checksums. If it differs in any way, nothing is installed.");
+      details.AddInfo("Safety net", () => "Your current version is kept until the new one has " +
+        "run for a minute. If the new one fails to start, the current one comes back by itself.");
+      details.AddInfo("While it restarts", () => "Fans are on automatic control for a few " +
+        "seconds. Your settings, history and profiles stay as they are.");
+      details.AddButton("What is new", null, "Release page", () => {
+        choice = Choice.ReleasePage;
+        DialogResult = DialogResult.OK;
+        Close();
+      });
+      SetContent(sheet);
+
+      AddButton("Install and restart", ButtonKind.Primary, () => {
+        choice = Choice.Install;
+        DialogResult = DialogResult.OK;
+        Close();
+      });
+      AddButton("Cancel", ButtonKind.Secondary, Close);
+    }
+
+    public Choice Ask(IWin32Window owner) {
+      choice = Choice.Cancel;
+      ShowDialog(owner);
+      return choice;
+    }
+  }
+}

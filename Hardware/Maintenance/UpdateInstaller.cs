@@ -23,6 +23,18 @@ using System.Threading.Tasks;
 
 namespace OpenHardwareMonitor.Hardware.Maintenance {
 
+  /// <summary>What <see cref="UpdateInstaller.CheckPendingUpdate"/> found at start-up.</summary>
+  public enum PendingUpdateState {
+    /// <summary>No update waits to be confirmed.</summary>
+    None,
+    /// <summary>The first start of a freshly installed version.</summary>
+    FirstStart,
+    /// <summary>A later start of a version that has not yet run long enough.</summary>
+    Starting,
+    /// <summary>The new version failed to start repeatedly; the previous one is back.</summary>
+    RolledBack
+  }
+
   public sealed class UpdateInstallException : Exception {
     public UpdateInstallException(string message) : base(message) { }
     public UpdateInstallException(string message, Exception inner) : base(message, inner) { }
@@ -43,6 +55,12 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   public sealed class UpdateInstaller {
 
     public const string ExecutableName = "OpenHardwareMonitor.exe";
+    /// <summary>Next to the executable while a new version has not yet proven itself.</summary>
+    public const string PendingSuffix = ".pending";
+    /// <summary>A new version that was rolled back, kept until the next clean-up.</summary>
+    public const string FailedSuffix = ".failed";
+    /// <summary>Starts a new version gets before the previous one is restored.</summary>
+    public const int MaxUnconfirmedStarts = 3;
     public const string ChecksumsName = "SHA256SUMS.txt";
     private const string ReleaseByTagApiUrl =
       "https://api.github.com/repos/" + UpdateChecker.Repository + "/releases/tags/";
@@ -291,6 +309,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// <summary>
     /// Puts the verified download in place of the running executable. The
     /// running file is renamed, never deleted, and restored if anything fails.
+    /// The previous version stays as "OpenHardwareMonitor.exe.old" until the
+    /// new one confirms that it runs (<see cref="ConfirmUpdate"/>); until
+    /// then <see cref="CheckPendingUpdate"/> can bring it back.
     /// </summary>
     public static void Replace(string downloaded, string currentExecutable) {
       string current = Path.GetFullPath(currentExecutable);
@@ -313,13 +334,81 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         throw new UpdateInstallException("The new version could not be put in place: " +
           ex.Message, ex);
       }
+      try {
+        File.WriteAllText(current + PendingSuffix, "0");
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        // Without the marker the update simply cannot be rolled back.
+      }
     }
 
-    /// <summary>Removes what an update left behind. Call at startup.</summary>
+    /// <summary>
+    /// Call once at start-up, before any window. Counts the starts of a new
+    /// version that has not yet confirmed itself; when it reaches
+    /// <see cref="MaxUnconfirmedStarts"/> without ever running long enough,
+    /// the previous version is put back in place (the new one is kept as
+    /// ".failed") and <see cref="PendingUpdateState.RolledBack"/> is returned:
+    /// the caller then starts the executable again and exits. Never throws.
+    /// </summary>
+    public static PendingUpdateState CheckPendingUpdate(string currentExecutable,
+      int maxStarts = MaxUnconfirmedStarts) {
+      try {
+        string current = Path.GetFullPath(currentExecutable);
+        string pending = current + PendingSuffix;
+        if (!File.Exists(pending))
+          return PendingUpdateState.None;
+        int.TryParse(File.ReadAllText(pending).Trim(), NumberStyles.Integer,
+          CultureInfo.InvariantCulture, out int starts);
+        string old = current + ".old";
+        if (starts >= maxStarts && File.Exists(old)) {
+          string failed = current + FailedSuffix;
+          TryDelete(failed);
+          File.Move(current, failed);
+          try {
+            File.Move(old, current);
+          } catch (Exception) {
+            File.Move(failed, current);
+            throw;
+          }
+          TryDelete(pending);
+          return PendingUpdateState.RolledBack;
+        }
+        File.WriteAllText(pending, (starts + 1).ToString(CultureInfo.InvariantCulture));
+        return starts == 0 ? PendingUpdateState.FirstStart : PendingUpdateState.Starting;
+      } catch (Exception) {
+        // A start must never fail because of update bookkeeping.
+        return PendingUpdateState.None;
+      }
+    }
+
+    /// <summary>
+    /// The new version has run long enough to be trusted: forget the previous
+    /// one. Never throws.
+    /// </summary>
+    public static void ConfirmUpdate(string currentExecutable) {
+      string current = Path.GetFullPath(currentExecutable);
+      TryDelete(current + PendingSuffix);
+      TryDelete(current + ".old");
+    }
+
+    /// <summary>
+    /// After a roll-back: stop offering the version that failed, so the
+    /// restored version does not install it again by itself.
+    /// </summary>
+    public static void RememberFailedVersion(ISettings settings, string? version) {
+      if (settings != null && SemanticVersion.TryParse(version, out SemanticVersion? parsed))
+        settings.SetValue(UpdateChecker.SkippedVersionKey, parsed!.ToString());
+    }
+
+    /// <summary>
+    /// Removes what an update left behind. Call at startup. The previous
+    /// version is kept while the new one is unconfirmed.
+    /// </summary>
     public static void CleanUp(string currentExecutable) {
       string current = Path.GetFullPath(currentExecutable);
-      TryDelete(current + ".old");
+      if (!File.Exists(current + PendingSuffix))
+        TryDelete(current + ".old");
       TryDelete(current + ".download");
+      TryDelete(current + FailedSuffix);
     }
 
     private static void TryDelete(string path) {
