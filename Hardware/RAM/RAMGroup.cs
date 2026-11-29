@@ -10,15 +10,19 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using OpenHardwareMonitor.Hardware.LowLevel;
 
 namespace OpenHardwareMonitor.Hardware.RAM {
   internal class RAMGroup : IGroup {
 
     private readonly Hardware[] hardware;
     private readonly SMBIOS.MemoryDevice[] modules;
+    private readonly List<ISmbus> buses = new List<ISmbus>();
+    private readonly StringBuilder spdReport = new StringBuilder();
 
     public RAMGroup(SMBIOS smbios, ISettings settings) {
 
@@ -35,9 +39,66 @@ namespace OpenHardwareMonitor.Hardware.RAM {
       modules = smbios?.MemoryDevices?.Where(m => m.IsInstalled).ToArray()
         ?? new SMBIOS.MemoryDevice[0];
 
-      hardware = new Hardware[] {
+      List<Hardware> list = new List<Hardware> {
         new GenericRAM(BuildName(modules), settings) { Modules = modules }
       };
+      AddDimms(list, settings);
+      hardware = list.ToArray();
+    }
+
+    /// <summary>
+    /// Memory modules with their thermal sensors and SPD, through a PawnIO
+    /// SMBus module (LibreHardwareMonitor does this with RAMSPDToolkit).
+    /// Only with PawnIO active, which means elevated: the SMBus modules are
+    /// tried in order until one finds modules, and each refuses to load on
+    /// chipsets it does not serve.
+    /// </summary>
+    private void AddDimms(List<Hardware> list, ISettings settings) {
+      if (Ring0.CpuModule == null)
+        return;
+      (bool amd, uint family) = PawnIoModuleMap.DetectProcessor();
+      foreach (string moduleName in PawnIoModuleMap.GetSmbusCandidates(amd, family)) {
+        IPawnIoModule module = Ring0.TryOpenModule(moduleName, out string error);
+        if (module == null) {
+          spdReport.AppendLine(moduleName + ": " + error);
+          continue;
+        }
+        PawnIoSmbus bus = new PawnIoSmbus(module, moduleName,
+          moduleName == PawnIoModuleMap.SmbusNct6793);
+        List<SpdDevice> devices;
+        try {
+          devices = SpdDetector.Detect(bus);
+        } catch (Exception ex) {
+          spdReport.AppendLine(moduleName + ": detection failed, " + ex.Message);
+          bus.Dispose();
+          continue;
+        }
+        spdReport.AppendLine(moduleName + " (" + (bus.GetIdentity() ?? "no identity") +
+          "): " + devices.Count + " module(s)");
+        if (devices.Count == 0) {
+          bus.Dispose();
+          continue;
+        }
+        buses.Add(bus);
+        foreach (SpdDevice device in devices)
+          list.Add(new DimmMemory(device, bus, BuildDimmName(modules, device), settings));
+        break;
+      }
+    }
+
+    /// <summary>
+    /// "Corsair CMK32GX4M2E3200C16 (DIMM #1)" when every installed module has
+    /// the same part number, which SMBIOS reports, otherwise "DDR4 DIMM #1".
+    /// SMBIOS slots cannot be matched to SPD addresses reliably.
+    /// </summary>
+    internal static string BuildDimmName(SMBIOS.MemoryDevice[] modules, SpdDevice device) {
+      string slot = "DIMM #" + (device.Slot + 1).ToString(CultureInfo.InvariantCulture);
+      string[] parts = (modules ?? new SMBIOS.MemoryDevice[0])
+        .Select(m => ((m.ManufacturerName ?? "").Trim() + " " + (m.PartNumber ?? "").Trim()).Trim())
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+      if (parts.Length == 1 && parts[0].Length > 0)
+        return parts[0] + " (" + slot + ")";
+      return SpdDecoding.Format(device.MemoryType) + " " + slot;
     }
 
     /// <summary>
@@ -73,10 +134,19 @@ namespace OpenHardwareMonitor.Hardware.RAM {
     }
 
     public string GetReport() {
-      if (modules.Length == 0)
+      if (modules.Length == 0 && spdReport.Length == 0)
         return null;
 
       StringBuilder r = new StringBuilder();
+      if (spdReport.Length > 0) {
+        r.AppendLine("SPD (SMBus)");
+        r.AppendLine();
+        r.Append(spdReport);
+        foreach (Hardware h in hardware)
+          if (h is DimmMemory)
+            r.Append(h.GetReport());
+        r.AppendLine();
+      }
       r.AppendLine("Memory Modules");
       r.AppendLine();
       foreach (SMBIOS.MemoryDevice m in modules) {
@@ -110,6 +180,9 @@ namespace OpenHardwareMonitor.Hardware.RAM {
     public void Close() {
       foreach (Hardware ram in hardware)
         ram.Close();
+      foreach (ISmbus bus in buses)
+        bus.Dispose();
+      buses.Clear();
     }
   }
 }
