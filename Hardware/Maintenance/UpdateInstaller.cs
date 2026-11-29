@@ -436,7 +436,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     // A virus scanner opens a new executable the moment it is written and
     // holds it for a few hundred milliseconds; a rename in that window fails
     // with a sharing violation. Waiting a little is enough.
-    private static readonly int[] MoveRetryDelaysMilliseconds = { 100, 200, 400, 800 };
+    // About 6 s in all: an antivirus scan of a 130 MB executable can hold it
+    // for several seconds after the download.
+    private static readonly int[] MoveRetryDelaysMilliseconds = { 100, 200, 400, 800, 1600, 3200 };
 
     /// <summary>File.Move, tried again a few times while the file is in use.</summary>
     internal static void Move(string source, string destination) {

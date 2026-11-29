@@ -101,12 +101,16 @@ namespace OpenHardwareMonitor.Tests {
       // A scanner opens the new file without sharing deletion, which makes
       // a rename fail with a sharing violation until it lets go.
       FileStream scanner = new FileStream(downloaded, FileMode.Open, FileAccess.Read, FileShare.Read);
-      System.Threading.Tasks.Task release = System.Threading.Tasks.Task.Run(() => {
+      // A dedicated thread, not the thread pool: on a busy build agent a pool
+      // thread could start after every retry had already been used up.
+      System.Threading.Thread release = new System.Threading.Thread(() => {
         System.Threading.Thread.Sleep(250);
         scanner.Dispose();
-      });
+      }) { IsBackground = true };
+      release.Start();
       UpdateInstaller.Replace(downloaded, current);
-      await release;
+      release.Join();
+      await System.Threading.Tasks.Task.CompletedTask;
       Assert.Equal("new", File.ReadAllText(current));
       Assert.Equal("old", File.ReadAllText(current + ".old"));
     }
