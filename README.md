@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo.png" alt="Open Hardware Monitor logo: a processor with a live sensor reading" width="96" height="96"></p>
+
 <h1 align="center">Open Hardware Monitor 2026</h1>
 
 <p align="center">

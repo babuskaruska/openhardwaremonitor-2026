@@ -226,25 +226,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       pulseTimer.Enabled = Visible && recordingTime != null && Animator.Enabled;
     }
 
-    /// <summary>
-    /// The mark: three level bars of a meter, the tallest in the signal
-    /// colour. Drawn, not an image, so it is sharp at every DPI.
-    /// </summary>
-    private void DrawMark(Graphics g, RectangleF box) {
-      using (GraphicsPath path = Theme.RoundedRect(box, S(Theme.RadiusControl)))
-      using (SolidBrush brush = new SolidBrush(theme.Accent))
-        g.FillPath(brush, path);
-      float barWidth = S(3);
-      float gap = S(2.5f);
-      float left = box.X + (box.Width - 3 * barWidth - 2 * gap) / 2;
-      float bottom = box.Bottom - S(5);
-      float[] heights = { 0.40f, 0.62f, 0.86f };
-      for (int i = 0; i < 3; i++) {
-        float h = (box.Height - S(10)) * heights[i];
-        RectangleF bar = new RectangleF(left + i * (barWidth + gap), bottom - h, barWidth, h);
-        using (SolidBrush brush = new SolidBrush(i == 2 ? theme.Signal : theme.OnAccent))
-          g.FillRectangle(brush, bar);
-      }
+    /// <summary>The application's mark (<see cref="Mark"/>), drawn so it is sharp at every DPI.</summary>
+    private static void DrawMark(Graphics g, RectangleF box) {
+      Mark.Draw(g, box);
     }
 
     protected override void OnPaint(PaintEventArgs e) {

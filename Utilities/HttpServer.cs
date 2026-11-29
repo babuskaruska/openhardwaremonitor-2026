@@ -72,7 +72,7 @@ namespace OpenHardwareMonitor.Utilities {
       "form-action 'none'; frame-ancestors 'none'";
 
     private static readonly string[] WebFiles = {
-      "index.html", "app.js", "app.css", "images/transparent.png"
+      "index.html", "app.js", "app.css", "images/transparent.png", "images/mark.png"
     };
 
     private readonly object sync = new object();

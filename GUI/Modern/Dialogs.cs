@@ -28,23 +28,79 @@ using OpenHardwareMonitor.Utilities;
 namespace OpenHardwareMonitor.GUI.Modern {
 
   /// <summary>
-  /// The instrument mark drawn at any size: an ink tile with three level
-  /// bars, the tallest in the signal colour.
+  /// The application's mark, the same everywhere: the window, the taskbar,
+  /// the notification area, About, the web dashboard and the README. A
+  /// graphite tile holds a processor die with a live reading crossing it
+  /// that ends in the "now" dot of the overview's trends: hardware, watched.
+  /// Below 28 pixels the pins are left out so the reading stays legible.
+  /// Resources/icon.ico and smallicon.ico are rendered from this code.
   /// </summary>
   internal static class Mark {
+    public static readonly Color Tile = Color.FromArgb(0x1B, 0x1E, 0x23);
+    public static readonly Color Ink = Color.FromArgb(0xEE, 0xEE, 0xEA);
+    public static readonly Color Reading = Color.FromArgb(0x4F, 0xD1, 0xB5);
+
     public static void Draw(Graphics g, Theme theme, RectangleF box) {
+      Draw(g, box);
+    }
+
+    public static void Draw(Graphics g, RectangleF b) {
+      SmoothingMode smoothing = g.SmoothingMode;
+      PixelOffsetMode offset = g.PixelOffsetMode;
       g.SmoothingMode = SmoothingMode.AntiAlias;
-      using (GraphicsPath path = Theme.RoundedRect(box, box.Width * 0.2f))
-        g.FillPath(PaintCache.Brush(theme.Accent), path);
-      float bar = box.Width * 0.14f, gap = box.Width * 0.11f;
-      float left = box.X + (box.Width - 3 * bar - 2 * gap) / 2;
-      float bottom = box.Bottom - box.Height * 0.22f;
-      float[] heights = { 0.40f, 0.62f, 0.86f };
-      for (int i = 0; i < 3; i++) {
-        float h = box.Height * 0.56f * heights[i];
-        g.FillRectangle(PaintCache.Brush(i == 2 ? theme.Signal : theme.OnAccent),
-          left + i * (bar + gap), bottom - h, bar, h);
+      g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+      float s = b.Width;
+      bool tiny = s < 28, small = s < 56;
+      using (GraphicsPath tile = Theme.RoundedRect(b, s * 0.22f)) {
+        g.FillPath(PaintCache.Brush(Tile), tile);
+        // A hairline edge keeps the tile visible on dark surfaces.
+        if (s >= 20)
+          using (Pen edge = new Pen(Color.FromArgb(60, Ink), Math.Max(1f, s / 64f)))
+            g.DrawPath(edge, tile);
       }
+      float dieSize = s * (tiny ? 0.58f : 0.48f);
+      RectangleF die = new RectangleF(b.X + (s - dieSize) / 2, b.Y + (s - dieSize) / 2,
+        dieSize, dieSize);
+      float stroke = tiny ? Math.Max(1.5f, s * 0.09f) : Math.Max(1.5f, s * 0.042f);
+      using (Pen pen = new Pen(Ink, stroke) { LineJoin = LineJoin.Round })
+      using (GraphicsPath outline = Theme.RoundedRect(die, dieSize * 0.12f))
+        g.DrawPath(pen, outline);
+      if (!tiny) {
+        int pins = small ? 2 : 3;
+        float length = s * 0.06f, width = Math.Max(1.2f, s * 0.03f);
+        float gap = stroke / 2 + s * 0.018f;
+        using (Pen pen = new Pen(Ink, width) { StartCap = LineCap.Round, EndCap = LineCap.Round }) {
+          for (int i = 0; i < pins; i++) {
+            float x = die.X + die.Width * (i + 1) / (pins + 1);
+            float y = die.Y + die.Height * (i + 1) / (pins + 1);
+            g.DrawLine(pen, x, die.Y - gap, x, die.Y - gap - length);
+            g.DrawLine(pen, x, die.Bottom + gap, x, die.Bottom + gap + length);
+            g.DrawLine(pen, die.X - gap, y, die.X - gap - length, y);
+            g.DrawLine(pen, die.Right + gap, y, die.Right + gap + length, y);
+          }
+        }
+      }
+      // The reading: flat, a rise to a peak, settling, and the "now" dot.
+      float left = die.X + die.Width * 0.18f, span = die.Width * 0.58f;
+      float low = die.Y + die.Height * 0.68f, high = die.Y + die.Height * 0.30f;
+      PointF[] points = tiny
+        ? new[] {
+            new PointF(left, low), new PointF(left + span * 0.38f, low),
+            new PointF(left + span * 0.66f, high), new PointF(left + span, high + (low - high) * 0.40f) }
+        : new[] {
+            new PointF(left, low), new PointF(left + span * 0.30f, low),
+            new PointF(left + span * 0.50f, high),
+            new PointF(left + span * 0.70f, low - (low - high) * 0.30f),
+            new PointF(left + span, high + (low - high) * 0.32f) };
+      float trace = tiny ? Math.Max(1.6f, s * 0.10f) : Math.Max(1.6f, s * 0.05f);
+      using (Pen pen = new Pen(Reading, trace) {
+        LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+        g.DrawLines(pen, points);
+      float dot = tiny ? Math.Max(3f, s * 0.19f) : s * 0.095f;
+      PointF end = points[points.Length - 1];
+      g.FillEllipse(PaintCache.Brush(Reading), end.X - dot / 2, end.Y - dot / 2, dot, dot);
+      g.SmoothingMode = smoothing;
+      g.PixelOffsetMode = offset;
     }
   }
 

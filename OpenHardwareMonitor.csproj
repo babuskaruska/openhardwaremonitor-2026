@@ -34,12 +34,12 @@
     <EmbeddedResource Include="GUI\**\*.resx" />
     <EmbeddedResource Include="Resources\*.png" />
     <EmbeddedResource Include="Resources\smallicon.ico" />
+    <EmbeddedResource Include="Resources\icon.ico" />
     <EmbeddedResource Include="Resources\Web\**\*.*" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="Resources\app.manifest" />
-    <None Include="Resources\icon.ico" />
   </ItemGroup>
 
   <ItemGroup>

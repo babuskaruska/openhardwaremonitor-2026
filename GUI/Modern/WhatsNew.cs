@@ -33,7 +33,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         highlights.Count > 0
           ? "Version " + version + " is installed. The highlights, in short:"
           : "Version " + version + " is installed. It brings fixes and smaller improvements.") {
-      Panel body = new Panel { BackColor = theme.Background };
+      Panel body = new Panel { BackColor = theme.Background, AutoScroll = true };
       FactList list = new FactList(theme, highlights.Select(h =>
         new FactList.Item(h.Title, h.Text)));
       TextBlock more = new TextBlock(theme, TextBlock.Role.Body,
@@ -44,18 +44,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
       body.Resize += delegate {
         int margin = Px(24);
         int width = body.ClientSize.Width - 2 * margin;
-        int y = Px(4);
+        int y = Px(4) + body.AutoScrollPosition.Y;
         if (highlights.Count > 0) {
           int h = list.MeasureHeight(width);
           list.Bounds = new Rectangle(margin, y, width, h);
           y += h + Px(16);
         }
         more.Bounds = new Rectangle(margin, y, width, more.MeasureHeight(width));
+        body.AutoScrollMinSize = new Size(0, y - body.AutoScrollPosition.Y +
+          more.Height + Px(12));
       };
       SetContent(body);
       AddButton("Close", ButtonKind.Primary, Close);
       AddButton("Release notes", ButtonKind.Secondary, openReleaseNotes);
-      ClientSize = new Size(Px(600), Px(highlights.Count > 0 ? 226 + 72 * highlights.Count : 250));
+      ClientSize = new Size(Px(620), Px(highlights.Count > 0
+        ? Math.Min(226 + 72 * highlights.Count, 700) : 250));
       MinimumSize = new Size(Px(460), Px(250));
     }
   }

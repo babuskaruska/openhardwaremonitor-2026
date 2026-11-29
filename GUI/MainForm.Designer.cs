@@ -408,7 +408,7 @@ namespace OpenHardwareMonitor.GUI {
       this.Controls.Add(this.splitContainer);
       this.Controls.Add(this.mainMenu);
       this.MainMenuStrip = this.mainMenu;
-      this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
+      this.Icon = OpenHardwareMonitor.Utilities.EmbeddedResources.GetIcon("icon.ico");
       this.Name = "MainForm";
       this.StartPosition = FormStartPosition.Manual;
       this.Text = "Open Hardware Monitor";

@@ -37,12 +37,18 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     private static readonly Dictionary<string, ReleaseHighlight[]> highlights =
       new Dictionary<string, ReleaseHighlight[]>(StringComparer.Ordinal) {
         ["0.15"] = new[] {
-          new ReleaseHighlight("Grafana, Home Assistant, game overlay",
-            "Prometheus metrics at /metrics, MQTT with Home Assistant discovery, and sensors on top " +
-            "of games through RivaTuner. All off until you turn them on in Settings."),
+          new ReleaseHighlight("A new look for the icon",
+            "One mark everywhere: the window, taskbar, notification area, About and the web " +
+            "dashboard. A processor with a live reading, which is what the application shows."),
           new ReleaseHighlight("A welcome for new users",
             "A short tour explains the two levels of sensor access and the first settings. " +
             "Open it again any time from ⋯ › Welcome."),
+          new ReleaseHighlight("Grafana, Home Assistant, game overlay",
+            "Prometheus metrics at /metrics, MQTT with Home Assistant discovery, and sensors on top " +
+            "of games through RivaTuner. All off until you turn them on in Settings."),
+          new ReleaseHighlight("Updates without freezing",
+            "Installing an update shows its progress and keeps the window responsive. If a new " +
+            "version fails to start three times, the previous one comes back by itself."),
           new ReleaseHighlight("An overview that scales",
             "Up to four columns on wide screens, memory modules inside the memory module, and " +
             "network, battery, power and cooling folded to a compact strip when there are many."),
@@ -55,6 +61,22 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           new ReleaseHighlight("Better on scaled screens",
             "Dialogs stay inside the screen at 125, 150 and 200 %, and the sensor list keeps its " +
             "proportions when the window moves to a monitor with another scale.")
+        },
+        ["0.14"] = new[] {
+          new ReleaseHighlight("AMD Ryzen, Zen 1 to Zen 5",
+            "Temperatures per CCD, package and core power, and PPT, TDC and EDC with their limits, " +
+            "through PawnIO."),
+          new ReleaseHighlight("More than 400 motherboards",
+            "Named fan, voltage and temperature sensors for ASUS, MSI, Gigabyte, ASRock and more, " +
+            "plus ASUS embedded controller sensors."),
+          new ReleaseHighlight("Every GPU, every engine",
+            "3D, copy and video engine load and video memory for NVIDIA, AMD and Intel, and " +
+            "modern Radeon sensors."),
+          new ReleaseHighlight("Network, battery, USB coolers",
+            "Network speed, laptop batteries, NZXT Kraken, Aqua Computer and Corsair and MSI " +
+            "power supplies."),
+          new ReleaseHighlight("Memory temperatures and timings",
+            "DDR4 and DDR5 module temperatures and SPD timings over SMBus, read only.")
         }
       };
 

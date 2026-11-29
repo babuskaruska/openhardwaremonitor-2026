@@ -80,19 +80,9 @@ a:hover { text-decoration: underline; }
 .identity { display: flex; gap: 14px; align-items: center; min-width: 0; }
 
 .mark {
-  width: 34px; height: 34px; border-radius: 10px; flex: none;
-  background: var(--panel);
-  border: 1px solid var(--line-strong);
-  position: relative; overflow: hidden;
+  /* The application's mark, the same image as the program icon. */
+  width: 34px; height: 34px; flex: none; display: block;
 }
-.mark::after {
-  /* A heartbeat trace that slowly runs through the mark. */
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent 0 40%, var(--accent) 40% 46%, transparent 46% 100%);
-  mask: linear-gradient(transparent 0 46%, #000 46% 54%, transparent 54%);
-  animation: trace 3.2s linear infinite;
-}
-@keyframes trace { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
 
 .titles { min-width: 0; }
 
