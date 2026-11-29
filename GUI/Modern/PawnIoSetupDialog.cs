@@ -39,7 +39,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly PawnIoSetupRunner runner;
     private readonly Func<PawnIoSetupStatus> captureStatus;
     private readonly PageHeader header;
+    private readonly Panel sheet;
     private readonly SetupStepView[] stepViews;
+    private int footerTop;
     private readonly SetupNoteView note;
     private readonly ModernButton actionButton;
     private readonly ModernButton closeButton;
@@ -91,6 +93,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
           "PawnIO only works for apps running as administrator. Open Hardware " +
           "Monitor restarts, and Windows asks for your permission.")
       };
+      // The steps share one ruled sheet, like the rows of a spec sheet,
+      // rather than floating as separate cards.
+      sheet = new Panel { BackColor = theme.Surface };
+      sheet.Paint += (sender, e) => {
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(theme.Background);
+        using (GraphicsPath path = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, sheet.Width - 1f,
+          sheet.Height - 1f), S(Theme.RadiusModule))) {
+          g.FillPath(PaintCache.Brush(theme.Surface), path);
+          g.DrawPath(PaintCache.Pen(theme.Border, Math.Max(1f, S(1))), path);
+        }
+      };
+      for (int i = 0; i < stepViews.Length; i++)
+        stepViews[i].First = i == 0;
+      sheet.Controls.AddRange(stepViews);
       note = new SetupNoteView(theme);
       actionButton = new ModernButton { Theme = theme, Kind = ButtonKind.Primary };
       closeButton = new ModernButton { Theme = theme, Kind = ButtonKind.Secondary, Text = "Not now" };
@@ -105,7 +123,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       };
 
       Controls.Add(header);
-      Controls.AddRange(stepViews);
+      Controls.Add(sheet);
       Controls.Add(note);
       Controls.Add(closeButton);
       Controls.Add(actionButton);
@@ -332,11 +350,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       header.Bounds = new Rectangle(0, 0, width, header.Height);
       int y = header.Height;
+      int line = Math.Max(1, S(1));
+      int sheetY = line;
       foreach (SetupStepView view in stepViews) {
-        int height = view.MeasureHeight(inner);
-        view.Bounds = new Rectangle(pad, y, inner, height);
-        y += height + S(10);
+        int height = view.MeasureHeight(inner - 2 * line);
+        view.Bounds = new Rectangle(line, sheetY, inner - 2 * line, height);
+        sheetY += height;
       }
+      sheet.Bounds = new Rectangle(pad, y, inner, sheetY + line);
+      sheet.Invalidate();
+      y += sheet.Height + S(14);
 
       note.Visible = !string.IsNullOrEmpty(note.Text);
       if (note.Visible) {
@@ -345,18 +368,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y += height + S(2);
       }
 
-      y += S(14);
+      // The actions sit on a strip under a hairline, as in every dialog.
+      y += S(10);
+      footerTop = y;
       Size action = actionButton.GetPreferredSize(Size.Empty);
       Size close = closeButton.GetPreferredSize(Size.Empty);
-      actionButton.Bounds = new Rectangle(width - pad - action.Width, y, action.Width, action.Height);
-      closeButton.Bounds = new Rectangle(actionButton.Left - S(8) - close.Width, y,
+      action.Width = Math.Max(action.Width, S(96));
+      close.Width = Math.Max(close.Width, S(96));
+      int buttonY = y + (S(64) - action.Height) / 2;
+      actionButton.Bounds = new Rectangle(width - pad - action.Width, buttonY, action.Width, action.Height);
+      closeButton.Bounds = new Rectangle(actionButton.Left - S(10) - close.Width, buttonY,
         close.Width, close.Height);
-      y += action.Height + pad;
+      y += S(64);
+      Invalidate();
 
       Size client = new Size(width, y);
       if (ClientSize != client)
         ClientSize = client;
       ResumeLayout(false);
+    }
+
+    protected override void OnPaint(PaintEventArgs e) {
+      base.OnPaint(e);
+      if (footerTop > 0)
+        e.Graphics.DrawLine(PaintCache.Pen(theme.Border, 1), 0, footerTop, Width, footerTop);
     }
 
     protected override void Dispose(bool disposing) {
@@ -398,7 +433,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       this.body = body;
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-      BackColor = theme.Background;
+      BackColor = theme.Surface;
       AccessibleRole = AccessibleRole.StaticText;
       AccessibleName = "Step " + number + ": " + title;
     }
@@ -425,6 +460,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    /// <summary>The first row of the sheet has no hairline above it.</summary>
+    public bool First { get; set; }
+
     public void AdvanceSpinner() {
       spinnerAngle = (spinnerAngle + 18) % 360;
       Invalidate();
@@ -449,14 +487,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
       fontDpi = DeviceDpi;
       titleFont = Theme.CreateFont(Theme.SemiboldFamily, 10.5f, FontStyle.Regular, DeviceDpi);
       bodyFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, DeviceDpi);
+      captionFont?.Dispose();
+      captionFont = Theme.CaptionFont(DeviceDpi, 7.5f);
     }
 
+    private Font? captionFont;
+
     private int TextLeft {
-      get { return (int)(S(18) + S(26) + S(14)); }
+      get { return (int)(S(Theme.ModulePadding) + S(24) + S(14)); }
     }
 
     private int TextWidth(int width) {
-      return Math.Max(80, width - TextLeft - (int)S(18));
+      return Math.Max(80, width - TextLeft - (int)S(Theme.ModulePadding));
+    }
+
+    /// <summary>The lamp on the title line, or null while the step waits.</summary>
+    private (string Text, Color Tint)? StateLamp {
+      get {
+        switch (state) {
+          case SetupStepState.Done: return ("Done", theme.Signal);
+          case SetupStepState.Working: return ("Working", theme.TextSecondary);
+          case SetupStepState.Failed: return ("Failed", theme.Hot);
+          default: return null;
+        }
+      }
     }
 
     private int Measure(string text, int width) {
@@ -475,25 +529,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void OnPaint(PaintEventArgs e) {
       EnsureFonts();
       Graphics g = e.Graphics;
-      g.Clear(theme.Background);
+      g.Clear(theme.Surface);
       g.SmoothingMode = SmoothingMode.AntiAlias;
       g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-
-      RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-      Color border = state == SetupStepState.Working ? theme.Accent
-        : state == SetupStepState.Failed ? theme.Hot : theme.Border;
-      using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
-      using (SolidBrush surface = new SolidBrush(theme.Surface))
-      using (Pen pen = new Pen(border, Math.Max(1f, S(1)))) {
-        g.FillPath(surface, path);
-        g.DrawPath(pen, path);
-      }
+      float pad = S(Theme.ModulePadding);
+      if (!First)
+        g.DrawLine(PaintCache.Pen(theme.Border, Math.Max(1f, S(1))), pad, 0.5f, Width - pad, 0.5f);
 
       float top = S(16);
-      DrawIndicator(g, S(18) + S(13), top + titleFont!.Height / 2f);
+      DrawIndicator(g, pad + S(12), top + titleFont!.Height / 2f);
 
       int textLeft = TextLeft;
       int textWidth = TextWidth(Width);
+      (string Text, Color Tint)? lamp = StateLamp;
+      if (lamp.HasValue) {
+        SizeF size = Lamp.Measure(lamp.Value.Text, captionFont!, S(1));
+        Lamp.Draw(g, theme, new PointF(Width - pad - size.Width, top + (titleFont.Height - size.Height) / 2),
+          lamp.Value.Text, captionFont!, lamp.Value.Tint, S(1), theme.Surface);
+      }
       TextRenderer.DrawText(g, title, titleFont, new Point(textLeft, (int)top), theme.Text,
         Flags & ~TextFormatFlags.WordBreak);
       int y = (int)top + titleFont.Height + (int)S(3);
@@ -512,14 +565,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    /// <summary>
+    /// The step number in a hairline box, like the code box of a module; a
+    /// filled box with a tick when done, with a bar when failed, and an
+    /// arc turning inside the box while the step runs.
+    /// </summary>
     private void DrawIndicator(Graphics g, float cx, float cy) {
-      float r = S(13);
+      float r = S(12);
       RectangleF circle = new RectangleF(cx - r, cy - r, 2 * r, 2 * r);
+      float radius = S(Theme.RadiusSmall + 1);
       switch (state) {
         case SetupStepState.Done:
-          using (SolidBrush brush = new SolidBrush(theme.Good))
-            g.FillEllipse(brush, circle);
-          using (Pen pen = new Pen(Color.White, S(2.2f)) {
+          using (GraphicsPath box = Theme.RoundedRect(circle, radius))
+            g.FillPath(PaintCache.Brush(theme.Signal), box);
+          using (Pen pen = new Pen(theme.OnAccent, S(2.2f)) {
             StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round
           })
             g.DrawLines(pen, new[] {
@@ -529,25 +588,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
             });
           break;
         case SetupStepState.Failed:
-          using (SolidBrush brush = new SolidBrush(theme.Hot))
-            g.FillEllipse(brush, circle);
-          using (Pen pen = new Pen(Color.White, S(2.4f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+          using (GraphicsPath box = Theme.RoundedRect(circle, radius))
+            g.FillPath(PaintCache.Brush(theme.Hot), box);
+          using (Pen pen = new Pen(theme.OnAccent, S(2.4f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             g.DrawLine(pen, cx, cy - S(6), cx, cy + S(1.5f));
-          using (SolidBrush dot = new SolidBrush(Color.White))
-            g.FillEllipse(dot, cx - S(1.5f), cy + S(4), S(3), S(3));
+          g.FillEllipse(PaintCache.Brush(theme.OnAccent), cx - S(1.5f), cy + S(4), S(3), S(3));
           break;
         case SetupStepState.Working:
-          RectangleF ring = RectangleF.Inflate(circle, -S(1.5f), -S(1.5f));
-          using (Pen track = new Pen(theme.SurfaceSunken, S(3)))
-            g.DrawEllipse(track, ring);
-          using (Pen arc = new Pen(theme.Accent, S(3)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+          using (GraphicsPath box = Theme.RoundedRect(RectangleF.Inflate(circle, -S(0.5f), -S(0.5f)), radius))
+            g.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, S(1))), box);
+          RectangleF ring = RectangleF.Inflate(circle, -S(6), -S(6));
+          using (Pen arc = new Pen(theme.Accent, S(2)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             g.DrawArc(arc, ring, spinnerAngle, 100);
           break;
         default:
-          using (Pen pen = new Pen(theme.TextTertiary, Math.Max(1f, S(1.5f))))
-            g.DrawEllipse(pen, RectangleF.Inflate(circle, -S(0.75f), -S(0.75f)));
+          using (GraphicsPath box = Theme.RoundedRect(RectangleF.Inflate(circle, -S(0.5f), -S(0.5f)), radius))
+            g.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, S(1))), box);
           TextRenderer.DrawText(g, number.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            titleFont!, Rectangle.Round(circle), theme.TextSecondary,
+            captionFont!, Rectangle.Round(circle), theme.TextSecondary,
             TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter |
             TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
           break;
@@ -558,6 +616,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (disposing) {
         titleFont?.Dispose();
         bodyFont?.Dispose();
+        captionFont?.Dispose();
       }
       base.Dispose(disposing);
     }
