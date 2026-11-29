@@ -332,6 +332,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public static void Replace(string downloaded, string currentExecutable) {
       string current = Path.GetFullPath(currentExecutable);
       string old = current + ".old";
+      // Wait for a scanner to let go of the download before the running
+      // version is moved aside, so the moment without a program file is as
+      // short as two renames.
+      WaitUntilUnused(downloaded);
       TryDelete(old);
       try {
         Move(current, old);
@@ -445,6 +449,21 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           attempt < MoveRetryDelaysMilliseconds.Length && File.Exists(source) &&
           !File.Exists(destination)) {
           Thread.Sleep(MoveRetryDelaysMilliseconds[attempt]);
+        }
+      }
+    }
+
+    /// <summary>Waits briefly until nobody else has the file open. Never throws.</summary>
+    private static void WaitUntilUnused(string path) {
+      for (int attempt = 0; ; attempt++) {
+        try {
+          using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            return;
+        } catch (Exception) when (attempt < MoveRetryDelaysMilliseconds.Length && File.Exists(path)) {
+          Thread.Sleep(MoveRetryDelaysMilliseconds[attempt]);
+        } catch (Exception) {
+          // Missing or still busy: the move reports it.
+          return;
         }
       }
     }

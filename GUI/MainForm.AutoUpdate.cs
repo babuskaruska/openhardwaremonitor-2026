@@ -94,6 +94,11 @@ namespace OpenHardwareMonitor.GUI {
       // that copy installs the update itself when it starts.
       if (updater == null || installingUpdate || restartingAsAdministrator)
         return;
+      // While Windows shuts down, a process that takes too long is ended,
+      // possibly between the two renames, which would leave no program file.
+      // The next start installs the update before any window instead.
+      if (e.CloseReason == CloseReason.WindowsShutDown)
+        return;
       try {
         StagedUpdate? staged = updater.TakeForInstall();
         if (staged == null)
