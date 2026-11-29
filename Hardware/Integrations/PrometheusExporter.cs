@@ -148,6 +148,30 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
       return text.ToString();
     }
 
+    /// <summary>
+    /// The energy engine's figures as two dedicated metrics, appended after
+    /// <see cref="Write"/>: ohm_pc_power_watts (gauge, the whole PC from the
+    /// wall) and ohm_energy_kwh_total (counter, energy since tracking began;
+    /// it drops only when the recorded data is reset). Both are also exported
+    /// as the "This PC" sensors in the ordinary families.
+    /// </summary>
+    public static string WriteEnergy(double? wallWatts, double totalKWh) {
+      StringBuilder text = new StringBuilder(320);
+      if (wallWatts.HasValue && double.IsFinite(wallWatts.Value)) {
+        text.Append("# HELP ohm_pc_power_watts Power the whole PC draws from the wall, in watts.\n");
+        text.Append("# TYPE ohm_pc_power_watts gauge\n");
+        text.Append("ohm_pc_power_watts ")
+          .Append(Math.Round(wallWatts.Value, 2).ToString("G15", CultureInfo.InvariantCulture)).Append('\n');
+      }
+      if (double.IsFinite(totalKWh) && totalKWh >= 0) {
+        text.Append("# HELP ohm_energy_kwh_total Energy the PC used from the wall while monitored, in kilowatt-hours.\n");
+        text.Append("# TYPE ohm_energy_kwh_total counter\n");
+        text.Append("ohm_energy_kwh_total ")
+          .Append(Math.Round(totalKWh, 6).ToString("G15", CultureInfo.InvariantCulture)).Append('\n');
+      }
+      return text.ToString();
+    }
+
     private static void AppendSample(StringBuilder text, string name, double scale,
       SensorSample sample) {
       text.Append(name);

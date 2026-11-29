@@ -206,6 +206,9 @@ namespace OpenHardwareMonitor.Hardware {
           int index = i;
           Detect(() => Wait(ref parallel[index]));
         }
+
+        foreach (Func<ISettings, IGroup> create in derivedGroups)
+          Detect(() => new IGroup[] { create(settings) });
       } finally {
         // Groups detected in parallel that were never added (only possible
         // when adding itself failed) are released.
@@ -229,6 +232,24 @@ namespace OpenHardwareMonitor.Hardware {
     /// Groups detected before all others, for unit tests only.
     /// </summary>
     internal List<Func<ISettings, IGroup>> ExtraGroupsForTesting { get; set; }
+
+    private readonly List<Func<ISettings, IGroup>> derivedGroups =
+      new List<Func<ISettings, IGroup>>();
+
+    /// <summary>
+    /// Adds hardware whose sensors are computed from the other hardware,
+    /// such as the energy engine's "This PC". It comes after every detected
+    /// group, so it is updated last, and it is created again after
+    /// <see cref="Reset"/>. When the computer is already open, the group is
+    /// added at once: call this under the hardware lock then.
+    /// </summary>
+    internal void AddDerivedGroup(Func<ISettings, IGroup> create) {
+      if (create == null)
+        throw new ArgumentNullException(nameof(create));
+      derivedGroups.Add(create);
+      if (open)
+        Add(create(new SynchronizedSettings(settings)));
+    }
 
     private static IGroup[] Wait(ref Task<IGroup[]> task) {
       if (task == null)

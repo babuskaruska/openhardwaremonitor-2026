@@ -68,6 +68,8 @@ namespace OpenHardwareMonitor.GUI {
 
     public MainForm() {      
       InitializeComponent();
+      // The version in the title bar too, so it shows in Alt+Tab and the taskbar preview.
+      Text = "Open Hardware Monitor " + Modern.NavigationBar.ShortVersion(Application.ProductVersion);
 
       // check if the OpenHardwareMonitorLib assembly has the correct version
       if (Assembly.GetAssembly(typeof(Computer)).GetName().Version !=

@@ -26,6 +26,7 @@ using System.Threading;
 using OpenHardwareMonitor.GUI;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Hardware.Energy;
 using OpenHardwareMonitor.Hardware.Health;
 using OpenHardwareMonitor.Hardware.Integrations;
 using OpenHardwareMonitor.Hardware.Maintenance;
@@ -96,6 +97,12 @@ namespace OpenHardwareMonitor.Utilities {
     /// answers that endpoint with 404. Set by the application.
     /// </summary>
     public CoolingHealthService? CoolingHealth { get; set; }
+
+    /// <summary>
+    /// Power and energy for GET /api/v1/energy, the diagnostics and two
+    /// Prometheus metrics; null answers that endpoint with 404. Set by the application.
+    /// </summary>
+    public EnergyService? Energy { get; set; }
     private readonly PersistentSettings settings;
     private readonly Dictionary<string, string> resources;
     private readonly string accessToken;
@@ -351,6 +358,9 @@ namespace OpenHardwareMonitor.Utilities {
           return;
         case "api/v1/cooling":
           SendCooling(response, headOnly);
+          return;
+        case "api/v1/energy":
+          SendEnergy(response, headOnly);
           return;
         case "api/v1/diagnostics":
           SendDiagnostics(response, false, headOnly);
@@ -740,7 +750,8 @@ namespace OpenHardwareMonitor.Utilities {
       DiagnosticSnapshot? snapshot = OnUiThread(
         () => CaptureLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
           ApplicationName = "Open Hardware Monitor",
-          Cooling = CoolingHealth?.LatestReport
+          Cooling = CoolingHealth?.LatestReport,
+          Energy = EnergyReportOrNull()
         })), DiagnosticsTimeout);
       if (snapshot == null) {
         SendText(response, 503, "Sensor data is temporarily unavailable.",
@@ -791,6 +802,36 @@ namespace OpenHardwareMonitor.Utilities {
       Send(response, 200, "application/json; charset=utf-8", body, headOnly);
     }
 
+    private EnergyReport? EnergyReportOrNull() {
+      try {
+        return Energy?.Report();
+      } catch (Exception) {
+        return null;
+      }
+    }
+
+    /// <summary>
+    /// /api/v1/energy: power now, energy and costs per hour, day and month,
+    /// prices and typical figures. The engine keeps its own copy of its data
+    /// and builds the report cheaply, so it runs on this thread.
+    /// </summary>
+    private void SendEnergy(HttpListenerResponse response, bool headOnly) {
+      EnergyService? energy = Energy;
+      if (energy == null) {
+        SendText(response, 404, "Energy is not available.", headOnly);
+        return;
+      }
+      byte[] body;
+      try {
+        body = EnergyFormat.ToUtf8Bytes(energy.Report());
+      } catch (Exception) {
+        SendText(response, 500, "The energy report could not be generated.", headOnly);
+        return;
+      }
+      response.AddHeader("Cache-Control", "no-store");
+      Send(response, 200, "application/json; charset=utf-8", body, headOnly);
+    }
+
     /// <summary>
     /// /metrics: every sensor in the Prometheus text format. The samples are
     /// copied on the UI thread, like the JSON API; the text is written here.
@@ -803,7 +844,16 @@ namespace OpenHardwareMonitor.Utilities {
           headOnly);
         return;
       }
-      byte[] body = Encoding.UTF8.GetBytes(PrometheusExporter.Write(samples, GetVersion()));
+      string text = PrometheusExporter.Write(samples, GetVersion());
+      EnergyService? energy = Energy;
+      if (energy != null && energy.Enabled) {
+        try {
+          text += PrometheusExporter.WriteEnergy(energy.Current?.WallWatts, energy.TotalKWh);
+        } catch (Exception) {
+          // The sensor metrics are still worth sending.
+        }
+      }
+      byte[] body = Encoding.UTF8.GetBytes(text);
       response.AddHeader("Cache-Control", "no-store");
       Send(response, 200, PrometheusExporter.ContentType, body, headOnly);
     }
