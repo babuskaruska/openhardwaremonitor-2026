@@ -25,7 +25,8 @@
   <a href="#screenshots">Screenshots</a> ·
   <a href="#features">Features</a> ·
   <a href="#energy-and-electricity-cost">Energy and cost</a> ·
-  <a href="#frequently-asked-questions">FAQ</a>
+  <a href="#frequently-asked-questions">FAQ</a> ·
+  <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 <p align="center">

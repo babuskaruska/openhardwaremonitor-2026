@@ -1,0 +1,121 @@
+# Roadmap
+
+Open Hardware Monitor 2026 aims to be one trustworthy application for what
+today takes several: a sensor monitor, fan control, drive health, stability
+testing and energy cost, and to explain what the numbers mean.
+
+Principles, in this order:
+1. **Accurate.** Every reading says whether it is measured, estimated,
+   calibrated or unsupported. Nothing is guessed silently.
+2. **Stable and safe.** No kernel driver of our own; safety limits on
+   everything that loads or controls hardware; a safe mode and roll-back.
+3. **Private.** Everything stays on the PC. Network use is opt-in and listed.
+4. **Light.** About 1 % of one CPU core at idle, and it should stay there.
+5. **Then** beautiful and smart.
+
+Status: ✅ released · 🔨 in progress · 📋 planned.
+
+## ✅ Released so far (0.10 – 0.17)
+
+Sensors for current Intel and AMD processors, NVIDIA, AMD and Intel graphics,
+400+ motherboards, memory, NVMe and SATA drives, network, batteries and USB
+coolers; fan control with curves; RGB lighting through OpenRGB; alerts;
+recording and Export for AI; web dashboard, Prometheus, MQTT/Home Assistant
+and an in-game overlay; cooling health over months; whole-PC power and
+electricity cost with exchange prices; SSD wear forecast, network data usage
+and a throttling log; verified in-place updates with automatic roll-back.
+
+## 🔨 1.0 — Everything in one place
+
+- Settings in clear categories, with search.
+- **Test page:** processor, core-by-core, memory, graphics card and power
+  stability tests that check results, not only heat; Windows hardware error
+  (WHEA) monitoring; safety limits; **certificates** for passed 30- and
+  60-minute runs; quick benchmarks with history; storage speed test.
+- **Sensor confidence:** every reading marked measured, estimated, calibrated
+  or unsupported.
+- Sensor customisation: rename, hide, offsets, an average column, reset of
+  minimum, maximum and average.
+- Alert actions: run a program, play a sound, sleep or shut down.
+- **Hardware report and PC health report:** full inventory (HTML, CSV, XML)
+  and a health report with component health, sensor coverage, problems found
+  and test results, measured values clearly apart from estimates. Useful when
+  selling or buying a used PC.
+- **Trust Center:** what the application can access, what it stores and
+  where, what uses the network, update verification and driver status.
+- Back up and restore all settings and learned data; **portable mode**
+  (data next to the executable).
+- **Safe mode and recovery:** start without fan control, lighting and
+  integrations after repeated crashes or on request; fan profiles that return
+  to automatic when temperatures run away.
+- Upgrade tests: every data file and setting from 0.12 onwards survives an
+  update.
+- A full audit of hardware access, safety, data, updates, security and the
+  interface.
+
+## 📋 1.1 — Game lab
+
+- Frame rate, frame times, 1 % and 0.1 % lows (PresentMon method, no
+  injection into games), also in the in-game overlay.
+- Game sessions: per game, average frame rate, temperatures, power and cost.
+- Bottleneck hints: processor, graphics card, memory or heat.
+- Performance per watt.
+
+## 📋 1.2 — Long history and the PC doctor
+
+- **Sensor history** for chosen sensors over 7, 30, 90 or 365 days, with the
+  sampling interval and a storage limit you choose.
+- **Check my PC:** one plain-language report with fixes, from local rules.
+- **Crash analysis:** Windows crashes, unexpected restarts and hardware errors
+  next to the temperatures and power at that moment.
+- **Timeline:** benchmark results, temperatures, BIOS, driver and hardware
+  changes on one line, so a slowdown can be traced to its cause.
+- Fan wear (the same setting, falling speed), power anomalies, a weekly
+  health summary.
+
+## 📋 1.3 — Desktop and panels
+
+- Desktop widgets: always on top, click-through, your choice of cards.
+- A sensor panel designer for a small second screen, with ready-made panels.
+- A customisable overview: drag, hide and resize modules.
+- Themes (for example Minimal, Professional, Ultra Dark) and accent colours,
+  without making the application heavier.
+
+## 📋 1.4 — Smart cooling
+
+- A fan curve tuner that finds the quietest curve for a target temperature,
+  only with your consent and within safety limits.
+- A cooling efficiency score and a 2D thermal map.
+- Fan curves from several sensors at once (processor, graphics card, VRM,
+  NVMe).
+
+## 📋 1.5 — Several PCs and your phone
+
+- Every PC in the home network on one page (secure token).
+- An installable phone dashboard.
+- Opt-in notifications through ntfy, Discord or Home Assistant.
+- The CO₂ footprint of the electricity used.
+
+## Throughout
+
+- **Code signing** of releases (for example through the SignPath Foundation
+  programme for open-source projects) and build provenance attestations.
+- **Community hardware lab:** an anonymous sensor report and an issue template,
+  so AMD, Radeon, Intel Arc and more boards get verified on real hardware.
+- A per-device view of what is supported.
+- Translations, starting with Estonian.
+
+## Not planned, and why
+
+- **A chat assistant or cloud analysis inside the app:** it would mean
+  sending your data away. Export for AI lets you choose what to share.
+- **Cloud accounts, a plugin store, community benchmark comparisons:** they
+  need servers and would break the promise that nothing leaves the PC.
+  Plugins would also be a security risk.
+- **Driver updaters and "one-click optimisation":** these are the traits of
+  unwanted software, and nothing measurable comes from them.
+- **3D digital twin, upgrade or what-if simulators:** impressive in a demo,
+  but without data to make them accurate.
+
+Ideas and hardware reports are welcome as
+[issues](https://github.com/babuskaruska/openhardwaremonitor-2026/issues).
