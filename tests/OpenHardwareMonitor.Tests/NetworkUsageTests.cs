@@ -136,6 +136,45 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void WindowsBootCounterTellsARestartFromARebootWhateverTheClockDoes() {
+      using (Rig rig = new Rig()) {
+        long bootId = 715;
+        rig.Service.BootId = () => bootId;
+        rig.Run(TimeSpan.FromHours(1), 4, 1);
+        Assert.True(rig.Service.Save());
+        rig.Run(TimeSpan.FromHours(1), 5, 0, sample: false);
+        // The clock is stepped by 10 minutes within the same boot: the boot
+        // time worked out from it moves, the boot counter does not.
+        rig.Boot = rig.Boot.AddMinutes(10);
+        rig.Service = rig.Create();
+        rig.Service.BootId = () => bootId;
+        rig.Service.Load();
+        rig.Run(TimeSpan.FromMinutes(10), 0, 0);
+        Assert.Equal(9, Gb(rig.Report().TodayTotals.Down), 1);   // not 4 + 9 counted again
+        Assert.True(rig.Service.Save());
+
+        // A reboot that the clock cannot see (the boot time comes out the
+        // same): the counter went up, so the traffic since the boot counts.
+        bootId++;
+        rig.CounterDown = 2;
+        rig.CounterUp = 0;
+        rig.Publish();
+        rig.Service = rig.Create();
+        rig.Service.BootId = () => bootId;
+        rig.Service.Load();
+        rig.Run(TimeSpan.FromMinutes(10), 0, 0);
+        Assert.Equal(11, Gb(rig.Report().TodayTotals.Down), 1);
+      }
+    }
+
+    [Fact]
+    public void ReadingTheBootCounterDoesNotThrow() {
+      // Readable without administrator rights on Windows 10 and 11; null elsewhere.
+      long? id = NetworkUsageService.ReadBootId();
+      Assert.True(id == null || id >= 0);
+    }
+
+    [Fact]
     public void ARestartOfTheAppCountsWhatMovedWhileItWasClosed() {
       using (Rig rig = new Rig()) {
         rig.Run(TimeSpan.FromHours(1), 4, 1);
