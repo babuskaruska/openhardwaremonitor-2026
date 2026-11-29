@@ -36,6 +36,32 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     private static readonly Dictionary<string, ReleaseHighlight[]> highlights =
       new Dictionary<string, ReleaseHighlight[]>(StringComparer.Ordinal) {
+        ["1.0"] = new[] {
+          new ReleaseHighlight("A Test page for stability",
+            "Processor, core-by-core, memory, graphics card and power tests that check every result, not only " +
+            "the heat, with safety limits. Open it with Ctrl+6."),
+          new ReleaseHighlight("Certificates for long passes",
+            "A passed 30- or 60-minute run earns a certificate with your system, the run and its peaks, and a " +
+            "checksum so it can be verified."),
+          new ReleaseHighlight("Benchmarks and storage speed",
+            "Quick processor, memory and graphics benchmarks and a drive speed test, each compared with your " +
+            "earlier runs, so a loss of speed is noticed."),
+          new ReleaseHighlight("Every reading says where it is from",
+            "Measured, estimated or calibrated, with a warning for stuck or jumping readings. Rename, hide or " +
+            "correct a sensor, or calibrate it against a meter."),
+          new ReleaseHighlight("Alerts that do something",
+            "Besides the notification, an alert can play a sound, run a program, or put the PC to sleep or shut " +
+            "it down after a countdown you can cancel."),
+          new ReleaseHighlight("Reports for a sale or a repair",
+            "A hardware report, a PC health report with its evidence, a comparison of two reports, and a " +
+            "diagnostic bundle with exactly what you choose."),
+          new ReleaseHighlight("Settings in categories",
+            "Fifteen categories with search (Ctrl+F) instead of one long page. Trust and privacy lists what is " +
+            "read, changed, kept and sent."),
+          new ReleaseHighlight("Safe mode, portable, backups",
+            "After repeated crashes it starts without fan control or lighting. Data can live next to the program, " +
+            "and one file backs up everything.")
+        },
         ["0.17"] = new[] {
           new ReleaseHighlight("What your PC draws from the wall",
             "The whole PC in watts, on the overview and the new Energy page (Ctrl+5): processor, " +

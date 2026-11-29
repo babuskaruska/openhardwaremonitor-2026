@@ -543,6 +543,136 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Select(was, true);
     }
 
+    protected override AccessibleObject CreateAccessibilityInstance() {
+      return new BarAccessible(this);
+    }
+
+    /// <summary>
+    /// Screen readers see the tabs as page tabs (with their Ctrl shortcut)
+    /// and the three buttons on the right, although all are drawn.
+    /// </summary>
+    private sealed class BarAccessible : ControlAccessibleObject {
+
+      private readonly NavigationBar bar;
+
+      public BarAccessible(NavigationBar bar) : base(bar) {
+        this.bar = bar;
+      }
+
+      public override AccessibleRole Role {
+        get { return AccessibleRole.PageTabList; }
+      }
+
+      public override string? Name {
+        get { return "Pages"; }
+      }
+
+      public override int GetChildCount() {
+        return bar.tabs.Length + 3;
+      }
+
+      public override AccessibleObject? GetChild(int index) {
+        return index >= 0 && index < GetChildCount() ? new PartAccessible(bar, index) : null;
+      }
+
+      public override AccessibleObject? GetSelected() {
+        return bar.selectedIndex >= 0 && bar.selectedIndex < bar.tabs.Length
+          ? new PartAccessible(bar, bar.selectedIndex) : null;
+      }
+    }
+
+    /// <summary>A tab (0 to n-1), then Record, Export for AI and More.</summary>
+    private sealed class PartAccessible : AccessibleObject {
+
+      private readonly NavigationBar bar;
+      private readonly int index;
+
+      public PartAccessible(NavigationBar bar, int index) {
+        this.bar = bar;
+        this.index = index;
+      }
+
+      private int Button {
+        get { return index - bar.tabs.Length; }
+      }
+
+      public override string? Name {
+        get {
+          if (index < bar.tabs.Length)
+            return bar.tabs[index];
+          switch (Button) {
+            case 0: return bar.recordingTime != null ? "Stop recording" : "Record";
+            case 1: return ExportText;
+            default: return "More";
+          }
+        }
+      }
+
+      public override string? KeyboardShortcut {
+        get {
+          if (index < bar.tabs.Length)
+            return index < 9 ? "Ctrl+" + (index + 1).ToString(CultureInfo.InvariantCulture) : null;
+          switch (Button) {
+            case 0: return "Ctrl+Shift+R";
+            case 1: return "Ctrl+E";
+            default: return "F10";
+          }
+        }
+      }
+
+      public override string? Value {
+        get { return Button == 0 ? bar.recordingTime : null; }
+      }
+
+      public override AccessibleRole Role {
+        get { return index < bar.tabs.Length ? AccessibleRole.PageTab : AccessibleRole.PushButton; }
+      }
+
+      public override AccessibleObject? Parent {
+        get { return bar.AccessibilityObject; }
+      }
+
+      public override AccessibleStates State {
+        get {
+          if (index >= bar.tabs.Length)
+            return AccessibleStates.None;
+          AccessibleStates state = AccessibleStates.Selectable;
+          if (index == bar.selectedIndex)
+            state |= AccessibleStates.Selected;
+          return state;
+        }
+      }
+
+      public override Rectangle Bounds {
+        get {
+          bar.EnsureLayout();
+          Rectangle local = index < bar.tabs.Length ? Rectangle.Round(bar.tabBounds[index])
+            : Button == 0 ? bar.recordBounds : Button == 1 ? bar.exportBounds : bar.moreBounds;
+          return bar.RectangleToScreen(local);
+        }
+      }
+
+      public override string DefaultAction {
+        get { return index < bar.tabs.Length ? "Open" : "Press"; }
+      }
+
+      public override void DoDefaultAction() {
+        if (index < bar.tabs.Length)
+          bar.Select(index, true);
+        else if (Button == 0)
+          bar.RecordClicked?.Invoke(bar, EventArgs.Empty);
+        else if (Button == 1)
+          bar.ExportClicked?.Invoke(bar, EventArgs.Empty);
+        else
+          bar.ShowMore();
+      }
+
+      public override void Select(AccessibleSelection flags) {
+        if (index < bar.tabs.Length && (flags & (AccessibleSelection.TakeSelection | AccessibleSelection.AddSelection)) != 0)
+          DoDefaultAction();
+      }
+    }
+
     /// <summary>Opens the ⋯ menu under its button, as a click does; F10 calls it.</summary>
     public void ShowMore() {
       EnsureLayout();

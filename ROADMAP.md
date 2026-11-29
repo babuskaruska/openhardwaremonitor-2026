@@ -57,7 +57,7 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - **Diagnostic bundle:** one ZIP with the inventory, chosen sensor history,
   benchmarks, the health report and relevant Windows hardware errors; you
   choose exactly what goes in.
-- **Trust Center:** what the application can access, what it stores and
+- **Trust Center** (Settings › Trust and privacy): what the application can access, what it stores and
   where, what uses the network, update verification and driver status.
 - Back up and restore all settings and learned data; **portable mode**
   (data next to the executable).

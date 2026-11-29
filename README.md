@@ -6,9 +6,10 @@
   <b>A free, open-source hardware monitor for Windows 11 and 10.</b><br>
   It shows Intel and AMD Ryzen CPU temperatures, power and limits (PL1/PL2, PPT/TDC/EDC),
   NVIDIA, AMD Radeon and Intel GPUs, fan speeds and voltages on 400+ motherboards, memory
-  and NVMe drive health, network and battery. It shows what the whole PC draws from the wall
-  and what it costs to run (fixed, day/night or Nord Pool exchange prices), controls fans and
-  RGB lighting, and uses no WinRing0 driver.
+  and NVMe drive health, network and battery. It runs CPU, memory, GPU and power
+  stability tests with certificates, benchmarks and an SSD speed test, shows what the
+  whole PC draws from the wall and what it costs to run (fixed, day/night or Nord Pool
+  exchange prices), controls fans and RGB lighting, and uses no WinRing0 driver.
 </p>
 
 <p align="center">
@@ -24,13 +25,14 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#features">Features</a> ·
+  <a href="#stability-tests-and-benchmarks">Stability tests</a> ·
   <a href="#energy-and-electricity-cost">Energy and cost</a> ·
   <a href="#frequently-asked-questions">FAQ</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/overview-dark.png" alt="Open Hardware Monitor 2026 overview: CPU load and clock speed, GPU temperature and power, memory use and NVMe drive temperatures on Windows 11" width="900">
+  <img src="docs/images/overview-dark.png" alt="Open Hardware Monitor 2026 overview: CPU temperature, load and power, GPU temperature and power, memory use, NVMe drive temperatures, network and motherboard fans on Windows 11" width="900">
 </p>
 
 This is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor.org)
@@ -44,9 +46,15 @@ This is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor
   NVMe drives, current NVIDIA GPUs and DDR5 memory;
 - has a new interface with fan control, RGB lighting, benchmark recording,
   alerts, 24-hour history and a web dashboard for your phone;
+- tests whether the PC is **stable** (processor, single cores, memory,
+  graphics card, power) by checking every result, and gives a **certificate**
+  for a passed 30- or 60-minute run;
 - learns in the background: **what the PC costs to run**, whether **cooling
   gets worse** over the months, how long each **SSD** lasts at your pace, and
-  what **held the processor or graphics card back**.
+  what **held the processor or graphics card back**;
+- says for **every reading whether it is measured, estimated or calibrated**,
+  and lists what it reads, changes, keeps and sends under **Trust and
+  privacy**.
 
 ## Quick start
 
@@ -64,19 +72,28 @@ This is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor
    [Access tiers](#access-tiers)).
 
 Updates arrive through **Settings › Updates**: choose **Install**, or turn on
-**Install updates automatically**.
+**Install updates automatically**. Settings, learned data and test results
+are kept across updates; **Settings › Data and backup** saves all of it to one
+file.
+
+Keyboard: **Ctrl+1** to **Ctrl+8** open the pages (Overview, Sensors, Fans,
+Health, Energy, Test, Lighting, Settings), **Ctrl+F** searches the settings,
+**Ctrl+Shift+R** records, **Ctrl+E** exports for AI, **F10** opens the ⋯ menu
+and **Esc** goes back.
 
 ## Screenshots
 
 | | |
 |---|---|
-| <img src="docs/images/overview-light.png" alt="Overview page in the light theme" width="440"><br>**Overview** in the light theme. Every module opens a spec sheet. | <img src="docs/images/sensors-dark.png" alt="Sensor list with per-core clock speeds of an Intel Core i7-14700KF, P-cores and E-cores" width="440"><br>**Sensors**: every reading with its minimum and maximum. P-cores and E-cores are listed separately. |
+| <img src="docs/images/overview-light.png" alt="Overview page in the light theme" width="440"><br>**Overview** in the light theme. Every module opens a spec sheet. | <img src="docs/images/sensors-dark.png" alt="Sensor list with per-core clock speeds, temperatures and loads of an Intel Core i7-14700KF" width="440"><br>**Sensors**: every reading with its minimum, maximum and, if you want, average. Estimates and doubtful readings are marked. |
+| <img src="docs/images/test-dark.png" alt="Test page during a core-by-core stability test: elapsed time ring, verified work, one error on P-core 7 and live temperature, power and clock charts" width="440"><br>**Test**: stability tests that check every result, with safety limits. | <img src="docs/images/certificate-dark.png" alt="Stability certificate for a passed 60-minute processor test with the system, the results and a checksum" width="440"><br>**Certificate** for a passed 30- or 60-minute run, with a checksum. |
 | <img src="docs/images/lighting-dark.png" alt="RGB lighting page with live LED previews of motherboard, memory and fan lighting through OpenRGB" width="440"><br>**Lighting**: RGB effects through OpenRGB, with live LED previews (demo devices). | <img src="docs/images/fan-curve-dark.png" alt="Fan curve editor: GPU fan speed following the GPU core temperature" width="440"><br>**Fan curves**: drag the points. Hysteresis and a fail-safe are built in. |
 | <img src="docs/images/energy-dark.png" alt="Energy page: 224 W from the wall split into processor, graphics card, rest of PC and power supply losses; cost now, today, this month and all time; hourly energy bars with the exchange price; today's and tomorrow's electricity prices with the cheapest hours" width="440"><br>**Energy**: watts from the wall, kWh and cost, with exchange prices and the cheapest hours (sample data). | <img src="docs/images/health-dark.png" alt="Health page with per-part cooling verdicts, a band table and a weekly trend" width="440"><br>**Health**: cooling health, SSD wear forecasts and a throttling log (simulated data). |
 | <img src="docs/images/fans-dark.png" alt="Fans page with automatic, fixed speed and curve modes and Silent, Balanced and Performance profiles" width="440"><br>**Fans**: Automatic, Fixed speed or Curve for each fan, profiles, and one switch that hands every fan back to the hardware. | <img src="docs/images/web-dashboard.png" alt="Web dashboard showing CPU package temperature, power and VID, GPU temperature and active power limit chips" width="440"><br>**Web dashboard** for a phone or second screen. Active limits appear as chips (sample values). |
+| <img src="docs/images/settings-dark.png" alt="Settings page with a rail of categories, a search box and the General category" width="440"><br>**Settings** in 15 categories with search. | |
 
-The application screenshots show Base tier on a real Intel Core i7-14700KF and
-RTX 3070 PC, with the computer name replaced.
+The application screenshots are rendered off-screen from sample data (the
+computer is called GAMING-PC); they are not measurements of a real PC.
 
 ## Features
 
@@ -133,14 +150,46 @@ RTX 3070 PC, with the computer name replaced.
   static, breathing and rainbow, and colours that follow a temperature or a
   load.
 
+**Testing**
+- **Stability tests** on the Test page (Ctrl+6): processor, core by core (for
+  an undervolt or Curve Optimizer offset), memory, graphics card and power
+  (processor and graphics card together). Every result is checked, safety
+  limits stop a run by themselves, and Windows hardware errors (WHEA) are
+  counted. See [Stability tests and benchmarks](#stability-tests-and-benchmarks).
+- **Certificates** for passed 30- and 60-minute runs, as an image and a web
+  page with a checksum, and a **test history** with the BIOS version and
+  memory speed of every run.
+- **Benchmarks** of about a minute (processor, memory, graphics card) and a
+  **storage speed** test, each compared with your earlier runs, so a loss of
+  speed is noticed.
+
+**Trust and reports**
+- **Sensor confidence**: every reading is marked measured, estimated or
+  calibrated, and readings that look wrong (stuck, jumping, gaps, out of
+  range) are flagged with the reason.
+- **Sensor customization**: rename, hide, correct with a factor and offset,
+  an average column, and reset of minimum, maximum and average.
+- **Calibration wizard**: compare a reading with a plug-in wall meter or a
+  probe thermometer and store the correction, marked calibrated.
+- **Hardware report** (HTML, CSV, XML) and **PC health report** with the
+  evidence, confidence and limits of every verdict, for example when selling
+  a used PC; **compare two reports**, before and after a repair.
+- **Diagnostic bundle**: one ZIP with exactly the parts you choose, with user
+  and computer names replaced.
+- **Trust and privacy** in Settings: what the application can read, what it
+  changes, what it keeps and where, what uses the network, and the checksum
+  of the running program.
+
 **Analysis**
 - **Record a benchmark** (Cinebench, a game, a stress test) and get a report
-  for ChatGPT or any other AI assistant. It covers peaks, time spent
+  for an AI assistant of your choice. It covers peaks, time spent
   at each power limit and throttling, and asks about undervolting,
   overclocking and cooling.
 - **Export for AI**: a one-click diagnostics snapshot with automatic findings.
 - **Alerts** with Windows notifications: a CPU near TjMax, a hot GPU or drive,
-  a stopped fan, a voltage out of range, NVMe errors.
+  a stopped fan, a voltage out of range, NVMe errors. An alert can also play a
+  sound, run a program, or sleep or shut down the PC after a countdown you can
+  cancel.
 - **Energy and electricity cost**: what the whole PC draws from the wall, kWh
   per hour, day and month, and what it costs at a fixed price, day and night
   rates or the hourly exchange price (Nord Pool and other European areas),
@@ -169,6 +218,14 @@ RTX 3070 PC, with the computer name replaced.
 - Crash reports and logs replace your user name and computer name with
   placeholders.
 - The web server listens on localhost only unless you allow other devices.
+- **Settings in 15 categories with search**, and **Reset to defaults** where
+  it makes sense; your prices and passwords are never reset.
+- **Back up and restore** settings and everything learned in one file;
+  updates keep it all, and every data file from 0.12 onwards is tested to
+  survive an update.
+- **Portable mode** keeps the data next to the program, for a USB stick.
+- **Safe mode** starts without fan control, lighting and integrations after
+  repeated crashes, or when you hold Shift or start with `--safe`.
 
 ## Frequently asked questions
 
@@ -262,10 +319,13 @@ unless you install PawnIO (see below). CI fails the build if a `.sys`, `.inf` or
 
 ## Access tiers
 
+The application calls the two levels **Basic** and **Full** sensor access;
+`tools/SensorDump` and older notes call them Base and Deep tier.
+
 | Tier | Requires | Provides |
 |---|---|---|
-| **Base** (default) | nothing | CPU name, hybrid topology, per-core load and clock speeds; NVIDIA and AMD Radeon GPU temperature, load, clocks, memory, power and fan speed, NVIDIA fan control, and the engine loads and video memory of every GPU; NVMe health (temperature, wear, spare, errors, data written); per-module memory information; memory usage; network adapters; laptop batteries; USB coolers and power supplies |
-| **Deep** (optional) | [PawnIO](https://pawnio.eu), its signed modules, and administrator rights | Intel and AMD CPU temperatures and power; Intel PL1/PL2 and AMD PPT/TDC/EDC; memory module temperatures; motherboard Super I/O fans, voltages and temperatures; ASUS embedded controller sensors |
+| **Basic / Base** (default) | nothing | CPU name, hybrid topology, per-core load and clock speeds; NVIDIA and AMD Radeon GPU temperature, load, clocks, memory, power and fan speed, NVIDIA fan control, and the engine loads and video memory of every GPU; NVMe health (temperature, wear, spare, errors, data written); per-module memory information; memory usage; network adapters; laptop batteries; USB coolers and power supplies |
+| **Full / Deep** (optional) | [PawnIO](https://pawnio.eu), its signed modules, and administrator rights | Intel and AMD CPU temperatures and power; Intel PL1/PL2 and AMD PPT/TDC/EDC; memory module temperatures; motherboard Super I/O fans, voltages and temperatures; ASUS embedded controller sensors |
 
 Base tier needs no driver. The CPU, GPU, NVMe, memory and network sensors
 listed above are also read without administrator rights. Like the original, the
@@ -818,8 +878,9 @@ Every result is checked, so a test reports a wrong result instead of only
 getting hot. Safety limits (a few degrees under each part's own limit, a
 stopped fan, a power problem) stop a run by itself, and Stop or Esc stops it
 any time; the rest of the app stays usable while it runs. The result says in
-plain words what happened and what to do, for example "Core 7 (P-core)
-returned a wrong result after 14 min". A passed 30- or 60-minute run earns a
+plain words what happened and what to do, for example "P-core 7 returned a
+wrong result after 14 min", and names possible causes without calling a part
+faulty after a single run. A passed 30- or 60-minute run earns a
 **certificate**: an image and a web page with the system, the run and its
 peaks, and a checksum that shows whether the file was edited.
 
@@ -829,6 +890,16 @@ run as a trend, so a score that drops after a few months points to cooling
 or a setting; **storage speed** (sequential and random reads and writes on a
 temporary file); and a **test history** with the BIOS version and memory
 speed of each run, so "first pass since the BIOS changed" is easy to see.
+
+<img src="docs/images/certificate-dark.png" alt="Stability certificate: Processor stability, passed 60 minutes of verified math at Extreme intensity, with the computer, processor, graphics card, memory, motherboard, BIOS and Windows, the errors, verified work, peak temperature, power, clock and fan speed, a temperature trace and a SHA-256 checksum" width="720">
+
+*A certificate made from sample data. Choose Verify on the Test page, or open
+the web page, to check that nothing was changed.*
+
+What has been checked on real hardware so far: short runs (8 to 15 seconds)
+of every test on an i7-14700KF, RTX 3070, DDR4-3200 and a Samsung 990 PRO.
+A full 30- or 60-minute run on real hardware, and a real Windows hardware
+error, have not been seen yet.
 
 ## Sensor history
 
@@ -1193,7 +1264,20 @@ was tested with no driver installed:
 | Alert engine: debounce, cooldown, recovery, media-error baseline, custom rules | ✅ unit tests |
 | Windows notifications, the history page, the alert and crash dialogs, Report a problem, fan profiles and the curve editor on screen | ⚠️ not yet tested on screen |
 | Welcome, What is new, result sheets, alert, PawnIO setup and crash dialogs; overview with 2 to 12 modules at 760 to 1600 pixels | ✅ verified (off-screen, light and dark, synthetic hardware for the larger racks) |
+| Every page and dialog of 1.0 (Settings categories and search, Test page states, certificates, reports, comparison, diagnostic bundle, Trust and privacy, calibration wizard, alert actions, sensor customization, backup and restore sheets, safe mode banner, portable rows, Energy and Health) at 760, 1120 and 1600 pixels | ✅ verified (off-screen, light and dark, sample data); ⚠️ not yet clicked through in the running application |
 | Display scaling above 100 % with the Bench interface | ⚠️ not yet tested (the code was audited; off-screen renders cannot change the DPI) |
+| Keyboard paths (Ctrl+1 to Ctrl+8, Esc, F10, tab order in dialogs) and screen reader names | ⚠️ checked in the code; not yet tried with a screen reader |
+| Stability tests: processor, core by core, memory, graphics card (D3D11 compute and video memory) and power, short runs on the test PC with 0 errors | ✅ verified (8 to 15 s runs) and unit tests |
+| A 30- or 60-minute stability run on real hardware; a real Windows hardware error (WHEA) | ⚠️ not yet tested (certificates and WHEA parsing are covered by unit tests) |
+| Certificates: checksum, verification of the image, page and data, refusal of an edited file | ✅ unit tests; rendered off-screen from sample data |
+| Quick benchmarks and storage speed (temporary file) on the test PC | ✅ verified (short runs) and unit tests |
+| Sensor confidence, quality marks, customization and corrections | ✅ unit tests; marks and dialogs rendered off-screen |
+| Stuck, jumping and gap thresholds on real sensors over days | ⚠️ unit tests only |
+| Calibration wizard with a real wall meter or probe thermometer | ⚠️ not yet tested (rendered off-screen) |
+| Alert actions: sound, program, sleep and shut down | ✅ unit tests; ⚠️ sleep and shut down never executed |
+| Hardware report on the test PC (without administrator rights); PC health report, comparison and diagnostic bundle | ✅ verified (hardware report) and unit tests; the others from sample data |
+| Upgrade: every data file and settings key from 0.12 onwards read by 1.0; a settings file that cannot be read is set aside, not deleted | ✅ unit tests |
+| Portable mode, safe mode after repeated crashes or with Shift or `--safe`, backup and restore | ✅ unit tests; ⚠️ not yet run end to end on screen |
 | Intel PL1 150 W, tau 28 s, PL2 225 W, TDP 125 W, IccMax 380 A, per-core VIDs and limit flags read on the test PC; microcode 0x12F and BIOS F9 in the report | ✅ verified (requires administrator) |
 | RTX 3070 power limit (270 W) and NVML limit flags | ✅ verified |
 | Recording: Record and Stop in the running application, and a 40-second recording under real CPU load with Deep tier | ✅ verified |
@@ -1203,7 +1287,7 @@ was tested with no driver installed:
 | GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
 | Network adapters: speed and data transferred | ✅ verified |
 | No battery on a desktop: the battery group stays empty | ✅ verified |
-| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (1,351 tests in total); reports from real hardware are welcome |
+| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only; reports from real hardware are welcome |
 | Prometheus `/metrics` from the real web server and real sensors (404 while off, valid exposition when on); format and escaping | ✅ verified and unit tests |
 | MQTT: real sensors published to a local test broker with discovery, availability, last will and DISCONNECT on exit; client against an in-process broker (TLS, refusals, drops, reconnect with backoff) | ✅ verified and unit tests |
 | MQTT with a real Mosquitto broker and Home Assistant | ⚠️ not yet tested |
@@ -1215,8 +1299,13 @@ was tested with no driver installed:
 | Drive wear forecast, network data usage and throttling log over real weeks; Intel PL1/PL2 flags at idle | ⚠️ unit tests only so far |
 | ARM64 | ⚠️ untested |
 
+"Verified" means it was run on the test PC above; "off-screen" means the page
+was rendered by a test harness without opening a window; "unit tests" means
+automated tests only (1,687 tests in `tests/OpenHardwareMonitor.Tests`, all
+passing for 1.0.0). What comes next is in the [roadmap](ROADMAP.md).
+
 Reports from other hardware are welcome. Please include the output of
-`tools/SensorDump`.
+`tools/SensorDump`, or a report from ⋯ › Hardware report.
 
 ## License
 
