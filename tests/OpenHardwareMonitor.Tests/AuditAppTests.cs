@@ -55,5 +55,45 @@ namespace OpenHardwareMonitor.Tests {
       }
       Assert.Empty(errors);
     }
+
+    // ---- settings file ------------------------------------------------------
+
+    private static string TempFolder() {
+      string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+        "ohm-audit-" + Guid.NewGuid().ToString("N"));
+      System.IO.Directory.CreateDirectory(folder);
+      return folder;
+    }
+
+    [Theory]
+    [InlineData("a\u0001b")]
+    [InlineData("nul\0inside")]
+    [InlineData("lone \uD800 surrogate")]
+    [InlineData("tab\tand\r\nnew line")]
+    public void ASettingWithCharactersXmlCannotHoldDoesNotBreakTheFile(string value) {
+      // A renamed sensor or a device name read from hardware can hold any
+      // character. Two saves with such a value used to leave both the file and
+      // its .bak unreadable, and the next start lost every setting.
+      string folder = TempFolder();
+      try {
+        string file = System.IO.Path.Combine(folder, "OpenHardwareMonitor.config");
+        PersistentSettings settings = new PersistentSettings();
+        settings.SetValue("fan/curve", "30:20;80:100");
+        settings.SetValue("odd", value);
+        settings.Save(file);
+        settings.Save(file);
+
+        PersistentSettings again = new PersistentSettings();
+        again.Load(file);
+        Assert.Null(again.LoadProblem);
+        Assert.Equal("30:20;80:100", again.GetValue("fan/curve", ""));
+        string read = again.GetValue("odd", "missing");
+        Assert.NotEqual("missing", read);
+        if (value.IndexOf('\t') >= 0)
+          Assert.Equal(value, read);
+      } finally {
+        try { System.IO.Directory.Delete(folder, true); } catch (System.IO.IOException) { }
+      }
+    }
   }
 }
