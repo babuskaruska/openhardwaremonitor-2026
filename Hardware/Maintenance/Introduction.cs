@@ -36,6 +36,23 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     private static readonly Dictionary<string, ReleaseHighlight[]> highlights =
       new Dictionary<string, ReleaseHighlight[]>(StringComparer.Ordinal) {
+        ["0.17"] = new[] {
+          new ReleaseHighlight("What your PC draws from the wall",
+            "The whole PC in watts, on the overview and the new Energy page (Ctrl+5): processor, " +
+            "graphics card, the rest and the power supply's losses."),
+          new ReleaseHighlight("What it costs to run",
+            "Today, this month with a forecast, and all time. A fixed price, day and night " +
+            "rates, or the hourly exchange price for your area, with extras and VAT."),
+          new ReleaseHighlight("The cheapest hours",
+            "With exchange prices, the price curve for today and tomorrow and the cheapest " +
+            "three hours, a good time for a long render, a game download or a backup."),
+          new ReleaseHighlight("Exact with a wall meter",
+            "Calibrate once with a plug-in meter and every figure follows. Power supplies that " +
+            "measure themselves are read directly."),
+          new ReleaseHighlight("Name and version on top",
+            "The name and version now stay in the top bar and the title bar, and the tabs fit " +
+            "narrow windows.")
+        },
         ["0.16"] = new[] {
           new ReleaseHighlight("Cooling health",
             "Learns how warm each part runs at each load and tells you when cooling gets worse: " +
