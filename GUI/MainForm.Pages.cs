@@ -78,6 +78,7 @@ namespace OpenHardwareMonitor.GUI {
       };
       InitializeMaintenance();
       InitializeLighting(); // MainForm.Lighting.cs
+      InitializeIntegrations(); // MainForm.Integrations.cs
       BuildSettings(settingsPage);
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
@@ -319,7 +320,9 @@ namespace OpenHardwareMonitor.GUI {
           () => serverPortMenuItem_Click(this, EventArgs.Empty));
         web.AddInfo("Address on this PC",
           () => server.GetUrl("localhost", server.ListenerPort, false));
+        BuildPrometheusSettings(web); // MainForm.Integrations.cs
       }
+      BuildIntegrationSettings(page); // MainForm.Integrations.cs
 
       SettingsSection access = page.AddSection("Hardware access");
       access.AddInfo("Sensor access", () => HardwareAccess.Tier == AccessTier.Deep

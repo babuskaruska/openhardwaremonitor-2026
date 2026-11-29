@@ -1,0 +1,208 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+#nullable enable
+
+using System;
+using System.Globalization;
+using System.Windows.Forms;
+using OpenHardwareMonitor.GUI.Modern;
+using OpenHardwareMonitor.Hardware;
+using OpenHardwareMonitor.Hardware.Integrations;
+
+namespace OpenHardwareMonitor.GUI {
+
+  /// <summary>
+  /// Settings and sensor menu entries for the integrations: Prometheus
+  /// metrics on the web server, MQTT with Home Assistant discovery, and the
+  /// RivaTuner in-game overlay. The work itself lives in
+  /// <see cref="IntegrationService"/>; MainForm only forwards the sensor
+  /// update (PollOnSensorThread).
+  /// </summary>
+  partial class MainForm {
+
+    private IntegrationService? integrations;
+
+    /// <summary>Called from InitializePages, before the settings page is built.</summary>
+    private void InitializeIntegrations() {
+      integrations = new IntegrationService(computer, settings, poller.Sync,
+        () => unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit);
+    }
+
+    // ---- Prometheus (a row in the web server section) ----------------------------
+
+    private void BuildPrometheusSettings(SettingsSection web) {
+      web.AddToggle("Prometheus metrics",
+        "Serves every sensor at /metrics for Prometheus and Grafana, with the same access rules as the API.",
+        () => server.PrometheusEnabled, value => server.PrometheusEnabled = value);
+      web.AddInfo("Metrics address", () => server.GetUrl("localhost", server.ListenerPort, false) + "metrics" +
+        (server.IsListening ? "" : "  (start the web server to use it)"));
+      web.ShowLastRowWhen(() => server.PrometheusEnabled);
+    }
+
+    // ---- MQTT and the overlay ------------------------------------------------------
+
+    private void BuildIntegrationSettings(SettingsPanel page) {
+      if (integrations == null)
+        return;
+      IntegrationService service = integrations;
+      IntegrationSettings s = service.Settings;
+
+      SettingsSection mqtt = page.AddSection("MQTT and Home Assistant",
+        "Publishes sensors to an MQTT broker. Home Assistant finds them by itself through MQTT discovery.");
+      mqtt.AddToggle("Publish to an MQTT broker", null,
+        () => service.MqttEnabled, value => {
+          if (value && s.MqttHost.Length == 0 && !ChangeMqttBroker())
+            return;
+          service.MqttEnabled = value;
+        });
+      mqtt.AddButton("Broker", null, "Change", () => ChangeMqttBroker(),
+        describe: () => s.MqttHost.Length == 0 ? "Not set."
+          : s.MqttHost + ":" + s.MqttPort.ToString(CultureInfo.InvariantCulture) +
+            (s.MqttTls ? ", TLS" : "") + "  ·  " +
+            (s.MqttUsername.Length > 0
+              ? "signed in as " + s.MqttUsername + (s.HasMqttPassword ? " with a saved password" : "")
+              : "no sign-in"));
+      mqtt.AddToggle("Encrypt with TLS",
+        "The broker's certificate must be trusted by Windows. The usual TLS port is 8883.",
+        () => s.MqttTls, value => {
+          bool defaultPort = s.MqttPort == (s.MqttTls ? 8883 : 1883);
+          s.MqttTls = value;
+          if (defaultPort)
+            s.MqttPort = value ? 8883 : 1883;
+          service.ApplyMqttSettings();
+        });
+      mqtt.AddButton("Topics", null, "Change", ChangeMqttTopics,
+        describe: () => s.MqttTopicPrefix + "/" + s.MqttNodeId + "/…  ·  " +
+          (s.MqttDiscoveryPrefix.Length > 0 ? "discovery under " + s.MqttDiscoveryPrefix + "/" : "discovery off"));
+      int[] intervals = IntegrationSettings.MqttIntervals;
+      mqtt.AddChoice("Publish every", null, new[] { "5 s", "10 s", "30 s", "1 min" },
+        () => Array.IndexOf(intervals, s.MqttIntervalSeconds),
+        index => {
+          s.MqttIntervalSeconds = intervals[index];
+          service.ApplyMqttSettings();
+        });
+      mqtt.AddToggle("Retain values",
+        "The broker keeps the last value of each sensor for clients that connect later.",
+        () => s.MqttRetainStates, value => {
+          s.MqttRetainStates = value;
+          service.ApplyMqttSettings();
+        });
+      mqtt.AddButton("Sensors", null, "Use defaults", () => service.UseDefaultMqttSensors(),
+        visible: () => !service.MqttUsesDefaults, describe: () => DescribeSelection(service.MqttUsesDefaults, service.MqttSensorCount,
+          "Processor and graphics temperatures, load and power, fans, memory and drives",
+          "Publish to MQTT"));
+      mqtt.AddButton("Test connection", null, "Test", service.TestMqttConnection,
+        describe: () => service.MqttTestResult ?? "Connects once with these settings and reports the result.");
+      mqtt.AddInfo("Status", () => service.MqttStatus);
+
+      SettingsSection overlay = page.AddSection("In-game overlay",
+        "Shows chosen sensors on top of games through RivaTuner Statistics Server (RTSS), which must be running.");
+      overlay.AddToggle("Show sensors in games",
+        "Open Hardware Monitor only hands RTSS the text; RTSS draws it. Nothing is injected into games by this program.",
+        () => service.RtssEnabled, value => service.RtssEnabled = value);
+      overlay.AddChoice("Layout", null, new[] { "A line per device", "One line" },
+        () => service.RtssLayout, index => service.RtssLayout = index);
+      overlay.AddButton("Sensors", null, "Use defaults", () => service.UseDefaultOverlaySensors(),
+        visible: () => !service.OverlayUsesDefaults, describe: () => DescribeSelection(service.OverlayUsesDefaults, service.OverlaySensorCount,
+          "Processor and graphics card temperature, load and power",
+          "Show in game"));
+      overlay.AddInfo("Status", () => service.RtssStatus);
+      overlay.AddButton("Get RivaTuner Statistics Server",
+        "Free, from Guru3D. Nothing is downloaded by Open Hardware Monitor.",
+        "Open website", () => ShellLauncher.OpenUrl("https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/"));
+    }
+
+    private static string DescribeSelection(bool defaults, int count, string defaultSet, string menuItem) {
+      string tip = " Right-click a sensor under Sensors and choose \"" + menuItem + "\" to change.";
+      if (defaults)
+        return defaultSet + (count >= 0 ? " (" + count.ToString(CultureInfo.CurrentCulture) + " sensors)." : ".") + tip;
+      return (count >= 0 ? count.ToString(CultureInfo.CurrentCulture) + " chosen sensors." : "Chosen sensors.") + tip;
+    }
+
+    /// <summary>Asks for the broker address and sign-in. True when saved.</summary>
+    private bool ChangeMqttBroker() {
+      if (integrations == null)
+        return false;
+      IntegrationSettings s = integrations.Settings;
+      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, "MQTT broker",
+        "Host name or address of the broker, for example homeassistant.local. Leave the password empty to keep the saved one; clear the user name to connect without signing in.",
+        new[] {
+          ("Host", s.MqttHost),
+          ("Port", s.MqttPort.ToString(CultureInfo.InvariantCulture)),
+          ("User name (optional)", s.MqttUsername),
+          ("Password", "")
+        }, "Save",
+        values => values[0].Length == 0 ? "Enter the broker's host name or address."
+          : values[0].IndexOfAny(new[] { ' ', '/', '\\' }) >= 0 ? "Enter only a host name or address, without spaces, slashes or a scheme."
+          : !int.TryParse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) ||
+            port < 1 || port > 65535 ? "The port is a number from 1 to 65535." : null)) {
+        dialog.MaskField(3);
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+          return false;
+        string[] values = dialog.Values;
+        s.MqttHost = values[0];
+        s.MqttPort = int.Parse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture);
+        s.MqttUsername = values[2];
+        string password = dialog.RawValue(3);
+        if (values[2].Length == 0)
+          s.MqttPassword = null;
+        else if (password.Length > 0)
+          s.MqttPassword = password;
+        integrations.ApplyMqttSettings();
+        settingsPage?.RefreshValues();
+        return true;
+      }
+    }
+
+    private void ChangeMqttTopics() {
+      if (integrations == null)
+        return;
+      IntegrationSettings s = integrations.Settings;
+      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, "MQTT topics",
+        "Values go to <prefix>/<computer>/<sensor>. Home Assistant reads its discovery prefix, normally homeassistant; leave it empty to turn discovery off.",
+        new[] {
+          ("Topic prefix", s.MqttTopicPrefix),
+          ("Computer ID", s.MqttNodeId),
+          ("Discovery prefix", s.MqttDiscoveryPrefix)
+        }, "Save",
+        values => values[0].IndexOfAny(new[] { '+', '#' }) >= 0 || values[2].IndexOfAny(new[] { '+', '#' }) >= 0
+          ? "Topics cannot contain + or #." : null)) {
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+          return;
+        string[] values = dialog.Values;
+        s.MqttTopicPrefix = values[0];
+        s.MqttNodeId = values[1];
+        s.MqttDiscoveryPrefix = values[2];
+        integrations.ApplyMqttSettings();
+        settingsPage?.RefreshValues();
+      }
+    }
+
+    // ---- sensor context menu -------------------------------------------------------
+
+    /// <summary>Adds "Publish to MQTT" and "Show in game" to a sensor's menu.</summary>
+    private void AddIntegrationMenuItems(ContextMenuStrip menu, ISensor sensor) {
+      if (integrations == null)
+        return;
+      IntegrationService service = integrations;
+      ToolStripMenuItem mqtt = new ToolStripMenuItem("Publish to MQTT") {
+        Checked = service.IsPublished(sensor)
+      };
+      mqtt.Click += delegate { service.SetPublished(sensor, !mqtt.Checked); };
+      menu.Items.Add(mqtt);
+      ToolStripMenuItem overlay = new ToolStripMenuItem("Show in game") {
+        Checked = service.IsInOverlay(sensor)
+      };
+      overlay.Click += delegate { service.SetInOverlay(sensor, !overlay.Checked); };
+      menu.Items.Add(overlay);
+    }
+  }
+}
