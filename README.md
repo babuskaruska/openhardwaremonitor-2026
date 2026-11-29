@@ -135,6 +135,14 @@ RTX 3070 PC, with the computer name replaced.
 - **24-hour sensor history**, with a second sensor for comparison.
 - **Web dashboard and JSON API** for Home Assistant, Grafana or Rainmeter.
 
+**Integrations** (all off until you turn them on; see [Integrations](#integrations))
+- **Prometheus metrics** at `/metrics` for Grafana dashboards.
+- **MQTT with Home Assistant discovery**: every chosen sensor appears in Home
+  Assistant by itself, grouped into a device per CPU, GPU, drive and board.
+- **In-game overlay** through RivaTuner Statistics Server: CPU and GPU
+  temperature, load and power on top of your games.
+- **CSV logging** of all or chosen sensors, one file per day, with units.
+
 **Built to be trusted**
 - No WinRing0 and no runtime code generation. Low-level access goes only
   through PawnIO, a signed driver, and only if you install it.
@@ -652,6 +660,7 @@ Settings → Web server → Port and connection link.
 | `GET /data.json` | The 0.9.6 format, for existing integrations |
 | `GET /api/v1/diagnostics` | The Export for AI snapshot as JSON |
 | `GET /api/v1/diagnostics.md` | The same snapshot as Markdown |
+| `GET /metrics` | Prometheus metrics, when turned on (see [Integrations](#integrations)) |
 
 Security defaults:
 - The server listens on **localhost only**.
@@ -663,6 +672,191 @@ Security defaults:
 - JSON is generated with a real JSON writer, so sensor names cannot inject
   script. The dashboard is served with a strict Content Security Policy and
   only from a fixed list of embedded files.
+
+## Integrations
+
+Everything in this section is **off by default** and costs nothing while it is
+off. When on, the sensor thread only copies a few values; all network work
+happens on separate threads, so a slow or missing broker never delays sensor
+updates or the window.
+
+### Prometheus and Grafana
+
+Settings → Web server → **Prometheus metrics** adds `GET /metrics` to the web
+server (which must be running) in the Prometheus text format. The endpoint
+follows the same rules as the API: this PC only by default, and the access
+token from other devices.
+
+- One gauge family per sensor type, in base units: `ohm_temperature_celsius`,
+  `ohm_power_watts`, `ohm_voltage_volts`, `ohm_current_amperes`,
+  `ohm_clock_hertz`, `ohm_frequency_hertz`, `ohm_fan_rpm`,
+  `ohm_data_bytes` (data and memory), `ohm_throughput_bytes_per_second`,
+  `ohm_timing_seconds`, `ohm_energy_joules`, `ohm_limit_active` (1 while a
+  limit holds the hardware back) and others.
+- **Loads, fan outputs, levels and humidity are ratios from 0 to 1**
+  (`ohm_load_ratio`, `ohm_control_ratio`, `ohm_level_ratio`,
+  `ohm_humidity_ratio`), as Prometheus conventions ask; multiply by 100 in
+  Grafana for percent.
+- Labels: `hardware` (name), `hardware_type` (`cpu`, `gpu_nvidia`, `hdd`, …),
+  `sensor` (name, as renamed by you) and `id` (stable, e.g.
+  `/intelcpu/0/temperature/0`). Sensors without a reading are left out.
+- `ohm_build_info{version="…"} 1` carries the version.
+
+`prometheus.yml` for this PC:
+
+```yaml
+scrape_configs:
+  - job_name: openhardwaremonitor
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["localhost:8085"]
+```
+
+From another machine (allow connections from other devices, and copy the
+token from Settings → Web server → Port and connection link):
+
+```yaml
+scrape_configs:
+  - job_name: openhardwaremonitor
+    scrape_interval: 10s
+    authorization:
+      type: Bearer
+      credentials: "<access token>"
+    static_configs:
+      - targets: ["gaming-pc.lan:8085"]
+```
+
+Grafana queries (Prometheus data source):
+
+```promql
+# CPU package temperature
+ohm_temperature_celsius{hardware_type="cpu", sensor="CPU Package"}
+# GPU load in percent
+100 * ohm_load_ratio{hardware_type=~"gpu_.*", sensor="GPU Core"}
+# Total power of CPU and GPU
+sum(ohm_power_watts{sensor=~"CPU Package|GPU Power"})
+# Hottest drive
+max(ohm_temperature_celsius{hardware_type="hdd"})
+```
+
+### MQTT and Home Assistant
+
+Settings → **MQTT and Home Assistant** publishes sensors to an MQTT broker,
+such as the Mosquitto add-on of Home Assistant. Turn on **Publish to an MQTT
+broker**, enter the broker's address and (optionally) a user name and
+password, and the sensors appear in Home Assistant under Settings → Devices
+through MQTT discovery: one device per processor, graphics card, drive, memory
+and board, each sensor with the right device class and unit, so Home Assistant
+graphs it, converts °C to °F and keeps long-term statistics.
+
+- **Sensors**: by default the dashboard readings: processor and graphics
+  temperatures, total load and power, every fan, memory load and use, drive
+  temperatures and used space. Right-click any sensor under Sensors and choose
+  **Publish to MQTT** to add or remove it; **Use defaults** goes back.
+- **Topics**: each value is a plain number on
+  `<prefix>/<computer>/<sensor>`, for example
+  `openhardwaremonitor/gaming_pc/intelcpu_0_temperature_0`, so Node-RED and
+  other MQTT tools can use it too. Discovery configs are retained under
+  `homeassistant/sensor/<computer>/<sensor>/config`. The prefix, the computer
+  ID (default: the computer's name) and the discovery prefix (empty turns
+  discovery off) can be changed under Topics.
+- **Availability**: `<prefix>/<computer>/availability` is `online` while
+  publishing and `offline` when Open Hardware Monitor exits; the broker sets it
+  to `offline` by itself (last will) if the computer crashes or loses the
+  network. A sensor that stops updating shows as unavailable after a minute
+  (or three intervals, whichever is longer).
+- **Interval**: 5 s, 10 s (default), 30 s or 1 min. **Retain values** makes the
+  broker keep the last value for clients that connect later.
+- **TLS**: turn on Encrypt with TLS (port 8883). The broker's certificate is
+  always validated: for a self-signed certificate, import its CA into the
+  Windows certificate store (Trusted Root Certification Authorities).
+- **Test connection** connects once and reports what went wrong (address,
+  port, password, certificate). The Status line shows the live state;
+  failures are retried with backoff from 2 s up to a minute.
+- The password is stored encrypted with Windows DPAPI for your Windows account
+  and is never written to the log.
+- Sensors you stop publishing are removed from Home Assistant. Unchecking
+  hardware under Settings → Sensors removes its sensors too.
+
+No YAML is needed: the entities are created automatically. To use one in an
+automation (the entity ID is the device name plus the sensor name):
+
+```yaml
+automation:
+  - alias: GPU too hot
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.nvidia_geforce_rtx_3070_gpu_core
+        above: 85
+    action:
+      - service: notify.mobile_app_phone
+        data:
+          message: "GPU at {{ states('sensor.nvidia_geforce_rtx_3070_gpu_core') }} °C"
+```
+
+The MQTT client is built in (MQTT 3.1.1, QoS 0 for values and QoS 1 for
+discovery and availability); no extra software is installed.
+
+### In-game overlay (RivaTuner Statistics Server)
+
+Settings → **In-game overlay** → Show sensors in games puts a compact overlay
+on top of games:
+
+```
+CPU  62°C  35%  88W
+GPU  71°C  98%  211W
+```
+
+It needs [RivaTuner Statistics Server](https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/)
+(RTSS, free, also installed with MSI Afterburner) running. Open Hardware
+Monitor hands RTSS the text through its documented shared memory, the same
+way HWiNFO and Afterburner do; RTSS draws it, and nothing is injected into
+games by Open Hardware Monitor. It takes its own overlay slot, so it works
+next to Afterburner's, and gives the slot back when you turn it off or exit.
+
+- **Sensors**: by default the processor's and the first graphics card's
+  temperature, load and power. Right-click any sensor and choose **Show in
+  game** to change the list.
+- **Layout**: a line per device, or everything on one line.
+- Temperatures follow the °C/°F setting. The Status line says whether RTSS
+  was found.
+
+### CSV logging
+
+Settings → Logging → **Log sensors to a file** writes a CSV file per day to the
+log folder (`%LOCALAPPDATA%\OpenHardwareMonitor\Logs`), at an interval from 1 s
+to 30 min.
+
+- The first row holds sensor identifiers, the second the names with units, for
+  example `CPU Package (°C)`; values are always in those units (Celsius,
+  whatever the display setting). New files start with a UTF-8 byte order mark
+  so Excel shows the units correctly.
+- Every sensor is logged by default. Right-click a sensor and choose **Log to
+  file** to log only the ones you choose; a changed selection continues in a
+  numbered file of the same day (`…-2.csv`) so the columns always match.
+
+### Settings keys
+
+For scripted setups, these keys live in `OpenHardwareMonitor.config`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `webServer.prometheus` | `false` | Serve `/metrics` |
+| `mqtt.enabled` | `false` | Publish to MQTT |
+| `mqtt.host`, `mqtt.port` | empty, 1883 (8883 with TLS) | Broker |
+| `mqtt.tls` | `false` | TLS with certificate validation |
+| `mqtt.username` | empty | Sign-in; empty connects anonymously |
+| `mqtt.password` | empty | DPAPI-encrypted (`dpapi:…`); set it in the app |
+| `mqtt.topicPrefix` | `openhardwaremonitor` | State and availability topics |
+| `mqtt.nodeId` | the computer's name | Computer ID in topics and unique IDs |
+| `mqtt.discoveryPrefix` | `homeassistant` | Empty turns discovery off |
+| `mqtt.interval` | `10` | Seconds: 5, 10, 30 or 60 |
+| `mqtt.retain` | `false` | Retain values |
+| `mqtt.sensors` | empty | Sensor IDs, comma-separated; empty = defaults |
+| `rtss.enabled` | `false` | In-game overlay |
+| `rtss.layout` | `0` | 0 = a line per device, 1 = one line |
+| `rtss.sensors` | empty | Sensor IDs; empty = defaults |
+| `logSensors.sensors` | empty | Logged sensor IDs; empty = all |
 
 ## Building
 
@@ -746,7 +940,13 @@ was tested with no driver installed:
 | GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
 | Network adapters: speed and data transferred | ✅ verified |
 | No battery on a desktop: the battery group stays empty | ✅ verified |
-| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (938 tests in total); reports from real hardware are welcome |
+| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (1,034 tests in total); reports from real hardware are welcome |
+| Prometheus `/metrics` from the real web server and real sensors (404 while off, valid exposition when on); format and escaping | ✅ verified and unit tests |
+| MQTT: real sensors published to a local test broker with discovery, availability, last will and DISCONNECT on exit; client against an in-process broker (TLS, refusals, drops, reconnect with backoff) | ✅ verified and unit tests |
+| MQTT with a real Mosquitto broker and Home Assistant | ⚠️ not yet tested |
+| In-game overlay: real sensors written to an RTSS-format shared memory block, slot claimed and released | ✅ verified and unit tests |
+| In-game overlay with real RivaTuner Statistics Server in a game | ⚠️ not yet tested |
+| CSV logging with a sensor selection and units in the header | ✅ verified |
 | ARM64 | ⚠️ untested |
 
 Reports from other hardware are welcome. Please include the output of
