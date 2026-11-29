@@ -170,6 +170,23 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Contains(kept, t => t.Contains("\"n\":0"));
     }
 
+    [Fact]
+    public void SettingsFromANewerVersionAreCopiedBeforeAnOlderOneUsesThem() {
+      string config = Write("OpenHardwareMonitor.config", "<configuration><appSettings /></configuration>");
+      FanTestSettings settings = new FanTestSettings();
+      settings.SetValue(SettingsVersionGuard.LastVersionKey, "1.1.0");
+      DateTime now = new DateTime(2026, 11, 29, 12, 0, 0);
+      string? kept = SettingsVersionGuard.Check(settings, config, "1.0.0", root, now);
+      Assert.NotNull(kept);
+      Assert.Equal(File.ReadAllText(config), File.ReadAllText(kept!));
+      Assert.StartsWith("settings-from-1.1.0-", Path.GetFileName(kept));
+      Assert.Equal("1.0.0", settings.GetValue(SettingsVersionGuard.LastVersionKey, ""));
+      // The same or an older version: nothing to keep.
+      Assert.Null(SettingsVersionGuard.Check(settings, config, "1.0.0", root, now));
+      Assert.Null(SettingsVersionGuard.Check(settings, config, "1.2.0", root, now));
+      Assert.Equal("1.2.0", settings.GetValue(SettingsVersionGuard.LastVersionKey, ""));
+    }
+
     // ---- update and roll-back leave the data alone ------------------------------------
 
     private static Dictionary<string, string> Hashes(string folder) {

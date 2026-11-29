@@ -58,12 +58,24 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     /// <summary>The data folder. It may not exist yet.</summary>
     public static string Root {
-      get { return root.Value.Path; }
+      get { return Current.Path; }
     }
 
     /// <summary>How <see cref="Root"/> was chosen.</summary>
     public static DataFolderMode Mode {
-      get { return root.Value.Mode; }
+      get { return Current.Mode; }
+    }
+
+    // Off-screen renders of the settings show each mode without touching a
+    // real data folder (set through reflection).
+    private static (string Path, DataFolderMode Mode)? renderOverride;
+
+    private static (string Path, DataFolderMode Mode) Current {
+      get { return renderOverride ?? root.Value; }
+    }
+
+    internal static void SetForRendering(string path, DataFolderMode mode) {
+      renderOverride = (path, mode);
     }
 
     /// <summary>True in portable mode (see the class summary).</summary>

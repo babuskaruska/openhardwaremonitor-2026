@@ -82,6 +82,11 @@ namespace OpenHardwareMonitor.GUI {
 
       this.settings = new PersistentSettings();      
       this.settings.Load(GetConfigurationPath());
+      if (settings.LoadProblem != null)
+        Hardware.Maintenance.ApplicationLog.Warning(settings.LoadProblem);
+      // Settings a newer version wrote are copied to Backups before this one uses them.
+      Hardware.Maintenance.SettingsVersionGuard.Check(settings, GetConfigurationPath(),
+        Application.ProductVersion, Hardware.Maintenance.AppDataPaths.Root, DateTime.Now);
 
       this.unitManager = new UnitManager(settings);
 
