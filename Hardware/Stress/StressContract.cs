@@ -274,5 +274,43 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public string Summary { get; init; } = "";
   }
 
+  /// <summary>
+  /// One finished stability run in the history (every outcome, not only
+  /// certificates), with a snapshot of the BIOS and memory speed so a change
+  /// like "failed after the XMP change" or "stable since BIOS F10" shows.
+  /// </summary>
+  public sealed class StressRunRecord {
+    public DateTime StartedUtc { get; init; }
+    public StressKind Kind { get; init; }
+    public StressIntensity Intensity { get; init; }
+    public TimeSpan PlannedDuration { get; init; }
+    /// <summary>Time under load until the run ended.</summary>
+    public TimeSpan ActualDuration { get; init; }
+    public StressOutcome Outcome { get; init; }
+    /// <summary>The run's closing sentence, for example "Stopped: the processor reached 96 °C".</summary>
+    public string? Message { get; init; }
+    public int Errors { get; init; }
+    public int WheaErrors { get; init; }
+    /// <summary>Short descriptions of the Windows hardware error records (at most 10).</summary>
+    public IReadOnlyList<string> WheaDetails { get; init; } = Array.Empty<string>();
+    /// <summary>Labels of the cores that gave wrong results ("P-Core #3").</summary>
+    public IReadOnlyList<string> FailedCores { get; init; } = Array.Empty<string>();
+    /// <summary>The first memory error in words ("Memory error at 1,234.5 MiB …"), for memory and video memory tests.</summary>
+    public string? FirstMemoryError { get; init; }
+    public double? CpuTemperatureMax { get; init; }
+    public double? GpuTemperatureMax { get; init; }
+    public double? CpuPowerMax { get; init; }
+    public double? GpuPowerMax { get; init; }
+    public string AppVersion { get; init; } = "";
+    public string CpuName { get; init; } = "";
+    public string? GpuName { get; init; }
+    /// <summary>"F10" or "American Megatrends 1.2", when the board reports it.</summary>
+    public string? BiosVersion { get; init; }
+    /// <summary>"3200 MT/s" (configured speed), when known.</summary>
+    public string? MemorySpeed { get; init; }
+    /// <summary>The certificate this run produced, if any.</summary>
+    public string? CertificateId { get; init; }
+  }
+
   // StressService (the engine) is in StressService.cs.
 }

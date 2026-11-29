@@ -299,6 +299,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public long AllocatedBytes { get; private set; }
     public int Blocks => blocks.Count;
 
+    /// <summary>Tests only: a fixed amount to test instead of the share of the free memory.</summary>
+    internal long? TargetBytesOverride;
+
     /// <summary>Tests only: a hook that runs after each fill and before its check.</summary>
     internal Action<IntPtr, long>? AfterFill;
 
@@ -335,7 +338,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         run.CouldNotRun("The amount of free memory could not be read.");
         return;
       }
-      long target = TargetBytes(available, run.Options.MemoryShare);
+      long target = TargetBytesOverride ?? TargetBytes(available, run.Options.MemoryShare);
       long got = Allocate(target);
       if (got < MinimumBytes) {
         run.CouldNotRun("Not enough free memory to test (" + FormatBytes(got) + " could be reserved).");

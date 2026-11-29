@@ -14,7 +14,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -303,7 +302,21 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     // ---- HTML -----------------------------------------------------------------------------
 
-    private static string E(string text) => WebUtility.HtmlEncode(text);
+    /// <summary>Escapes the characters HTML gives meaning to; everything else stays as UTF-8 text.</summary>
+    private static string E(string text) {
+      var sb = new StringBuilder(text.Length + 8);
+      foreach (char ch in text) {
+        switch (ch) {
+          case '&': sb.Append("&amp;"); break;
+          case '<': sb.Append("&lt;"); break;
+          case '>': sb.Append("&gt;"); break;
+          case '"': sb.Append("&quot;"); break;
+          case '\'': sb.Append("&#39;"); break;
+          default: sb.Append(ch); break;
+        }
+      }
+      return sb.ToString();
+    }
 
     private static string F(double value, string format = "0.#") => value.ToString(format, CultureInfo.InvariantCulture);
 
