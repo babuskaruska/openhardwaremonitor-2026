@@ -72,6 +72,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected PageHeader Header { get; }
 
+    protected bool HasButtons {
+      get { return buttons.Count > 0; }
+    }
+
     protected int Px(float logical) {
       return (int)Math.Round(logical * DeviceDpi / 96f);
     }

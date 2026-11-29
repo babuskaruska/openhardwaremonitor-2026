@@ -236,8 +236,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<(IParameter, float)> values = new List<(IParameter, float)>();
       foreach ((IParameter parameter, ModernTextField field) in fields) {
         if (!float.TryParse(field.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out float value)) {
-          MessageBox.Show(this, "\"" + field.Text + "\" is not a number (" + parameter.Name + ").",
-            "Parameters", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+          ModernMessage.Show(this, "Parameters", "\u201c" + field.Text + "\u201d is not a number (" +
+            parameter.Name + ").", "Not saved", Severity.Warm);
           field.Focus();
           return false;
         }
@@ -365,8 +365,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AddButton("Save", ButtonKind.Primary, () => {
         Curve = useCurve ? editor.BuildCurve() : null;
         if (useCurve && Curve == null) {
-          MessageBox.Show(this, "The curve needs a temperature source and at least two points.",
-            "Fan curve", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+          ModernMessage.Show(this, "Fan curve",
+            "The curve needs a temperature source and at least two points.", "Not saved",
+            Severity.Warm);
           return;
         }
         DialogResult = DialogResult.OK;

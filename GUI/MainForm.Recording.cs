@@ -13,6 +13,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenHardwareMonitor.GUI.Modern;
@@ -119,8 +120,8 @@ namespace OpenHardwareMonitor.GUI {
       try {
         if (recording.Times.Count < 2) {
           if (interactive)
-            MessageBox.Show(this, "The recording was too short to keep. Record for at least a few seconds.",
-              "Recording", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ModernMessage.Show(this, "Recording not kept",
+              "The recording was too short to keep. Record for at least a few seconds.");
           return;
         }
         EnvironmentFacts facts = EnvironmentFacts.Capture();
@@ -152,29 +153,43 @@ namespace OpenHardwareMonitor.GUI {
         if (!interactive)
           return;
         bool copied = DiagnosticsExport.TryCopyToClipboard(markdown);
-        DiagnosticsExport.TryShowInExplorer(markdownPath);
-        // The summary is written for people; observations are the long form.
-        string summary = string.Join("\n", analysis.Summary.GetRange(0,
-          Math.Min(4, analysis.Summary.Count)).ConvertAll(o => "• " + o));
-        MessageBox.Show(this,
-          "Recorded " + FormatElapsed(recording.Duration) + "." +
-          (summary.Length > 0 ? "\n\n" + summary : "") + "\n\n" +
-          (copied
-            ? "The full report is on the clipboard. Paste it into your AI assistant to ask how " +
-              "the temperatures held up and what could be tuned."
-            : "The clipboard was busy; open the report file and copy it into your AI assistant.") +
-          "\n\nReport: " + markdownPath + "\nAll samples (CSV): " + csvPath +
-          "\nFor scripts (JSON): " + jsonPath,
-          "Recording saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        ShowRecordingSaved(recording, analysis, markdown, copied, markdownPath, csvPath, jsonPath);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         ApplicationLog.Warning("Recording could not be saved: " + ex.Message);
         if (interactive)
-          MessageBox.Show(this, "The recording could not be saved: " + ex.Message, "Recording",
-            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+          ModernMessage.Show(this, "Recording not saved", "The recording could not be saved: " +
+            ex.Message, "Not saved", Severity.Hot);
       } finally {
         savingRecording = false;
         if (!IsDisposed)
           UpdateRecordingIndicator();
+      }
+    }
+
+    /// <summary>
+    /// The outcome of a recording: the summary written for people, whether
+    /// the report is on the clipboard, and the three files with Open. The
+    /// sheet replaces a message box and an Explorer window that opened by
+    /// itself; Show opens the folder when it is wanted.
+    /// </summary>
+    private void ShowRecordingSaved(SensorRecording recording, RecordingReport.Analysis analysis,
+      string markdown, bool copied, string markdownPath, string csvPath, string jsonPath) {
+      using (MessageSheet sheet = new MessageSheet(uiTheme, "Recording saved",
+        FormatElapsed(recording.Duration) + " of every sensor, " +
+        recording.Times.Count.ToString("N0", CultureInfo.CurrentCulture) + " samples.")) {
+        sheet.Lamp(copied ? "Copied" : "Clipboard busy", copied ? Severity.Normal : Severity.Warm,
+          copied
+            ? "The full report is on the clipboard. Paste it into your AI assistant to ask how " +
+              "the temperatures held up and what could be tuned."
+            : "The clipboard was busy. Open the report and copy it into your AI assistant.");
+        // The summary is written for people; observations are the long form.
+        sheet.Facts(analysis.Summary.Take(4).Select(line => new FactList.Item("", line)));
+        sheet.Files("Files", ("Report for an AI assistant", markdownPath),
+          ("All samples (CSV)", csvPath), ("For scripts (JSON)", jsonPath));
+        sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+        sheet.Button("Copy again", ButtonKind.Secondary, DialogResult.None,
+          () => DiagnosticsExport.TryCopyToClipboard(markdown));
+        sheet.Ask(this);
       }
     }
 

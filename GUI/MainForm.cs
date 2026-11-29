@@ -208,8 +208,9 @@ namespace OpenHardwareMonitor.GUI {
         try {
           startupManager.Startup = autoStart.Value;
         } catch (InvalidOperationException) {
-          MessageBox.Show("Updating the auto-startup option failed.", "Error", 
-            MessageBoxButtons.OK, MessageBoxIcon.Error);
+          ModernMessage.Show(Visible ? this : null, "Start with Windows",
+            "The setting could not be changed. Windows refused to update the start-up task.",
+            "Not changed", Severity.Hot);
           autoStart.Value = startupManager.Startup;
         }
       };
@@ -297,8 +298,8 @@ namespace OpenHardwareMonitor.GUI {
             string error = server.LastError;
             runWebServer.Value = false;
             if (Visible && error != null)
-              MessageBox.Show(this, "The web server could not be started:\n\n" +
-                error, "Web Server", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+              ModernMessage.Show(this, "Web server", "The web server could not be started: " +
+                error, "Not started", Severity.Warm);
           }
         } else {
           server.StopHTTPListener();

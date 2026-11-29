@@ -358,14 +358,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
         new Size(Math.Max(20, (int)width), int.MaxValue), Flags | TextFormatFlags.WordBreak).Height;
     }
 
+    /// <summary>Height of the title line; an item without a title is a sentence alone.</summary>
+    private float TitleHeight(Item item) {
+      return string.IsNullOrEmpty(item.Title) ? 0 : titleFont!.Height;
+    }
+
     public int MeasureHeight(int width) {
       EnsureFonts();
       float y = Pad - S(12);
       foreach (Item item in items) {
-        y += S(12) + titleFont!.Height;
+        y += S(12) + TitleHeight(item);
         int body = Body(item, width - TextLeft(item) - Pad);
         if (body > 0)
-          y += S(3) + body;
+          y += (TitleHeight(item) > 0 ? S(3) : 0) + body;
         y += S(12);
       }
       return (int)Math.Ceiling(y + Pad - S(12) + (Framed ? 0 : S(2)));
@@ -396,9 +401,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y += S(12);
         float left = TextLeft(item);
         float right = Width - pad;
+        float lineHeight = TitleHeight(item) > 0 ? titleFont!.Height : bodyFont!.Height;
         if (item.Dot.HasValue) {
           float dot = S(8);
-          g.FillEllipse(PaintCache.Brush(item.Dot.Value), pad, y + (titleFont!.Height - dot) / 2, dot, dot);
+          g.FillEllipse(PaintCache.Brush(item.Dot.Value), pad, y + (lineHeight - dot) / 2, dot, dot);
         }
         if (!string.IsNullOrEmpty(item.Aside)) {
           string aside = Theme.Caption(item.Aside!);
@@ -408,13 +414,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
             theme.TextTertiary, ground, Flags | TextFormatFlags.SingleLine);
           right -= size.Width + S(12);
         }
-        TextRenderer.DrawText(g, item.Title, titleFont!,
-          new Rectangle((int)left, (int)y, (int)Math.Max(10, right - left), titleFont!.Height),
-          theme.Text, ground, Flags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-        y += titleFont!.Height;
+        if (TitleHeight(item) > 0) {
+          TextRenderer.DrawText(g, item.Title, titleFont!,
+            new Rectangle((int)left, (int)y, (int)Math.Max(10, right - left), titleFont!.Height),
+            theme.Text, ground, Flags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+          y += titleFont!.Height;
+        }
         int body = Body(item, Width - left - pad);
         if (body > 0) {
-          y += S(3);
+          if (TitleHeight(item) > 0)
+            y += S(3);
           TextRenderer.DrawText(g, item.Text, bodyFont!,
             new Rectangle((int)left, (int)y, (int)(Width - left - pad), body),
             theme.TextSecondary, ground, Flags | TextFormatFlags.WordBreak);
