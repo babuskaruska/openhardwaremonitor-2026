@@ -419,11 +419,11 @@ namespace OpenHardwareMonitor.Tests {
     public Func<DateTime, TimeSpan>? ClockOffset;
 
     private CoolingHealthService Create() {
-      return new CoolingHealthService(Pc.Computer, settings, Directory,
+      return new CoolingHealthService(Pc.Computer, Settings, Directory,
         () => ClockOffset == null ? Now : Now + ClockOffset(Now), Zone);
     }
 
-    private readonly FanTestSettings settings = new FanTestSettings();
+    public readonly FanTestSettings Settings = new FanTestSettings();
 
     /// <summary>Saves, then continues with a new service that loads the file, like an application restart.</summary>
     public void Restart() {

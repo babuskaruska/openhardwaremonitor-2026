@@ -225,8 +225,8 @@ namespace OpenHardwareMonitor.Tests {
         sim.Run(110);
         Dump(sim);
         Assert.DoesNotContain(sim.Reports, r => r.Day < 45 && r.Report.Verdict >= CoolingVerdict.Watch);
-        Assert.True(sim.Reports.Any(r => Component(r.Report, Cpu).Findings.Any(
-          f => f.Metric == CoolingMetric.FanSpeedAtTemperature)));
+        Assert.Contains(sim.Reports, r => Component(r.Report, Cpu).Findings.Any(
+          f => f.Metric == CoolingMetric.FanSpeedAtTemperature));
       }
     }
 

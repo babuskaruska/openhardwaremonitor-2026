@@ -276,13 +276,12 @@ namespace OpenHardwareMonitor.Hardware.Health {
             SecondaryName = ReadString(c, "secondary"),
             FanName = ReadString(c, "fan"),
             HasPower = c.TryGetProperty("power", out JsonElement p) && p.ValueKind == JsonValueKind.True,
-            FirstSeen = ReadDate(c, "firstSeen") ?? DateTime.Today,
+            FirstSeen = ReadDate(c, "firstSeen") ?? DateTime.MaxValue.Date,
             LastSeenUtc = ReadUtc(c, "lastSeen") ?? DateTime.UtcNow,
             BaselineFromUser = c.TryGetProperty("baselineFromUser", out JsonElement f) &&
               f.ValueKind == JsonValueKind.True,
             LastNotifiedUtc = ReadUtc(c, "notified")
           };
-          record.BaselineStart = ReadDate(c, "baselineStart") ?? record.FirstSeen;
           if (Enum.TryParse(ReadString(c, "verdict"), true, out CoolingVerdict verdict))
             record.LastVerdict = verdict;
           if (c.TryGetProperty("days", out JsonElement days) && days.ValueKind == JsonValueKind.Array)
@@ -291,6 +290,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
               if (parsed != null)
                 record.AddDay(parsed);
             }
+          // Missing dates fall back to the first recorded day.
+          if (record.FirstSeen == DateTime.MaxValue.Date)
+            record.FirstSeen = record.Days.Count > 0 ? record.Days[0].Date : DateTime.Today;
+          record.BaselineStart = ReadDate(c, "baselineStart") ?? record.FirstSeen;
           history.Components.Add(record);
         }
       }

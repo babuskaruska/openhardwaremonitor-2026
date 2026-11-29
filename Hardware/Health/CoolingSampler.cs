@@ -41,6 +41,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public int Band;
     public DateTime BandSince;
 
+    private DateTime lastValid;
     private DateTime blockStart;
     private double blockSum;
     private int blockCount;
@@ -77,10 +78,11 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public int Step(DateTime utc, double dt, double ambient, bool record) {
       ComponentBinding b = Binding;
       double temperature = Read(b.Temperature, CoolingThresholds.MinTemperature, CoolingThresholds.MaxTemperature);
-      if (double.IsNaN(temperature)) {
-        ResetBlocks();
-        return -1;
-      }
+      if (double.IsNaN(temperature))
+        return -1;   // a missed reading; a long run of them starts the wait over below
+      if (Band >= 0 && (utc - lastValid).TotalSeconds > CoolingThresholds.MaxSampleGapSeconds)
+        Reset();
+      lastValid = utc;
       Record.LastSeenUtc = utc;
 
       double load;

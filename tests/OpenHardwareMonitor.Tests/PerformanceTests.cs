@@ -117,6 +117,49 @@ namespace OpenHardwareMonitor.Tests {
       }
     }
 
+    /// <summary>
+    /// Cooling health samples on the sensor thread after every update: once
+    /// warmed up (components found, room sensor chosen, steady and counting)
+    /// it must allocate nothing and take microseconds.
+    /// </summary>
+    [Fact]
+    public void CoolingHealthSampleAllocatesNothing() {
+      SimPc pc = new SimPc(1) { Mix = _ => new[] { 1.0, 0, 0, 0 } };
+      DateTime now = new DateTime(2026, 3, 2, 8, 0, 0, DateTimeKind.Utc);
+      string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ohm-cooling-tests",
+        Guid.NewGuid().ToString("N"));
+      Hardware.Health.CoolingHealthService service = new Hardware.Health.CoolingHealthService(
+        pc.Computer, new TestSettings(), dir, () => now, TimeZoneInfo.Utc);
+      pc.PowerOn(now, 0);
+      // Warm up: ten minutes of idle, so the room sensor is chosen and every
+      // component counts steady samples.
+      for (int i = 0; i < 600; i++) {
+        pc.Step(now, 0, 1, i);
+        service.Sample();
+        now = now.AddSeconds(1);
+      }
+      Assert.True(service.Evaluate().AmbientKnown);
+
+      long allocated = 0;
+      long ticks = 0;
+      const int samples = 2000;
+      for (int i = 0; i < samples; i++) {
+        pc.Step(now, 0, 1, 600 + i);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        service.Sample();
+        ticks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+        allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+        now = now.AddSeconds(1);
+      }
+      Assert.Equal(0, allocated);
+      double microseconds = ticks * 1e6 / System.Diagnostics.Stopwatch.Frequency / samples;
+      Assert.True(microseconds < 200, microseconds.ToString("0.0") + " µs per sample");
+      // Steady samples were counted during the measurement.
+      Hardware.Health.CoolingReport report = service.Evaluate();
+      Assert.Contains(report.Components, c => c.Trends[0].Weeks.Count > 0 && c.Trends[0].Weeks[0].Hours > 0.5);
+    }
+
     [Fact]
     public void PackedHistoryKeepsTimesToAQuarterSecond() {
       DateTime time = new DateTime(2026, 11, 29, 0, 30, 15, 123, DateTimeKind.Utc);
