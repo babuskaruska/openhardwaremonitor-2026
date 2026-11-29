@@ -62,7 +62,11 @@ namespace OpenHardwareMonitor.Utilities {
     }
 
     public int SelectedCount {
-      get { return selection?.Count ?? 0; }
+      get {
+        HashSet<string> chosen = selection;
+        // "/none" stands for an empty choice, which would otherwise mean "all".
+        return chosen == null ? 0 : chosen.Count - (chosen.Contains("/none") ? 1 : 0);
+      }
     }
 
     public Logger(IComputer computer) {

@@ -46,7 +46,7 @@ namespace OpenHardwareMonitor.GUI {
       logging.AddButton("Logged sensors", null, "Log all", () => SetLoggedSensors(null),
         visible: () => !logger.LogsAllSensors,
         describe: () => (logger.LogsAllSensors ? "Every sensor."
-          : logger.SelectedCount.ToString(CultureInfo.CurrentCulture) + " chosen sensors.") +
+          : ChosenSensors(logger.SelectedCount)) +
           " Right-click a sensor under Sensors and choose \"Log to file\" to change. " +
           "Each day gets its own file; the header names each sensor with its unit.");
     }
@@ -160,7 +160,12 @@ namespace OpenHardwareMonitor.GUI {
       string tip = " Right-click a sensor under Sensors and choose \"" + menuItem + "\" to change.";
       if (defaults)
         return defaultSet + (count >= 0 ? " (" + count.ToString(CultureInfo.CurrentCulture) + " sensors)." : ".") + tip;
-      return (count >= 0 ? count.ToString(CultureInfo.CurrentCulture) + " chosen sensors." : "Chosen sensors.") + tip;
+      return (count >= 0 ? ChosenSensors(count) : "Chosen sensors.") + tip;
+    }
+
+    private static string ChosenSensors(int count) {
+      return count == 0 ? "No sensors chosen." : count == 1 ? "1 chosen sensor."
+        : count.ToString(CultureInfo.CurrentCulture) + " chosen sensors.";
     }
 
     /// <summary>Asks for the broker address and sign-in. True when saved.</summary>
