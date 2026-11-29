@@ -122,6 +122,8 @@ namespace OpenHardwareMonitor.GUI {
       bool forward = index > currentPage && from == pages[currentPage];
       currentPage = index;
 
+      if (to == overview)
+        RefreshOverviewIfStale(true);
       if (to == fansPage)
         fansPage.UpdateValues();
       if (to == settingsPage) {

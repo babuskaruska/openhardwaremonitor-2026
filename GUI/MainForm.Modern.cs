@@ -178,6 +178,36 @@ namespace OpenHardwareMonitor.GUI {
       uiTheme?.ApplyWindowChrome(this);
     }
 
+    /// <summary>
+    /// The overview skips building its modules while it cannot be seen; it
+    /// catches up the moment it shows again (restored, back from the tray,
+    /// or its page opened) instead of at the next update. Under the
+    /// hardware lock, like every other read of sensor values.
+    /// </summary>
+    private void RefreshOverviewIfStale(bool showing = false) {
+      if (overview == null || poller == null || !overview.ValuesPending)
+        return;
+      if (!showing && (!Visible || WindowState == FormWindowState.Minimized || !overview.Visible))
+        return;
+      poller.RunLocked(() => {
+        try {
+          overview.UpdateValues(true);
+        } catch (Exception ex) {
+          NonFatalErrors.Report("Overview", ex);
+        }
+      });
+    }
+
+    protected override void OnVisibleChanged(EventArgs e) {
+      base.OnVisibleChanged(e);
+      RefreshOverviewIfStale();
+    }
+
+    protected override void OnResize(EventArgs e) {
+      base.OnResize(e);
+      RefreshOverviewIfStale();
+    }
+
     private void ShowDetails(IHardware? hardware) {
       if (hardware != null)
         RevealHardware(hardware);
