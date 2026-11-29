@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -38,6 +38,7 @@ namespace OpenHardwareMonitor.GUI {
     private void InitializeAlerts() {
       alerts = new AlertEngine(computer, settings) { FormatValue = FormatAlertValue };
       alerts.AlertRaised += OnAlertRaised;
+      InitializeAlertActions(); // MainForm.AlertActions.cs
       overview.AlertStatus = GetAlertStatus;
       overview.AlertsRequested += delegate { ShowRecentAlerts(); };
       InitializeTrayShortcuts(); // MainForm.Tray.cs
@@ -57,6 +58,9 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>Raised on the sensor thread; the tray marshals to the UI thread.</summary>
     private void OnAlertRaised(object? sender, AlertRecord record) {
+      // Actions follow the rule, not the notification switch; the engine
+      // decides once per episode (AlertActionRunner).
+      RunAlertActions(record);
       if (!record.Notify || !settings.GetValue(AlertNotificationsSetting, true) || AlertsPaused)
         return;
       // Cooling notifications open the Health page on the component they are about.
@@ -116,6 +120,9 @@ namespace OpenHardwareMonitor.GUI {
 
       section.AddButton("Custom rules", DescribeCustomRules(), "Manage", ShowAlertRulesDialog);
       BindDescription(section, DescribeCustomRules);
+      section.AddButton("Actions for built-in rules", DescribeBuiltInActions(), "Choose…", ShowBuiltInAlertActions);
+      BindDescription(section, DescribeBuiltInActions);
+      section.KeywordsForLastRow("sound sleep shut down shutdown program run action");
       section.AddInfo("Latest alert", DescribeLatestAlert);
       section.AddButton("Recent alerts",
         "The last " + AlertEngine.MaxRecentAlerts.ToString(CultureInfo.CurrentCulture) +
@@ -178,7 +185,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private string DescribeCustomRules() {
       int count = alerts.CustomRules.Count;
-      const string What = "Alert when a sensor you choose goes above or below a value.";
+      const string What = "Alert when a sensor you choose goes above or below a value, with a sound, a program, " +
+        "sleep or shut down if you like.";
       if (count == 0)
         return What;
       return (count == 1 ? "1 rule. " : count.ToString(CultureInfo.CurrentCulture) + " rules. ") + What;
