@@ -893,16 +893,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return startBounds.Bottom + pad;
     }
 
+    // Visible is set every time: while the page is hidden it reads false whatever the control's own state.
     private static void Place(Control control, Rectangle bounds) {
       if (control.Bounds != bounds)
         control.Bounds = bounds;
-      if (!control.Visible)
-        control.Visible = true;
+      control.Visible = true;
     }
 
     private static void Hide(Control control) {
-      if (control.Visible)
-        control.Visible = false;
+      control.Visible = false;
     }
 
     // ---- paint ----------------------------------------------------------------------

@@ -551,6 +551,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void BuildFigures(StressStatus s) {
       figures.Clear();
+      if (s.Outcome == StressOutcome.CouldNotRun)
+        return;
       void Add(string caption, string number, string unit, TestTone tone, string? detail = null) {
         figures.Add((Rectangle.Empty, caption, number, unit, tone, detail));
       }
@@ -660,6 +662,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         certificateHeadBounds = Rectangle.Empty;
       }
 
+      // A run that could not start has nothing to chart.
+      if (Status?.Outcome == StressOutcome.CouldNotRun)
+        return y + pad;
       return ArrangeSections(y, width, MaxEvents) + pad;
     }
 
@@ -696,7 +701,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           CaptionFont, new Rectangle(h.Left, h.Top - S(2) + TitleFont.Height + S(2), h.Width, CaptionFont.Height), Theme.TextTertiary);
       }
 
-      PaintSections(g, false);
+      if (s.Outcome != StressOutcome.CouldNotRun)
+        PaintSections(g, false);
     }
   }
 }

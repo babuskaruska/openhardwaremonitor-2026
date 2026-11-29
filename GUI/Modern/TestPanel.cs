@@ -214,8 +214,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         shown.Add(control);
       else
         shown.Remove(control);
-      if (control.Visible != value)
-        control.Visible = value;
+      // Set every time: while the page is hidden, Visible reads false whatever the child's own state.
+      control.Visible = value;
     }
 
     protected override void OnVisibleChanged(EventArgs e) {
@@ -625,11 +625,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>A sheet with what the run does, heat and noise, the safety limits and "save your work"; OK starts.</summary>
     public static MessageSheet Confirm(Theme theme, StressOptions options, TestEnvironment environment) {
       string length = TestText.LengthWords(options.Duration);
+      // "60-minute", "2-hour": the length as an adjective.
+      string adjective = TestText.LengthWords(options.Duration).Replace(TestText.Space, "-").Replace("minutes", "minute")
+        .Replace("hours", "hour").Replace("seconds", "second");
       string title = options.Kind == StressKind.Power ? "Start the power test?"
-        : "Start a " + TestText.Length(options.Duration).Replace(TestText.Space, "-") + " " +
-          TestText.KindTitle(options.Kind).ToLowerInvariant() + " test?";
-      if (options.Kind == StressKind.CpuCoreCycle)
-        title = "Start a " + TestText.Length(options.Duration).Replace(TestText.Space, "-") + " core-by-core test?";
+        : options.Kind == StressKind.CpuCoreCycle ? "Start a " + adjective + " core-by-core test?"
+        : "Start a " + adjective + " " + TestText.KindTitle(options.Kind).ToLowerInvariant() + " test?";
       MessageSheet sheet = new MessageSheet(theme, title, TestText.Summary(options));
       string what;
       switch (options.Kind) {
