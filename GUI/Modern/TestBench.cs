@@ -179,7 +179,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int columns = inner >= S(560) ? 4 : 2;
       int gap = S(20);
       int tileWidth = (inner - gap * (columns - 1)) / columns;
-      int tileHeight = CaptionFont.Height + S(4) + TileFont.Height + S(4) + S(24) + S(8) + SmallFont.Height * 2 + S(2);
+      // Without a history there is no trend or change to show: the tiles stay short.
+      int tileHeight = history.Count == 0 ? CaptionFont.Height + S(4) + TileFont.Height
+        : CaptionFont.Height + S(4) + TileFont.Height + S(4) + S(24) + S(8) + SmallFont.Height * 2 + S(2);
 
       int Group(ref Rectangle caption, Score[] scores, int top) {
         caption = new Rectangle(pad, top, inner, CaptionFont.Height);
@@ -268,8 +270,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Size size = Measure(number, TileFont);
       Write(g, number, TileFont, new Point(b.Left, y), has ? Theme.Text : Theme.TextTertiary);
       float baseline = y + Theme.Ascent(TileFont);
-      Write(g, score.Unit, TileUnitFont, new Point(b.Left + size.Width + S(4), (int)Math.Round(baseline - Theme.Ascent(TileUnitFont))),
+      if (has)
+        Write(g, score.Unit, TileUnitFont, new Point(b.Left + size.Width + S(4), (int)Math.Round(baseline - Theme.Ascent(TileUnitFont))),
         Theme.TextTertiary);
+      if (history.Count == 0)
+        return;
       y += TileFont.Height + S(4);
       float[] values = TestText.History(history, score.Value);
       RectangleF spark = new RectangleF(b.Left + S(3), y + S(3), Math.Min(b.Width - S(10), S(220)), S(24) - S(6));
@@ -294,7 +299,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string? first = TestText.SinceFirstText(c);
       string? previous = TestText.SincePreviousText(c);
       TestTone tone = TestText.ChangeTone(c.SinceFirst);
-      Write(g, first ?? (valid == 1 ? "First run: the baseline" : has ? "" : "Not measured yet"), SmallFont,
+      Write(g, first ?? (valid == 1 ? "First run: the baseline" : has || history.Count == 0 ? "" : "Not measured in the last run"), SmallFont,
         new Rectangle(b.Left, y, b.Width, SmallFont.Height), tone == TestTone.Warm ? TestPaint.ToneText(Theme, tone)
           : first != null ? Theme.TextSecondary : Theme.TextTertiary);
       if (previous != null && valid > 2)

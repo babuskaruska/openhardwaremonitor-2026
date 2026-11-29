@@ -471,7 +471,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly CertificateView certificateView;
     private readonly ModernButton saveButton, copyButton, htmlButton, folderButton;
     private StressCertificate? certificate;
-    private Rectangle lampBounds, headlineBounds, adviceBounds, figuresBounds, certificateHeadBounds;
+    private Rectangle lampBounds, headlineBounds, adviceBounds, figuresBounds, certificateHeadBounds, certificateNoteBounds;
+
+    private const string CertificateNote = "Kept as an image to share and a web page that carries the checksum. Verify, " +
+      "in the list of certificates, tells whether a saved copy was edited. It shows that this PC passed this run; it is " +
+      "not a proof of who ran it.";
     private readonly List<(Rectangle Bounds, string Caption, string Number, string Unit, TestTone Tone, string? Detail)> figures =
       new List<(Rectangle, string, string, string, TestTone, string?)>();
     private string headline = "", advice = "";
@@ -646,20 +650,35 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Rectangle cv = new Rectangle(pad, y, cw, ch);
         if (certificateView.Bounds != cv)
           certificateView.Bounds = cv;
-        y = cv.Bottom + S(14);
-        int bx = pad;
+        // On wide windows the actions stand beside the certificate with a word on what each copy is for.
+        bool beside = inner - cw >= S(300);
+        int bx = beside ? cv.Right + S(28) : pad;
+        int by = beside ? cv.Top : cv.Bottom + S(14);
+        if (beside) {
+          int tw = Math.Min(S(360), width - pad - bx);
+          int th = WrapHeight(CertificateNote, BodyFont, tw);
+          certificateNoteBounds = new Rectangle(bx, by, tw, th);
+          by += th + S(16);
+        } else {
+          certificateNoteBounds = Rectangle.Empty;
+        }
+        int bottom = by;
         foreach (ModernButton b in new[] { saveButton, copyButton, htmlButton, folderButton }) {
           if (b == htmlButton && string.IsNullOrEmpty(certificate.HtmlPath))
             continue;
           Size size = b.GetPreferredSize(Size.Empty);
-          Rectangle r = new Rectangle(bx, y, size.Width, size.Height);
+          Rectangle r = new Rectangle(bx, by, size.Width, size.Height);
           if (b.Bounds != r)
             b.Bounds = r;
-          bx = r.Right + S(8);
+          if (beside)
+            by = r.Bottom + S(8);
+          else
+            bx = r.Right + S(8);
+          bottom = r.Bottom;
         }
-        y += saveButton.GetPreferredSize(Size.Empty).Height;
+        y = beside ? Math.Max(cv.Bottom, bottom) : bottom;
       } else {
-        certificateHeadBounds = Rectangle.Empty;
+        certificateHeadBounds = certificateNoteBounds = Rectangle.Empty;
       }
 
       // A run that could not start has nothing to chart.
@@ -699,6 +718,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Write(g, "Certificate", TitleFont, new Rectangle(h.Left, h.Top - S(2), h.Width, TitleFont.Height), Theme.Text);
         Write(g, EnergyText.Caption("Saved on this PC  ·  ID " + certificate.Id + "  ·  the checksum shows whether the file was edited"),
           CaptionFont, new Rectangle(h.Left, h.Top - S(2) + TitleFont.Height + S(2), h.Width, CaptionFont.Height), Theme.TextTertiary);
+        if (certificateNoteBounds.Height > 0)
+          Wrap(g, CertificateNote, BodyFont, certificateNoteBounds, Theme.TextSecondary);
       }
 
       if (s.Outcome != StressOutcome.CouldNotRun)
