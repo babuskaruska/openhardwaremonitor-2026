@@ -70,7 +70,8 @@ namespace OpenHardwareMonitor.GUI {
 
       SettingsSection folder = page.AddSection("Where things are kept",
         "Everything stays on this PC. Nothing is sent anywhere unless you send it yourself, such as a problem " +
-        "report, and the only things downloaded are update checks and, if you use them, exchange prices.");
+        "report. Downloads are only update checks, exchange prices if you use them, and PawnIO modules when you " +
+        "set them up.");
       folder.AddButton("Data folder", ShortPath(AppDataPaths.Root), "Open", () => OpenFolder(AppDataPaths.Root));
       folder.KeywordsForLastRow("appdata location files");
       folder.AddButton("Crash reports", "Written when something goes wrong. They stay here until you attach one " +
