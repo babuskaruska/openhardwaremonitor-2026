@@ -42,6 +42,12 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         md.Append(Health.CoolingFormat.ToMarkdown(snapshot.Cooling));
       if (snapshot.Energy != null)
         md.Append(Energy.EnergyFormat.ToMarkdown(snapshot.Energy));
+      if (snapshot.Throttling != null)
+        md.Append(Health.ThrottleFormat.ToMarkdown(snapshot.Throttling));
+      if (snapshot.DriveWear != null)
+        md.Append(Health.DriveWearFormat.ToMarkdown(snapshot.DriveWear));
+      if (snapshot.NetworkUsage != null)
+        md.Append(Network.NetworkUsageFormat.ToMarkdown(snapshot.NetworkUsage));
       WriteHardware(md, snapshot);
       WriteAppendix(md, snapshot);
       return md.ToString();

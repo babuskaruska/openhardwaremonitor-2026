@@ -40,6 +40,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly HealthMessageCard accessCard;
     private readonly HealthFooter footer;
     private readonly List<HealthCard> cards = new List<HealthCard>();
+    private readonly List<HealthBlock> extras = new List<HealthBlock>();
     private readonly Timer highlightTimer;
     private Theme theme = Theme.Current;
     private CoolingReport? report;
@@ -135,6 +136,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       footer.Theme = theme;
       foreach (HealthCard card in cards)
         card.Theme = theme;
+      foreach (HealthBlock block in extras)
+        block.Theme = theme;
       theme.ApplyScrollbars(scroller);
       Invalidate(true);
     }
@@ -276,6 +279,93 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return true;
     }
 
+    private readonly HealthSectionHeading drivesHeading = new HealthSectionHeading();
+    private readonly HealthSectionHeading throttleHeading = new HealthSectionHeading();
+    private readonly ThrottleCard throttleCard = new ThrottleCard();
+    private readonly List<DriveWearCard> driveCards = new List<DriveWearCard>();
+
+    /// <summary>
+    /// Shows the drive wear forecast and the throttling log below the
+    /// cooling modules: a heading and a module per drive (present, or seen in
+    /// the last 30 days), then a heading and the throttling module. Null or
+    /// switched off leaves a part out. Modules are reused and repaint only
+    /// when what they show changed.
+    /// </summary>
+    public void ShowExtras(DriveWearReport? drives, ThrottleReport? throttling, bool fullAccess) {
+      drivesHeading.Set("Drives", "Learns how much you write to each SSD a day and forecasts how long its rated " +
+        "endurance lasts. Warns when media errors appear or spare blocks run low.");
+      throttleHeading.Set("Throttling", "Notes every time the processor or graphics card is held back: by heat, " +
+        "a power or current limit, or the motherboard, with the program that was running.");
+      List<HealthBlock> blocks = new List<HealthBlock>();
+      List<DriveWear> shownDrives = new List<DriveWear>();
+      if (drives != null && drives.Enabled)
+        foreach (DriveWear d in drives.Drives)
+          if (d.IsPresent || d.LastSeenUtc > drives.GeneratedUtc.AddDays(-30))
+            shownDrives.Add(d);
+      if (shownDrives.Count > 0) {
+        blocks.Add(drivesHeading);
+        for (int i = 0; i < shownDrives.Count; i++) {
+          if (i >= driveCards.Count)
+            driveCards.Add(new DriveWearCard());
+          driveCards[i].Bind(shownDrives[i]);
+          blocks.Add(driveCards[i]);
+        }
+      }
+      if (throttling != null && throttling.Enabled) {
+        blocks.Add(throttleHeading);
+        throttleCard.Bind(throttling, fullAccess);
+        blocks.Add(throttleCard);
+      }
+      SetExtras(blocks);
+      for (int i = driveCards.Count - 1; i >= shownDrives.Count; i--) {
+        driveCards[i].Dispose();
+        driveCards.RemoveAt(i);
+      }
+    }
+
+    /// <summary>Scrolls to the drives, or the throttling log when there are none.</summary>
+    public void RevealDrives() {
+      Reveal(extras.Contains(drivesHeading) ? drivesHeading : throttleHeading);
+    }
+
+    /// <summary>The blocks below the cooling modules, in order; the page places them.</summary>
+    private void SetExtras(IReadOnlyList<HealthBlock> blocks) {
+      bool same = blocks.Count == extras.Count;
+      for (int i = 0; same && i < blocks.Count; i++)
+        same = ReferenceEquals(blocks[i], extras[i]);
+      if (same) {
+        LayoutContent();
+        return;
+      }
+      scroller.SuspendLayout();
+      foreach (HealthBlock old in extras)
+        if (!Contains(blocks, old))
+          scroller.Controls.Remove(old);
+      extras.Clear();
+      foreach (HealthBlock block in blocks) {
+        block.Theme = theme;
+        if (block.Parent != scroller)
+          scroller.Controls.Add(block);
+        extras.Add(block);
+      }
+      scroller.ResumeLayout(false);
+      LayoutContent();
+    }
+
+    private static bool Contains(IReadOnlyList<HealthBlock> blocks, HealthBlock block) {
+      foreach (HealthBlock b in blocks)
+        if (ReferenceEquals(b, block))
+          return true;
+      return false;
+    }
+
+    private void Reveal(HealthBlock block) {
+      if (!extras.Contains(block))
+        return;
+      Point scroll = scroller.AutoScrollPosition;
+      scroller.AutoScrollPosition = new Point(0, Math.Max(0, block.Top - scroll.Y - S(4)));
+    }
+
     /// <summary>Scrolls to a component's module and marks it for a few seconds.</summary>
     public void Reveal(string? componentId) {
       HealthCard? card = cards.FirstOrDefault(c => c.ComponentId == componentId) ??
@@ -334,6 +424,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       y = bottoms.Max();
 
+      // Drive wear and throttling, full width, each heading with its modules.
+      foreach (HealthBlock block in extras) {
+        int h = block.MeasureHeight(width);
+        Place(block, margin, y, width, h);
+        y += h + gap;
+      }
+
       if (shown.Contains(footer)) {
         int h = footer.MeasureHeight(width);
         Place(footer, margin, y + S(4), width, h);
@@ -348,7 +445,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get {
         int bottom = 0;
         foreach (Control control in scroller.Controls)
-          if (shown.Contains(control) || control is HealthCard)
+          if (shown.Contains(control) || control is HealthCard || control is HealthBlock)
             bottom = Math.Max(bottom, control.Bottom - scroller.AutoScrollPosition.Y);
         return header.Height + bottom + S(Theme.PageMargin);
       }
@@ -370,8 +467,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     protected override void Dispose(bool disposing) {
-      if (disposing)
+      if (disposing) {
         highlightTimer.Dispose();
+        foreach (HealthBlock block in new HealthBlock[] { drivesHeading, throttleHeading, throttleCard })
+          if (block.Parent == null)
+            block.Dispose();
+      }
       base.Dispose(disposing);
     }
   }

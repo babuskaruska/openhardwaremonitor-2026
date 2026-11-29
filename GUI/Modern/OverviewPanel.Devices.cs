@@ -65,6 +65,44 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     // ---- network ----------------------------------------------------------------
 
+    /// <summary>The network module, for its data usage table while its sheet is open.</summary>
+    private SensorCard? networkCard;
+    private Hardware.Network.NetworkUsageReport? usageShown;
+    private string usageLine = "", usageLabel = "";
+
+    /// <summary>
+    /// This month's data usage as a row ("412 GB ↓ · 38 GB ↑", with the cap
+    /// as a meter), and per adapter in the sheet. From the cached report.
+    /// </summary>
+    private void AddNetworkUsage(CardModel model) {
+      Hardware.Network.NetworkUsageReport? usage = NetworkUsage?.Invoke();
+      if (usage == null || !usage.Enabled || !usage.FirstDate.HasValue)
+        return;
+      Hardware.Network.DataCapState cap = usage.CapState;
+      // The report changes once a minute at most; its line is worded once.
+      if (!ReferenceEquals(usage, usageShown)) {
+        usageShown = usage;
+        usageLine = Hardware.Network.NetworkUsageFormat.DownUp(usage.Cycle);
+        usageLabel = usage.CycleLabel;
+      }
+      model.Rows.Add(new CardMetric(usageLabel, usageLine,
+        cap == Hardware.Network.DataCapState.Over ? Severity.Hot
+          : cap == Hardware.Network.DataCapState.Near ? Severity.Warm : Severity.Normal,
+        cap == Hardware.Network.DataCapState.None ? (float?)null : (float)usage.CapUsed));
+      if (networkCard == null || !networkCard.Expanded)
+        return;
+      SpecGroup group = new SpecGroup("Data usage", "", "Today", usage.CycleLabel, "30 days");
+      foreach (Hardware.Network.AdapterUsage a in usage.Adapters)
+        group.AddRow(a.Name, Hardware.Network.NetworkUsageFormat.Bytes(a.Today.Total),
+          Hardware.Network.NetworkUsageFormat.Bytes(a.Cycle.Total),
+          Hardware.Network.NetworkUsageFormat.Bytes(a.Last30Days.Total));
+      if (usage.Adapters.Count > 1)
+        group.AddRow("All", Hardware.Network.NetworkUsageFormat.Bytes(usage.TodayTotals.Total),
+          Hardware.Network.NetworkUsageFormat.Bytes(usage.Cycle.Total),
+          Hardware.Network.NetworkUsageFormat.Bytes(usage.Last30Days.Total));
+      model.Specs.Add(group);
+    }
+
     private CardModel BuildNetwork() {
       List<IHardware> adapters = computer.Hardware
         .Where(h => h.HardwareType == HardwareType.Network).ToList();
@@ -122,6 +160,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         AtLeast(busiest?.Value, 80, 95), busiest?.Value / 100));
       model.Metrics.Add(new CardMetric("Received", Gigabytes(downloaded)));
       model.Metrics.Add(new CardMetric("Sent", Gigabytes(uploaded)));
+      AddNetworkUsage(model);
       return model;
     }
 

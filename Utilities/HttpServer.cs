@@ -103,6 +103,14 @@ namespace OpenHardwareMonitor.Utilities {
     /// Prometheus metrics; null answers that endpoint with 404. Set by the application.
     /// </summary>
     public EnergyService? Energy { get; set; }
+    /// <summary>Network data usage for GET /api/v1/network-usage; null answers 404. Set by the application.</summary>
+    public Hardware.Network.NetworkUsageService? NetworkUsage { get; set; }
+
+    /// <summary>The drive wear forecast and throttling log for the diagnostics; set by the application.</summary>
+    public DriveWearService? DriveWear { get; set; }
+
+    /// <inheritdoc cref="DriveWear"/>
+    public ThrottleLogService? Throttling { get; set; }
     private readonly PersistentSettings settings;
     private readonly Dictionary<string, string> resources;
     private readonly string accessToken;
@@ -361,6 +369,9 @@ namespace OpenHardwareMonitor.Utilities {
           return;
         case "api/v1/energy":
           SendEnergy(response, headOnly);
+          return;
+        case "api/v1/network-usage":
+          SendNetworkUsage(response, headOnly);
           return;
         case "api/v1/diagnostics":
           SendDiagnostics(response, false, headOnly);
@@ -751,7 +762,10 @@ namespace OpenHardwareMonitor.Utilities {
         () => CaptureLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
           ApplicationName = "Open Hardware Monitor",
           Cooling = CoolingHealth?.LatestReport,
-          Energy = EnergyReportOrNull()
+          Energy = EnergyReportOrNull(),
+          DriveWear = DriveWear?.LatestReport,
+          Throttling = Throttling?.LatestReport,
+          NetworkUsage = NetworkUsage?.LatestReport
         })), DiagnosticsTimeout);
       if (snapshot == null) {
         SendText(response, 503, "Sensor data is temporarily unavailable.",
@@ -826,6 +840,32 @@ namespace OpenHardwareMonitor.Utilities {
         body = EnergyFormat.ToUtf8Bytes(energy.Report());
       } catch (Exception) {
         SendText(response, 500, "The energy report could not be generated.", headOnly);
+        return;
+      }
+      response.AddHeader("Cache-Control", "no-store");
+      Send(response, 200, "application/json; charset=utf-8", body, headOnly);
+    }
+
+    /// <summary>
+    /// /api/v1/network-usage: bytes downloaded and uploaded today, this
+    /// billing cycle and over the last 30 days, per adapter and per day, with
+    /// the data cap. Built from the service's own copy of its data, on this
+    /// thread; a report less than a minute old is reused.
+    /// </summary>
+    private void SendNetworkUsage(HttpListenerResponse response, bool headOnly) {
+      Hardware.Network.NetworkUsageService? usage = NetworkUsage;
+      if (usage == null) {
+        SendText(response, 404, "Network data usage is not available.", headOnly);
+        return;
+      }
+      byte[] body;
+      try {
+        Hardware.Network.NetworkUsageReport? report = usage.LatestReport;
+        if (report == null || (DateTime.UtcNow - report.GeneratedUtc).Duration() > TimeSpan.FromMinutes(1))
+          report = usage.Evaluate();
+        body = Hardware.Network.NetworkUsageFormat.ToUtf8Bytes(report);
+      } catch (Exception) {
+        SendText(response, 500, "The network usage report could not be generated.", headOnly);
         return;
       }
       response.AddHeader("Cache-Control", "no-store");

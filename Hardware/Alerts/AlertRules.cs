@@ -105,7 +105,10 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
         "CMOS battery low", TimeSpan.FromSeconds(60)),
       // Raised from cooling health (weeks of history), at most weekly per component.
       new AlertRuleInfo(DiagnosticRules.CoolingWorse,
-        "Cooling got worse", TimeSpan.Zero)
+        "Cooling got worse", TimeSpan.Zero),
+      // Raised from network data usage, once per billing cycle at 80 % and at 100 %.
+      new AlertRuleInfo(DiagnosticRules.DataCap,
+        "Monthly data cap nearly used", TimeSpan.Zero)
     });
 
     public static TimeSpan Duration(string ruleId) {
