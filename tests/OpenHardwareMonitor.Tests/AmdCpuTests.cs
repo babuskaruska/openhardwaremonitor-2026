@@ -23,6 +23,7 @@ namespace OpenHardwareMonitor.Tests {
   /// register decoding, the PawnIO module wrappers against a simulated
   /// module, the Ryzen SMU power table and the module selection.
   /// </summary>
+  [Collection(Ring0FacadeCollection.Name)]
   public class AmdCpuTests {
 
     private const float Precision = 0.001f;

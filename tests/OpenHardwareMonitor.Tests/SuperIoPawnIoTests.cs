@@ -24,6 +24,7 @@ namespace OpenHardwareMonitor.Tests {
   /// Ring0 is a static facade. Every test that swaps its backend lives in this
   /// class, and xUnit runs the tests of one class one at a time.
   /// </summary>
+  [Collection(Ring0FacadeCollection.Name)]
   public class SuperIoPawnIoTests {
 
     private const ushort IteEnvironmentController = 0x0A40;

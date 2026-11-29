@@ -138,6 +138,10 @@ namespace OpenHardwareMonitor.Hardware {
     /// HardwareAdded raised, in the same order as always.
     /// </summary>
     private void AddGroups() {
+      // An ISettings implementation need not be thread-safe; the groups
+      // detected in parallel share it through a lock.
+      ISettings settings = new SynchronizedSettings(this.settings);
+
       Task<IGroup[]> Start(bool enabled, string name, Func<IGroup[]> create) {
         return enabled ? Task.Run(() => Timed(name, create)) : null;
       }
@@ -603,6 +607,36 @@ namespace OpenHardwareMonitor.Hardware {
     public void Traverse(IVisitor visitor) {
       foreach (IHardware hardware in Hardware)
         hardware.Accept(visitor);
+    }
+
+    private sealed class SynchronizedSettings : ISettings {
+
+      private readonly ISettings inner;
+      private readonly object sync = new object();
+
+      public SynchronizedSettings(ISettings inner) {
+        this.inner = inner;
+      }
+
+      public bool Contains(string name) {
+        lock (sync)
+          return inner.Contains(name);
+      }
+
+      public void SetValue(string name, string value) {
+        lock (sync)
+          inner.SetValue(name, value);
+      }
+
+      public string GetValue(string name, string value) {
+        lock (sync)
+          return inner.GetValue(name, value);
+      }
+
+      public void Remove(string name) {
+        lock (sync)
+          inner.Remove(name);
+      }
     }
 
     private class Settings : ISettings {

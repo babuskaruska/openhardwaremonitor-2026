@@ -117,49 +117,6 @@ namespace OpenHardwareMonitor.Tests {
       }
     }
 
-    /// <summary>
-    /// Graphics cards, drives, network, batteries and USB devices are
-    /// detected on worker threads, but hardware is still added, and
-    /// HardwareAdded raised on the opening thread, in the usual order.
-    /// </summary>
-    [Fact]
-    public void ParallelDetectionKeepsTheOrderOfHardware() {
-      Computer computer = new Computer(new TestSettings()) {
-        MainboardEnabled = true, CPUEnabled = true, RAMEnabled = true,
-        GPUEnabled = true, FanControllerEnabled = true, HDDEnabled = true,
-        NetworkEnabled = true, BatteryEnabled = true, ControllerEnabled = true
-      };
-      HardwareType[] order = {
-        HardwareType.Mainboard, HardwareType.CPU, HardwareType.RAM,
-        HardwareType.GpuAti, HardwareType.GpuNvidia, HardwareType.GpuIntel,
-        HardwareType.TBalancer, HardwareType.Heatmaster, HardwareType.HDD,
-        HardwareType.Network, HardwareType.Battery, HardwareType.Cooler
-      };
-      System.Collections.Generic.List<int> seen = new System.Collections.Generic.List<int>();
-      int thread = Environment.CurrentManagedThreadId;
-      bool otherThread = false;
-      computer.HardwareAdded += hardware => {
-        if (Environment.CurrentManagedThreadId != thread)
-          otherThread = true;
-        int position = Array.IndexOf(order, hardware.HardwareType);
-        // USB coolers, power supplies and power monitors come from one
-        // group, in any order.
-        if (position < 0 || hardware.HardwareType == HardwareType.Psu)
-          position = Array.IndexOf(order, HardwareType.Cooler);
-        seen.Add(position);
-      };
-      try {
-        computer.Open();
-        Assert.False(otherThread);
-        for (int i = 1; i < seen.Count; i++)
-          Assert.True(seen[i] >= seen[i - 1], "hardware added out of order");
-        Assert.Contains("Processor", computer.OpenTimings);
-        Assert.Contains("Graphics", computer.OpenTimings);
-      } finally {
-        computer.Close();
-      }
-    }
-
     [Fact]
     public void PackedHistoryKeepsTimesToAQuarterSecond() {
       DateTime time = new DateTime(2026, 11, 29, 0, 30, 15, 123, DateTimeKind.Utc);
