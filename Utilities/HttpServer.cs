@@ -66,6 +66,10 @@ namespace OpenHardwareMonitor.Utilities {
     private static readonly TimeSpan DiagnosticsTimeout = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(2);
 
+    // Snapshots waiting for or running on the UI thread; more get 503.
+    private const int MaxQueuedSnapshots = 8;
+    private int queuedSnapshots;
+
     private const string ContentSecurityPolicy =
       "default-src 'self'; img-src 'self'; style-src 'self'; " +
       "script-src 'self'; connect-src 'self'; base-uri 'none'; " +
@@ -398,11 +402,28 @@ namespace OpenHardwareMonitor.Utilities {
       if (!uiThread.InvokeRequired)
         return build();
 
+      // A snapshot that timed out still runs on the UI thread later. Without
+      // a cap, a client (or a web page in the user's browser, which may send
+      // requests to localhost) asking faster than the UI thread answers
+      // would queue unbounded work there and freeze the window.
+      if (Interlocked.Increment(ref queuedSnapshots) > MaxQueuedSnapshots) {
+        Interlocked.Decrement(ref queuedSnapshots);
+        return null;
+      }
+      Func<T> counted = () => {
+        try {
+          return build();
+        } finally {
+          Interlocked.Decrement(ref queuedSnapshots);
+        }
+      };
+
       IAsyncResult pending;
       try {
-        pending = uiThread.BeginInvoke(build, null);
+        pending = uiThread.BeginInvoke(counted, null);
       } catch (Exception ex) when (ex is InvalidOperationException ||
         ex is ObjectDisposedException) {
+        Interlocked.Decrement(ref queuedSnapshots);
         return null;   // the form is closing
       }
 
