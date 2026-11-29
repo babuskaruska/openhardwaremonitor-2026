@@ -738,8 +738,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
           HealthText.Count(report.DaysRecorded, "day", "days") + " recorded. "
         : "";
       text = since + "Everything learned stays on this PC, in cooling-history.json in the data folder. " +
-        "Comparisons use steady minutes only, measured above room temperature, so a warm day or a heavy game " +
-        "is not mistaken for worse cooling.";
+        (report.AmbientKnown
+          ? "Comparisons use steady minutes only, measured above room temperature, so a warm day or a heavy " +
+            "game is not mistaken for worse cooling."
+          : "Comparisons use steady minutes only, and each part is compared with the others, so a warm day " +
+            "or a heavy game is not mistaken for worse cooling.");
       List<string> names = new List<string>();
       foreach (ComponentHealth c in report.Components)
         if (!c.IsPresent)

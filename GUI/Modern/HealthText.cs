@@ -124,7 +124,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public static string Whole(double value) {
-      return Math.Round(value, MidpointRounding.AwayFromZero).ToString("0", Culture);
+      // + 0.0 turns a rounded -0 into 0, so a reading never shows as "-0".
+      return (Math.Round(value, MidpointRounding.AwayFromZero) + 0.0).ToString("0", Culture);
     }
 
     public static string Count(int n, string one, string many) {

@@ -64,6 +64,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Rectangle statusBounds;
     private int learningDetailsTop;
     private bool showBaseline;
+    private string? signature;
     private string status = "";
     private int fontDpi;
     private Font? badgeFont, titleFont, captionFont, heroFont, unitFont, rowFont, valueFont, bodyFont,
@@ -182,8 +183,37 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bandPicker.Visible = c.Learning.Ready;
       AccessibleName = c.Name + ", " + HealthText.Verdict(c.Verdict);
       AccessibleDescription = c.Summary;
+      // The page re-reads the report about once a minute; most of the time
+      // nothing on the module changed, and then nothing is repainted.
+      string next = Signature(c, owner, useFahrenheit);
+      if (next == signature)
+        return;
+      signature = next;
       layoutWidth = -1;
       Invalidate();
+    }
+
+    /// <summary>Everything the module draws, as text, to tell whether a new report changes it.</summary>
+    private string Signature(ComponentHealth c, CoolingReport owner, bool useFahrenheit) {
+      System.Text.StringBuilder b = new System.Text.StringBuilder(256);
+      b.Append(useFahrenheit).Append('|').Append(c.Verdict).Append('|').Append(hero.Number).Append(hero.Caption)
+        .Append('|').Append(status).Append('|').Append(c.Learning.Text).Append('|').Append(owner.AmbientSensorName);
+      foreach ((CoolingFinding? _, string text, Color _) in sentences)
+        b.Append('|').Append(text);
+      foreach (CoolingBandHealth band in c.Bands)
+        b.Append('|').Append(band.Verdict).Append(band.BaselineDays).Append(':').Append(band.RecentDays)
+          .Append(':').Append(Math.Round(band.BaselineRise, 1)).Append(':').Append(Math.Round(band.RecentRise, 1))
+          .Append(':').Append(Math.Round(band.BaselineResistance, 4)).Append(':').Append(Math.Round(band.RecentResistance, 4))
+          .Append(':').Append(Math.Round(band.BaselineFanRpm)).Append(':').Append(Math.Round(band.RecentFanRpm))
+          .Append(':').Append(Math.Round((band.Baseline?.Hours ?? 0) + (band.Recent?.Hours ?? 0), 1));
+      foreach (CoolingTrend trend in c.Trends) {
+        b.Append('|').Append(trend.Weeks.Count);
+        if (trend.Weeks.Count > 0)
+          b.Append(':').Append(Math.Round(trend.Weeks[trend.Weeks.Count - 1].MeanRise, 1))
+            .Append(':').Append(Math.Round(trend.Weeks[trend.Weeks.Count - 1].MeanTemperature, 1));
+      }
+      b.Append('|').Append(owner.Events.Count).Append('|').Append(c.DaysRecorded);
+      return b.ToString();
     }
 
     private static LoadBand DefaultBand(ComponentHealth c) {
