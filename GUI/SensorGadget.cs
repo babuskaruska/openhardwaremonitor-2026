@@ -146,9 +146,9 @@ namespace OpenHardwareMonitor.GUI {
       Resize(settings.GetValue("sensorGadget.Width", Size.Width));
       
       ContextMenuStrip contextMenu = new ContextMenuStrip();
-      ToolStripMenuItem hardwareNamesItem = new ToolStripMenuItem("Hardware Names");
+      ToolStripMenuItem hardwareNamesItem = new ToolStripMenuItem("Hardware names");
       contextMenu.Items.Add(hardwareNamesItem);
-      ToolStripMenuItem fontSizeMenu = new ToolStripMenuItem("Font Size");
+      ToolStripMenuItem fontSizeMenu = new ToolStripMenuItem("Font size");
       for (int i = 0; i < 4; i++) {
         float size;
         string name;
@@ -156,7 +156,7 @@ namespace OpenHardwareMonitor.GUI {
           case 0: size = 6.5f; name = "Small"; break;
           case 1: size = 7.5f; name = "Medium"; break;
           case 2: size = 9f; name = "Large"; break;
-          case 3: size = 11f; name = "Very Large"; break;
+          case 3: size = 11f; name = "Very large"; break;
           default: throw new NotImplementedException();
         }
         ToolStripMenuItem item = new ToolStripMenuItem(name);
@@ -171,10 +171,10 @@ namespace OpenHardwareMonitor.GUI {
       }
       contextMenu.Items.Add(fontSizeMenu);
       contextMenu.Items.Add(new ToolStripSeparator());
-      ToolStripMenuItem lockItem = new ToolStripMenuItem("Lock Position and Size");
+      ToolStripMenuItem lockItem = new ToolStripMenuItem("Lock position and size");
       contextMenu.Items.Add(lockItem);
       contextMenu.Items.Add(new ToolStripSeparator());
-      ToolStripMenuItem alwaysOnTopItem = new ToolStripMenuItem("Always on Top");
+      ToolStripMenuItem alwaysOnTopItem = new ToolStripMenuItem("Always on top");
       contextMenu.Items.Add(alwaysOnTopItem);
       ToolStripMenuItem opacityMenu = new ToolStripMenuItem("Opacity");
       contextMenu.Items.Add(opacityMenu);
@@ -573,7 +573,7 @@ namespace OpenHardwareMonitor.GUI {
       if (sensors.Count == 0) {
         x = leftBorder + 1;
         g.DrawString("Right-click on a sensor in the main window and select " + 
-          "\"Show in Gadget\" to show the sensor here.", 
+          "\"Show in gadget\" to show the sensor here.", 
           smallFont, Brushes.White,
           new Rectangle(x, y - 1, w - rightBorder - x, 0));
       }

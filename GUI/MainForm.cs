@@ -614,7 +614,7 @@ namespace OpenHardwareMonitor.GUI {
             delegate { ShowHistory(node.Sensor); }));
           treeContextMenu.Items.Add(new ToolStripSeparator());
           if (node.Sensor.Parameters.Length > 0) {
-            ToolStripMenuItem item = new ToolStripMenuItem("Parameters...");
+            ToolStripMenuItem item = new ToolStripMenuItem("Parameters…");
             item.Click += delegate(object obj, EventArgs args) {
               ShowParameterForm(node.Sensor);
             };
@@ -642,25 +642,7 @@ namespace OpenHardwareMonitor.GUI {
           }
           treeContextMenu.Items.Add(new ToolStripSeparator());
           {
-            ToolStripMenuItem item = new ToolStripMenuItem("Pen Color...");
-            item.Click += delegate(object obj, EventArgs args) {
-              ColorDialog dialog = new ColorDialog();
-              dialog.Color = node.PenColor.GetValueOrDefault();
-              if (dialog.ShowDialog() == DialogResult.OK)
-                node.PenColor = dialog.Color;
-            };
-            treeContextMenu.Items.Add(item);
-          }
-          {
-            ToolStripMenuItem item = new ToolStripMenuItem("Reset Pen Color");
-            item.Click += delegate(object obj, EventArgs args) {
-              node.PenColor = null;
-            };
-            treeContextMenu.Items.Add(item);
-          }
-          treeContextMenu.Items.Add(new ToolStripSeparator());
-          {
-            ToolStripMenuItem item = new ToolStripMenuItem("Show in Tray");
+            ToolStripMenuItem item = new ToolStripMenuItem("Show in tray");
             item.Checked = systemTray.Contains(node.Sensor);
             item.Click += delegate(object obj, EventArgs args) {
               if (item.Checked)
@@ -671,7 +653,7 @@ namespace OpenHardwareMonitor.GUI {
             treeContextMenu.Items.Add(item);
           }
           if (gadget != null) {
-            ToolStripMenuItem item = new ToolStripMenuItem("Show in Gadget");
+            ToolStripMenuItem item = new ToolStripMenuItem("Show in gadget");
             item.Checked = gadget.Contains(node.Sensor);
             item.Click += delegate(object obj, EventArgs args) {
               if (item.Checked) {
@@ -715,7 +697,7 @@ namespace OpenHardwareMonitor.GUI {
                 };
               }
             }
-            ToolStripMenuItem curveItem = new ToolStripMenuItem("Curve...");
+            ToolStripMenuItem curveItem = new ToolStripMenuItem("Curve…");
             curveItem.Checked = fanCurves.HasCurve(node.Sensor);
             curveItem.Click += delegate(object obj, EventArgs args) {
               ShowFanCurveForm(node.Sensor);

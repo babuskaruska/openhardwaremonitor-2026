@@ -167,7 +167,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
             new Point((int)x, (int)(mark.Y + name.Height + version.Height - 4 * s)), theme.TextTertiary,
             TextFormatFlags.NoPadding);
         }
-        g.DrawLine(PaintCache.Pen(theme.Border, 1), 24 * s, Height - 1, Width - 24 * s, Height - 1);
       }
     }
   }

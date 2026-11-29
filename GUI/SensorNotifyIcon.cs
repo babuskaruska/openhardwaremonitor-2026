@@ -60,7 +60,7 @@ namespace OpenHardwareMonitor.GUI {
       this.pen = new Pen(Color.FromArgb(96, Color.Black));
 
       contextMenu = new ContextMenuStrip();
-      ToolStripMenuItem hideShowItem = new ToolStripMenuItem("Hide/Show");
+      ToolStripMenuItem hideShowItem = new ToolStripMenuItem("Show or hide");
       hideShowItem.Click += delegate(object obj, EventArgs args) {
         sensorSystemTray.SendHideShowCommand();
       };
@@ -73,12 +73,12 @@ namespace OpenHardwareMonitor.GUI {
       };
       contextMenu.Items.Add(exportItem);
       contextMenu.Items.Add(new ToolStripSeparator());
-      ToolStripMenuItem removeItem = new ToolStripMenuItem("Remove Sensor");
+      ToolStripMenuItem removeItem = new ToolStripMenuItem("Remove from tray");
       removeItem.Click += delegate(object obj, EventArgs args) {
         sensorSystemTray.Remove(this.sensor);
       };
       contextMenu.Items.Add(removeItem);
-      ToolStripMenuItem colorItem = new ToolStripMenuItem("Change Color...");
+      ToolStripMenuItem colorItem = new ToolStripMenuItem("Change colour…");
       colorItem.Click += delegate(object obj, EventArgs args) {
         using (ColorDialog dialog = new ColorDialog()) {
           dialog.Color = Color;

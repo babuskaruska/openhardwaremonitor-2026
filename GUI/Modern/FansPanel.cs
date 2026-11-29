@@ -808,15 +808,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (pairing == null) {
         ISensor? guess = GuessSpeedSensor();
         return guess != null
-          ? "Speed sensor " + guess.Name + " (a guess, not detected yet)"
-          : "Speed sensor not detected yet";
+          ? "Speed sensor: " + guess.Name + " (guessed, not detected yet)"
+          : "Speed sensor: not detected yet";
       }
       if (pairing.SpeedSensorIdentifier == null)
         return "No speed sensor responded to this fan";
       ISensor? sensor = resolve(pairing.SpeedSensorIdentifier);
       string certainty = pairing.Confidence == FanPairingConfidence.High ? "detected"
         : pairing.Confidence == FanPairingConfidence.Medium ? "detected, fairly sure" : "uncertain";
-      return "Speed sensor " + (sensor?.Name ?? "not reporting now") + " (" + certainty + ")";
+      return "Speed sensor: " + (sensor?.Name ?? "not reporting now") + " (" + certainty + ")";
     }
 
     private (string Text, bool Warning) CalibrationText() {

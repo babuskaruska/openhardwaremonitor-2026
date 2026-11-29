@@ -411,7 +411,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
         columnHeights[column] += height + gap;
       }
-      host.AutoScrollMargin = new Size(0, margin);
+      // The page margin under the last module only matters once the rack
+      // scrolls; when the modules fit, it must not add a scroll bar of its own.
+      int bottom = S(4) + columnHeights.Max() - gap;
+      host.AutoScrollMargin = new Size(0, bottom > host.ClientSize.Height ? margin : 0);
       host.ResumeLayout(true);
     }
 
@@ -864,12 +867,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
           : life.Value <= 25 ? Severity.Warm : Severity.Normal;
         Severity spareSeverity = HasValue(spare) && spare!.Value < 10
           ? Severity.Warm : Severity.Normal;
-        Severity severity = Worst(Heat(temperature?.Value), lifeSeverity,
-          spareSeverity, AtLeast(used?.Value, 85, 95));
+        // The text speaks for temperature and wear, the meter for the fill
+        // level, so a full but cool drive does not read as a warm one.
+        Severity severity = Worst(Heat(temperature?.Value), lifeSeverity, spareSeverity);
 
         model.Rows.Add(new CardMetric(drive.Name,
           parts.Count > 0 ? string.Join("  ·  ", parts) : "–", severity,
-          used?.Value / 100));
+          used?.Value / 100, AtLeast(used?.Value, 85, 95)));
       }
 
       if (hottest != null) {
@@ -884,10 +888,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private CardModel BuildGeneric(IHardware hardware) {
       List<ISensor> sensors = AllSensors(hardware).ToList();
+      bool power = hardware.HardwareType == HardwareType.PowerMonitor;
       CardModel model = new CardModel {
-        Badge = hardware.HardwareType.ToString().Substring(0, 2).ToUpperInvariant(),
+        Badge = power ? "PWR" : "FAN",
         Title = hardware.Name,
-        Subtitle = hardware.HardwareType.ToString()
+        Subtitle = power ? "Power monitor" : "Fan controller"
       };
       ISensor? temperature = sensors.FirstOrDefault(s =>
         s.SensorType == SensorType.Temperature && HasValue(s));

@@ -63,8 +63,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AddButton("Close", ButtonKind.Primary, Close);
       if (alerts.Count > 0)
         AddButton("Copy", ButtonKind.Secondary, () => DiagnosticsExport.TryCopyToClipboard(AsText(alerts)));
-      ClientSize = new Size(Px(640), Px(620));
-      MinimumSize = new Size(Px(420), Px(360));
+      // With nothing to list, the sentence needs no tall empty sheet under it.
+      ClientSize = new Size(Px(640), Px(alerts.Count == 0 ? 230 : 620));
+      MinimumSize = new Size(Px(420), Px(alerts.Count == 0 ? 200 : 360));
     }
 
     private static int Count(IReadOnlyList<AlertRecord> alerts, DiagnosticSeverity severity) {
