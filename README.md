@@ -1,19 +1,171 @@
-# Open Hardware Monitor — 2026 edition
+<h1 align="center">Open Hardware Monitor 2026</h1>
 
-A modernised fork of [Open Hardware Monitor](https://openhardwaremonitor.org) 0.9.6
-(last released December 2020). It shows temperatures, fan speeds, voltages,
-loads, clock speeds and drive health on Windows. This fork:
+<p align="center">
+  <b>A free, open-source hardware monitor for Windows 11 and 10.</b><br>
+  It shows CPU and GPU temperatures, clock speeds, power and Intel power limits (PL1/PL2),
+  fan speeds, voltages and NVMe drive health. It also controls fans and RGB lighting,
+  and it uses no WinRing0 driver.
+</p>
+
+<p align="center">
+  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/babuskaruska/openhardwaremonitor-2026?label=download&color=2f81f7"></a>
+  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/babuskaruska/openhardwaremonitor-2026/total?color=3fb950"></a>
+  <img alt="Windows 10 and 11, x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4">
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512bd4">
+  <a href="License.html"><img alt="License: MPL 2.0" src="https://img.shields.io/badge/license-MPL%202.0-orange"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest"><b>Download OpenHardwareMonitor.exe</b></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#frequently-asked-questions">FAQ</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/overview-dark.png" alt="Open Hardware Monitor 2026 overview: CPU load and clock speed, GPU temperature and power, memory use and NVMe drive temperatures on Windows 11" width="900">
+</p>
+
+This is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor.org)
+0.9.6, which was last released in December 2020. Compared with the original, it:
 
 - **ships no kernel driver and generates no machine code at runtime**, which
   were the two reasons antivirus products flagged the original;
 - runs on **.NET 10** as a single self-contained executable, with no separate
   runtime to install;
-- understands **2026-era hardware**: hybrid Intel CPUs, NVMe drives, current
-  NVIDIA GPUs and DDR5 memory.
+- understands **2026-era hardware**: hybrid Intel CPUs with P-cores and E-cores,
+  NVMe drives, current NVIDIA GPUs and DDR5 memory;
+- has a new interface with fan control, RGB lighting, benchmark recording,
+  alerts, 24-hour history and a web dashboard for your phone.
 
-**Download:** get `OpenHardwareMonitor.exe` from the
-[latest release](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest).
-It is a single file for 64-bit Windows 10 and 11, with nothing to install.
+## Quick start
+
+1. Download **`OpenHardwareMonitor.exe`** from the
+   [latest release](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest).
+   It is one file for 64-bit Windows 10 and 11, with nothing to install and no
+   .NET runtime needed.
+2. Run it. The file is not code-signed yet, so SmartScreen may say "Windows
+   protected your PC": choose **More info**, then **Run anyway**. Windows then
+   asks for administrator permission, which drive SMART data, fan control and
+   full sensor access need.
+3. Optional: for CPU temperatures and power, and for motherboard fans and
+   voltages, choose **Settings › Hardware access › Full sensor access ›
+   Set up**. This installs the signed PawnIO driver (see
+   [Access tiers](#access-tiers)).
+
+Updates arrive through **Settings › Updates**: choose **Install**, or turn on
+**Install updates automatically**.
+
+## Screenshots
+
+| | |
+|---|---|
+| <img src="docs/images/overview-light.png" alt="Overview page in the light theme" width="440"><br>**Overview** in the light theme. Every module opens a spec sheet. | <img src="docs/images/sensors-dark.png" alt="Sensor list with per-core clock speeds of an Intel Core i7-14700KF, P-cores and E-cores" width="440"><br>**Sensors**: every reading with its minimum and maximum. P-cores and E-cores are listed separately. |
+| <img src="docs/images/lighting-dark.png" alt="RGB lighting page with live LED previews of motherboard, memory and fan lighting through OpenRGB" width="440"><br>**Lighting**: RGB effects through OpenRGB, with live LED previews (demo devices). | <img src="docs/images/fan-curve-dark.png" alt="Fan curve editor: GPU fan speed following the GPU core temperature" width="440"><br>**Fan curves**: drag the points. Hysteresis and a fail-safe are built in. |
+| <img src="docs/images/fans-dark.png" alt="Fans page with automatic, fixed speed and curve modes and Silent, Balanced and Performance profiles" width="440"><br>**Fans**: Automatic, Fixed speed or Curve for each fan, profiles, and one switch that hands every fan back to the hardware. | <img src="docs/images/web-dashboard.png" alt="Web dashboard showing CPU package temperature, power and VID, GPU temperature and active power limit chips" width="440"><br>**Web dashboard** for a phone or second screen. Active limits appear as chips (sample values). |
+
+The application screenshots show Base tier on a real Intel Core i7-14700KF and
+RTX 3070 PC, with the computer name replaced.
+
+## Features
+
+**Monitoring**
+- **Intel CPUs** up to Core Ultra (Alder Lake, Raptor Lake, Meteor Lake, Arrow
+  Lake, Lunar Lake, Panther Lake):
+  - per-core clock speed and load, with P-cores and E-cores grouped correctly;
+  - core and package temperatures and package power;
+  - **PL1, PL2, tau, TDP and IccMax**, and the requested voltage (VID) of every
+    core;
+  - **thermal throttling, power limit and PROCHOT flags**, and the microcode
+    revision.
+- **NVIDIA GPUs**: temperature, load, clocks, memory, power, the enforced power
+  limit, power-limit and thermal-slowdown flags, PCIe throughput and fan speed.
+- **Memory**: each module's maker, size, type (DDR4/DDR5), speed, rank and
+  voltage, read from SMBIOS.
+- **Motherboards**: Super I/O fans, voltages and temperatures through PawnIO
+  (tested on the ITE IT8689E).
+- **NVMe and SATA drives**: temperature, remaining life, spare capacity, data
+  written and media errors.
+
+**Control**
+- **Fan control** for motherboard and NVIDIA fans:
+  - Automatic, Fixed speed or a temperature **curve**;
+  - Silent, Balanced and Performance profiles;
+  - automatic fan detection and calibration, and a fail-safe;
+  - one switch that turns fan control off.
+- **RGB lighting** for motherboards, memory, graphics cards, fans, LED strips
+  and peripherals through [OpenRGB](https://openrgb.org). Effects include
+  static, breathing and rainbow, and colours that follow a temperature or a
+  load.
+
+**Analysis**
+- **Record a benchmark** (Cinebench, a game, a stress test) and get a report
+  for ChatGPT, Claude or any other AI assistant. It covers peaks, time spent
+  at each power limit and throttling, and asks about undervolting,
+  overclocking and cooling.
+- **Export for AI**: a one-click diagnostics snapshot with automatic findings.
+- **Alerts** with Windows notifications: a CPU near TjMax, a hot GPU or drive,
+  a stopped fan, a voltage out of range, NVMe errors.
+- **24-hour sensor history**, with a second sensor for comparison.
+- **Web dashboard and JSON API** for Home Assistant, Grafana or Rainmeter.
+
+**Built to be trusted**
+- No WinRing0 and no runtime code generation. Low-level access goes only
+  through PawnIO, a signed driver, and only if you install it.
+- Updates are checked against the release's SHA-256 checksums.
+- Crash reports and logs replace your user name and computer name with
+  placeholders.
+- The web server listens on localhost only unless you allow other devices.
+
+## Frequently asked questions
+
+**Is Open Hardware Monitor safe? Why did antivirus flag it?**
+The original 0.9.6 installed the WinRing0 driver
+([CVE-2020-14979](https://nvd.nist.gov/vuln/detail/CVE-2020-14979)), which
+Microsoft Defender reports as `VulnerableDriver:WinNT/Winring0`, and it ran
+machine code from writable memory. This edition does neither; see
+[Why the original was flagged as malware](#why-the-original-was-flagged-as-malware).
+
+**Why does it not show my CPU temperature?**
+Reading CPU temperatures needs a kernel driver, and this edition ships none.
+Install PawnIO from **Settings › Hardware access** to see CPU temperatures,
+CPU power and motherboard sensors. Load, clock speeds, GPU, memory and NVMe
+health work without it.
+
+**Does it work with Intel 12th, 13th and 14th generation and Core Ultra?**
+Yes, including hybrid P-core/E-core topology, clocks, power limits and VIDs.
+It was tested on a Core i7-14700KF. On 13th and 14th generation desktop
+processors, the recording report also shows whether Intel's Vmin shift
+microcode fix (0x12F) is installed.
+
+**Does it support AMD Ryzen?**
+AMD CPUs up to Zen 5 are recognised and show load and clock speeds. AMD CPU
+temperatures are not yet available through PawnIO.
+
+**Can it control fan speed on Windows 11?**
+Yes. It controls motherboard fans through PawnIO, and NVIDIA graphics card
+fans from the RTX 20 series onwards (tested on an RTX 3070), with curves,
+fixed speeds and profiles. Fans always return to automatic control when it
+exits.
+
+**Can it control RGB lighting?**
+Yes, through OpenRGB's SDK server. Start OpenRGB and its SDK server, then turn
+on **Control lighting** on the Lighting page.
+
+**How is it different from LibreHardwareMonitor?**
+LibreHardwareMonitor is another actively maintained fork of the same project
+and supports more hardware. This edition focuses on:
+- a new interface;
+- running with no driver by default;
+- fan curves and RGB lighting in the same application;
+- reports for AI assistants.
+
+**Is it free?**
+Yes. It is open source under the Mozilla Public License 2.0, with no ads,
+accounts or telemetry. On its own it connects only to GitHub, once a day, to
+check for updates. It also connects to OpenRGB on this PC once you turn
+lighting on.
 
 ## Why the original was flagged as malware
 
