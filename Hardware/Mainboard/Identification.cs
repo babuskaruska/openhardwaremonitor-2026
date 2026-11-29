@@ -113,8 +113,16 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
           return Manufacturer.XFX;
         case var _ when name.StartsWith("Zotac", StringComparison.OrdinalIgnoreCase):
           return Manufacturer.Zotac;
+        // Spellings seen in Open Hardware Monitor reports.
         case var _ when name.StartsWith("Gateway", StringComparison.OrdinalIgnoreCase):
           return Manufacturer.Gateway;
+        case var _ when name.StartsWith("Hewleet-Packard", StringComparison.OrdinalIgnoreCase):
+          return Manufacturer.HP;
+        case var _ when name.Equals("Intel.", StringComparison.OrdinalIgnoreCase):
+          return Manufacturer.Intel;
+        case var _ when name.StartsWith("Micro-Star", StringComparison.OrdinalIgnoreCase):
+        case var _ when name.StartsWith("Micro Star", StringComparison.OrdinalIgnoreCase):
+          return Manufacturer.MSI;
         default:
           return Manufacturer.Unknown;
       }
