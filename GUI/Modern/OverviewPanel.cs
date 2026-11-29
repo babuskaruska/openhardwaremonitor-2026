@@ -95,6 +95,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       header.ExportClicked += delegate { ExportRequested?.Invoke(this, EventArgs.Empty); };
       header.ChipClicked += delegate { AlertsRequested?.Invoke(this, EventArgs.Empty); };
       header.CoolingClicked += delegate { CoolingRequested?.Invoke(this, EventArgs.Empty); };
+      header.PowerClicked += delegate { PowerRequested?.Invoke(this, EventArgs.Empty); };
 
       host = new BufferedPanel { Dock = DockStyle.Fill, AutoScroll = true };
       host.Resize += delegate { LayoutCards(false); };
@@ -202,6 +203,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       (string? Text, Severity Severity) cooling = CoolingStatus?.Invoke() ?? (null, Severity.Normal);
       header.Cooling = cooling.Text ?? "";
       header.CoolingSeverity = cooling.Severity;
+      // The PC's power from the wall: the readout repaints only its own digits.
+      UpdatePower(); // OverviewPanel.Power.cs
       // Active alerts take the chip over from the access tier until they clear.
       (int Count, Severity Severity) alerts = AlertStatus?.Invoke() ?? (0, Severity.Normal);
       header.ChipClickable = alerts.Count > 0;
@@ -350,8 +353,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Add(cooler, () => BuildCooler(cooler), () => new[] { cooler }, true);
       foreach (IHardware psu in all.Where(h => h.HardwareType == HardwareType.Psu))
         Add(psu, () => BuildPsu(psu), () => new[] { psu }, true);
+      // "This PC" (the energy engine's wall power) is the readout in the header, not a module.
       foreach (IHardware other in all.Where(h => h.HardwareType == HardwareType.TBalancer ||
-        h.HardwareType == HardwareType.Heatmaster || h.HardwareType == HardwareType.PowerMonitor))
+        h.HardwareType == HardwareType.Heatmaster ||
+        (h.HardwareType == HardwareType.PowerMonitor && h.Identifier.ToString() != "/pc")))
         Add(other, () => BuildGeneric(other), () => new[] { other }, true);
       ApplyCompactPolicy();
 
@@ -921,7 +926,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   }
 
   /// <summary>Title, access state and the two actions above the cards.</summary>
-  internal sealed class OverviewHeader : Control {
+  internal sealed partial class OverviewHeader : Control {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
@@ -933,7 +938,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Theme theme = Theme.Current;
     private Rectangle detailsBounds, exportBounds, chipBounds, coolingBounds;
     private readonly AnimatedValue detailsHover, exportHover;
-    private int pressed; // 0 none, 1 details, 2 export, 3 chip, 4 cooling
+    private int pressed; // 0 none, 1 details, 2 export, 3 chip, 4 cooling, 5 power
     private double entranceStart = double.NaN;
     private int fontDpi;
     private Font? titleFont, subtitleFont, chipFont, buttonFont;
@@ -1059,9 +1064,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     protected override void Dispose(bool disposing) {
-      if (disposing)
+      if (disposing) {
         foreach (Font? font in new[] { titleFont, subtitleFont, chipFont, buttonFont })
           font?.Dispose();
+        DisposePowerFonts();
+      }
       base.Dispose(disposing);
     }
 
@@ -1077,6 +1084,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       TextRenderer.DrawText(g, Title, titleFont!, new Point((int)margin, (int)y),
         theme.Text, Flags);
+      float leftExtent = margin + TextRenderer.MeasureText(Title, titleFont!, Size.Empty, Flags).Width;
       float rowY = y + titleFont!.Height + S(6);
 
       string subtitle = Theme.Caption(Subtitle);
@@ -1117,6 +1125,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
         chipRight = chip.Right;
       }
+      leftExtent = Math.Max(leftExtent, Math.Max(chipRight, margin + subtitleSize.Width));
 
       coolingBounds = Rectangle.Empty;
       if (!string.IsNullOrEmpty(Cooling)) {
@@ -1127,6 +1136,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         RectangleF chip = new RectangleF(left, rowY, S(8) + dot + S(7) + size.Width + S(9), chipFont.Height + S(8));
         Color tint = CoolingSeverity == Severity.Hot ? theme.Hot : theme.Warm;
         coolingBounds = Rectangle.Round(chip);
+        leftExtent = Math.Max(leftExtent, chip.Right);
         using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
           g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint, theme.IsDark ? 0.10f : 0.07f)), path);
           g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f), Math.Max(1f, S(1))), path);
@@ -1182,7 +1192,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, DetailsText, buttonFont, Rectangle.Round(details), theme.Text,
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         detailsBounds = Rectangle.Round(details);
+        right = details.Left - S(10);
       }
+
+      // The PC's power, right-aligned on the title block (OverviewPanel.Power.cs).
+      DrawPower(g, right, S(17) + (1 - enter) * S(10), titleFont.Height + S(6) + rowHeight + S(8), leftExtent);
 
       if (enter < 1) {
         using (SolidBrush veil = new SolidBrush(
@@ -1196,15 +1210,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool overDetails = detailsBounds.Contains(e.Location);
       bool overExport = exportBounds.Contains(e.Location);
       bool overChip = chipBounds.Contains(e.Location) || coolingBounds.Contains(e.Location);
+      bool overPower = powerBounds.Contains(e.Location);
       detailsHover.Set(overDetails ? 1 : 0);
       exportHover.Set(overExport ? 1 : 0);
-      Cursor = overDetails || overExport || overChip ? Cursors.Hand : Cursors.Default;
+      SetPowerHover(overPower);
+      Cursor = overDetails || overExport || overChip || overPower ? Cursors.Hand : Cursors.Default;
     }
 
     protected override void OnMouseLeave(EventArgs e) {
       base.OnMouseLeave(e);
       detailsHover.Set(0);
       exportHover.Set(0);
+      SetPowerHover(false);
       pressed = 0;
       Cursor = Cursors.Default;
       Invalidate();
@@ -1217,7 +1234,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       pressed = detailsBounds.Contains(e.Location) ? 1
         : exportBounds.Contains(e.Location) ? 2
         : chipBounds.Contains(e.Location) ? 3
-        : coolingBounds.Contains(e.Location) ? 4 : 0;
+        : coolingBounds.Contains(e.Location) ? 4
+        : powerBounds.Contains(e.Location) ? 5 : 0;
       Invalidate();
     }
 
@@ -1236,6 +1254,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ChipClicked?.Invoke(this, EventArgs.Empty);
       else if (was == 4 && coolingBounds.Contains(e.Location))
         CoolingClicked?.Invoke(this, EventArgs.Empty);
+      else if (was == 5 && powerBounds.Contains(e.Location))
+        PowerClicked?.Invoke(this, EventArgs.Empty);
     }
   }
 }

@@ -79,6 +79,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return section;
     }
 
+    /// <summary>Scrolls so that a section's title sits at the top, for links such as "Add price".</summary>
+    public void ScrollTo(SettingsSection section) {
+      LayoutSections();
+      int top = section.Top - scroller.AutoScrollPosition.Y - S(8);
+      scroller.AutoScrollPosition = new Point(0, Math.Max(0, top));
+    }
+
     /// <summary>Re-reads every row, for values that change elsewhere.</summary>
     public void RefreshValues() {
       foreach (SettingsSection section in sections)
