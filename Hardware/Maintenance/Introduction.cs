@@ -47,8 +47,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
             "Prometheus metrics at /metrics, MQTT with Home Assistant discovery, and sensors on top " +
             "of games through RivaTuner. All off until you turn them on in Settings."),
           new ReleaseHighlight("Updates without freezing",
-            "Installing an update shows its progress and keeps the window responsive. If a new " +
-            "version fails to start three times, the previous one comes back by itself."),
+            "From now on, installing an update shows its progress and keeps the window " +
+            "responsive. Installing this version from 0.14 could still look frozen for a while."),
           new ReleaseHighlight("An overview that scales",
             "Up to four columns on wide screens, memory modules inside the memory module, and " +
             "network, battery, power and cooling folded to a compact strip when there are many."),
