@@ -199,6 +199,32 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(0xFF, ec.ReadIoPort(FakeNct668xEcSpace.Base + 4));
     }
 
+    [Theory]
+    [InlineData((int)Chip.NCT6687D)]
+    [InlineData((int)Chip.NCT6687DR)]
+    public void Nct668xDetectionWritesNothingWhenTheFirmwareEnabledMonitoring(int chip) {
+      FakeNct668xEcSpace ec = new FakeNct668xEcSpace();
+      ec.Memory[0x180] = 0x81;
+      for (int i = 0; i < 5; i++)
+        ec.Memory[0x1BB + i] = (byte)(0x61 + i);
+
+      NCT677X nct = new NCT677X((Chip)chip, 0x92, FakeNct668xEcSpace.Base,
+        new LPCPort(0x2E, 0x2F, ec));
+      nct.Update();
+      Assert.Empty(ec.Writes);
+
+      // Only the registers that differ are written.
+      ec = new FakeNct668xEcSpace();
+      ec.Memory[0x180] = 0x80;
+      ec.Memory[0x1BB] = 0x61;
+      ec.Memory[0x1BC] = 0x62;
+      ec.Memory[0x1BE] = 0x64;
+      ec.Memory[0x1BF] = 0x65;
+      new NCT677X((Chip)chip, 0x92, FakeNct668xEcSpace.Base,
+        new LPCPort(0x2E, 0x2F, ec));
+      Assert.Equal(new[] { (0x1BD, (byte)0x63) }, ec.Writes);
+    }
+
     [Fact]
     public void Nct6687drIgnoresHeadersWithoutAControlRegister() {
       FakeNct668xEcSpace ec = new FakeNct668xEcSpace();

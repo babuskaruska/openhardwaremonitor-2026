@@ -56,10 +56,11 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         controller = EcioPortGigabyteController.TryCreate(port);
 
       if (controller != null && report != null) {
-        report.Append("Gigabyte fan controller found on the chip at 0x");
+        report.Append("Gigabyte fan controller expected on the chip at 0x");
         report.AppendLine(port.RegisterPort.ToString("X2",
           System.Globalization.CultureInfo.InvariantCulture) + " (" +
-          controller.GetType().Name + ").");
+          controller.GetType().Name + (controller is IsaBridgeGigabyteController
+            ? ", checked when fan control first needs it" : "") + ").");
         report.AppendLine();
       }
       return controller;
@@ -176,6 +177,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
     private readonly IsaBridgeEc isaBridgeEc;
     private bool? enabled;
     private bool? restoreEnabled;
+    private bool absent;
 
     /// <summary>Delay after changing the controller state.</summary>
     internal static int SettleMilliseconds = 500;
@@ -185,28 +187,23 @@ namespace OpenHardwareMonitor.Hardware.LPC {
     }
 
     /// <summary>
-    /// Probes for the controller through <paramref name="module"/>, taking
+    /// Prepares the controller behind <paramref name="module"/>, taking
     /// ownership of it. Returns null (and disposes the module) when the
-    /// controller is absent.
+    /// Super I/O memory windows cannot be found.
+    ///
+    /// Detection only reads here. Reaching the controller's RAM means
+    /// switching the ISA bridge's memory decoding to the second chip (a
+    /// chipset register write), so that, and the check that the controller
+    /// is really there, wait until fan control first needs the controller.
+    /// LibreHardwareMonitor probes at start-up instead, which wrote to the
+    /// chipset on every launch of every user of these boards.
     /// </summary>
     public static IsaBridgeGigabyteController TryCreate(IPawnIoModule module) {
       if (module == null)
         return null;
 
       IsaBridgeEc ec = new IsaBridgeEc(module);
-      if (!ec.FindSuperIoMmio(out _) ||
-        !ec.GetOriginalState(out MmioState originalState) ||
-        !EnterMmio(ec, originalState))
-      {
-        ec.Dispose();
-        return null;
-      }
-
-      // 0xFF means the controller's RAM is not there.
-      bool present = ec.ReadMmio(SecondSuperIo, EnableOffset, out byte value) &&
-        value != 0xFF;
-
-      if (!ExitMmio(ec) || !present) {
+      if (!ec.FindSuperIoMmio(out _) || !ec.GetOriginalState(out _)) {
         ec.Dispose();
         return null;
       }
@@ -215,6 +212,9 @@ namespace OpenHardwareMonitor.Hardware.LPC {
     }
 
     public bool Enable(bool enable) {
+      if (absent)
+        return false;
+
       bool entered = false;
       try {
         if (enabled == null) {
@@ -222,6 +222,12 @@ namespace OpenHardwareMonitor.Hardware.LPC {
           if (!entered ||
             !isaBridgeEc.ReadMmio(SecondSuperIo, EnableOffset, out byte value))
             return false;
+
+          // 0xFF means the controller's RAM is not there: never write.
+          if (value == 0xFF) {
+            absent = true;
+            return false;
+          }
 
           restoreEnabled ??= value != 0;
           enabled = value != 0;

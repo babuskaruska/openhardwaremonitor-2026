@@ -141,31 +141,39 @@ namespace OpenHardwareMonitor.Hardware.Mainboard.EC {
         byte? originalBank = null;
         byte bank = 0;
         bool ok = true;
-        for (int i = 0; i < registers.Length; i++) {
-          byte regBank = (byte)(registers[i] >> 8);
-          byte regIndex = (byte)registers[i];
+        try {
+          for (int i = 0; i < registers.Length; i++) {
+            byte regBank = (byte)(registers[i] >> 8);
+            byte regIndex = (byte)registers[i];
 
-          if (originalBank == null || regBank != bank) {
-            if (originalBank == null) {
-              if (!TryReadByte(BankRegister, out byte current))
-                return false;
-              originalBank = current;
-              bank = current;
+            if (originalBank == null || regBank != bank) {
+              if (originalBank == null) {
+                if (!TryReadByte(BankRegister, out byte current))
+                  return false;
+                originalBank = current;
+                bank = current;
+              }
+              if (regBank != bank) {
+                if (!WriteByte(BankRegister, regBank)) {
+                  // The bank is unknown now; the restore below puts the
+                  // firmware's bank back whatever happened.
+                  bank = unchecked((byte)~originalBank.Value);
+                  return false;
+                }
+                bank = regBank;
+              }
             }
-            if (regBank != bank) {
-              if (!WriteByte(BankRegister, regBank))
-                return false;
-              bank = regBank;
-            }
+
+            if (!TryReadByte(regIndex, out data[i]))
+              ok = false;
           }
-
-          if (!TryReadByte(regIndex, out data[i]))
-            ok = false;
+          return ok;
+        } finally {
+          // Always hand the firmware back the bank it had selected, also
+          // when a read or a bank switch failed part-way.
+          if (originalBank.HasValue && bank != originalBank.Value)
+            WriteByte(BankRegister, originalBank.Value);
         }
-
-        if (originalBank.HasValue && bank != originalBank.Value)
-          WriteByte(BankRegister, originalBank.Value);
-        return ok;
       } finally {
         ReleaseMutex();
       }
@@ -244,19 +252,29 @@ namespace OpenHardwareMonitor.Hardware.Mainboard.EC {
       return false;
     }
 
+    // Reused by every port access: all of them run under the EC mutex,
+    // which also serializes the threads of this process. Several hundred
+    // port accesses per update allocated two arrays each.
+    private readonly ulong[] readInput = new ulong[1];
+    private readonly ulong[] readOutput = new ulong[1];
+    private readonly ulong[] writeInput = new ulong[2];
+
     private bool ReadPort(byte port, out byte value) {
-      ulong[] output = new ulong[1];
       IPawnIoModule current = module;
+      readInput[0] = port;
+      readOutput[0] = 0;
       bool ok = current != null && current.Execute(ReadPortFunction,
-        new ulong[] { port }, output, out _);
-      value = (byte)output[0];
+        readInput, readOutput, out _);
+      value = (byte)readOutput[0];
       return ok;
     }
 
     private bool WritePort(byte port, byte value) {
       IPawnIoModule current = module;
+      writeInput[0] = port;
+      writeInput[1] = value;
       return current != null && current.Execute(WritePortFunction,
-        new ulong[] { port, value }, Array.Empty<ulong>(), out _);
+        writeInput, Array.Empty<ulong>(), out _);
     }
 
     public void Dispose() {

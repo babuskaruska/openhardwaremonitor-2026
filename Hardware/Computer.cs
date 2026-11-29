@@ -93,9 +93,14 @@ namespace OpenHardwareMonitor.Hardware {
       Ring0.Open();
       timings.Add(("SMBIOS and driver", clock.ElapsedMilliseconds));
 
-      AddGroups();
-
-      open = true;
+      try {
+        AddGroups();
+      } finally {
+        // Also after a failure: the groups that were added (fan controls
+        // among them) must still be closed, and their fans handed back,
+        // when the application exits. Close returns at once otherwise.
+        open = true;
+      }
     }
 
     private readonly List<(string Name, long Milliseconds)> timings =
@@ -160,30 +165,50 @@ namespace OpenHardwareMonitor.Hardware {
           new Controller.ControllerGroup(settings) }),
       };
 
+      // A group that fails to detect is left out and the others are still
+      // detected; the first failure is rethrown at the end so that it is
+      // logged. Before, one failing group (a USB device, a graphics driver)
+      // stopped the detection of every group after it.
+      Exception firstError = null;
+      void Detect(Func<IGroup[]> create) {
+        try {
+          AddAll(create());
+        } catch (Exception e) {
+          firstError ??= e;
+        }
+      }
+
       try {
+        if (ExtraGroupsForTesting != null)
+          foreach (Func<ISettings, IGroup> create in ExtraGroupsForTesting)
+            Detect(() => new IGroup[] { create(settings) });
+
         if (mainboardEnabled)
-          AddAll(Timed("Motherboard", () => new IGroup[] {
+          Detect(() => Timed("Motherboard", () => new IGroup[] {
             new Mainboard.MainboardGroup(smbios, settings) }));
 
         if (cpuEnabled)
-          AddAll(Timed("Processor", () => new IGroup[] { new CPU.CPUGroup(settings) }));
+          Detect(() => Timed("Processor", () => new IGroup[] {
+            new CPU.CPUGroup(settings) }));
 
         if (ramEnabled)
-          AddAll(Timed("Memory", () => new IGroup[] {
+          Detect(() => Timed("Memory", () => new IGroup[] {
             new RAM.RAMGroup(smbios, settings) }));
 
-        AddAll(Wait(ref parallel[0]));
+        Detect(() => Wait(ref parallel[0]));
 
         if (fanControllerEnabled)
-          AddAll(Timed("Fan controllers", () => new IGroup[] {
+          Detect(() => Timed("Fan controllers", () => new IGroup[] {
             new TBalancer.TBalancerGroup(settings),
             new Heatmaster.HeatmasterGroup(settings) }));
 
-        for (int i = 1; i < parallel.Length; i++)
-          AddAll(Wait(ref parallel[i]));
+        for (int i = 1; i < parallel.Length; i++) {
+          int index = i;
+          Detect(() => Wait(ref parallel[index]));
+        }
       } finally {
-        // Something failed: detection ends here, as it always did, and the
-        // groups detected in parallel that were not added are released.
+        // Groups detected in parallel that were never added (only possible
+        // when adding itself failed) are released.
         foreach (Task<IGroup[]> task in parallel) {
           if (task == null)
             continue;
@@ -195,7 +220,15 @@ namespace OpenHardwareMonitor.Hardware {
           }
         }
       }
+
+      if (firstError != null)
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(firstError).Throw();
     }
+
+    /// <summary>
+    /// Groups detected before all others, for unit tests only.
+    /// </summary>
+    internal List<Func<ISettings, IGroup>> ExtraGroupsForTesting { get; set; }
 
     private static IGroup[] Wait(ref Task<IGroup[]> task) {
       if (task == null)

@@ -250,11 +250,16 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         return;
       IntPtr support = Marshal.AllocHGlobal(ADL2.PMLogSupportInfoSize);
       IntPtr start = Marshal.AllocHGlobal(ADL2.PMLogStartInputSize);
+      // The output is a 64-byte ADLPMLogStartOutput, not just the pointer:
+      // passing an 8-byte local let the driver write 56 bytes past it.
+      IntPtr output = Marshal.AllocHGlobal(ADL2.PMLogStartOutputSize);
       try {
         for (int i = 0; i < ADL2.PMLogSupportInfoSize; i += 4)
           Marshal.WriteInt32(support, i, 0);
         for (int i = 0; i < ADL2.PMLogStartInputSize; i += 4)
           Marshal.WriteInt32(start, i, 0);
+        for (int i = 0; i < ADL2.PMLogStartOutputSize; i += 4)
+          Marshal.WriteInt32(output, i, 0);
         uint device = 0;
         if (ADL2.ADL2_Device_PMLog_Device_Create(context, adapterIndex, ref device) !=
           ADLStatus.OK || device == 0)
@@ -275,12 +280,16 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         }
         Marshal.WriteInt16(start, count * 2, (short)ADLPMLogSensor.MaxTypes);
         Marshal.WriteInt32(start, ADL2.PMLogMaxSensors * 2, 1000);
-        if (ADL2.ADL2_Adapter_PMLog_Start(context, adapterIndex, start,
-          out IntPtr address, pmLogDevice) == ADLStatus.OK && address != IntPtr.Zero)
+        IntPtr address = IntPtr.Zero;
+        if (ADL2.ADL2_Adapter_PMLog_Start(context, adapterIndex, start, output,
+          pmLogDevice) == ADLStatus.OK)
+          address = Marshal.ReadIntPtr(output);
+        if (address != IntPtr.Zero)
           pmLogAddress = address;
         else
           Array.Clear(supportedLogSensors);
       } finally {
+        Marshal.FreeHGlobal(output);
         Marshal.FreeHGlobal(start);
         Marshal.FreeHGlobal(support);
       }
