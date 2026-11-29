@@ -212,7 +212,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return new MoneyParts("", EnergyText.Dash, "");
       }
       string Hours(double hours) {
-        return hours < 1 ? Math.Round(hours * 60).ToString("0", c) + " min on"
+        return hours * 60 < 0.5 ? "under a minute on"
+          : hours < 1 ? Math.Round(hours * 60).ToString("0", c) + " min on"
           : hours.ToString(hours < 10 ? "0.0" : "0", c) + " h on";
       }
 

@@ -556,7 +556,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       double covered = report.AllTime?.CoveredHours ?? 0;
       string hours = covered <= 0 ? "Energy is counted while Open Hardware Monitor runs. "
         : "Energy is counted while Open Hardware Monitor runs (" + (covered < 1
-          ? Math.Max(1, Math.Round(covered * 60)).ToString("0", CultureInfo.CurrentCulture) + " minutes so far). "
+          ? (Math.Round(covered * 60) <= 1 ? "a minute so far). "
+            : Math.Round(covered * 60).ToString("0", CultureInfo.CurrentCulture) + " minutes so far). ")
           : covered.ToString(covered < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture) + " hours so far). ");
       string next = how + hours + priced + "Everything stays on this PC, in energy-history.json in the data folder.";
       showCalibrate = source != PowerSource.MeasuredPsu && report.Now != null;
