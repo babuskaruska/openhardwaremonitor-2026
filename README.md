@@ -343,7 +343,7 @@ administrator rights).
     fan controller and the ASUS embedded controller sensors.
 
 **Application**
-- **A new interface** with six pages along the top (Ctrl+1 to Ctrl+6),
+- **A new interface** with its pages along the top (Ctrl+1 to Ctrl+8),
   drawn in its own design language, "Bench" (see
   [docs/design-language.md](docs/design-language.md)). It is modelled on
   measuring instruments rather than web dashboards: graphite or paper
@@ -709,7 +709,7 @@ they can be added to the **Energy dashboard**. The full report is at
 
 Open Hardware Monitor usually runs all day, so it can remember how warm your
 PC runs and notice when that changes. The **Health** page (between Fans and
-Lighting, Ctrl+4) shows one module per part: the processor, the graphics card
+Energy, Ctrl+4) shows one module per part: the processor, the graphics card
 (core and hot spot), each drive, the motherboard's power stage (VRM) and
 chipset, and memory modules with a sensor.
 
@@ -794,6 +794,40 @@ in the data folder. Nothing leaves the PC; Settings turns each off.
   data usage): downloads and uploads per adapter per day, across restarts and
   reboots (`network-usage.json`); today, this month (or billing cycle) and the
   last 30 days, with an optional monthly data cap that alerts at 80 % and 100 %.
+
+## Stability tests and benchmarks
+
+<img src="docs/images/test-dark.png" alt="Test page during a core-by-core run: a ring of minute ticks around the elapsed time, verified work a second, one error on core 7, a grid of 20 cores with core 7 marked failed, and live temperature, power and clock charts" width="900">
+
+*The Test page with simulated data: a core-by-core run that found an unstable P-core.*
+
+The **Test** page (Ctrl+6) checks whether your PC is stable, the way an
+overclocker or a repair shop would:
+
+- **Processor**: every core runs verified math with the widest instructions
+  it has (AVX2 or AVX-512), at Small, Medium or Extreme intensity.
+- **Core by core**: one core at a time at its highest boost clock, to find
+  the single core an undervolt or Curve Optimizer offset is too aggressive for.
+- **Memory**: most of the free memory, filled and checked with patterns.
+- **Graphics card**: verified compute and video memory.
+- **Power**: processor and graphics card together, for the power supply and
+  the cooling.
+
+Every result is checked, so a test reports a wrong result instead of only
+getting hot. Safety limits (a few degrees under each part's own limit, a
+stopped fan, a power problem) stop a run by itself, and Stop or Esc stops it
+any time; the rest of the app stays usable while it runs. The result says in
+plain words what happened and what to do, for example "Core 7 (P-core)
+returned a wrong result after 14 min". A passed 30- or 60-minute run earns a
+**certificate**: an image and a web page with the system, the run and its
+peaks, and a checksum that shows whether the file was edited.
+
+The same page has **benchmarks** of about a minute (processor on one and all
+cores, memory bandwidth and latency, the graphics card) with every earlier
+run as a trend, so a score that drops after a few months points to cooling
+or a setting; **storage speed** (sequential and random reads and writes on a
+temporary file); and a **test history** with the BIOS version and memory
+speed of each run, so "first pass since the BIOS changed" is easy to see.
 
 ## Sensor history
 
