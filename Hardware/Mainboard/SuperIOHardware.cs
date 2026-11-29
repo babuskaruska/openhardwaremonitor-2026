@@ -1,23 +1,33 @@
 /*
- 
+
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
   file, You can obtain one at http://mozilla.org/MPL/2.0/.
- 
+
   Copyright (C) 2009-2020 Michael Möller <mmoeller@openhardwaremonitor.org>
-	
+  Copyright (C) LibreHardwareMonitor and Contributors.
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+  The per-board sensor names and voltage, temperature and fan mappings are
+  ported from LibreHardwareMonitor (MPL-2.0),
+  LibreHardwareMonitorLib/Hardware/Motherboard/SuperIOHardware.cs. They are
+  split by chip vendor into the SuperIOHardware.*.cs files.
+
 */
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using System.Threading;
 using OpenHardwareMonitor.Hardware.LPC;
 
 namespace OpenHardwareMonitor.Hardware.Mainboard {
-  internal sealed class SuperIOHardware : Hardware {
+  internal sealed partial class SuperIOHardware : Hardware {
 
     private readonly Mainboard mainboard;
     private readonly ISuperIO superIO;
+    private readonly Model model;
 
     private readonly List<Sensor> voltages = new List<Sensor>();
     private readonly List<Sensor> temperatures = new List<Sensor>();
@@ -39,19 +49,24 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
     // mainboard specific mutex
     private readonly Mutex mutex;
 
-    public SuperIOHardware(Mainboard mainboard, ISuperIO superIO, 
-      Manufacturer manufacturer, Model model, ISettings settings) 
-      : base(ChipName.GetName(superIO.Chip), new Identifier("lpc", 
-        superIO.Chip.ToString().ToLowerInvariant()), settings)
+    /// <param name="index">The position of this chip among chips of the
+    /// same type. The first keeps the plain identifier, so existing settings
+    /// stay attached to it.</param>
+    public SuperIOHardware(Mainboard mainboard, ISuperIO superIO,
+      Manufacturer manufacturer, Model model, ISettings settings,
+      int index = 0)
+      : base(ChipName.GetName(superIO.Chip), CreateIdentifier(superIO, index),
+        settings)
     {
       this.mainboard = mainboard;
       this.superIO = superIO;
+      this.model = model;
 
       IList<Voltage> v;
       IList<Temperature> t;
       IList<Fan> f;
       IList<Ctrl> c;
-      GetBoardSpecificConfiguration(superIO, manufacturer, model,
+      GetBoardSpecificConfiguration(superIO, manufacturer, model, index,
         out v, out t, out f, out c,
         out readVoltage, out readTemperature, out readFan, out readControl,
         out postUpdate, out mutex);
@@ -62,8 +77,15 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       CreateControlSensors(superIO, settings, c);
     }
 
-    private void CreateControlSensors(ISuperIO superIO, ISettings settings, 
-      IList<Ctrl> c) 
+    private static Identifier CreateIdentifier(ISuperIO superIO, int index) {
+      string chip = superIO.Chip.ToString().ToLowerInvariant();
+      return index == 0 ? new Identifier("lpc", chip) :
+        new Identifier("lpc", chip,
+          index.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private void CreateControlSensors(ISuperIO superIO, ISettings settings,
+      IList<Ctrl> c)
     {
       foreach (Ctrl ctrl in c) {
         int index = ctrl.Index;
@@ -101,7 +123,7 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
               break;
             default:
               break;
-          }            
+          }
 
           sensor.Control = control;
           controls.Add(sensor);
@@ -110,8 +132,8 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       }
     }
 
-    private void CreateFanSensors(ISuperIO superIO, ISettings settings, 
-      IList<Fan> f) 
+    private void CreateFanSensors(ISuperIO superIO, ISettings settings,
+      IList<Fan> f)
     {
       foreach (Fan fan in f) {
         if (fan.Index < superIO.Fans.Length) {
@@ -122,8 +144,8 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       }
     }
 
-    private void CreateTemperatureSensors(ISuperIO superIO, ISettings settings, 
-      IList<Temperature> t) 
+    private void CreateTemperatureSensors(ISuperIO superIO, ISettings settings,
+      IList<Temperature> t)
     {
       foreach (Temperature temperature in t)
         if (temperature.Index < superIO.Temperatures.Length) {
@@ -135,888 +157,31 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
         }
     }
 
-    private void CreateVoltageSensors(ISuperIO superIO, ISettings settings, 
-      IList<Voltage> v) 
+    private void CreateVoltageSensors(ISuperIO superIO, ISettings settings,
+      IList<Voltage> v)
     {
       const string formula = "Voltage = value + (value - Vf) * Ri / Rf.";
       foreach (Voltage voltage in v)
         if (voltage.Index < superIO.Voltages.Length) {
           Sensor sensor = new Sensor(voltage.Name, voltage.Index,
             voltage.Hidden, SensorType.Voltage, this, new[] {
-            new ParameterDescription("Ri [kΩ]", "Input resistance.\n" + 
+            new ParameterDescription("Ri [kΩ]", "Input resistance.\n" +
               formula, voltage.Ri),
-            new ParameterDescription("Rf [kΩ]", "Reference resistance.\n" + 
+            new ParameterDescription("Rf [kΩ]", "Reference resistance.\n" +
               formula, voltage.Rf),
-            new ParameterDescription("Vf [V]", "Reference voltage.\n" + 
+            new ParameterDescription("Vf [V]", "Reference voltage.\n" +
               formula, voltage.Vf)
             }, settings);
           voltages.Add(sensor);
         }
     }
 
-    private static void GetBoardSpecificConfiguration(ISuperIO superIO,
-      Manufacturer manufacturer, Model model, out IList<Voltage> v,
-      out IList<Temperature> t, out IList<Fan> f, out IList<Ctrl> c,
-      out ReadValueDelegate readVoltage,
-      out ReadValueDelegate readTemperature,
-      out ReadValueDelegate readFan,
-      out ReadValueDelegate readControl,
-      out UpdateDelegate postUpdate, out Mutex mutex) {
-      readVoltage = (index) => superIO.Voltages[index];
-      readTemperature = (index) => superIO.Temperatures[index];
-      readFan = (index) => superIO.Fans[index];
-      readControl = (index) => superIO.Controls[index];
-
-      postUpdate = () => { };
-      mutex = null;
-
-      v = new List<Voltage>();
-      t = new List<Temperature>();
-      f = new List<Fan>();
-      c = new List<Ctrl>();
-
-      switch (superIO.Chip) {
-        case Chip.IT8705F:
-        case Chip.IT8712F:
-        case Chip.IT8716F:
-        case Chip.IT8718F:
-        case Chip.IT8720F:
-        case Chip.IT8726F:
-          GetITEConfigurationsA(superIO, manufacturer, model, v, t, f, c,
-            ref readFan, ref postUpdate, ref mutex);
-          break;
-
-        case Chip.IT8620E:
-        case Chip.IT8628E:
-        case Chip.IT8655E:
-        case Chip.IT8665E:
-        case Chip.IT8686E:
-        case Chip.IT8688E:
-        case Chip.IT8689E:
-        case Chip.IT8721F:
-        case Chip.IT8728F:
-        case Chip.IT8771E:
-        case Chip.IT8772E:
-          GetITEConfigurationsB(superIO, manufacturer, model, v, t, f, c);
-          break;
-
-        case Chip.IT879XE:
-          GetITEConfigurationsC(superIO, manufacturer, model, v, t, f, c);
-          break;
-
-        case Chip.F71858:
-          v.Add(new Voltage("VCC3V", 0, 150, 150));
-          v.Add(new Voltage("VSB3V", 1, 150, 150));
-          v.Add(new Voltage("Battery", 2, 150, 150));
-          for (int i = 0; i < superIO.Temperatures.Length; i++)
-            t.Add(new Temperature("Temperature #" + (i + 1), i));
-          for (int i = 0; i < superIO.Fans.Length; i++)
-            f.Add(new Fan("Fan #" + (i + 1), i));
-          break;
-        case Chip.F71862:
-        case Chip.F71869:
-        case Chip.F71869A:
-        case Chip.F71882:
-        case Chip.F71889AD:
-        case Chip.F71889ED:
-        case Chip.F71889F:
-        case Chip.F71808E:
-          GetFintekConfiguration(superIO, manufacturer, model, v, t, f, c);
-          break;
-
-        case Chip.W83627EHF:
-          GetWinbondConfigurationEHF(manufacturer, model, v, t, f);
-          break;
-        case Chip.W83627DHG:
-        case Chip.W83627DHGP:
-        case Chip.W83667HG:
-        case Chip.W83667HGB:
-          GetWinbondConfigurationHG(manufacturer, model, v, t, f);
-          break;
-        case Chip.W83627HF:
-        case Chip.W83627THF:
-        case Chip.W83687THF:
-          v.Add(new Voltage("CPU VCore", 0));
-          v.Add(new Voltage("Voltage #2", 1, true));
-          v.Add(new Voltage("Voltage #3", 2, true));
-          v.Add(new Voltage("AVCC", 3, 34, 51));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("5VSB", 5, 34, 51));
-          v.Add(new Voltage("VBAT", 6));
-          t.Add(new Temperature("CPU", 0));
-          t.Add(new Temperature("Auxiliary", 1));
-          t.Add(new Temperature("System", 2));
-          f.Add(new Fan("System Fan", 0));
-          f.Add(new Fan("CPU Fan", 1));
-          f.Add(new Fan("Auxiliary Fan", 2));
-          break;
-        case Chip.NCT6771F:
-        case Chip.NCT6776F:
-          GetNuvotonConfigurationF(superIO, manufacturer, model, v, t, f, c);
-          break;
-        case Chip.NCT610X:
-          v.Add(new Voltage("CPU VCore", 0));
-          v.Add(new Voltage("Voltage #0", 1, true));
-          v.Add(new Voltage("AVCC", 2, 34, 34));
-          v.Add(new Voltage("3VCC", 3, 34, 34));
-          v.Add(new Voltage("Voltage #1", 4, true));
-          v.Add(new Voltage("Voltage #2", 5, true));
-          v.Add(new Voltage("Reserved", 6, true));
-          v.Add(new Voltage("3VSB", 7, 34, 34));
-          v.Add(new Voltage("VBAT", 8, 34, 34));
-          v.Add(new Voltage("Voltage #10", 9, true));
-          t.Add(new Temperature("SYS", 1));
-          t.Add(new Temperature("CPU Core", 2));
-          t.Add(new Temperature("AUX", 3));
-          for (int i = 0; i < superIO.Fans.Length; i++)
-            f.Add(new Fan("Fan #" + (i + 1), i));
-          for (int i = 0; i < superIO.Controls.Length; i++)
-            c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-          break;
-        case Chip.NCT6779D:
-        case Chip.NCT6791D:
-        case Chip.NCT6792D:
-        case Chip.NCT6792DA:
-        case Chip.NCT6793D:
-        case Chip.NCT6795D:
-        case Chip.NCT6796D:
-        case Chip.NCT6796DR:
-        case Chip.NCT6797D:
-        case Chip.NCT6798D:
-        case Chip.NCT6799D:
-          GetNuvotonConfigurationD(superIO, manufacturer, model, v, t, f, c);
-          break;
-        default:
-          GetDefaultConfiguration(superIO, v, t, f, c);
-          break;
-      }
-    }
-
-    private static void GetDefaultConfiguration(ISuperIO superIO, 
-      IList<Voltage> v, IList<Temperature> t, IList<Fan> f, IList<Ctrl> c) 
-    {
-      for (int i = 0; i < superIO.Voltages.Length; i++)
-        v.Add(new Voltage("Voltage #" + (i + 1), i, true));
-      for (int i = 0; i < superIO.Temperatures.Length; i++)
-        t.Add(new Temperature("Temperature #" + (i + 1), i));
-      for (int i = 0; i < superIO.Fans.Length; i++)
-        f.Add(new Fan("Fan #" + (i + 1), i));
-      for (int i = 0; i < superIO.Controls.Length; i++)
-        c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-    }
-
-    private static void GetITEConfigurationsA(ISuperIO superIO, 
-      Manufacturer manufacturer, Model model, 
-      IList<Voltage> v, IList<Temperature> t, IList<Fan> f, IList<Ctrl> c, 
-      ref ReadValueDelegate readFan, ref UpdateDelegate postUpdate, 
-      ref Mutex mutex) 
-    {
-      switch (manufacturer) {
-        case Manufacturer.ASUS:
-          switch (model) {
-            case Model.Crosshair_III_Formula: // IT8720F
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("CPU", 0));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              break;
-            case Model.M2N_SLI_DELUXE:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+3.3V", 1));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 4, 30, 10));
-              v.Add(new Voltage("+5VSB", 7, 6.8f, 10));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Motherboard", 1));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("Chassis Fan #1", 1));
-              f.Add(new Fan("Power Fan", 2));
-              break;
-            case Model.M4A79XTD_EVO: // IT8720F           
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Motherboard", 1));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("Chassis Fan #1", 1));
-              f.Add(new Fan("Chassis Fan #2", 2));
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("Voltage #3", 2, true));
-              v.Add(new Voltage("Voltage #4", 3, true));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Voltage #8", 7, true));
-              v.Add(new Voltage("VBat", 8));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;
-
-        case Manufacturer.ASRock:
-          switch (model) {
-            case Model.P55_Deluxe: // IT8720F
-              GetASRockConfiguration(superIO, v, t, f, 
-                ref readFan, ref postUpdate, ref mutex);
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("Voltage #3", 2, true));
-              v.Add(new Voltage("Voltage #4", 3, true));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Voltage #8", 7, true));
-              v.Add(new Voltage("VBat", 8));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              break;
-          };
-          break;
-
-        case Manufacturer.DFI:
-          switch (model) {
-            case Model.LP_BI_P45_T2RS_Elite: // IT8718F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("FSB VTT", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 4, 30, 10));
-              v.Add(new Voltage("NB Core", 5));
-              v.Add(new Voltage("VDIMM", 6));
-              v.Add(new Voltage("+5VSB", 7, 6.8f, 10));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("System", 1));
-              t.Add(new Temperature("Chipset", 2));
-              f.Add(new Fan("Fan #1", 0));
-              f.Add(new Fan("Fan #2", 1));
-              f.Add(new Fan("Fan #3", 2));
-              break;
-            case Model.LP_DK_P55_T3eH9: // IT8720F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("VTT", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 4, 30, 10));
-              v.Add(new Voltage("CPU PLL", 5));
-              v.Add(new Voltage("DRAM", 6));
-              v.Add(new Voltage("+5VSB", 7, 6.8f, 10));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("Chipset", 0));
-              t.Add(new Temperature("CPU PWM", 1));
-              t.Add(new Temperature("CPU", 2));
-              f.Add(new Fan("Fan #1", 0));
-              f.Add(new Fan("Fan #2", 1));
-              f.Add(new Fan("Fan #3", 2));
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("VTT", 1, true));
-              v.Add(new Voltage("+3.3V", 2, true));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10, 0, true));
-              v.Add(new Voltage("+12V", 4, 30, 10, 0, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("DRAM", 6, true));
-              v.Add(new Voltage("+5VSB", 7, 6.8f, 10, 0, true));
-              v.Add(new Voltage("VBat", 8));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;
-
-        case Manufacturer.Gigabyte:
-          switch (model) {
-            case Model._965P_S3: // IT8718F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 7, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan", 1));
-              break;
-            case Model.EP45_DS3R: // IT8718F
-            case Model.EP45_UD3R:
-            case Model.X38_DS5:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 7, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #2", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("System Fan #1", 3));
-              break;
-            case Model.EX58_EXTREME: // IT8720F                 
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              t.Add(new Temperature("Northbridge", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #2", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("System Fan #1", 3));
-              break;
-            case Model.P35_DS3: // IT8718F 
-            case Model.P35_DS3L: // IT8718F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 7, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #1", 1));
-              f.Add(new Fan("System Fan #2", 2));
-              f.Add(new Fan("Power Fan", 3));
-              break;
-            case Model.P55_UD4: // IT8720F
-            case Model.P55A_UD3: // IT8720F
-            case Model.P55M_UD4: // IT8720F                
-            case Model.H55_USB3: // IT8720F
-            case Model.EX58_UD3R: // IT8720F 
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 5, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #2", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("System Fan #1", 3));
-              break;
-            case Model.H55N_USB3: // IT8720F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 5, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan", 1));
-              break;
-            case Model.G41M_Combo: // IT8718F
-            case Model.G41MT_S2: // IT8718F
-            case Model.G41MT_S2P: // IT8718F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 7, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("CPU", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan", 1));
-              break;
-            case Model.GA_970A_UD3: // IT8720F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 4, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #1", 1));
-              f.Add(new Fan("System Fan #2", 2));
-              f.Add(new Fan("Power Fan", 4));
-              c.Add(new Ctrl("PWM 1", 0));
-              c.Add(new Ctrl("PWM 2", 1));
-              c.Add(new Ctrl("PWM 3", 2));
-              break;
-            case Model.GA_MA770T_UD3: // IT8720F
-            case Model.GA_MA770T_UD3P: // IT8720F                
-            case Model.GA_MA790X_UD3P: // IT8720F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 4, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #1", 1));
-              f.Add(new Fan("System Fan #2", 2));
-              f.Add(new Fan("Power Fan", 3));
-              break;
-            case Model.GA_MA78LM_S2H: // IT8718F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 4, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              t.Add(new Temperature("VRM", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #1", 1));
-              f.Add(new Fan("System Fan #2", 2));
-              f.Add(new Fan("Power Fan", 3));
-              break;
-            case Model.GA_MA785GM_US2H: // IT8718F
-            case Model.GA_MA785GMT_UD2H: // IT8718F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 4, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan", 1));
-              f.Add(new Fan("NB Fan", 2));
-              break;
-            case Model.X58A_UD3R: // IT8720F 
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("+3.3V", 2));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10));
-              v.Add(new Voltage("+12V", 5, 24.3f, 8.2f));
-              v.Add(new Voltage("VBat", 8));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              t.Add(new Temperature("Northbridge", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #2", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("System Fan #1", 3));
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1, true));
-              v.Add(new Voltage("+3.3V", 2, true));
-              v.Add(new Voltage("+5V", 3, 6.8f, 10, 0, true));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Voltage #8", 7, true));
-              v.Add(new Voltage("VBat", 8));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;
-
-        default:
-          v.Add(new Voltage("CPU VCore", 0));
-          v.Add(new Voltage("Voltage #2", 1, true));
-          v.Add(new Voltage("Voltage #3", 2, true));
-          v.Add(new Voltage("Voltage #4", 3, true));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("Voltage #6", 5, true));
-          v.Add(new Voltage("Voltage #7", 6, true));
-          v.Add(new Voltage("Voltage #8", 7, true));
-          v.Add(new Voltage("VBat", 8));
-          for (int i = 0; i < superIO.Temperatures.Length; i++)
-            t.Add(new Temperature("Temperature #" + (i + 1), i));
-          for (int i = 0; i < superIO.Fans.Length; i++)
-            f.Add(new Fan("Fan #" + (i + 1), i));
-          for (int i = 0; i < superIO.Controls.Length; i++)
-            c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-          break;
-      }
-    }
-
-    private static void GetASRockConfiguration(ISuperIO superIO, 
-      IList<Voltage> v, IList<Temperature> t, IList<Fan> f, 
-      ref ReadValueDelegate readFan, ref UpdateDelegate postUpdate, 
-      ref Mutex mutex) 
-    {
-      v.Add(new Voltage("CPU VCore", 0));
-      v.Add(new Voltage("+3.3V", 2));
-      v.Add(new Voltage("+12V", 4, 30, 10));
-      v.Add(new Voltage("+5V", 5, 6.8f, 10));
-      v.Add(new Voltage("VBat", 8));
-      t.Add(new Temperature("CPU", 0));
-      t.Add(new Temperature("Motherboard", 1));
-      f.Add(new Fan("CPU Fan", 0));
-      f.Add(new Fan("Chassis Fan #1", 1));
-
-      // this mutex is also used by the official ASRock tool
-      mutex = new Mutex(false, "ASRockOCMark");
-
-      bool exclusiveAccess = false;
-      try {
-        exclusiveAccess = mutex.WaitOne(10, false);
-      } catch (AbandonedMutexException) { } 
-        catch (InvalidOperationException) { }
-
-      // only read additional fans if we get exclusive access
-      if (exclusiveAccess) {
-
-        f.Add(new Fan("Chassis Fan #2", 2));
-        f.Add(new Fan("Chassis Fan #3", 3));
-        f.Add(new Fan("Power Fan", 4));
-
-        readFan = (index) => {
-          if (index < 2) {
-            return superIO.Fans[index];
-          } else {
-            // get GPIO 80-87
-            byte? gpio = superIO.ReadGPIO(7);
-            if (!gpio.HasValue)
-              return null;
-
-            // read the last 3 fans based on GPIO 83-85
-            int[] masks = { 0x05, 0x03, 0x06 };
-            return (((gpio.Value >> 3) & 0x07) ==
-              masks[index - 2]) ? superIO.Fans[2] : null;
-          }
-        };
-
-        int fanIndex = 0;
-        postUpdate = () => {
-          // get GPIO 80-87
-          byte? gpio = superIO.ReadGPIO(7);
-          if (!gpio.HasValue)
-            return;
-
-          // prepare the GPIO 83-85 for the next update
-          int[] masks = { 0x05, 0x03, 0x06 };
-          superIO.WriteGPIO(7,
-            (byte)((gpio.Value & 0xC7) | (masks[fanIndex] << 3)));
-          fanIndex = (fanIndex + 1) % 3;
-        };
-      }
-    }
-
-    private static void GetITEConfigurationsB(ISuperIO superIO,
-      Manufacturer manufacturer, Model model,
-      IList<Voltage> v, IList<Temperature> t, IList<Fan> f, IList<Ctrl> c) 
-    {
-      switch (manufacturer) {
-        case Manufacturer.ECS:
-          switch (model) {
-            case Model.A890GXM_A: // IT8721F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("VDIMM", 1));
-              v.Add(new Voltage("NB Voltage", 2));
-              v.Add(new Voltage("Analog +3.3V", 3, 10, 10));
-              // v.Add(new Voltage("VDIMM", 6, true));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("System", 1));
-              t.Add(new Temperature("Northbridge", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan", 1));
-              f.Add(new Fan("Power Fan", 2));
-              break;
-            default:
-              v.Add(new Voltage("Voltage #1", 0, true));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("Voltage #3", 2, true));
-              v.Add(new Voltage("Analog +3.3V", 3, 10, 10, 0, true));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10, 0, true));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;
-        case Manufacturer.Gigabyte:
-          switch (model) {
-            case Model.H61M_DS2_REV_1_2: // IT8728F
-            case Model.H61M_USB3_B3_REV_2_0: // IT8728F
-              v.Add(new Voltage("VTT", 0));
-              v.Add(new Voltage("+12V", 2, 30.9f, 10));
-              v.Add(new Voltage("CPU VCore", 5));
-              v.Add(new Voltage("DRAM", 6));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan", 1));
-              break;
-            case Model.H67A_UD3H_B3: // IT8728F
-            case Model.H67A_USB3_B3: // IT8728F                
-              v.Add(new Voltage("VTT", 0));
-              v.Add(new Voltage("+5V", 1, 15, 10));
-              v.Add(new Voltage("+12V", 2, 30.9f, 10));
-              v.Add(new Voltage("CPU VCore", 5));
-              v.Add(new Voltage("DRAM", 6));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #1", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("System Fan #2", 3));
-              break;
-            case Model.X570_AORUS_MASTER: // IT8688E
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+3.3V", 1, 29.4f, 45.3f));
-              v.Add(new Voltage("+12V", 2, 10f, 2f));
-              v.Add(new Voltage("+5V", 3, 15f, 10f));
-              v.Add(new Voltage("CPU VCore SOC", 4));
-              v.Add(new Voltage("CPU VDDP", 5));
-              v.Add(new Voltage("DRAM CH(A/B)", 6));
-              v.Add(new Voltage("Standby +3.3V", 7, 1f, 1f));
-              v.Add(new Voltage("VBat", 8, 1f, 1f));
-              t.Add(new Temperature("System 1", 0));
-              t.Add(new Temperature("EC_TEMP1", 1));
-              t.Add(new Temperature("CPU", 2));
-              t.Add(new Temperature("PCIEX16", 3));
-              t.Add(new Temperature("VRM MOS", 4));
-              t.Add(new Temperature("PCH", 5));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System 1 Fan", 1));
-              f.Add(new Fan("System 2 Fan", 2));
-              f.Add(new Fan("PCH Fan", 3));
-              f.Add(new Fan("CPU OPT Fan", 4));
-              c.Add(new Ctrl("CPU Fan", 0));
-              c.Add(new Ctrl("System 1 Fan", 1));
-              c.Add(new Ctrl("System 2 Fan", 2));
-              c.Add(new Ctrl("PCH Fan", 3));
-              c.Add(new Ctrl("CPU OPT Fan", 4));
-              break;
-            case Model.Z390_M_GAMING: // IT8688E
-            case Model.Z390_AORUS_ULTRA:
-            case Model.Z390_UD:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+3.3V", 1, 6.49f, 10));
-              v.Add(new Voltage("+12V", 2, 5f, 1));
-              v.Add(new Voltage("+5V", 3, 1.5f, 1));
-              v.Add(new Voltage("CPU VCCGT", 4));
-              v.Add(new Voltage("CPU VCCSA", 5));
-              v.Add(new Voltage("VDDQ", 6));
-              v.Add(new Voltage("DDRVTT", 7));
-              v.Add(new Voltage("PCHCore", 8));
-              t.Add(new Temperature("System1", 0));
-              t.Add(new Temperature("PCH", 1));
-              t.Add(new Temperature("CPU", 2));
-              t.Add(new Temperature("PCIEX16", 3));
-              t.Add(new Temperature("VRM MOS", 4));
-              t.Add(new Temperature("System2", 5));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #1", 1));
-              f.Add(new Fan("System Fan #2", 2));
-              f.Add(new Fan("System Fan #3", 3));
-              break;
-            case Model.B760M_GAMING_PLUS_WIFI_DDR4: // IT8689E
-              // Channel assignment follows LibreHardwareMonitor's mapping of
-              // Gigabyte's Intel 600/700-series IT8689E boards (B660 DS3H
-              // DDR4, Z790 UD; SuperIOHardware.cs, MPL-2.0). The dividers
-              // were checked against a register dump from this board at idle:
-              // +3.3V 3.36 V, +12V 11.95 V, +5V 5.13 V, VCCIN_AUX 1.84 V,
-              // DDR4 1.33 V, 3VSB 3.34 V, VBAT 3.05 V. The firmware leaves
-              // tachometers 5-6 and PWM 6 disabled, so only four headers are
-              // exposed.
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+3.3V", 1, 6.49f, 10));
-              v.Add(new Voltage("+12V", 2, 5f, 1));
-              v.Add(new Voltage("+5V", 3, 1.5f, 1));
-              v.Add(new Voltage("iGPU VAXG", 4));
-              v.Add(new Voltage("CPU VCCIN_AUX", 5));
-              v.Add(new Voltage("DRAM", 6));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              v.Add(new Voltage("AVCC3", 9, 10, 10, 0, true));
-              t.Add(new Temperature("System 1", 0));
-              t.Add(new Temperature("PCH", 1));
-              t.Add(new Temperature("CPU", 2));
-              t.Add(new Temperature("PCIEX16", 3));
-              t.Add(new Temperature("VRM MOS", 4));
-              t.Add(new Temperature("System 2", 5));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #1", 1));
-              f.Add(new Fan("System Fan #2", 2));
-              f.Add(new Fan("System Fan #3 / Pump", 3));
-              c.Add(new Ctrl("CPU Fan", 0));
-              c.Add(new Ctrl("System Fan #1", 1));
-              c.Add(new Ctrl("System Fan #2", 2));
-              c.Add(new Ctrl("System Fan #3 / Pump", 3));
-              break;
-            case Model.Z68A_D3H_B3: // IT8728F
-              v.Add(new Voltage("VTT", 0));
-              v.Add(new Voltage("+3.3V", 1, 6.49f, 10));
-              v.Add(new Voltage("+12V", 2, 30.9f, 10));
-              v.Add(new Voltage("+5V", 3, 7.15f, 10));
-              v.Add(new Voltage("CPU VCore", 5));
-              v.Add(new Voltage("DRAM", 6));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #1", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("System Fan #2", 3));
-              break;
-            case Model.P67A_UD3_B3: // IT8728F
-            case Model.P67A_UD3R_B3: // IT8728F
-            case Model.P67A_UD4_B3: // IT8728F                
-            case Model.Z68AP_D3: // IT8728F
-            case Model.Z68X_UD3H_B3: // IT8728F               
-              v.Add(new Voltage("VTT", 0));
-              v.Add(new Voltage("+3.3V", 1, 6.49f, 10));
-              v.Add(new Voltage("+12V", 2, 30.9f, 10));
-              v.Add(new Voltage("+5V", 3, 7.15f, 10));
-              v.Add(new Voltage("CPU VCore", 5));
-              v.Add(new Voltage("DRAM", 6));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("System Fan #2", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("System Fan #1", 3));
-              break;
-            case Model.Z68X_UD7_B3: // IT8728F
-              v.Add(new Voltage("VTT", 0));
-              v.Add(new Voltage("+3.3V", 1, 6.49f, 10));
-              v.Add(new Voltage("+12V", 2, 30.9f, 10));
-              v.Add(new Voltage("+5V", 3, 7.15f, 10));
-              v.Add(new Voltage("CPU VCore", 5));
-              v.Add(new Voltage("DRAM", 6));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              t.Add(new Temperature("System 3", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("Power Fan", 1));
-              f.Add(new Fan("System Fan #1", 2));
-              f.Add(new Fan("System Fan #2", 3));
-              f.Add(new Fan("System Fan #3", 4));
-              break;
-            default:
-              if (superIO.Chip == Chip.IT8689E) {
-                GetGigabyteIT8689EDefaultConfiguration(superIO, v, t, f, c);
-                break;
-              }
-              v.Add(new Voltage("Voltage #1", 0, true));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("Voltage #3", 2, true));
-              v.Add(new Voltage("Voltage #4", 3, true));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10, 0, true));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;
-        case Manufacturer.Shuttle:
-          switch (model) {
-            case Model.FH67: // IT8772E 
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("DRAM", 1));
-              v.Add(new Voltage("PCH VCCIO", 2));
-              v.Add(new Voltage("CPU VCCIO", 3));
-              v.Add(new Voltage("Graphic Voltage", 4));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              t.Add(new Temperature("System", 0));
-              t.Add(new Temperature("CPU", 1));
-              f.Add(new Fan("Fan #1", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              break;
-            default:
-              v.Add(new Voltage("Voltage #1", 0, true));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("Voltage #3", 2, true));
-              v.Add(new Voltage("Voltage #4", 3, true));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10, 0, true));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;
-        default:
-          v.Add(new Voltage("Voltage #1", 0, true));
-          v.Add(new Voltage("Voltage #2", 1, true));
-          v.Add(new Voltage("Voltage #3", 2, true));
-          v.Add(new Voltage("Voltage #4", 3, true));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("Voltage #6", 5, true));
-          v.Add(new Voltage("Voltage #7", 6, true));
-          v.Add(new Voltage("Standby +3.3V", 7, 10, 10, 0, true));
-          v.Add(new Voltage("VBat", 8, 10, 10));
-          for (int i = 0; i < superIO.Temperatures.Length; i++)
-            t.Add(new Temperature("Temperature #" + (i + 1), i));
-          for (int i = 0; i < superIO.Fans.Length; i++)
-            f.Add(new Fan("Fan #" + (i + 1), i));
-          for (int i = 0; i < superIO.Controls.Length; i++)
-            c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-          break;
-      }
-    }
-
     // Fallback for Gigabyte IT8689E boards without their own entry. Channels
     // wired the same way on every Gigabyte IT8689E board that
-    // LibreHardwareMonitor maps (B560M, B650, B660, Z690, Z790, X670E;
-    // SuperIOHardware.cs, MPL-2.0) get names and dividers. Channels that
-    // differ between those boards keep numbered names. VIN6 (DDR4 VDD read
-    // directly on some boards, DDR5 5 V behind a 1.5:1 divider on others)
-    // and AVCC3 are hidden.
+    // LibreHardwareMonitor maps (B560M, B650, B660, Z690, Z790, X670E) get
+    // names and dividers. Channels that differ between those boards keep
+    // numbered names. VIN6 (DDR4 VDD read directly on some boards, DDR5 5 V
+    // behind a 1.5:1 divider on others) and AVCC3 are hidden.
     private static void GetGigabyteIT8689EDefaultConfiguration(
       ISuperIO superIO, IList<Voltage> v, IList<Temperature> t, IList<Fan> f,
       IList<Ctrl> c)
@@ -1050,530 +215,6 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
         c.Add(new Ctrl("Fan Control #" + (i + 1), i));
     }
 
-    private static void GetITEConfigurationsC(ISuperIO superIO,
-      Manufacturer manufacturer, Model model,
-      IList<Voltage> v, IList<Temperature> t, IList<Fan> f, IList<Ctrl> c) 
-    {
-      switch (manufacturer) {        
-        case Manufacturer.Gigabyte:
-          switch (model) {            
-            case Model.X570_AORUS_MASTER: // IT879XE
-              v.Add(new Voltage("CPU VDD18", 0));
-              v.Add(new Voltage("DDRVTT CH(A/B)", 1));
-              v.Add(new Voltage("Chipset Core", 2));
-              v.Add(new Voltage("Voltage #4", 3, true));
-              v.Add(new Voltage("CPU VDD18", 4));
-              v.Add(new Voltage("PM_CLDO12", 5));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Standby +3.3V", 7, 1f, 1f));
-              v.Add(new Voltage("VBat", 8, 1f, 1f));
-              t.Add(new Temperature("PCIEX8", 0));
-              t.Add(new Temperature("EC_TEMP2", 1));
-              t.Add(new Temperature("System 2", 2));
-              f.Add(new Fan("System 5 Pump", 0));
-              f.Add(new Fan("System 6 Pump", 1));
-              f.Add(new Fan("System 4 Fan", 2));
-              break;           
-            default:
-              v.Add(new Voltage("Voltage #1", 0, true));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("Voltage #3", 2, true));
-              v.Add(new Voltage("Voltage #4", 3, true));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Standby +3.3V", 7, 10, 10, 0, true));
-              v.Add(new Voltage("VBat", 8, 10, 10));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;        
-        default:
-          v.Add(new Voltage("Voltage #1", 0, true));
-          v.Add(new Voltage("Voltage #2", 1, true));
-          v.Add(new Voltage("Voltage #3", 2, true));
-          v.Add(new Voltage("Voltage #4", 3, true));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("Voltage #6", 5, true));
-          v.Add(new Voltage("Voltage #7", 6, true));
-          v.Add(new Voltage("Standby +3.3V", 7, 10, 10, 0, true));
-          v.Add(new Voltage("VBat", 8, 10, 10));
-          for (int i = 0; i < superIO.Temperatures.Length; i++)
-            t.Add(new Temperature("Temperature #" + (i + 1), i));
-          for (int i = 0; i < superIO.Fans.Length; i++)
-            f.Add(new Fan("Fan #" + (i + 1), i));
-          for (int i = 0; i < superIO.Controls.Length; i++)
-            c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-          break;
-      }
-    }
-
-    private static void GetFintekConfiguration(ISuperIO superIO,
-      Manufacturer manufacturer, Model model,
-      IList<Voltage> v, IList<Temperature> t, IList<Fan> f, IList<Ctrl> c) 
-    {
-      switch (manufacturer) {
-        case Manufacturer.EVGA:
-          switch (model) {
-            case Model.X58_SLI_Classified: // F71882 
-              v.Add(new Voltage("VCC3V", 0, 150, 150));
-              v.Add(new Voltage("CPU VCore", 1, 47, 100));
-              v.Add(new Voltage("DIMM", 2, 47, 100));
-              v.Add(new Voltage("CPU VTT", 3, 24, 100));
-              v.Add(new Voltage("IOH Vcore", 4, 24, 100));
-              v.Add(new Voltage("+5V", 5, 51, 12));
-              v.Add(new Voltage("+12V", 6, 56, 6.8f));
-              v.Add(new Voltage("3VSB", 7, 150, 150));
-              v.Add(new Voltage("VBat", 8, 150, 150));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("VREG", 1));
-              t.Add(new Temperature("System", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("Power Fan", 1));
-              f.Add(new Fan("Chassis Fan", 2));
-              break;
-            default:
-              v.Add(new Voltage("VCC3V", 0, 150, 150));
-              v.Add(new Voltage("CPU VCore", 1));
-              v.Add(new Voltage("Voltage #3", 2, true));
-              v.Add(new Voltage("Voltage #4", 3, true));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("VSB3V", 7, 150, 150));
-              v.Add(new Voltage("VBat", 8, 150, 150));
-              for (int i = 0; i < superIO.Temperatures.Length; i++)
-                t.Add(new Temperature("Temperature #" + (i + 1), i));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              break;
-          }
-          break;
-        default:
-          v.Add(new Voltage("VCC3V", 0, 150, 150));
-          v.Add(new Voltage("CPU VCore", 1));
-          v.Add(new Voltage("Voltage #3", 2, true));
-          v.Add(new Voltage("Voltage #4", 3, true));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("Voltage #6", 5, true));
-          if (superIO.Chip != Chip.F71808E)
-            v.Add(new Voltage("Voltage #7", 6, true));
-          v.Add(new Voltage("VSB3V", 7, 150, 150));
-          v.Add(new Voltage("VBat", 8, 150, 150));
-          for (int i = 0; i < superIO.Temperatures.Length; i++)
-            t.Add(new Temperature("Temperature #" + (i + 1), i));
-          for (int i = 0; i < superIO.Fans.Length; i++)
-            f.Add(new Fan("Fan #" + (i + 1), i));
-          for (int i = 0; i < superIO.Controls.Length; i++)
-            c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-
-          break;
-      }
-    }
-
-    private static void GetNuvotonConfigurationF(ISuperIO superIO, 
-      Manufacturer manufacturer, Model model, 
-      IList<Voltage> v, IList<Temperature> t, IList<Fan> f, IList<Ctrl> c) 
-    {
-      switch (manufacturer) {
-        case Manufacturer.ASUS:
-          switch (model) {
-            case Model.P8P67: // NCT6776F
-            case Model.P8P67_EVO: // NCT6776F
-            case Model.P8P67_PRO: // NCT6776F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+12V", 1, 11, 1));
-              v.Add(new Voltage("Analog +3.3V", 2, 34, 34));
-              v.Add(new Voltage("+3.3V", 3, 34, 34));
-              v.Add(new Voltage("+5V", 4, 12, 3));
-              v.Add(new Voltage("Standby +3.3V", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Auxiliary", 2));
-              t.Add(new Temperature("Motherboard", 3));
-              f.Add(new Fan("Chassis Fan #1", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("Chassis Fan #2", 3));
-              c.Add(new Ctrl("Chassis Fan #2", 0));
-              c.Add(new Ctrl("CPU Fan", 1));
-              c.Add(new Ctrl("Chassis Fan #1", 2));
-              break;
-            case Model.P8P67_M_PRO: // NCT6776F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+12V", 1, 11, 1));
-              v.Add(new Voltage("Analog +3.3V", 2, 34, 34));
-              v.Add(new Voltage("+3.3V", 3, 34, 34));
-              v.Add(new Voltage("+5V", 4, 12, 3));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("Standby +3.3V", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Motherboard", 3));
-              f.Add(new Fan("Chassis Fan #1", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Chassis Fan #2", 2));
-              f.Add(new Fan("Power Fan", 3));
-              f.Add(new Fan("Auxiliary Fan", 4));
-              break;
-            case Model.P8Z68_V_PRO: // NCT6776F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+12V", 1, 11, 1));
-              v.Add(new Voltage("Analog +3.3V", 2, 34, 34));
-              v.Add(new Voltage("+3.3V", 3, 34, 34));
-              v.Add(new Voltage("+5V", 4, 12, 3));
-              v.Add(new Voltage("Standby +3.3V", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Auxiliary", 2));
-              t.Add(new Temperature("Motherboard", 3));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan #" + (i + 1), i));
-              break;
-            case Model.P9X79: // NCT6776F
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+12V", 1, 11, 1));
-              v.Add(new Voltage("Analog +3.3V", 2, 34, 34));
-              v.Add(new Voltage("+3.3V", 3, 34, 34));
-              v.Add(new Voltage("+5V", 4, 12, 3));
-              v.Add(new Voltage("Standby +3.3V", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Motherboard", 3));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("AVCC", 2, 34, 34));
-              v.Add(new Voltage("3VCC", 3, 34, 34));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("3VSB", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU Core", 0));
-              t.Add(new Temperature("Temperature #1", 1));
-              t.Add(new Temperature("Temperature #2", 2));
-              t.Add(new Temperature("Temperature #3", 3));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;
-        default:
-          v.Add(new Voltage("CPU VCore", 0));
-          v.Add(new Voltage("Voltage #2", 1, true));
-          v.Add(new Voltage("AVCC", 2, 34, 34));
-          v.Add(new Voltage("3VCC", 3, 34, 34));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("Voltage #6", 5, true));
-          v.Add(new Voltage("Voltage #7", 6, true));
-          v.Add(new Voltage("3VSB", 7, 34, 34));
-          v.Add(new Voltage("VBAT", 8, 34, 34));
-          t.Add(new Temperature("CPU Core", 0));
-          t.Add(new Temperature("Temperature #1", 1));
-          t.Add(new Temperature("Temperature #2", 2));
-          t.Add(new Temperature("Temperature #3", 3));
-          for (int i = 0; i < superIO.Fans.Length; i++)
-            f.Add(new Fan("Fan #" + (i + 1), i));
-          for (int i = 0; i < superIO.Controls.Length; i++)
-            c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-          break;
-      }
-    }
-
-    private static void GetNuvotonConfigurationD(ISuperIO superIO,
-      Manufacturer manufacturer, Model model,
-      IList<Voltage> v, IList<Temperature> t, IList<Fan> f, IList<Ctrl> c) 
-    {
-      switch (manufacturer) {
-        case Manufacturer.ASUS:
-          switch (model) {
-            case Model.P8Z77_V: // NCT6779D
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("AVCC", 2, 34, 34));
-              v.Add(new Voltage("3VCC", 3, 34, 34));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("3VSB", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              v.Add(new Voltage("VTT", 9));
-              v.Add(new Voltage("Voltage #11", 10, true));
-              v.Add(new Voltage("Voltage #12", 11, true));
-              v.Add(new Voltage("Voltage #13", 12, true));
-              v.Add(new Voltage("Voltage #14", 13, true));
-              v.Add(new Voltage("Voltage #15", 14, true));
-              t.Add(new Temperature("CPU Core", 0));
-              t.Add(new Temperature("Auxiliary", 1));
-              t.Add(new Temperature("Motherboard", 2));
-              f.Add(new Fan("Chassis Fan #1", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Chassis Fan #2", 2));
-              f.Add(new Fan("Chassis Fan #3", 3));
-              c.Add(new Ctrl("Chassis Fan #1", 0));
-              c.Add(new Ctrl("CPU  Fan", 1));
-              c.Add(new Ctrl("Chassis Fan #2", 2));
-              c.Add(new Ctrl("Chassis Fan #3", 3));
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("AVCC", 2, 34, 34));
-              v.Add(new Voltage("3VCC", 3, 34, 34));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("3VSB", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              v.Add(new Voltage("VTT", 9));
-              v.Add(new Voltage("Voltage #11", 10, true));
-              v.Add(new Voltage("Voltage #12", 11, true));
-              v.Add(new Voltage("Voltage #13", 12, true));
-              v.Add(new Voltage("Voltage #14", 13, true));
-              v.Add(new Voltage("Voltage #15", 14, true));
-              t.Add(new Temperature("CPU Core", 0));
-              t.Add(new Temperature("Temperature #1", 1));
-              t.Add(new Temperature("Temperature #2", 2));
-              t.Add(new Temperature("Temperature #3", 3));
-              t.Add(new Temperature("Temperature #4", 4));
-              t.Add(new Temperature("Temperature #5", 5));
-              t.Add(new Temperature("Temperature #6", 6));
-              for (int i = 0; i < superIO.Fans.Length; i++)
-                f.Add(new Fan("Fan #" + (i + 1), i));
-              for (int i = 0; i < superIO.Controls.Length; i++)
-                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-              break;
-          }
-          break;
-        default:
-          v.Add(new Voltage("CPU VCore", 0));
-          v.Add(new Voltage("Voltage #2", 1, true));
-          v.Add(new Voltage("AVCC", 2, 34, 34));
-          v.Add(new Voltage("3VCC", 3, 34, 34));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("Voltage #6", 5, true));
-          v.Add(new Voltage("Voltage #7", 6, true));
-          v.Add(new Voltage("3VSB", 7, 34, 34));
-          v.Add(new Voltage("VBAT", 8, 34, 34));
-          v.Add(new Voltage("VTT", 9));
-          v.Add(new Voltage("Voltage #11", 10, true));
-          v.Add(new Voltage("Voltage #12", 11, true));
-          v.Add(new Voltage("Voltage #13", 12, true));
-          v.Add(new Voltage("Voltage #14", 13, true));
-          v.Add(new Voltage("Voltage #15", 14, true));
-          t.Add(new Temperature("CPU Core", 0));
-          t.Add(new Temperature("Temperature #1", 1));
-          t.Add(new Temperature("Temperature #2", 2));
-          t.Add(new Temperature("Temperature #3", 3));
-          t.Add(new Temperature("Temperature #4", 4));
-          t.Add(new Temperature("Temperature #5", 5));
-          t.Add(new Temperature("Temperature #6", 6));
-          for (int i = 0; i < superIO.Fans.Length; i++)
-            f.Add(new Fan("Fan #" + (i + 1), i));
-          for (int i = 0; i < superIO.Controls.Length; i++)
-            c.Add(new Ctrl("Fan Control #" + (i + 1), i));
-          break;
-      }
-    }
-
-    private static void GetWinbondConfigurationEHF(Manufacturer manufacturer,
-      Model model, IList<Voltage> v, IList<Temperature> t, IList<Fan> f) 
-    {
-      switch (manufacturer) {
-        case Manufacturer.ASRock:
-          switch (model) {
-            case Model.AOD790GX_128M: // W83627EHF
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Analog +3.3V", 2, 34, 34));
-              v.Add(new Voltage("+3.3V", 4, 10, 10));
-              v.Add(new Voltage("+5V", 5, 20, 10));
-              v.Add(new Voltage("+12V", 6, 28, 5));
-              v.Add(new Voltage("Standby +3.3V", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Motherboard", 2));
-              f.Add(new Fan("CPU Fan", 0));
-              f.Add(new Fan("Chassis Fan", 1));
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("AVCC", 2, 34, 34));
-              v.Add(new Voltage("3VCC", 3, 34, 34));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("3VSB", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              v.Add(new Voltage("Voltage #10", 9, true));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Auxiliary", 1));
-              t.Add(new Temperature("System", 2));
-              f.Add(new Fan("System Fan", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Auxiliary Fan", 2));
-              f.Add(new Fan("CPU Fan #2", 3));
-              f.Add(new Fan("Auxiliary Fan #2", 4));
-              break;
-          } break;
-        default:
-          v.Add(new Voltage("CPU VCore", 0));
-          v.Add(new Voltage("Voltage #2", 1, true));
-          v.Add(new Voltage("AVCC", 2, 34, 34));
-          v.Add(new Voltage("3VCC", 3, 34, 34));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("Voltage #6", 5, true));
-          v.Add(new Voltage("Voltage #7", 6, true));
-          v.Add(new Voltage("3VSB", 7, 34, 34));
-          v.Add(new Voltage("VBAT", 8, 34, 34));
-          v.Add(new Voltage("Voltage #10", 9, true));
-          t.Add(new Temperature("CPU", 0));
-          t.Add(new Temperature("Auxiliary", 1));
-          t.Add(new Temperature("System", 2));
-          f.Add(new Fan("System Fan", 0));
-          f.Add(new Fan("CPU Fan", 1));
-          f.Add(new Fan("Auxiliary Fan", 2));
-          f.Add(new Fan("CPU Fan #2", 3));
-          f.Add(new Fan("Auxiliary Fan #2", 4));
-          break;
-      }
-    }
-
-    private static void GetWinbondConfigurationHG(Manufacturer manufacturer,
-      Model model, IList<Voltage> v, IList<Temperature> t, IList<Fan> f) 
-    {
-      switch (manufacturer) {
-        case Manufacturer.ASRock:
-          switch (model) {
-            case Model._880GMH_USB3: // W83627DHG-P
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+3.3V", 3, 34, 34));
-              v.Add(new Voltage("+5V", 5, 15, 7.5f));
-              v.Add(new Voltage("+12V", 6, 56, 10));
-              v.Add(new Voltage("Standby +3.3V", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Motherboard", 2));
-              f.Add(new Fan("Chassis Fan", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Power Fan", 2));
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("AVCC", 2, 34, 34));
-              v.Add(new Voltage("3VCC", 3, 34, 34));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("3VSB", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Auxiliary", 1));
-              t.Add(new Temperature("System", 2));
-              f.Add(new Fan("System Fan", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Auxiliary Fan", 2));
-              f.Add(new Fan("CPU Fan #2", 3));
-              f.Add(new Fan("Auxiliary Fan #2", 4));
-              break;
-          }
-          break;
-        case Manufacturer.ASUS:
-          switch (model) {
-            case Model.P6T: // W83667HG
-            case Model.P6X58D_E: // W83667HG                 
-            case Model.Rampage_II_GENE: // W83667HG 
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+12V", 1, 11.5f, 1.91f));
-              v.Add(new Voltage("Analog +3.3V", 2, 34, 34));
-              v.Add(new Voltage("+3.3V", 3, 34, 34));
-              v.Add(new Voltage("+5V", 4, 15, 7.5f));
-              v.Add(new Voltage("Standby +3.3V", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Motherboard", 2));
-              f.Add(new Fan("Chassis Fan #1", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("Chassis Fan #2", 3));
-              f.Add(new Fan("Chassis Fan #3", 4));
-              break;
-            case Model.Rampage_Extreme: // W83667HG 
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("+12V", 1, 12, 2));
-              v.Add(new Voltage("Analog +3.3V", 2, 34, 34));
-              v.Add(new Voltage("+3.3V", 3, 34, 34));
-              v.Add(new Voltage("+5V", 4, 15, 7.5f));
-              v.Add(new Voltage("Standby +3.3V", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Motherboard", 2));
-              f.Add(new Fan("Chassis Fan #1", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Power Fan", 2));
-              f.Add(new Fan("Chassis Fan #2", 3));
-              f.Add(new Fan("Chassis Fan #3", 4));
-              break;
-            default:
-              v.Add(new Voltage("CPU VCore", 0));
-              v.Add(new Voltage("Voltage #2", 1, true));
-              v.Add(new Voltage("AVCC", 2, 34, 34));
-              v.Add(new Voltage("3VCC", 3, 34, 34));
-              v.Add(new Voltage("Voltage #5", 4, true));
-              v.Add(new Voltage("Voltage #6", 5, true));
-              v.Add(new Voltage("Voltage #7", 6, true));
-              v.Add(new Voltage("3VSB", 7, 34, 34));
-              v.Add(new Voltage("VBAT", 8, 34, 34));
-              t.Add(new Temperature("CPU", 0));
-              t.Add(new Temperature("Auxiliary", 1));
-              t.Add(new Temperature("System", 2));
-              f.Add(new Fan("System Fan", 0));
-              f.Add(new Fan("CPU Fan", 1));
-              f.Add(new Fan("Auxiliary Fan", 2));
-              f.Add(new Fan("CPU Fan #2", 3));
-              f.Add(new Fan("Auxiliary Fan #2", 4));
-              break;
-          }
-          break;
-        default:
-          v.Add(new Voltage("CPU VCore", 0));
-          v.Add(new Voltage("Voltage #2", 1, true));
-          v.Add(new Voltage("AVCC", 2, 34, 34));
-          v.Add(new Voltage("3VCC", 3, 34, 34));
-          v.Add(new Voltage("Voltage #5", 4, true));
-          v.Add(new Voltage("Voltage #6", 5, true));
-          v.Add(new Voltage("Voltage #7", 6, true));
-          v.Add(new Voltage("3VSB", 7, 34, 34));
-          v.Add(new Voltage("VBAT", 8, 34, 34));
-          t.Add(new Temperature("CPU", 0));
-          t.Add(new Temperature("Auxiliary", 1));
-          t.Add(new Temperature("System", 2));
-          f.Add(new Fan("System Fan", 0));
-          f.Add(new Fan("CPU Fan", 1));
-          f.Add(new Fan("Auxiliary Fan", 2));
-          f.Add(new Fan("CPU Fan #2", 3));
-          f.Add(new Fan("Auxiliary Fan #2", 4));
-          break;
-      }
-    }
-
     public override HardwareType HardwareType {
       get { return HardwareType.SuperIO; }
     }
@@ -1581,7 +222,6 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
     public override IHardware Parent {
       get { return mainboard; }
     }
-
 
     public override string GetReport() {
       return superIO.GetReport();
@@ -1601,6 +241,8 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
 
       foreach (Sensor sensor in temperatures) {
         float? value = readTemperature(sensor.Index);
+        if (!value.HasValue && model == Model.X570_MS7C35)
+          value = ReadMs7C35Thermistor(sensor.Index);
         if (value.HasValue) {
           sensor.Value = value + sensor.Parameters[0].Value;
           ActivateSensor(sensor);
@@ -1618,10 +260,30 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
 
       foreach (Sensor sensor in controls) {
         float? value = readControl(sensor.Index);
-        sensor.Value = value;                
+        sensor.Value = value;
       }
 
       postUpdate();
+    }
+
+    // The MSI X570 MS-7C35 wires the CPU MOS and PCH thermistors to voltage
+    // inputs 6 and 11 (LibreHardwareMonitor). Temperature indices 24 and 25
+    // are those virtual channels.
+    private float? ReadMs7C35Thermistor(int index) {
+      float? voltage = null;
+      if (index == 24)
+        voltage = readVoltage(6);
+      else if (index == 25)
+        voltage = readVoltage(11);
+
+      if (!voltage.HasValue || voltage.Value <= 0)
+        return null;
+
+      // Thermistor resistance, then the Steinhart-Hart B equation.
+      double r = 10000.0 * voltage.Value / (2.048 - 1.0);
+      double kelvin = 298.15 * 3435.0 /
+        (298.15 * Math.Log(r / 10000.0) + 3435.0);
+      return (float)(kelvin - 273.15);
     }
 
     public override void Close() {
@@ -1629,10 +291,11 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
         // restore all controls back to default
         superIO.SetControl(sensor.Index, null);
       }
+      mutex?.Close();
       base.Close();
     }
 
-    private class Voltage {
+    private sealed class Voltage {
       public readonly string Name;
       public readonly int Index;
       public readonly float Ri;
@@ -1640,19 +303,11 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       public readonly float Vf;
       public readonly bool Hidden;
 
-      public Voltage(string name, int index) :
-        this(name, index, false) { }
-      
-      public Voltage(string name, int index, bool hidden) :
+      public Voltage(string name, int index, bool hidden = false) :
         this(name, index, 0, 1, 0, hidden) { }
-      
-      public Voltage(string name, int index, float ri, float rf) :
-        this(name, index, ri, rf, 0, false) { }
-      
-      // float ri = 0, float rf = 1, float vf = 0, bool hidden = false) 
-      
-      public Voltage(string name, int index, 
-        float ri, float rf, float vf, bool hidden) 
+
+      public Voltage(string name, int index,
+        float ri, float rf, float vf = 0, bool hidden = false)
       {
         this.Name = name;
         this.Index = index;
@@ -1663,7 +318,7 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       }
     }
 
-    private class Temperature {
+    private sealed class Temperature {
       public readonly string Name;
       public readonly int Index;
 
@@ -1673,7 +328,7 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       }
     }
 
-    private class Fan {
+    private sealed class Fan {
       public readonly string Name;
       public readonly int Index;
 
@@ -1683,7 +338,7 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       }
     }
 
-    private class Ctrl {
+    private sealed class Ctrl {
       public readonly string Name;
       public readonly int Index;
 
@@ -1691,6 +346,667 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
         this.Name = name;
         this.Index = index;
       }
+    }
+
+    private static void GetBoardSpecificConfiguration
+    (
+      ISuperIO superIO,
+      Manufacturer manufacturer,
+      Model model,
+      int superIOIndex,
+      out IList<Voltage> v,
+      out IList<Temperature> t,
+      out IList<Fan> f,
+      out IList<Ctrl> c,
+      out ReadValueDelegate readVoltage,
+      out ReadValueDelegate readTemperature,
+      out ReadValueDelegate readFan,
+      out ReadValueDelegate readControl,
+      out UpdateDelegate postUpdate,
+      out Mutex mutex) {
+      readVoltage = index => superIO.Voltages[index];
+      readTemperature = index => superIO.Temperatures[index];
+      readFan = index => superIO.Fans[index];
+      readControl = index => superIO.Controls[index];
+
+      postUpdate = () => { };
+      mutex = null;
+
+      v = new List<Voltage>();
+      t = new List<Temperature>();
+      f = new List<Fan>();
+      c = new List<Ctrl>();
+
+      switch (superIO.Chip) {
+        case Chip.IT8705F:
+        case Chip.IT8712F:
+        case Chip.IT8716F:
+        case Chip.IT8718F:
+        case Chip.IT8720F:
+        case Chip.IT8726F:
+          GetIteConfigurationsA(superIO, manufacturer, model, v, t, f, c, ref readFan, ref postUpdate, ref mutex);
+          break;
+
+        case Chip.IT8613E:
+        case Chip.IT8620E:
+        case Chip.IT8625E:
+        case Chip.IT8628E:
+        case Chip.IT8631E:
+        case Chip.IT8638E:
+        case Chip.IT8655E:
+        case Chip.IT8665E:
+        case Chip.IT8686E:
+        case Chip.IT8688E:
+        case Chip.IT8689E:
+        case Chip.IT8721F:
+        case Chip.IT8728F:
+        case Chip.IT8771E:
+        case Chip.IT8772E:
+        case Chip.IT8696E:
+          GetIteConfigurationsB(superIO, manufacturer, model, v, t, f, c);
+          break;
+
+        case Chip.IT87952E:
+        case Chip.IT879XE:
+        case Chip.IT8790E:
+          GetIteConfigurationsC(superIO, manufacturer, model, v, t, f, c);
+          break;
+
+        case Chip.F71858:
+          v.Add(new Voltage("VCC3V", 0, 150, 150));
+          v.Add(new Voltage("VSB3V", 1, 150, 150));
+          v.Add(new Voltage("Battery", 2, 150, 150));
+
+          for (int i = 0; i < superIO.Temperatures.Length; i++)
+            t.Add(new Temperature("Temperature #" + (i + 1), i));
+
+          for (int i = 0; i < superIO.Fans.Length; i++)
+            f.Add(new Fan("Fan #" + (i + 1), i));
+
+          break;
+
+        case Chip.F71808E:
+        case Chip.F71862:
+        case Chip.F71869:
+        case Chip.F71869A:
+        case Chip.F71882:
+        case Chip.F71889AD:
+        case Chip.F71889ED:
+        case Chip.F71889F:
+          GetFintekConfiguration(superIO, manufacturer, model, v, t, f, c);
+          break;
+
+        case Chip.W83627EHF:
+          GetWinbondConfigurationEhf(manufacturer, model, v, t, f, c);
+          break;
+
+        case Chip.W83627DHG:
+        case Chip.W83627DHGP:
+        case Chip.W83667HG:
+        case Chip.W83667HGB:
+          GetWinbondConfigurationHg(manufacturer, model, v, t, f, c);
+          break;
+
+        case Chip.W83627HF:
+          v.Add(new Voltage("Vcore", 0));
+          v.Add(new Voltage("Voltage #2", 1, true));
+          v.Add(new Voltage("Voltage #3", 2, true));
+          v.Add(new Voltage("AVCC", 3, 34, 51));
+          v.Add(new Voltage("Voltage #5", 4, true));
+          v.Add(new Voltage("+5VSB", 5, 34, 51));
+          v.Add(new Voltage("CMOS Battery", 6));
+          t.Add(new Temperature("CPU", 0));
+          t.Add(new Temperature("Auxiliary", 1));
+          t.Add(new Temperature("System", 2));
+          f.Add(new Fan("System Fan", 0));
+          f.Add(new Fan("CPU Fan", 1));
+          f.Add(new Fan("Auxiliary Fan", 2));
+          c.Add(new Ctrl("Fan 1", 0));
+          c.Add(new Ctrl("Fan 2", 1));
+          break;
+
+        case Chip.W83627THF:
+        case Chip.W83687THF:
+          v.Add(new Voltage("Vcore", 0));
+          v.Add(new Voltage("Voltage #2", 1, true));
+          v.Add(new Voltage("Voltage #3", 2, true));
+          v.Add(new Voltage("AVCC", 3, 34, 51));
+          v.Add(new Voltage("Voltage #5", 4, true));
+          v.Add(new Voltage("+5VSB", 5, 34, 51));
+          v.Add(new Voltage("CMOS Battery", 6));
+          t.Add(new Temperature("CPU", 0));
+          t.Add(new Temperature("Auxiliary", 1));
+          t.Add(new Temperature("System", 2));
+          f.Add(new Fan("System Fan", 0));
+          f.Add(new Fan("CPU Fan", 1));
+          f.Add(new Fan("Auxiliary Fan", 2));
+          c.Add(new Ctrl("System Fan", 0));
+          c.Add(new Ctrl("CPU Fan", 1));
+          c.Add(new Ctrl("Auxiliary Fan", 2));
+          break;
+
+        case Chip.NCT5585D:
+          switch (manufacturer) {
+            case Manufacturer.ASRock when model == Model.X870E_NOVA_WIFI:
+              // Voltages
+              v.Add(new Voltage("Vcore", 0));
+              v.Add(new Voltage("DRAM", 1));
+              v.Add(new Voltage("+3.3V (AVCC)", 2, 34, 34));
+              v.Add(new Voltage("+3.3V (3VCC)", 3, 34, 34));
+              v.Add(new Voltage("VDD Misc", 4));
+              v.Add(new Voltage("3VSB", 7, 34, 34));
+              v.Add(new Voltage("VBat", 8, 34, 34));
+              v.Add(new Voltage("Voltage #2", 12));
+              v.Add(new Voltage("Voltage #3", 13));
+              v.Add(new Voltage("Voltage #7", 14));
+              v.Add(new Voltage("Voltage #9", 15));
+
+              // Temperatures
+              t.Add(new Temperature("MOS", 1));
+              t.Add(new Temperature("CPU (PECI)", 2));
+              t.Add(new Temperature("Auxiliary 3", 3)); // AUXTIN3
+
+              // Fans
+              f.Add(new Fan("MOS Fan", 1));
+
+              // Controls
+              c.Add(new Ctrl("MOS Fan", 1));
+              break;
+          }
+          break;
+
+        case Chip.NCT6771F:
+        case Chip.NCT6776F:
+          GetNuvotonConfigurationF(superIO, manufacturer, model, v, t, f, c);
+          break;
+
+        case Chip.NCT610X:
+          switch (manufacturer) {
+            case Manufacturer.Supermicro when model == Model.X11SWN_E:
+              v.Add(new Voltage("Vcore", 0));
+              v.Add(new Voltage("+12V", 1, 94, 10.25f));
+              v.Add(new Voltage("AVSB", 2, 34, 34));
+              v.Add(new Voltage("3VCC", 3, 34, 34));
+              v.Add(new Voltage("+5V", 4, 14, 8.2f));
+              v.Add(new Voltage("VDIMM", 5));
+              v.Add(new Voltage("3VSB", 6, 34, 34));
+              v.Add(new Voltage("VBat", 7, 34, 34));
+              t.Add(new Temperature("System", 1));
+              t.Add(new Temperature("Peripheral", 2));
+              t.Add(new Temperature("CPU Core", 4));
+
+              f.Add(new Fan("Fan #1", 1));
+
+              c.Add(new Ctrl("Fan #1", 1));
+
+              break;
+
+            default:
+              v.Add(new Voltage("Vcore", 0));
+              v.Add(new Voltage("Voltage #0", 1, true));
+              v.Add(new Voltage("AVCC", 2, 34, 34));
+              v.Add(new Voltage("+3.3V", 3, 34, 34));
+              v.Add(new Voltage("Voltage #1", 4, true));
+              v.Add(new Voltage("Voltage #2", 5, true));
+              v.Add(new Voltage("Reserved", 6, true));
+              v.Add(new Voltage("+3V Standby", 7, 34, 34));
+              v.Add(new Voltage("CMOS Battery", 8, 34, 34));
+              v.Add(new Voltage("Voltage #10", 9, true));
+              t.Add(new Temperature("CPU Core", 0));
+              t.Add(new Temperature("Auxiliary", 1));
+              t.Add(new Temperature("System0", 2));
+              t.Add(new Temperature("System1", 3));
+              t.Add(new Temperature("System2", 4));
+              t.Add(new Temperature("System3", 5));
+
+              for (int i = 0; i < superIO.Fans.Length; i++)
+                f.Add(new Fan("Fan #" + (i + 1), i));
+
+              for (int i = 0; i < superIO.Controls.Length; i++)
+                c.Add(new Ctrl("Fan Control #" + (i + 1), i));
+
+              break;
+          }
+
+          break;
+
+        case Chip.NCT6779D:
+        case Chip.NCT6791D:
+        case Chip.NCT6792D:
+        case Chip.NCT6792DA:
+        case Chip.NCT6793D:
+        case Chip.NCT6795D:
+        case Chip.NCT6796D:
+        case Chip.NCT6796DR:
+        case Chip.NCT6796DS:
+        case Chip.NCT6797D:
+        case Chip.NCT6798D:
+        case Chip.NCT6799D:
+        case Chip.NCT6701D:
+        case Chip.NCT6683D:
+          GetNuvotonConfigurationD(superIO, manufacturer, model, superIOIndex, v, t, f, c);
+          break;
+
+        case Chip.NCT6686D:
+        case Chip.NCT6687D:
+          switch (manufacturer) {
+            case Manufacturer.ASRock when model == Model.Z790_Taichi:
+              t.Add(new Temperature("CPU", 0));
+              t.Add(new Temperature("Motherboard", 1));
+              t.Add(new Temperature("MOS", 2));
+
+              f.Add(new Fan("CPU Fan #1", 0));
+              f.Add(new Fan("Chassis Fan #4", 1));
+              f.Add(new Fan("CPU Fan #2", 2));
+              f.Add(new Fan("Chassis Fan #2", 3));
+              f.Add(new Fan("Chassis Fan #1", 4));
+              f.Add(new Fan("MOS Fan #1", 5));
+
+              c.Add(new Ctrl("CPU Fan #1", 0));
+              c.Add(new Ctrl("Chassis Fan #4", 1));
+              c.Add(new Ctrl("CPU Fan #2", 2));
+              c.Add(new Ctrl("Chassis Fan #2", 3));
+              c.Add(new Ctrl("Chassis Fan #1", 4));
+              c.Add(new Ctrl("MOS Fan #1", 5));
+              break;
+            case Manufacturer.ASRock when model == Model.X870E_TAICHI:
+              t.Add(new Temperature("CPU", 0));
+              t.Add(new Temperature("VRM MOS", 2));
+
+              f.Add(new Fan("Water Pump", 0)); // W_PUMP
+              f.Add(new Fan("Chassis Fan #3", 1)); // CHA_FAN3
+              f.Add(new Fan("Chassis Fan #4", 2)); // CHA_FAN4
+
+              c.Add(new Ctrl("Water Pump", 0)); // W_PUMP
+              c.Add(new Ctrl("Chassis Fan #3", 1)); // CHA_FAN3
+              c.Add(new Ctrl("Chassis Fan #4", 2)); // CHA_FAN4
+              break;
+            case Manufacturer.ASRock when model == Model.B850I_LIGHTNING_WIFI:
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("VCore", 2));
+              v.Add(new Voltage("Super I/O", 3));
+              v.Add(new Voltage("DRAM", 4));
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("VTT", 9));
+              v.Add(new Voltage("+3.3V Standby", 11));
+              v.Add(new Voltage("Battery", 13));
+
+              t.Add(new Temperature("Motherboard", 1));
+              t.Add(new Temperature("T_Sensor", 2));
+              t.Add(new Temperature("CPU", 3));
+
+              f.Add(new Fan("CPU Fan", 0));
+              f.Add(new Fan("Pump Fan", 1));
+              f.Add(new Fan("Chassis Fan", 3));
+
+              c.Add(new Ctrl("CPU Fan", 0)); // CPU_FAN
+              c.Add(new Ctrl("AIO Pump", 1)); // AIO_PUMP
+              c.Add(new Ctrl("Chassis Fan", 3)); // CHA_FAN1
+
+              break;
+            case Manufacturer.MSI when model == Model.B550A_PRO:
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("CPU Northbridge/SoC", 2));
+              v.Add(new Voltage("DIMM", 3, 1, 1));
+              v.Add(new Voltage("Vcore", 4, -1, 2));
+              v.Add(new Voltage("Chipset", 5));
+              v.Add(new Voltage("CPU System Agent", 6));
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("+1.8V", 9));
+              v.Add(new Voltage("CPU VDDP", 10));
+              v.Add(new Voltage("+3V Standby", 11));
+              v.Add(new Voltage("AVSB", 12));
+
+              t.Add(new Temperature("CPU Core", 0));
+              t.Add(new Temperature("System", 1));
+              t.Add(new Temperature("VRM MOS", 2));
+              t.Add(new Temperature("Chipset", 3));
+              t.Add(new Temperature("CPU Socket", 4));
+              t.Add(new Temperature("PCIe x1", 5));
+
+              f.Add(new Fan("CPU Fan", 0));
+              f.Add(new Fan("Pump Fan", 1));
+              f.Add(new Fan("System Fan #1", 2));
+              f.Add(new Fan("System Fan #2", 3));
+              f.Add(new Fan("System Fan #3", 4));
+              f.Add(new Fan("System Fan #4", 5));
+              f.Add(new Fan("System Fan #5", 6));
+              f.Add(new Fan("System Fan #6", 7));
+
+              c.Add(new Ctrl("CPU Fan", 0));
+              c.Add(new Ctrl("Pump Fan", 1));
+              c.Add(new Ctrl("System Fan #1", 2));
+              c.Add(new Ctrl("System Fan #2", 3));
+              c.Add(new Ctrl("System Fan #3", 4));
+              c.Add(new Ctrl("System Fan #4", 5));
+              c.Add(new Ctrl("System Fan #5", 6));
+              c.Add(new Ctrl("System Fan #6", 7));
+
+              break;
+
+            case Manufacturer.MSI when model == Model.B650M_Gaming_Plus_Wifi: // NCT6687D
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("CPU Northbridge/SoC", 2));
+              v.Add(new Voltage("CPU VDDIO", 3, 1, 1));
+              v.Add(new Voltage("Vcore", 4, -1, 2));
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("+3V Standby", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CPU Termination", 9));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              t.Add(new Temperature("CPU", 0));
+              t.Add(new Temperature("System", 1));
+              t.Add(new Temperature("VRM MOS", 2));
+              t.Add(new Temperature("Chipset", 3));
+              t.Add(new Temperature("CPU Socket", 4));
+
+              f.Add(new Fan("CPU Fan", 0));
+              f.Add(new Fan("CPU Pump Fan", 1));
+              f.Add(new Fan("System Fan #1", 2));
+              f.Add(new Fan("System Fan #2", 3));
+              f.Add(new Fan("System Fan #3", 4));
+
+              c.Add(new Ctrl("CPU Fan", 0));
+              c.Add(new Ctrl("CPU Pump Fan", 1));
+              c.Add(new Ctrl("System Fan #1", 2));
+              c.Add(new Ctrl("System Fan #2", 3));
+              c.Add(new Ctrl("System Fan #3", 4));
+
+              break;
+
+            case Manufacturer.MSI when model == Model.Z790_GODLIKE_MAX: // NCT6687D
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("Vcore", 2));
+              v.Add(new Voltage("Voltage #1", 3));
+              v.Add(new Voltage("DIMM", 4));
+              v.Add(new Voltage("CPU I/O", 5));
+              v.Add(new Voltage("CPU System Agent", 6));
+              v.Add(new Voltage("Voltage #2", 7));
+              v.Add(new Voltage("AVCC3", 8));
+              v.Add(new Voltage("CPU Termination", 9));
+              v.Add(new Voltage("VRef", 10));
+              v.Add(new Voltage("VSB", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              t.Add(new Temperature("CPU", 0));
+              t.Add(new Temperature("System", 1));
+              t.Add(new Temperature("VRM MOS", 2));
+              t.Add(new Temperature("PCH", 3));
+              t.Add(new Temperature("CPU Socket", 4));
+              t.Add(new Temperature("Thermistor Sensor 1", 5));
+              t.Add(new Temperature("Thermistor Sensor 2", 6));
+              t.Add(new Temperature("PCIe #1", 7));
+              t.Add(new Temperature("PCIe #2", 8));
+              t.Add(new Temperature("M2 #1", 9));
+              t.Add(new Temperature("M2 #4", 10));
+
+              f.Add(new Fan("CPU Fan", 0));
+              f.Add(new Fan("Pump Fan #1", 1));
+              f.Add(new Fan("Pump Fan #2", 8));
+              f.Add(new Fan("System Fan #1", 2));
+              f.Add(new Fan("System Fan #2", 3));
+              f.Add(new Fan("System Fan #3", 4));
+              f.Add(new Fan("System Fan #4", 5));
+              f.Add(new Fan("System Fan #5", 6));
+              f.Add(new Fan("System Fan #6", 7));
+              f.Add(new Fan("System Fan #7", 16));
+              f.Add(new Fan("EZ-Connect Fan", 9));
+
+              c.Add(new Ctrl("CPU Fan", 0));
+              c.Add(new Ctrl("Pump Fan #1", 1));
+              c.Add(new Ctrl("System Fan #1", 2));
+              c.Add(new Ctrl("System Fan #2", 3));
+              c.Add(new Ctrl("System Fan #3", 4));
+              c.Add(new Ctrl("System Fan #4", 5));
+              c.Add(new Ctrl("System Fan #5", 6));
+              c.Add(new Ctrl("System Fan #6", 7));
+
+              break;
+
+            default:
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("Vcore", 2));
+              v.Add(new Voltage("Voltage #1", 3));
+              v.Add(new Voltage("DIMM", 4));
+              v.Add(new Voltage("CPU I/O", 5));
+              v.Add(new Voltage("CPU System Agent", 6));
+              v.Add(new Voltage("Voltage #2", 7));
+              v.Add(new Voltage("AVCC3", 8));
+              v.Add(new Voltage("CPU Termination", 9));
+              v.Add(new Voltage("VRef", 10));
+              v.Add(new Voltage("VSB", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              t.Add(new Temperature("CPU", 0));
+              t.Add(new Temperature("System", 1));
+              t.Add(new Temperature("VRM MOS", 2));
+              t.Add(new Temperature("PCH", 3));
+              t.Add(new Temperature("CPU Socket", 4));
+              t.Add(new Temperature("PCIe x1", 5));
+              t.Add(new Temperature("M2 #1", 6));
+
+              f.Add(new Fan("CPU Fan", 0));
+              f.Add(new Fan("Pump Fan", 1));
+              f.Add(new Fan("System Fan #1", 2));
+              f.Add(new Fan("System Fan #2", 3));
+              f.Add(new Fan("System Fan #3", 4));
+              f.Add(new Fan("System Fan #4", 5));
+              f.Add(new Fan("System Fan #5", 6));
+              f.Add(new Fan("System Fan #6", 7));
+
+              c.Add(new Ctrl("CPU Fan", 0));
+              c.Add(new Ctrl("Pump Fan", 1));
+              c.Add(new Ctrl("System Fan #1", 2));
+              c.Add(new Ctrl("System Fan #2", 3));
+              c.Add(new Ctrl("System Fan #3", 4));
+              c.Add(new Ctrl("System Fan #4", 5));
+              c.Add(new Ctrl("System Fan #5", 6));
+              c.Add(new Ctrl("System Fan #6", 7));
+
+              break;
+          }
+
+          break;
+
+        case Chip.NCT6687DR:
+
+          // Universal Sensor and Control defaults
+          t.Add(new Temperature("CPU Core", 0));
+          t.Add(new Temperature("System", 1));
+          t.Add(new Temperature("VRM MOS", 2));
+          t.Add(new Temperature("Chipset", 3));
+
+          f.Add(new Fan("CPU Fan", 0));
+          f.Add(new Fan("Pump Fan #1", 1));
+          f.Add(new Fan("Chipset Fan", 2));
+          f.Add(new Fan("System Fan #1", 10));
+          f.Add(new Fan("System Fan #2", 11));
+          f.Add(new Fan("System Fan #3", 12));
+          f.Add(new Fan("System Fan #4", 13));
+          f.Add(new Fan("System Fan #5", 14));
+          f.Add(new Fan("System Fan #6", 15));
+          f.Add(new Fan("EZ-Connect Fan", 3));
+
+          c.Add(new Ctrl("CPU Fan", 0));
+          c.Add(new Ctrl("Pump Fan", 1));
+          c.Add(new Ctrl("Chipset Fan", 2));
+          c.Add(new Ctrl("System Fan #1", 10));
+          c.Add(new Ctrl("System Fan #2", 11));
+          c.Add(new Ctrl("System Fan #3", 12));
+          c.Add(new Ctrl("System Fan #4", 13));
+          c.Add(new Ctrl("System Fan #5", 14));
+          c.Add(new Ctrl("System Fan #6", 15));
+          c.Add(new Ctrl("EZ-Connect Fan", 3));
+
+          switch (model) {
+            case Model.X870E_TOMAHAWK_WIFI:
+            case Model.X870E_TOMAHAWK_MAX_WIFI_PZ:
+            case Model.X870E_EDGE_TI_WIFI:
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("CPU Northbridge/SoC", 2));
+              v.Add(new Voltage("DIMM", 3, 1, 1));
+              v.Add(new Voltage("Vcore", 4, -1, 2));
+              v.Add(new Voltage("Chipset", 5));
+              v.Add(new Voltage("CPU System Agent", 6));
+              //v.Add(new Voltage("Unknown_4", 7)); //"Voltage #2"
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("VREF", 9));
+              v.Add(new Voltage("+1.8V", 10));
+              v.Add(new Voltage("+3V Standby", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              t.Add(new Temperature("CPU Socket", 4));
+
+              break;
+
+            case Model.X870E_ACE_MAX:
+            case Model.X870E_UNIFY_X_MAX:
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("CPU Northbridge/SoC", 2));
+              v.Add(new Voltage("DIMM", 3, 1, 1));
+              v.Add(new Voltage("Vcore", 4, -1, 2));
+              v.Add(new Voltage("Chipset", 5));
+              v.Add(new Voltage("CPU System Agent", 6));
+              //v.Add(new Voltage("Unknown_4", 7)); //"Voltage #2"
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("VREF", 9));
+              v.Add(new Voltage("+1.8V", 10));
+              v.Add(new Voltage("+3V Standby", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              t.Add(new Temperature("Chipset #2", 5));
+              t.Add(new Temperature("Thermistor Sensor #1", 6));
+              t.Add(new Temperature("Thermistor Sensor #2", 4));
+
+              break;
+
+            case Model.X870E_CARBON_WIFI:
+            case Model.X870E_GODLIKE:
+              f.Add(new Fan("System Fan #7", 9));
+              c.Add(new Ctrl("System Fan #7", 9));
+
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("CPU Northbridge/SoC", 2));
+              v.Add(new Voltage("DIMM", 3, 1, 1));
+              v.Add(new Voltage("Vcore", 4, -1, 2));
+              v.Add(new Voltage("Chipset", 5));
+              v.Add(new Voltage("CPU System Agent", 6));
+              //v.Add(new Voltage("Unknown_4", 7)); //"Voltage #2"
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("VREF", 9));
+              v.Add(new Voltage("+1.8V", 10));
+              v.Add(new Voltage("+3V Standby", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              t.Add(new Temperature("PCIe x1", 5));
+              t.Add(new Temperature("Thermistor Sensor #1", 6));
+              t.Add(new Temperature("Thermistor Sensor #2", 4));
+
+              break;
+
+            case Model.Z890_CARBON_WIFI:
+            case Model.Z890_TOMAHAWK_WIFI:
+            case Model.Z890_ACE:
+            case Model.Z890_UNIFY_X:
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("Vcore", 2));
+              v.Add(new Voltage("VIN5", 3));
+              v.Add(new Voltage("VDIMM", 4));
+              v.Add(new Voltage("Chipset", 5));
+              //v.Add(new Voltage("CPU System Agent", 6));
+              v.Add(new Voltage("VIN7", 7));
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("VTT", 9));
+              v.Add(new Voltage("+1.8V", 10));
+              v.Add(new Voltage("+3V Standby", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              t.Add(new Temperature("CPU Socket", 4));
+              t.Add(new Temperature("PCIe x1", 5));
+              t.Add(new Temperature("M2 #1", 6));
+
+              break;
+
+            case Model.Z890_EDGE_TI_WIFI:
+            case Model.Z890I_EDGE_TI_WIFI:
+            case Model.Z890P_PRO_WIFI:
+            case Model.Z890A_PRO_WIFI:
+            case Model.Z890S_PRO_WIFI:
+            case Model.Z890_GAMING_PLUS_WIFI:
+            case Model.Z890S_PRO_WIFI_PROJECT_ZERO:
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("Vcore", 2));
+              v.Add(new Voltage("VIN5", 3));
+              v.Add(new Voltage("VDIMM", 4));
+              v.Add(new Voltage("Chipset", 5));
+              //v.Add(new Voltage("CPU System Agent", 6));
+              v.Add(new Voltage("Unknown_3", 7));
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("VTT", 9));
+              v.Add(new Voltage("+1.8V", 10));
+              v.Add(new Voltage("+3V Standby", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              break;
+
+            default:
+              v.Add(new Voltage("+12V", 0));
+              v.Add(new Voltage("+5V", 1));
+              v.Add(new Voltage("CPU Northbridge/SoC", 2));
+              v.Add(new Voltage("DIMM", 3, 1, 1));
+              v.Add(new Voltage("Vcore", 4, -1, 2));
+              v.Add(new Voltage("Chipset", 5));
+              v.Add(new Voltage("CPU System Agent", 6));
+              //v.Add(new Voltage("Unknown_4", 7)); //"Voltage #2"
+              v.Add(new Voltage("+3.3V", 8));
+              v.Add(new Voltage("VREF", 9));
+              v.Add(new Voltage("+1.8V", 10));
+              v.Add(new Voltage("+3V Standby", 11));
+              v.Add(new Voltage("AVSB", 12));
+              v.Add(new Voltage("CMOS Battery", 13));
+
+              break;
+          }
+
+          break;
+
+
+        default:
+          GetDefaultConfiguration(superIO, v, t, f, c);
+          break;
+      }
+    }
+
+    private static void GetDefaultConfiguration(ISuperIO superIO, ICollection<Voltage> v, ICollection<Temperature> t, ICollection<Fan> f, ICollection<Ctrl> c) {
+      for (int i = 0; i < superIO.Voltages.Length; i++)
+        v.Add(new Voltage("Voltage #" + (i + 1), i, true));
+
+      for (int i = 0; i < superIO.Temperatures.Length; i++)
+        t.Add(new Temperature("Temperature #" + (i + 1), i));
+
+      for (int i = 0; i < superIO.Fans.Length; i++)
+        f.Add(new Fan("Fan #" + (i + 1), i));
+
+      for (int i = 0; i < superIO.Controls.Length; i++)
+        c.Add(new Ctrl("Fan Control #" + (i + 1), i));
     }
   }
 }

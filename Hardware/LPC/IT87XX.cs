@@ -1,19 +1,21 @@
 /*
- 
+
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
   file, You can obtain one at http://mozilla.org/MPL/2.0/.
- 
+
   Copyright (C) 2009-2020 Michael Möller <mmoeller@openhardwaremonitor.org>
-	
-  IT8689E support: the channel counts, the VIN9 (0x2F), fan 6 (0x4C/0x4D)
-  and PWM 6 (0xAF/0xAB) register tables and the fan tachometer enable
-  detection are adapted from LibreHardwareMonitor (MPL-2.0),
-  LibreHardwareMonitorLib/Hardware/Motherboard/Lpc/IT87XX.cs,
-  Copyright (C) LibreHardwareMonitor and Contributors. The PWM 6 enable bit
-  and the bank select field were cross-checked against the register
-  documentation in the Linux it87 driver (github.com/frankcrawford/it87);
-  no code was taken from it.
+  Copyright (C) LibreHardwareMonitor and Contributors.
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+  The chip list, channel counts, voltage gains, extended PWM registers, the
+  alternate sixth tachometer of the IT8625E/IT8665E, the bank 0 selection of
+  the IT8655E/IT8665E and the Gigabyte controller handling are adapted from
+  LibreHardwareMonitor (MPL-2.0),
+  LibreHardwareMonitorLib/Hardware/Motherboard/Lpc/IT87XX.cs. The IT8689E PWM
+  6 enable bit and the bank select field were cross-checked against the
+  register documentation in the Linux it87 driver
+  (github.com/frankcrawford/it87); no code was taken from it.
 
 */
 
@@ -22,38 +24,7 @@ using System.Text;
 using System;
 
 namespace OpenHardwareMonitor.Hardware.LPC {
-  internal class IT87XX : ISuperIO {
-       
-    /// <summary>
-    /// Port access used by this class. Production code goes through Ring0;
-    /// unit tests substitute an emulated environment controller.
-    /// </summary>
-    internal interface IPortAccess {
-      byte ReadIoPort(ushort port);
-      void WriteIoPort(ushort port, byte value);
-      bool WaitIsaBusMutex(int millisecondsTimeout);
-      void ReleaseIsaBusMutex();
-    }
-
-    private sealed class Ring0PortAccess : IPortAccess {
-      public static readonly Ring0PortAccess Instance = new Ring0PortAccess();
-
-      public byte ReadIoPort(ushort port) {
-        return Ring0.ReadIoPort(port);
-      }
-
-      public void WriteIoPort(ushort port, byte value) {
-        Ring0.WriteIoPort(port, value);
-      }
-
-      public bool WaitIsaBusMutex(int millisecondsTimeout) {
-        return Ring0.WaitIsaBusMutex(millisecondsTimeout);
-      }
-
-      public void ReleaseIsaBusMutex() {
-        Ring0.ReleaseIsaBusMutex();
-      }
-    }
+  internal class IT87XX : ISuperIO, IDisposable {
 
     private const int MAX_FAN_HEADERS = 6;
 
@@ -81,23 +52,32 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
     private readonly float voltageGain;
     private readonly bool has16bitFanCounter;
-   
+
     // 8-bit PWM duty lives in FAN_PWM_CTRL_EXT_REG instead of the 7-bit
     // field of FAN_PWM_CTRL_REG.
     private readonly bool hasExtReg;
 
+    // The sixth tachometer of the IT8625E and IT8665E is at 0x93/0x94.
+    private readonly bool hasAlt6thFanReg;
+
     // Registers 0x10-0xAF are banked; bits 5-6 of BANK_REGISTER select the
     // bank. Only bank 0 holds the monitoring and fan control registers.
+    // The IT8689E is checked without being changed; the IT8655E and IT8665E
+    // are switched back to bank 0 before every read, as their readings are
+    // otherwise wrong after resume.
     private readonly bool hasBankSelect;
+    private readonly bool requiresBankSelect;
+
+    private IGigabyteController gigabyteController;
 
     // Consts
-    private const byte ITE_VENDOR_ID = 0x90;
-       
+    private static readonly byte[] ITE_VENDOR_IDS = { 0x90, 0x7F };
+
     // Environment Controller
     private const byte ADDRESS_REGISTER_OFFSET = 0x05;
     private const byte DATA_REGISTER_OFFSET = 0x06;
 
-    // Environment Controller Registers    
+    // Environment Controller Registers
     private const byte CONFIGURATION_REGISTER = 0x00;
     private const byte BANK_REGISTER = 0x06;
     private const byte BANK_SELECT_MASK = 0x60;
@@ -105,16 +85,22 @@ namespace OpenHardwareMonitor.Hardware.LPC {
     private const byte VENDOR_ID_REGISTER = 0x58;
     private const byte FAN_TACHOMETER_DIVISOR_REGISTER = 0x0B;
     private const byte FAN_TACHOMETER_16BIT_REGISTER = 0x0C;
-    // VIN0-VIN8 are contiguous; VIN9 (AVCC3) sits after the temperatures.
-    private readonly byte[] VOLTAGE_REG =
-      { 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2f };
-    private readonly byte[] FAN_TACHOMETER_REG = 
+    private const byte FAN_TACHOMETER_16BIT_REGISTER_ALT = 0x0B;
+    // VIN0-VIN8 are contiguous; VIN9 (AVCC3) sits after the temperatures,
+    // VIN10-12 share registers with temperatures 4-6 (Linux it87 order).
+    private static readonly byte[] VOLTAGE_REG = { 0x20, 0x21, 0x22, 0x23,
+      0x24, 0x25, 0x26, 0x27, 0x28, 0x2f, 0x2c, 0x2d, 0x2e };
+    private static readonly byte[] FAN_TACHOMETER_REG =
       { 0x0d, 0x0e, 0x0f, 0x80, 0x82, 0x4c };
-    private readonly byte[] FAN_TACHOMETER_EXT_REG =
+    private static readonly byte[] FAN_TACHOMETER_EXT_REG =
       { 0x18, 0x19, 0x1a, 0x81, 0x83, 0x4d };
+    private static readonly byte[] FAN_TACHOMETER_REG_ALT =
+      { 0x0d, 0x0e, 0x0f, 0x80, 0x82, 0x93 };
+    private static readonly byte[] FAN_TACHOMETER_EXT_REG_ALT =
+      { 0x18, 0x19, 0x1a, 0x81, 0x83, 0x94 };
     private const byte FAN_MAIN_CTRL_REG = 0x13;
     private readonly byte[] FAN_PWM_CTRL_REG;
-    private readonly byte[] FAN_PWM_CTRL_EXT_REG = 
+    private static readonly byte[] FAN_PWM_CTRL_EXT_REG =
       { 0x63, 0x6b, 0x73, 0x7b, 0xa3, 0xab };
 
     private bool[] restoreDefaultFanPwmControlRequired =
@@ -154,6 +140,16 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       return valid && (value & BANK_SELECT_MASK) == 0;
     }
 
+    // Maps bank 0 on chips that need it before every access.
+    private void SelectDefaultBank() {
+      if (!requiresBankSelect)
+        return;
+
+      byte value = ReadByte(BANK_REGISTER, out bool valid);
+      if (valid && (value & BANK_SELECT_MASK) != 0)
+        WriteByte(BANK_REGISTER, (byte)(value & ~BANK_SELECT_MASK));
+    }
+
     public byte? ReadGPIO(int index) {
       if (index >= gpioCount)
         return null;
@@ -166,14 +162,14 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         return;
 
       port.WriteIoPort((ushort)(gpioAddress + index), value);
-    } 
+    }
 
     private void SaveDefaultFanPwmControl(int index) {
       if (!restoreDefaultFanPwmControlRequired[index]) {
         initialFanPwmControl[index] = ReadByte(FAN_PWM_CTRL_REG[index], out _);
 
         if (index < 3) {
-          initialFanOutputModeEnabled[index] = 
+          initialFanOutputModeEnabled[index] =
             (ReadByte(FAN_MAIN_CTRL_REG, out _) & (1 << index)) > 0;
         }
 
@@ -206,6 +202,12 @@ namespace OpenHardwareMonitor.Hardware.LPC {
           WriteByte(FAN_PWM_CTRL_EXT_REG[index], initialFanPwmControlExt[index]);
         }
         restoreDefaultFanPwmControlRequired[index] = false;
+
+        // Hand the fans back to the Gigabyte controller once none is under
+        // software control any more.
+        if (gigabyteController != null &&
+          Array.TrueForAll(restoreDefaultFanPwmControlRequired, r => !r))
+          gigabyteController.Restore();
       }
     }
 
@@ -222,11 +224,15 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
       try {
         // Fan control registers are banked; do not write into another bank.
+        SelectDefaultBank();
         if (!IsDefaultBankSelected())
           return;
 
         if (value.HasValue) {
           SaveDefaultFanPwmControl(index);
+
+          // The Gigabyte controller would override the value otherwise.
+          gigabyteController?.Enable(false);
 
           if (index < 3) {
             if (!initialFanOutputModeEnabled[index]) {
@@ -264,7 +270,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       : this(chip, address, gpioAddress, version, Ring0PortAccess.Instance) { }
 
     internal IT87XX(Chip chip, ushort address, ushort gpioAddress, byte version,
-      IPortAccess port)
+      IPortAccess port, IGigabyteController gigabyteController = null)
     {
       if (port == null)
         throw new ArgumentNullException(nameof(port));
@@ -276,128 +282,85 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       this.addressReg = (ushort)(address + ADDRESS_REGISTER_OFFSET);
       this.dataReg = (ushort)(address + DATA_REGISTER_OFFSET);
       this.gpioAddress = gpioAddress;
+      this.gigabyteController = gigabyteController;
 
-      hasExtReg =
-        chip == Chip.IT8721F ||
-        chip == Chip.IT8665E ||
-        chip == Chip.IT8686E ||
-        chip == Chip.IT8688E ||
-        chip == Chip.IT8689E ||
-        chip == Chip.IT879XE;
-
+      hasExtReg = HasExtendedPwmRegister(chip);
+      hasAlt6thFanReg = chip == Chip.IT8665E || chip == Chip.IT8625E;
       hasBankSelect = chip == Chip.IT8689E;
+      requiresBankSelect = chip == Chip.IT8655E || chip == Chip.IT8665E;
 
       // Check vendor id
       bool valid;
       byte vendorId = ReadByte(VENDOR_ID_REGISTER, out valid);
-      if (!valid || vendorId != ITE_VENDOR_ID)
+      if (!valid || Array.IndexOf(ITE_VENDOR_IDS, vendorId) < 0)
         return;
 
       // Bit 0x10 of the configuration register should always be 1
       byte configuration = ReadByte(CONFIGURATION_REGISTER, out valid);
-      if ((configuration & 0x10) == 0 && 
+      if ((configuration & 0x10) == 0 &&
         chip != Chip.IT8655E && chip != Chip.IT8665E)
         return;
       if (!valid)
         return;
 
-      if (chip == Chip.IT8665E) {
-        FAN_PWM_CTRL_REG = new byte[] { 0x15, 0x16, 0x17, 0x1e, 0x1f };
-      } else {
-        FAN_PWM_CTRL_REG = new byte[] { 0x15, 0x16, 0x17, 0x7f, 0xa7, 0xaf };
-      }
-
-      switch (chip) {        
+      switch (chip) {
         case Chip.IT8665E:
-        case Chip.IT8686E:
-        case Chip.IT8688E:
-          voltages = new float?[9];
-          temperatures = new float?[6];
-          fans = new float?[5];
-          controls = new float?[5];
-          break;
-        case Chip.IT8689E:
-          // VIN0-VIN8 plus AVCC3 at 0x2F, six temperatures at 0x29-0x2E,
-          // six 16-bit tachometers and six PWM outputs.
-          voltages = new float?[10];
-          temperatures = new float?[6];
-          fans = new float?[6];
-          controls = new float?[6];
-          break;
-        case Chip.IT8655E:
-          voltages = new float?[9];
-          temperatures = new float?[6];
-          fans = new float?[3];
+        case Chip.IT8625E:
+          FAN_PWM_CTRL_REG = new byte[] { 0x15, 0x16, 0x17, 0x1e, 0x1f, 0x92 };
           break;
         case Chip.IT879XE:
-          voltages = new float?[9];
-          temperatures = new float?[3];
-          fans = new float?[3];
-          controls = new float?[3];
-          break;
-        case Chip.IT8705F:
-          voltages = new float?[9];
-          temperatures = new float?[3];
-          fans = new float?[3];
-          controls = new float?[3];
+          FAN_PWM_CTRL_REG = new byte[] { 0x15, 0x16, 0x17 };
           break;
         default:
-          voltages = new float?[9];
-          temperatures = new float?[3];
-          fans = new float?[5];
-          controls = new float?[3];
+          FAN_PWM_CTRL_REG = new byte[] { 0x15, 0x16, 0x17, 0x7f, 0xa7, 0xaf };
           break;
       }
+
+      GetChannelCounts(chip, out int voltageCount, out int temperatureCount,
+        out int fanCount, out int controlCount);
+      voltages = new float?[voltageCount];
+      temperatures = new float?[temperatureCount];
+      fans = new float?[fanCount];
+      controls = new float?[controlCount];
 
       fansDisabled = new bool[fans.Length];
       controlsDisabled = new bool[controls.Length];
 
-      if (chip == Chip.IT8689E) {
+      voltageGain = GetVoltageGain(chip);
+
+      // older IT8705F and IT8712F revisions do not have 16-bit fan counters
+      has16bitFanCounter = (chip != Chip.IT8705F || version >= 3) &&
+        (chip != Chip.IT8712F || version >= 8);
+
+      if (has16bitFanCounter) {
         // Register 0x0C enables the optional tachometer inputs: bit 4 fan 4,
-        // bit 5 fan 5, bit 2 fan 6. Register 0x0B bit 3 enables PWM 6.
-        // Both are below 0x10 and therefore not banked. If either cannot be
-        // read, the optional channels are treated as disabled.
+        // bit 5 fan 5, bit 2 fan 6 (the IT8665E keeps fan 6 in 0x0B bit 3).
+        // Both are below 0x10 and therefore not banked. If the register
+        // cannot be read, the optional channels are treated as disabled.
         byte fanModes = ReadByte(FAN_TACHOMETER_16BIT_REGISTER,
           out bool fanModesValid);
+
+        if (fans.Length >= 5) {
+          fansDisabled[3] = !fanModesValid || (fanModes & (1 << 4)) == 0;
+          fansDisabled[4] = !fanModesValid || (fanModes & (1 << 5)) == 0;
+        }
+
+        if (fans.Length >= 6) {
+          if (chip == Chip.IT8665E) {
+            byte altModes = ReadByte(FAN_TACHOMETER_16BIT_REGISTER_ALT,
+              out bool altValid);
+            fansDisabled[5] = !altValid || (altModes & (1 << 3)) == 0;
+          } else {
+            fansDisabled[5] = !fanModesValid || (fanModes & (1 << 2)) == 0;
+          }
+        }
+      }
+
+      if (chip == Chip.IT8689E) {
+        // Register 0x0B bit 3 enables PWM 6.
         byte fanDivisor = ReadByte(FAN_TACHOMETER_DIVISOR_REGISTER,
           out bool fanDivisorValid);
-
-        fansDisabled[3] = !fanModesValid || (fanModes & (1 << 4)) == 0;
-        fansDisabled[4] = !fanModesValid || (fanModes & (1 << 5)) == 0;
-        fansDisabled[5] = !fanModesValid || (fanModes & (1 << 2)) == 0;
         controlsDisabled[5] = !fanDivisorValid || (fanDivisor & (1 << 3)) == 0;
-      }
-
-      // set the voltage for the ADC LSB 
-      switch (chip) {
-        case Chip.IT8620E:
-        case Chip.IT8628E:
-        case Chip.IT8686E:
-        case Chip.IT8688E:
-        case Chip.IT8689E:
-        case Chip.IT8721F:
-        case Chip.IT8728F:
-        case Chip.IT8771E:
-        case Chip.IT8772E:
-          voltageGain = 0.012f;
-          break;
-        case Chip.IT8655E:
-        case Chip.IT8665E:
-        case Chip.IT879XE:
-          voltageGain = 0.011f;
-          break;
-        default:
-          voltageGain = 0.016f;
-          break;
-      }
-
-      // older IT8705F and IT8721F revisions do not have 16-bit fan counters
-      if ((chip == Chip.IT8705F && version < 3) || 
-          (chip == Chip.IT8712F && version < 8)) 
-      {
-        has16bitFanCounter = false;
-      } else {
-        has16bitFanCounter = true;
       }
 
       // Set the number of GPIO sets
@@ -410,10 +373,125 @@ namespace OpenHardwareMonitor.Hardware.LPC {
           break;
         case Chip.IT8720F:
         case Chip.IT8721F:
+        case Chip.IT8772E:
           gpioCount = 8;
           break;
         default:
           gpioCount = 0;
+          break;
+      }
+    }
+
+    internal static bool HasExtendedPwmRegister(Chip chip) {
+      switch (chip) {
+        case Chip.IT8613E:
+        case Chip.IT8620E:
+        case Chip.IT8625E:
+        case Chip.IT8628E:
+        case Chip.IT8631E:
+        case Chip.IT8638E:
+        case Chip.IT8655E:
+        case Chip.IT8665E:
+        case Chip.IT8686E:
+        case Chip.IT8688E:
+        case Chip.IT8689E:
+        case Chip.IT8696E:
+        case Chip.IT8721F:
+        case Chip.IT8728F:
+        case Chip.IT8772E:
+        case Chip.IT879XE:
+        case Chip.IT87952E:
+          return true;
+        default:
+          return false;
+      }
+    }
+
+    internal static float GetVoltageGain(Chip chip) {
+      switch (chip) {
+        case Chip.IT8613E:
+        case Chip.IT8620E:
+        case Chip.IT8628E:
+        case Chip.IT8631E:
+        case Chip.IT8638E:
+        case Chip.IT8686E:
+        case Chip.IT8688E:
+        case Chip.IT8689E:
+        case Chip.IT8696E:
+        case Chip.IT8721F:
+        case Chip.IT8728F:
+        case Chip.IT8771E:
+        case Chip.IT8772E:
+          return 0.012f;
+        // The Linux driver uses 10.9 mV for the IT8792E; Gigabyte's own
+        // software and comparisons on Gigabyte boards agree with 11 mV.
+        case Chip.IT8625E:
+        case Chip.IT879XE:
+        case Chip.IT87952E:
+          return 0.011f;
+        case Chip.IT8655E:
+        case Chip.IT8665E:
+          return 0.0109f;
+        default:
+          return 0.016f;
+      }
+    }
+
+    internal static void GetChannelCounts(Chip chip, out int voltageCount,
+      out int temperatureCount, out int fanCount, out int controlCount)
+    {
+      switch (chip) {
+        case Chip.IT8613E:
+          voltageCount = 10; temperatureCount = 4; fanCount = 5;
+          controlCount = 4;
+          break;
+        case Chip.IT8625E:
+          voltageCount = 7; temperatureCount = 3; fanCount = 6;
+          controlCount = 6;
+          break;
+        case Chip.IT8628E:
+        case Chip.IT8696E:
+          voltageCount = 10; temperatureCount = 6; fanCount = 6;
+          controlCount = 6;
+          break;
+        case Chip.IT8631E:
+        case Chip.IT8638E:
+          voltageCount = 9; temperatureCount = 2; fanCount = 2;
+          controlCount = 2;
+          break;
+        case Chip.IT8665E:
+          voltageCount = 9; temperatureCount = 6; fanCount = 6;
+          controlCount = 6;
+          break;
+        case Chip.IT8686E:
+          voltageCount = 10; temperatureCount = 7; fanCount = 6;
+          controlCount = 5;
+          break;
+        case Chip.IT8688E:
+          voltageCount = 11; temperatureCount = 6; fanCount = 6;
+          controlCount = 5;
+          break;
+        case Chip.IT8689E:
+          // VIN0-VIN8 plus AVCC3 at 0x2F, six temperatures at 0x29-0x2E,
+          // six 16-bit tachometers and six PWM outputs.
+          voltageCount = 10; temperatureCount = 6; fanCount = 6;
+          controlCount = 6;
+          break;
+        case Chip.IT8655E:
+        case Chip.IT87952E:
+        case Chip.IT879XE:
+        case Chip.IT8705F:
+          voltageCount = 9;
+          temperatureCount = chip == Chip.IT8655E ? 6 : 3;
+          fanCount = 3; controlCount = 3;
+          break;
+        case Chip.IT8620E:
+          voltageCount = 9; temperatureCount = 3; fanCount = 5;
+          controlCount = 5;
+          break;
+        default:
+          voltageCount = 9; temperatureCount = 3; fanCount = 5;
+          controlCount = 3;
           break;
       }
     }
@@ -423,6 +501,11 @@ namespace OpenHardwareMonitor.Hardware.LPC {
     public float?[] Temperatures { get { return temperatures; } }
     public float?[] Fans { get { return fans; } }
     public float?[] Controls { get { return controls; } }
+
+    /// <summary>Whether a Gigabyte fan controller is attached.</summary>
+    internal bool HasGigabyteController {
+      get { return gigabyteController != null; }
+    }
 
     private static string EnabledChannels(bool[] disabled) {
       StringBuilder s = new StringBuilder();
@@ -448,47 +531,55 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         address.ToString("X4", CultureInfo.InvariantCulture));
       r.Append("GPIO Address: 0x"); r.AppendLine(
         gpioAddress.ToString("X4", CultureInfo.InvariantCulture));
-      if (chip == Chip.IT8689E) {
+      if (has16bitFanCounter && fans.Length >= 4) {
         r.Append("Fan Tachometers Enabled: ");
         r.AppendLine(EnabledChannels(fansDisabled));
+      }
+      if (chip == Chip.IT8689E) {
         r.Append("PWM Outputs Enabled: ");
         r.AppendLine(EnabledChannels(controlsDisabled));
       }
+      if (gigabyteController != null)
+        r.AppendLine("Gigabyte Fan Controller: present");
       r.AppendLine();
 
       if (!port.WaitIsaBusMutex(100))
         return r.ToString();
 
-      r.AppendLine("Environment Controller Registers");
-      r.AppendLine();
-      r.AppendLine("      00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F");
-      r.AppendLine();
-      for (int i = 0; i <= 0xA; i++) {
-        r.Append(" "); 
-        r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture)); 
-        r.Append("  ");
-        for (int j = 0; j <= 0xF; j++) {
+      try {
+        SelectDefaultBank();
+
+        r.AppendLine("Environment Controller Registers");
+        r.AppendLine();
+        r.AppendLine("      00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F");
+        r.AppendLine();
+        for (int i = 0; i <= 0xA; i++) {
           r.Append(" ");
-          bool valid;
-          byte value = ReadByte((byte)((i << 4) | j), out valid);
-          r.Append(
-            valid ? value.ToString("X2", CultureInfo.InvariantCulture) : "??");
+          r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture));
+          r.Append("  ");
+          for (int j = 0; j <= 0xF; j++) {
+            r.Append(" ");
+            bool valid;
+            byte value = ReadByte((byte)((i << 4) | j), out valid);
+            r.Append(
+              valid ? value.ToString("X2", CultureInfo.InvariantCulture) : "??");
+          }
+          r.AppendLine();
         }
         r.AppendLine();
-      }
-      r.AppendLine();
 
-      r.AppendLine("GPIO Registers");
-      r.AppendLine();
-      for (int i = 0; i < gpioCount; i++) {
-        r.Append(" ");
-        r.Append(ReadGPIO(i).Value.ToString("X2",
-          CultureInfo.InvariantCulture));
+        r.AppendLine("GPIO Registers");
+        r.AppendLine();
+        for (int i = 0; i < gpioCount; i++) {
+          r.Append(" ");
+          r.Append(ReadGPIO(i).Value.ToString("X2",
+            CultureInfo.InvariantCulture));
+        }
+        r.AppendLine();
+        r.AppendLine();
+      } finally {
+        port.ReleaseIsaBusMutex();
       }
-      r.AppendLine();
-      r.AppendLine();
-
-      port.ReleaseIsaBusMutex();
 
       return r.ToString();
     }
@@ -498,6 +589,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         return;
 
       try {
+        SelectDefaultBank();
         if (!IsDefaultBankSelected())
           return;
 
@@ -510,13 +602,13 @@ namespace OpenHardwareMonitor.Hardware.LPC {
     private void UpdateValues() {
       for (int i = 0; i < voltages.Length; i++) {
         bool valid;
-        
+
         float value = voltageGain * ReadByte(VOLTAGE_REG[i], out valid);
 
         if (!valid)
           continue;
         if (value > 0)
-          voltages[i] = value;  
+          voltages[i] = value;
         else
           voltages[i] = null;
       }
@@ -531,19 +623,23 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         if (value < sbyte.MaxValue && value > 0)
           temperatures[i] = value;
         else
-          temperatures[i] = null;       
+          temperatures[i] = null;
       }
 
       if (has16bitFanCounter) {
+        byte[] low = hasAlt6thFanReg ? FAN_TACHOMETER_REG_ALT :
+          FAN_TACHOMETER_REG;
+        byte[] high = hasAlt6thFanReg ? FAN_TACHOMETER_EXT_REG_ALT :
+          FAN_TACHOMETER_EXT_REG;
         for (int i = 0; i < fans.Length; i++) {
           if (fansDisabled[i])
             continue;
 
           bool valid;
-          int value = ReadByte(FAN_TACHOMETER_REG[i], out valid);
+          int value = ReadByte(low[i], out valid);
           if (!valid)
             continue;
-          value |= ReadByte(FAN_TACHOMETER_EXT_REG[i], out valid) << 8;
+          value |= ReadByte(high[i], out valid) << 8;
           if (!valid)
             continue;
 
@@ -600,5 +696,14 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         }
       }
     }
-  } 
+
+    /// <summary>
+    /// Restores the Gigabyte controller to the state it was found in.
+    /// </summary>
+    public void Dispose() {
+      IGigabyteController controller = gigabyteController;
+      gigabyteController = null;
+      controller?.Dispose();
+    }
+  }
 }

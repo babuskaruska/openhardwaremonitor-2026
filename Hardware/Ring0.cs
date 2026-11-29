@@ -37,6 +37,7 @@ namespace OpenHardwareMonitor.Hardware {
     private static Mutex? isaBusMutex;
     private static Mutex? pciBusMutex;
     private static Mutex? smBusMutex;
+    private static Mutex? ecMutex;
     private static readonly StringBuilder report = new StringBuilder();
 
     /// <summary>
@@ -103,6 +104,7 @@ namespace OpenHardwareMonitor.Hardware {
       isaBusMutex ??= TryCreateBusMutex("Global\\Access_ISABUS.HTP.Method");
       pciBusMutex ??= TryCreateBusMutex("Global\\Access_PCI");
       smBusMutex ??= TryCreateBusMutex("Global\\Access_SMBUS.HTP.Method");
+      ecMutex ??= TryCreateBusMutex("Global\\Access_EC");
     }
 
     /// <summary>
@@ -189,6 +191,8 @@ namespace OpenHardwareMonitor.Hardware {
       pciBusMutex = null;
       smBusMutex?.Close();
       smBusMutex = null;
+      ecMutex?.Close();
+      ecMutex = null;
 
       report.Length = 0;
     }
@@ -233,6 +237,15 @@ namespace OpenHardwareMonitor.Hardware {
 
     public static void ReleaseSmBusMutex() {
       Release(smBusMutex);
+    }
+
+    /// <summary>The ACPI embedded controller lock other tools also use.</summary>
+    public static bool WaitEcMutex(int millisecondsTimeout) {
+      return Wait(ecMutex, millisecondsTimeout);
+    }
+
+    public static void ReleaseEcMutex() {
+      Release(ecMutex);
     }
 
     private static bool Wait(Mutex? mutex, int millisecondsTimeout) {

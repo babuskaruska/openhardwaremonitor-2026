@@ -134,11 +134,18 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
         if (!IsModulePresent(module, searchDirectories, fileExists))
           missing.Add(module);
 
+      List<string> missingOptional = new List<string>();
+      foreach (string module in OptionalModules)
+        if (!IsModulePresent(module, searchDirectories, fileExists))
+          missingOptional.Add(module);
+
       bool driverInstalled = driverVersion != 0;
       return new PawnIoSetupStatus(driverInstalled,
         driverInstalled ? displayVersion ?? PawnIOLib.FormatVersion(driverVersion) : null,
         required, missing, modulesDirectory, elevated, tier,
-        elevated && tier == AccessTier.Deep && modulesActive);
+        elevated && tier == AccessTier.Deep && modulesActive) {
+        MissingOptionalModules = missingOptional
+      };
     }
 
     /// <summary>Module names as a sentence fragment: "A, B and C".</summary>
@@ -155,6 +162,21 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
 
     /// <summary>Zen, the AMD family assumed when none is given.</summary>
     internal const uint DefaultAmdFamily = 0x17;
+
+    /// <summary>
+    /// Modules that only some boards use: the Gigabyte fan controller
+    /// (IsaBridgeEC), ASUS embedded controller sensors (LpcACPIEC) and the
+    /// Framework laptop embedded controller (LpcCrOSEC). The module setup
+    /// installs them with the rest of the release; their absence never
+    /// blocks the setup, it only leaves those features out.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> OptionalModules = new[] {
+      PawnIoModules.IsaBridgeEc, PawnIoModules.LpcAcpiEc, PawnIoModules.LpcCrOsEc
+    };
+
+    /// <summary>Optional board modules that are not installed.</summary>
+    public IReadOnlyList<string> MissingOptionalModules { get; private set; } =
+      Array.Empty<string>();
 
     /// <summary>
     /// The modules this kind of processor uses: the family's MSR module, the

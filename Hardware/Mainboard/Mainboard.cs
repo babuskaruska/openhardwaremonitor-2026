@@ -76,14 +76,38 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
         this.lmSensors = new LMSensors();
         superIO = lmSensors.SuperIO;
       } else {
-        this.lpcio = new LPCIO();       
+        this.lpcio = new LPCIO(new LPCBoardInfo(manufacturer, model,
+          smbios.Board?.ProductName, IsAmdProcessor()));
         superIO = lpcio.SuperIO;
       }
-      
-      superIOHardware = new Hardware[superIO.Length];
-      for (int i = 0; i < superIO.Length; i++)
-        superIOHardware[i] = new SuperIOHardware(this, superIO[i],
-          manufacturer, model, settings);
+
+      // A board can carry two chips of the same type; the second one gets
+      // an index in its identifier.
+      List<Hardware> subHardware = new List<Hardware>();
+      Dictionary<Chip, int> chipCounts = new Dictionary<Chip, int>();
+      for (int i = 0; i < superIO.Length; i++) {
+        chipCounts.TryGetValue(superIO[i].Chip, out int index);
+        chipCounts[superIO[i].Chip] = index + 1;
+        subHardware.Add(new SuperIOHardware(this, superIO[i],
+          manufacturer, model, settings, index));
+      }
+
+      if (!OperatingSystem.IsUnix) {
+        Hardware embeddedController =
+          EC.EmbeddedController.Create(this, model, settings);
+        if (embeddedController != null)
+          subHardware.Add(embeddedController);
+      }
+
+      superIOHardware = subHardware.ToArray();
+    }
+
+    private static bool IsAmdProcessor() {
+      try {
+        return LowLevel.PawnIoBackend.IsAmdProcessor();
+      } catch (Exception) {
+        return false;
+      }
     }
 
     public string Name {
@@ -141,6 +165,8 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
         lmSensors.Close();
       foreach (Hardware hardware in superIOHardware)
         hardware.Close();
+      if (lpcio != null)
+        lpcio.Close();
     }
 
     public IHardware[] SubHardware {
