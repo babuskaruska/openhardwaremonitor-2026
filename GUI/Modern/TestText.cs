@@ -579,6 +579,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "error":
         case "whea": return TestTone.Hot;
         case "safety":
+        case "warning":
         case "throttle": return TestTone.Warm;
         default: return TestTone.Neutral;
       }
@@ -588,6 +589,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       switch (kind) {
         case "error": return "Error";
         case "whea": return "WHEA";
+        case "whea-device": return "Device";
+        case "warning": return "Warning";
         case "safety": return "Safety";
         case "throttle": return "Throttle";
         default: return "Note";

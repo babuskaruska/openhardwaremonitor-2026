@@ -399,10 +399,11 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void DefaultLimits() {
-      Assert.Equal(95, StressSafety.CpuLimitFor(null, 100));
+      // Modern processors run at TjMax by design: the default stops above it.
+      Assert.Equal(101, StressSafety.CpuLimitFor(null, 100));
       Assert.Equal(95, StressSafety.CpuLimitFor(null, null));
-      Assert.Equal(85, StressSafety.CpuLimitFor(85, 100));
-      Assert.Equal(90, StressSafety.CpuLimitFor(null, 95));
+      Assert.Equal(85, StressSafety.CpuLimitFor(85, 100));   // the user's limit wins
+      Assert.Equal(96, StressSafety.CpuLimitFor(null, 95));
       Assert.Equal((90.0, 105.0), StressSafety.GpuLimitsFor(null, null));
       Assert.Equal((80.0, 95.0), StressSafety.GpuLimitsFor(80, null));
       Assert.Equal((80.0, 100.0), StressSafety.GpuLimitsFor(80, 100));
@@ -415,7 +416,8 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Null(safety.Check(new SafetySample { CpuTemperature = 90 }, S(11)));   // a spike, then back down
       Assert.Null(safety.Check(new SafetySample { CpuTemperature = 96 }, S(12)));
       Assert.Null(safety.Check(new SafetySample { CpuTemperature = 97 }, S(13)));
-      string? stop = safety.Check(new SafetySample { CpuTemperature = 97 }, S(14));
+      Assert.Null(safety.Check(new SafetySample { CpuTemperature = 97 }, S(16)));   // the processor needs 5 s
+      string? stop = safety.Check(new SafetySample { CpuTemperature = 97 }, S(17));
       Assert.Equal("Stopped: the processor reached 97 °C (limit 95 °C).", stop);
     }
 
@@ -511,6 +513,38 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void TimeAtTheThermalLimitIsCountedOnceAndToldPlainly() {
+      var tracker = new ThrottleTracker(99);
+      StressReading Reading(float temperature, params string[] flags) {
+        var r = new StressReading { CpuTemperature = temperature };
+        foreach (string f in flags)
+          r.Limits.Add((ThrottleDevice.Cpu, f));
+        return r;
+      }
+      tracker.Add(Reading(80), 1);
+      tracker.Add(Reading(99), 1);                                    // at TjMax − 1
+      tracker.Add(Reading(100), 1);
+      tracker.Add(Reading(90, "Thermal Throttling", "Thermal Limit"), 1);   // two thermal flags count once
+      tracker.Add(Reading(90, "Power Limit PL1"), 1);                  // power, not heat
+      Assert.Equal(3, tracker.CpuThermalSeconds);
+
+      Assert.Null(ThrottleTracker.ThermalSentence(0, 600, 100));
+      Assert.Equal("The processor ran at its thermal limit (100 °C) for 38 % of the test and slowed itself to stay there; the cooling is at its limit.",
+        ThrottleTracker.ThermalSentence(0.38 * 1800, 1800, 100));
+      Assert.Equal("The processor reached its thermal limit (100 °C) for 20 s and slowed itself briefly to stay there.",
+        ThrottleTracker.ThermalSentence(20, 1800, 100));
+      Assert.Equal("20 s (1 % of the test)", ThrottleTracker.ThermalShare(20, 1800));
+    }
+
+    [Fact]
+    public void TheSummaryNeverClaimsALimitThatWasNotWatched() {
+      Assert.EndsWith("and no safety limit reached.", StressService.CertificateSummary(TimeSpan.FromMinutes(30), true, true, null));
+      string baseTier = StressService.CertificateSummary(TimeSpan.FromMinutes(30), false, true, null);
+      Assert.DoesNotContain("no safety limit reached", baseTier);
+      Assert.Contains("Processor temperature not measured (no full sensor access); no temperature safety limit for the processor", baseTier);
+    }
+
+    [Fact]
     public void DurationsReadPlainly() {
       Assert.Equal("45 s", StressText.Duration(45));
       Assert.Equal("2 min 5 s", StressText.Duration(125));
@@ -572,6 +606,47 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Contains("WHEA-Logger", query);
       records.Add(new WheaRecord { RecordId = 4, EventId = 18, Level = 2, TimeUtc = since.AddSeconds(9) });
       Assert.Equal(4, Assert.Single(watcher.Poll()).RecordId);
+    }
+
+    [Fact]
+    public void ProcessorAndMemoryErrorsFailButCorrectedDeviceErrorsAreANote() {
+      WheaRecord Record(int id, int level, string? text) => new WheaRecord { EventId = id, Level = level, Description = text };
+      Assert.Equal(WheaClass.Failing, WheaWatcher.Classify(Record(19, 3,
+        "A corrected hardware error has occurred.\r\n\r\nReported by component: Processor Core\r\nError Source: Corrected Machine Check")).Class);
+      Assert.Equal(WheaClass.Failing, WheaWatcher.Classify(Record(47, 3, "Reported by component: Memory")).Class);
+      Assert.Equal(WheaClass.Failing, WheaWatcher.Classify(Record(19, 3, null)).Class);
+      // Uncorrected anything fails, even from a device.
+      Assert.Equal(WheaClass.Failing, WheaWatcher.Classify(Record(17, 2, "Component: PCI Express Root Port")).Class);
+      (WheaClass kind, string component) = WheaWatcher.Classify(Record(17, 3,
+        "A corrected hardware error has occurred.\r\n\r\nComponent: PCI Express Root Port\r\nError Source: Advanced Error Reporting (PCI Express)\r\n\r\nPrimary Bus:Device:Function: 0x0:0x1C:0x0\r\nVendor ID:Device ID: 0x8086:0x7ABA\r\n"));
+      Assert.Equal(WheaClass.DeviceCorrected, kind);
+      Assert.Equal("PCI Express Root Port (0x8086:0x7ABA)", component);
+      Assert.Equal(("PCI Express device"), WheaWatcher.Classify(Record(17, 3, null)).Component);
+
+      string note = WheaWatcher.DeviceNote("PCI Express Root Port", 12, 10);
+      Assert.StartsWith("PCI Express Root Port reported 12 corrected errors during the test", note);
+      Assert.DoesNotContain("clearly more", note);
+      Assert.Contains("clearly more than in the same time before the test (2)", WheaWatcher.DeviceNote("X", 12, 2));
+      Assert.False(WheaWatcher.ClearlyMore(4, 0));
+      Assert.True(WheaWatcher.ClearlyMore(5, 0));
+    }
+
+    [Fact]
+    public void PollReadsAStormPageByPage() {
+      DateTime since = new DateTime(2026, 11, 29, 18, 0, 0, DateTimeKind.Utc);
+      var records = new List<WheaRecord>();
+      for (int i = 0; i < 450; i++)
+        records.Add(new WheaRecord { RecordId = i, EventId = 19, Level = 3, TimeUtc = since.AddMilliseconds(10 * i) });
+      // Like the real log: at most a page from the queried time on.
+      IEnumerable<WheaRecord> Source(string query) {
+        string from = query.Substring(query.IndexOf(">='", StringComparison.Ordinal) + 3, 24);
+        DateTime t = DateTime.Parse(from, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
+        return records.Where(r => r.TimeUtc >= t).Take(WheaWatcher.PageSize).ToList();
+      }
+      var watcher = new WheaWatcher(since, Source);
+      Assert.Equal(450, watcher.Poll().Count);
+      Assert.Empty(watcher.Poll());
+      Assert.Single(new WheaWatcher(since, Source).ReadBetween(since, since.AddMilliseconds(5)));
     }
 
     [Fact]
@@ -937,6 +1012,67 @@ namespace OpenHardwareMonitor.Tests {
       DateTime deadline = DateTime.UtcNow.AddSeconds(30);
       while (DateTime.UtcNow < deadline && service.Status?.Phase != "running")
         Thread.Sleep(20);
+    }
+
+    /// <summary>A 2 s Small processor run with these WHEA records; returns the status and the certificate.</summary>
+    private static (StressStatus Status, StressCertificate? Certificate) RunWithWhea(bool withTemperature, List<WheaRecord> records) {
+      string folder = Path.Combine(Path.GetTempPath(), "ohm-stress-tests", Guid.NewGuid().ToString("N"));
+      var computer = new SimComputer();
+      var cpu = new SimHardware("Example CPU", HardwareType.CPU, "intelcpu", "0");
+      if (withTemperature)
+        cpu.Add("CPU Package", SensorType.Temperature).Value = 60;
+      computer.Add(cpu);
+      var service = new StressService(computer, new MemorySettings(), folder) {
+        CertificateMinimumForTests = TimeSpan.FromSeconds(2),
+        SampleInterval = TimeSpan.FromMilliseconds(200),
+        WheaSourceForTests = _ => records
+      };
+      try {
+        using var finished = new ManualResetEventSlim();
+        StressCertificate? issued = null;
+        service.Finished += (s, c) => { issued = c; finished.Set(); };
+        service.Start(new StressOptions {
+          Kind = StressKind.Cpu, Intensity = StressIntensity.Small, Duration = TimeSpan.FromSeconds(2), Threads = 1, StopOnError = false
+        });
+        Assert.True(finished.Wait(TimeSpan.FromSeconds(60)));
+        return (service.Status!, issued);
+      } finally {
+        service.Dispose();
+        if (Directory.Exists(folder))
+          Directory.Delete(folder, true);
+      }
+    }
+
+    [Fact]
+    public void ACorrectedDeviceErrorIsANoteAndAMissingTemperatureIsSaidPlainly() {
+      var records = new List<WheaRecord> {
+        new WheaRecord { RecordId = 7, EventId = 17, Level = 3, TimeUtc = DateTime.UtcNow,
+          Description = "A corrected hardware error has occurred.\r\n\r\nComponent: PCI Express Root Port\r\nVendor ID:Device ID: 0x8086:0x7ABA\r\n" }
+      };
+      (StressStatus status, StressCertificate? certificate) = RunWithWhea(false, records);
+      Assert.Equal(StressOutcome.Passed, status.Outcome);
+      Assert.Equal(0, status.WheaErrors);
+      Assert.Contains(status.Events, e => e.Kind == "whea-device");
+      Assert.Contains("PCI Express Root Port (0x8086:0x7ABA) reported 1 corrected error", status.Message);
+      Assert.Contains("Processor temperature not measured (no full sensor access)", status.Message);
+      Assert.NotNull(certificate);
+      Assert.DoesNotContain("no safety limit reached", certificate!.Summary);
+      Assert.Contains("no temperature safety limit for the processor", certificate.Summary);
+      Assert.Contains(certificate.Results, r => r.Key == "Corrected device errors (WHEA)" && r.Value == "1 (PCI Express Root Port (0x8086:0x7ABA))");
+      Assert.Contains(certificate.Notes, n => n.StartsWith("PCI Express Root Port", StringComparison.Ordinal));
+      Assert.True(StressCertificates.Verify(certificate));
+    }
+
+    [Fact]
+    public void ACorrectedProcessorErrorFailsTheRun() {
+      var records = new List<WheaRecord> {
+        new WheaRecord { RecordId = 8, EventId = 19, Level = 3, TimeUtc = DateTime.UtcNow,
+          Description = "Reported by component: Processor Core\r\nError Type: Cache Hierarchy Error" }
+      };
+      (StressStatus status, StressCertificate? certificate) = RunWithWhea(true, records);
+      Assert.Equal(StressOutcome.Failed, status.Outcome);
+      Assert.Equal(1, status.WheaErrors);
+      Assert.Null(certificate);
     }
 
     [Fact]

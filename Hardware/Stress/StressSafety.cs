@@ -46,7 +46,10 @@ namespace OpenHardwareMonitor.Hardware.Stress {
   /// moment before it stops the run, so one bad reading does not end an
   /// hour-long test:
   /// <list type="bullet">
-  /// <item>a temperature at or over its limit for 2 s;</item>
+  /// <item>the processor over its limit for 5 s: by default above TjMax,
+  /// since a modern processor runs at TjMax by design and slows itself down
+  /// to stay there (the time spent there is reported, not stopped);</item>
+  /// <item>a graphics card temperature at or over its limit for 2 s;</item>
   /// <item>a fan that was seen spinning under load reading 0 for 3 s (a
   /// graphics card's fan only once the card is loaded and its fan has spun
   /// up, because cards stop their fans at idle);</item>
@@ -57,6 +60,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
   internal sealed class StressSafety {
 
     internal static readonly TimeSpan TemperatureHold = TimeSpan.FromSeconds(2);
+    internal static readonly TimeSpan CpuTemperatureHold = TimeSpan.FromSeconds(5);
     internal static readonly TimeSpan FanHold = TimeSpan.FromSeconds(3);
     internal static readonly TimeSpan LossHold = TimeSpan.FromSeconds(5);
     /// <summary>A fan at or above this has been seen spinning.</summary>
@@ -86,12 +90,16 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public double GpuLimit => gpuLimit;
     public double HotSpotLimit => hotSpotLimit;
 
-    /// <summary>The processor limit: the option, else TjMax − 5, else 95 °C.</summary>
+    /// <summary>
+    /// The processor limit: the option, else TjMax + 1 (a reading above
+    /// TjMax means the processor's own protection is not keeping up), else
+    /// 95 °C when TjMax is unknown.
+    /// </summary>
     public static double CpuLimitFor(double? option, double? tjMax) {
       if (option.HasValue && option.Value > 0)
         return option.Value;
       if (tjMax.HasValue && tjMax.Value > 60 && tjMax.Value < 130)
-        return tjMax.Value - 5;
+        return tjMax.Value + 1;
       return 95;
     }
 
@@ -110,13 +118,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public string? Check(SafetySample s, TimeSpan now) {
       CultureInfo c = CultureInfo.InvariantCulture;
 
-      string? reason = Over(s.CpuTemperature, cpuLimit, ref cpuOverSince, now);
+      string? reason = Over(s.CpuTemperature, cpuLimit, ref cpuOverSince, now, CpuTemperatureHold);
       if (reason != null)
         return "Stopped: the processor reached " + reason + " °C (limit " + cpuLimit.ToString("0", c) + " °C).";
-      reason = Over(s.GpuTemperature, gpuLimit, ref gpuOverSince, now);
+      reason = Over(s.GpuTemperature, gpuLimit, ref gpuOverSince, now, TemperatureHold);
       if (reason != null)
         return "Stopped: the graphics card reached " + reason + " °C (limit " + gpuLimit.ToString("0", c) + " °C).";
-      reason = Over(s.GpuHotSpot, hotSpotLimit, ref hotSpotOverSince, now);
+      reason = Over(s.GpuHotSpot, hotSpotLimit, ref hotSpotOverSince, now, TemperatureHold);
       if (reason != null)
         return "Stopped: the graphics card's hot spot reached " + reason + " °C (limit " + hotSpotLimit.ToString("0", c) + " °C).";
 
@@ -146,13 +154,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       return null;
     }
 
-    private static string? Over(float? value, double limit, ref TimeSpan? since, TimeSpan now) {
+    private static string? Over(float? value, double limit, ref TimeSpan? since, TimeSpan now, TimeSpan hold) {
       if (!value.HasValue || float.IsNaN(value.Value) || value.Value < limit) {
         since = null;
         return null;
       }
       since ??= now;
-      if (now - since.Value >= TemperatureHold)
+      if (now - since.Value >= hold)
         return value.Value.ToString("0", CultureInfo.InvariantCulture);
       return null;
     }
