@@ -250,6 +250,8 @@ namespace OpenHardwareMonitor.GUI {
         poller.RunLocked(() => computer.HDDEnabled = readHddSensors.Value);
       };
 
+      InitializeDeviceOptions(); // MainForm.Devices.cs
+
       showGadget = new UserOption("gadgetMenuItem", false, gadgetMenuItem,
         settings);
       showGadget.Changed += delegate(object sender, EventArgs e) {

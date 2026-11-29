@@ -288,6 +288,7 @@ namespace OpenHardwareMonitor.GUI {
         () => readHddSensors.Value, value => readHddSensors.Value = value);
       sensors.AddToggle("External fan controllers", "T-Balancer and Heatmaster devices.",
         () => readFanControllersSensors.Value, value => readFanControllersSensors.Value = value);
+      BuildDeviceSensorSettings(sensors); // MainForm.Devices.cs
       sensors.AddToggle("Show hidden sensors", "Include sensors hidden by default or by you.",
         () => showHiddenSensors.Value, value => showHiddenSensors.Value = value);
       sensors.AddButton("Minimum and maximum values", "Start recording lows and highs again (Ctrl+R).",

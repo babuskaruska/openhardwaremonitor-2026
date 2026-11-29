@@ -33,6 +33,7 @@ namespace OpenHardwareMonitor.Hardware {
     private bool hddEnabled;
     private bool networkEnabled;
     private bool batteryEnabled;
+    private bool controllerEnabled;
 
     public Computer() {
       this.settings = new Settings();
@@ -119,6 +120,9 @@ namespace OpenHardwareMonitor.Hardware {
 
       if (batteryEnabled)
         Add(new Battery.BatteryGroup(settings));
+
+      if (controllerEnabled)
+        Add(new Controller.ControllerGroup(settings));
     }
 
     public void Reset() {
@@ -252,6 +256,24 @@ namespace OpenHardwareMonitor.Hardware {
             RemoveType<Battery.BatteryGroup>();
         }
         batteryEnabled = value;
+      }
+    }
+
+    /// <summary>
+    /// USB coolers and power supplies (Corsair and MSI PSUs, NZXT Kraken,
+    /// Aqua Computer). Detection opens only devices with known IDs.
+    /// </summary>
+    public bool ControllerEnabled {
+      get { return controllerEnabled; }
+
+      set {
+        if (open && value != controllerEnabled) {
+          if (value)
+            Add(new Controller.ControllerGroup(settings));
+          else
+            RemoveType<Controller.ControllerGroup>();
+        }
+        controllerEnabled = value;
       }
     }
 
