@@ -40,6 +40,7 @@ namespace OpenHardwareMonitor.GUI {
     public const string Integrations = "integrations";
     public const string Updates = "updates";
     public const string Data = "data";
+    public const string Trust = "trust";
     public const string About = "about";
   }
 
@@ -177,6 +178,11 @@ namespace OpenHardwareMonitor.GUI {
         "Where everything is kept, backups, and deleting what was learned. Nothing leaves this PC unless you send it.",
         SettingsGlyph.Data, BuildDataSettings); // MainForm.Backup.cs
       data.Keywords = "backup restore folder delete";
+
+      SettingsCategory trust = page.AddCategory(SettingsCategories.Trust, "Trust and privacy",
+        "What Open Hardware Monitor can read, what it changes, what it keeps and what uses the network.",
+        SettingsGlyph.Trust, BuildTrustSettings); // MainForm.Trust.cs
+      trust.Keywords = "trust center security network signing checksum pawnio driver";
 
       page.AddCategory(SettingsCategories.About, "About",
         "Version, what is new, diagnostics and reporting a problem.", SettingsGlyph.About, BuildAboutSettings);
@@ -463,6 +469,7 @@ namespace OpenHardwareMonitor.GUI {
       diagnostics.KeywordsForLastRow("bug issue github crash");
       diagnostics.AddButton("Technical report", "A detailed text report of all detected hardware.",
         "Save", () => saveReportMenuItem_Click(this, EventArgs.Empty));
+      BuildReportSettings(page); // MainForm.Reports.cs
     }
 
     // ---- restart ----------------------------------------------------------------------

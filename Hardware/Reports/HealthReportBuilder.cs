@@ -120,6 +120,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       return report;
     }
 
+    /// <summary>The running application's version, as reports and certificates show it.</summary>
+    public static string CurrentVersion() => StressService.AppVersion();
+
     /// <summary>A new id like "HR-2026-ABCD-1234".</summary>
     public static string NewId(DateTime utc) {
       return "HR-" + StressCertificates.NewId(utc).Substring("OHM-".Length);

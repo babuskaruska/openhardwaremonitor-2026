@@ -1,0 +1,461 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+using OpenHardwareMonitor.GUI.Modern;
+using OpenHardwareMonitor.Hardware;
+using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Hardware.Integrations;
+using OpenHardwareMonitor.Hardware.Maintenance;
+using OpenHardwareMonitor.Hardware.Reports;
+
+namespace OpenHardwareMonitor.GUI {
+
+  /// <summary>
+  /// Hardware report, PC health report, comparing two reports and the
+  /// diagnostic bundle: the ⋯ menu entries, a Reports section under
+  /// Settings › About, and the work behind them. Nothing runs until one is
+  /// asked for; the sensor tree is read under the hardware lock on the UI
+  /// thread, the rest from what the services already keep.
+  /// </summary>
+  partial class MainForm {
+
+    /// <summary>Where PC health reports are kept: &lt;data&gt;\Reports.</summary>
+    internal static string ReportsFolder => AppDataPaths.Combine(HealthReport.Folder);
+
+    private static string DocumentsReports {
+      get {
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        return Path.Combine(string.IsNullOrEmpty(documents) ? AppDataPaths.Root : documents, "OpenHardwareMonitor", "Reports");
+      }
+    }
+
+    private IWin32Window? ReportOwner => Visible ? this : null;
+
+    /// <summary>Called from ShowMoreMenu: the report entries as one group.</summary>
+    private void AddReportMenuItems(ContextMenuStrip menu) {
+      menu.Items.Add(new ToolStripMenuItem("Hardware report…", null, delegate { ShowHardwareReport(); }));
+      menu.Items.Add(new ToolStripMenuItem("PC health report…", null, delegate { MakeHealthReport(); }));
+      menu.Items.Add(new ToolStripMenuItem("Compare health reports…", null, delegate { CompareHealthReports(); }));
+      menu.Items.Add(new ToolStripMenuItem("Diagnostic bundle…", null, delegate { ShowDiagnosticBundle(); }));
+    }
+
+    /// <summary>Settings › About › Reports.</summary>
+    private void BuildReportSettings(SettingsPanel page) {
+      SettingsSection reports = page.AddSection("Reports",
+        "Documents about this PC, made on this PC. Nothing is sent anywhere; you choose who gets them.");
+      reports.AddButton("Hardware report", "Every part, with its spec sheet, as HTML, CSV or XML. No serial numbers unless you ask.",
+        "Open", ShowHardwareReport);
+      reports.KeywordsForLastRow("inventory hwinfo summary system information specs");
+      reports.AddButton("PC health report", "How each part is doing, with the evidence, how sure it is and what it cannot tell. " +
+        "Good when selling or buying a used PC.", "Make", MakeHealthReport);
+      reports.KeywordsForLastRow("certificate sell used checksum");
+      reports.AddButton("Compare health reports", "What changed between two reports, for example before and after a repair or an upgrade.",
+        "Compare", CompareHealthReports);
+      reports.AddButton("Diagnostic bundle", "One ZIP with exactly the parts you choose, for a forum, a repair shop or a bug report.",
+        "Choose", ShowDiagnosticBundle);
+      reports.KeywordsForLastRow("zip support logs whea");
+    }
+
+    private static T? TryGet<T>(Func<T?>? supplier, string what) where T : class {
+      try {
+        return supplier?.Invoke();
+      } catch (Exception ex) {
+        NonFatalErrors.Report(what, ex);
+        return null;
+      }
+    }
+
+    // ---- hardware report ------------------------------------------------------------------
+
+    private InventoryReport BuildInventory(bool serials) {
+      Hardware.Health.DriveWearReport? wear = TryGet(DiagnosticsExport.DriveWearReport, "Drive wear");
+      Hardware.LowLevel.PawnIoSetupStatus? pawn = null;
+      try {
+        pawn = PawnIoStatusSource();
+      } catch (Exception ex) {
+        NonFatalErrors.Report("PawnIO status", ex);
+      }
+      return poller.RunLocked(() => InventoryBuilder.Build(computer, new InventoryOptions {
+        IncludeSerialNumbers = serials, DriveWear = wear, PawnIo = pawn
+      }));
+    }
+
+    private void ShowHardwareReport() {
+      try {
+        Cursor.Current = Cursors.WaitCursor;
+        using (HardwareReportDialog dialog = new HardwareReportDialog(uiTheme, BuildInventory)) {
+          dialog.SaveRequested = report => SaveHardwareReport(dialog, report);
+          Cursor.Current = Cursors.Default;
+          dialog.ShowDialog(ReportOwner);
+        }
+      } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
+        ReportFailed("Hardware report", ex);
+      } finally {
+        Cursor.Current = Cursors.Default;
+      }
+    }
+
+    private void SaveHardwareReport(IWin32Window owner, InventoryReport report) {
+      string name = InventoryReport.FileName(DateTime.Now, "");
+      using (SaveFileDialog dialog = new SaveFileDialog {
+        Title = "Save the hardware report",
+        FileName = name,
+        Filter = "Web page (*.html)|*.html|Spreadsheet (*.csv)|*.csv|XML (*.xml)|*.xml",
+        DefaultExt = "html",
+        AddExtension = true,
+        InitialDirectory = DocumentsReports
+      }) {
+        try {
+          Directory.CreateDirectory(DocumentsReports);
+        } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        }
+        if (dialog.ShowDialog(owner) != DialogResult.OK)
+          return;
+        string path = dialog.FileName;
+        try {
+          UTF8Encoding utf8 = new UTF8Encoding(false);
+          switch (Path.GetExtension(path).ToLowerInvariant()) {
+            case ".csv": File.WriteAllText(path, report.ToCsv(), new UTF8Encoding(true)); break; // a BOM so Excel reads UTF-8
+            case ".xml": File.WriteAllText(path, report.ToXml(), utf8); break;
+            default: File.WriteAllText(path, report.ToHtml(), utf8); break;
+          }
+        } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+          ModernMessage.Show(owner, "Hardware report", "The report could not be saved: " + ex.Message, "Not saved", Severity.Hot);
+          return;
+        }
+        using (MessageSheet sheet = new MessageSheet(uiTheme, "Hardware report saved",
+          report.IncludesSerialNumbers ? "It includes serial numbers: share it only with people who need them."
+            : "No user name, computer name or serial numbers are in it.")) {
+          sheet.Files("File", ("Hardware report", path));
+          sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+          sheet.Ask(owner);
+        }
+      }
+    }
+
+    // ---- health report --------------------------------------------------------------------
+
+    /// <summary>A fresh health report of this PC (not saved).</summary>
+    private HealthReport BuildHealthReport() {
+      Hardware.Health.CoolingReport? cooling = TryGet(DiagnosticsExport.CoolingReport, "Cooling health");
+      Hardware.Health.DriveWearReport? wear = TryGet(DiagnosticsExport.DriveWearReport, "Drive wear");
+      Hardware.Health.ThrottleReport? throttling = TryGet(DiagnosticsExport.ThrottleReport, "Throttling log");
+      Hardware.Energy.EnergyReport? energyReport = null;
+      try {
+        energyReport = energy?.Report();
+      } catch (Exception ex) {
+        NonFatalErrors.Report("Energy", ex);
+      }
+      Hardware.LowLevel.PawnIoSetupStatus? pawn = null;
+      try {
+        pawn = PawnIoStatusSource();
+      } catch (Exception ex) {
+        NonFatalErrors.Report("PawnIO status", ex);
+      }
+      (InventoryReport inventory, List<CoverageRow> coverage, List<BatteryFacts> batteries) = poller.RunLocked(() => (
+        InventoryBuilder.Build(computer, new InventoryOptions { DriveWear = wear, PawnIo = pawn }),
+        SensorCoverage.Build(computer, energyReport, HardwareAccess.Tier),
+        BatteryFacts.Read(computer)));
+      DateTime since = DateTime.UtcNow.AddDays(-30);
+      (List<WindowsErrorRecord> errors, string? problem) = WindowsErrorLog.Read(since);
+      Hardware.Stress.StressService? service = stress;
+      return HealthReportBuilder.Build(new HealthReportInput {
+        AppVersion = HealthReportBuilder.CurrentVersion(),
+        Inventory = inventory,
+        Coverage = coverage,
+        Cooling = cooling,
+        DriveWear = wear,
+        Throttling = throttling,
+        Energy = energyReport,
+        Batteries = batteries,
+        Runs = service?.RunHistory,
+        Certificates = service?.Certificates,
+        Benchmarks = service?.BenchmarkHistory,
+        WindowsErrors = problem != null && errors.Count == 0 ? null : errors,
+        WindowsErrorsProblem = problem
+      });
+    }
+
+    /// <summary>The health report's image, drawn on the UI thread.</summary>
+    private static bool WriteHealthImage(HealthReport report, string path) {
+      return HealthReportImage.Save(report, path);
+    }
+
+    private void MakeHealthReport() {
+      HealthReport report;
+      (string Json, string Html, string? Png) files;
+      try {
+        Cursor.Current = Cursors.WaitCursor;
+        report = BuildHealthReport();
+        files = report.Save(ReportsFolder, DateTime.Now, WriteHealthImage);
+      } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
+        ReportFailed("PC health report", ex);
+        return;
+      } finally {
+        Cursor.Current = Cursors.Default;
+      }
+      ShowHealthReportResult(report, files);
+    }
+
+    private void ShowHealthReportResult(HealthReport report, (string Json, string Html, string? Png) files) {
+      Theme t = uiTheme;
+      Severity state = report.Overall == HealthVerdict.Problem ? Severity.Hot
+        : report.Overall == HealthVerdict.Watch ? Severity.Warm : Severity.Normal;
+      using (MessageSheet sheet = new MessageSheet(t, "PC health report", "Saved with a checksum. Every verdict lists its evidence, " +
+        "how sure it is and what it cannot tell.")) {
+        sheet.Lamp(HealthReport.VerdictText(report.Overall), state, report.OverallText, report.Overall != HealthVerdict.NotEnoughData);
+        List<FactList.Item> items = new List<FactList.Item>();
+        foreach (HealthItem item in report.Items) {
+          Color dot = item.Verdict == HealthVerdict.Good ? t.Signal : item.Verdict == HealthVerdict.Watch ? t.Warm
+            : item.Verdict == HealthVerdict.Problem ? t.Hot : t.TextTertiary;
+          items.Add(new FactList.Item(item.Name, item.Headline, dot, HealthReport.VerdictText(item.Verdict)));
+        }
+        sheet.Facts(items);
+        List<(string, string)> list = new List<(string, string)> { ("Report (web page)", files.Html) };
+        if (files.Png != null)
+          list.Add(("Image, for a listing or a message", files.Png));
+        list.Add(("Data with checksum (JSON)", files.Json));
+        sheet.Files("Files", list.ToArray());
+        sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+        sheet.Button("Compare…", ButtonKind.Secondary, DialogResult.Retry);
+        if (sheet.Ask(ReportOwner) == DialogResult.Retry)
+          CompareHealthReports();
+      }
+    }
+
+    // ---- comparison -----------------------------------------------------------------------
+
+    private void CompareHealthReports() {
+      List<(HealthReport Report, string Path)> saved = HealthReport.List(ReportsFolder);
+      List<object?> picked;
+      using (ReportPickDialog picker = new ReportPickDialog(uiTheme, saved)) {
+        picker.OpenFile = path => {
+          try {
+            return (HealthReport.Load(path), path);
+          } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is FormatException) {
+            ModernMessage.Show(picker, "Compare health reports", "This file is not a PC health report that can be read: " + ex.Message,
+              "Not opened", Severity.Warm);
+            return null;
+          }
+        };
+        if (picker.ShowDialog(ReportOwner) != DialogResult.OK)
+          return;
+        picked = picker.Picked;
+      }
+      if (picked.Count != 2)
+        return;
+      HealthReport[] reports = new HealthReport[2];
+      try {
+        Cursor.Current = Cursors.WaitCursor;
+        for (int i = 0; i < 2; i++)
+          reports[i] = picked[i] == ReportPickDialog.NowTag ? Sealed(BuildHealthReport()) : HealthReport.Load((string)picked[i]!);
+      } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
+        ReportFailed("Compare health reports", ex);
+        return;
+      } finally {
+        Cursor.Current = Cursors.Default;
+      }
+      ReportComparison comparison = ReportComparison.Compare(reports[0], reports[1]);
+      using (ComparisonDialog dialog = new ComparisonDialog(uiTheme, comparison)) {
+        dialog.SaveRequested = c => SaveComparison(dialog, c);
+        dialog.ShowDialog(ReportOwner);
+      }
+    }
+
+    private static HealthReport Sealed(HealthReport report) {
+      report.Seal();
+      return report;
+    }
+
+    private void SaveComparison(IWin32Window owner, ReportComparison comparison) {
+      using (SaveFileDialog dialog = new SaveFileDialog {
+        Title = "Save the comparison",
+        FileName = "OHM-report-comparison-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture),
+        Filter = "Web page (*.html)|*.html",
+        DefaultExt = "html",
+        AddExtension = true,
+        InitialDirectory = ReportsFolder
+      }) {
+        if (dialog.ShowDialog(owner) != DialogResult.OK)
+          return;
+        try {
+          File.WriteAllText(dialog.FileName, comparison.ToHtml(), new UTF8Encoding(false));
+          ShellLauncher.OpenFile(dialog.FileName);
+        } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+          ModernMessage.Show(owner, "Comparison", "The page could not be saved: " + ex.Message, "Not saved", Severity.Hot);
+        }
+      }
+    }
+
+    // ---- diagnostic bundle ----------------------------------------------------------------
+
+    internal static List<BundlePart> BundleParts() {
+      return new List<BundlePart> {
+        new BundlePart(DiagnosticBundle.Inventory, "Hardware report", "Every part with its spec sheet (HTML and CSV).", true),
+        new BundlePart(DiagnosticBundle.Health, "PC health report", "Verdicts with evidence, coverage, tests (HTML and JSON).", true),
+        new BundlePart(DiagnosticBundle.History, "Sensor history", "Readings of the last 24 hours as a CSV file.", false),
+        new BundlePart(DiagnosticBundle.Tests, "Benchmarks and test history", "Benchmark, storage speed and stability test results.", true),
+        new BundlePart(DiagnosticBundle.Certificates, "Certificates", "Stability certificates with their checksums.", true),
+        new BundlePart(DiagnosticBundle.WindowsErrors, "Windows hardware errors",
+          "WHEA records, unexpected restarts (Kernel-Power 41) and stop errors of the last 30 days.", true),
+        new BundlePart(DiagnosticBundle.ApplicationLog, "Application log", "What Open Hardware Monitor did and any errors, scrubbed.", true),
+        new BundlePart(DiagnosticBundle.ExportForAi, "Export for AI", "Every sensor with automatic findings, as Markdown and JSON.", false)
+      };
+    }
+
+    /// <summary>The files of one bundle part. Runs on the UI thread.</summary>
+    private IReadOnlyList<BundleFile> CollectBundlePart(string id, int historyChoice) {
+      switch (id) {
+        case DiagnosticBundle.Inventory: {
+          InventoryReport inventory = BuildInventory(false);
+          return new[] { new BundleFile("hardware-report.html", inventory.ToHtml()), new BundleFile("hardware-report.csv", inventory.ToCsv()) };
+        }
+        case DiagnosticBundle.Health: {
+          HealthReport report = Sealed(BuildHealthReport());
+          return new[] { new BundleFile("health-report.html", report.ToHtml()), new BundleFile("health-report.json", report.ToJson()) };
+        }
+        case DiagnosticBundle.History: {
+          List<ISensor> sensors = poller.RunLocked(() => HistorySensors(historyChoice));
+          string csv = poller.RunLocked(() => DiagnosticBundle.SensorHistoryCsv(sensors));
+          return new[] { new BundleFile("sensor-history/sensors.csv", csv) };
+        }
+        case DiagnosticBundle.Tests:
+          return DiagnosticBundle.DataFiles(AppDataPaths.Root, "tests/", Hardware.Stress.StressService.HistoryFileName,
+            Hardware.Stress.StressService.RunHistoryFileName);
+        case DiagnosticBundle.Certificates:
+          return DiagnosticBundle.DataFiles(Path.Combine(AppDataPaths.Root, Hardware.Stress.StressService.CertificatesFolder),
+            "certificates/", "OHM-*.json", "OHM-*.html");
+        case DiagnosticBundle.WindowsErrors: {
+          DateTime since = DateTime.UtcNow.AddDays(-30);
+          (List<WindowsErrorRecord> records, string? problem) = WindowsErrorLog.Read(since);
+          return new[] { new BundleFile("windows-errors.txt", WindowsErrorLog.ToText(records, since, problem)) };
+        }
+        case DiagnosticBundle.ApplicationLog:
+          ApplicationLog.Flush();
+          return DiagnosticBundle.ScrubbedLog(ApplicationLog.FilePath ?? Path.Combine(ApplicationLog.DefaultDirectory, ApplicationLog.FileName),
+            PrivacyFilter.Current);
+        case DiagnosticBundle.ExportForAi: {
+          DiagnosticSnapshot snapshot = poller.RunLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
+            ApplicationName = "Open Hardware Monitor",
+            // The full text report carries the raw SMBIOS table, serial numbers included; the bundle leaves it out.
+            IncludeReport = false,
+            RecentAlerts = alerts.GetRecentAlerts(),
+            Cooling = TryGet(DiagnosticsExport.CoolingReport, "Cooling health"),
+            DriveWear = TryGet(DiagnosticsExport.DriveWearReport, "Drive wear"),
+            Throttling = TryGet(DiagnosticsExport.ThrottleReport, "Throttling log"),
+            NetworkUsage = TryGet(DiagnosticsExport.NetworkUsageReport, "Network data usage"),
+            StressMarkdown = TryGet(DiagnosticsExport.StressSummary, "Stress tests")
+          }));
+          PrivacyFilter privacy = PrivacyFilter.Current;
+          return new[] {
+            new BundleFile("export-for-ai/diagnostics.md", privacy.Scrub(DiagnosticMarkdownWriter.ToMarkdown(snapshot))),
+            new BundleFile("export-for-ai/diagnostics.json", privacy.Scrub(Encoding.UTF8.GetString(DiagnosticJsonWriter.ToUtf8Bytes(snapshot))))
+          };
+        }
+      }
+      return Array.Empty<BundleFile>();
+    }
+
+    /// <summary>The sensors whose history goes in: key readings, the logged ones, or all.</summary>
+    private List<ISensor> HistorySensors(int choice) {
+      HashSet<string>? logged = null;
+      if (choice == 1) {
+        List<string> ids = IntegrationDefaults.ParseIdentifiers(settings.GetValue("logSensors.sensors", ""));
+        if (ids.Count > 0)
+          logged = new HashSet<string>(ids, StringComparer.Ordinal);
+      }
+      List<ISensor> list = new List<ISensor>();
+      computer.Accept(new SensorVisitor(sensor => {
+        if (choice == 2 || (choice == 1 && (logged == null || logged.Contains(sensor.Identifier.ToString())))) {
+          list.Add(sensor);
+          return;
+        }
+        if (choice != 0)
+          return;
+        bool key = sensor.SensorType == SensorType.Temperature || sensor.SensorType == SensorType.Power ||
+          sensor.SensorType == SensorType.Fan ||
+          (sensor.SensorType == SensorType.Load && (sensor.Name.Contains("Total") || sensor.Name == "GPU Core" || sensor.Name == "Memory")) ||
+          (sensor.SensorType == SensorType.Clock && (sensor.Name == "GPU Core" || sensor.Name.StartsWith("P-Core #1", StringComparison.Ordinal) ||
+            sensor.Name == "CPU Core #1"));
+        if (key && !sensor.IsDefaultHidden)
+          list.Add(sensor);
+      }));
+      return list;
+    }
+
+    private void ShowDiagnosticBundle() {
+      try {
+        using (BundleDialog dialog = new BundleDialog(uiTheme, BundleParts(), CollectBundlePart)) {
+          dialog.SaveRequested = files => SaveDiagnosticBundle(dialog, files);
+          dialog.ShowDialog(ReportOwner);
+        }
+      } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
+        ReportFailed("Diagnostic bundle", ex);
+      }
+    }
+
+    private void SaveDiagnosticBundle(Form owner, List<BundleFile> files) {
+      using (SaveFileDialog dialog = new SaveFileDialog {
+        Title = "Save the diagnostic bundle",
+        FileName = DiagnosticBundle.FileName(DateTime.Now),
+        Filter = "ZIP archive (*.zip)|*.zip",
+        DefaultExt = "zip",
+        AddExtension = true,
+        InitialDirectory = DocumentsReports
+      }) {
+        try {
+          Directory.CreateDirectory(DocumentsReports);
+        } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        }
+        if (dialog.ShowDialog(owner) != DialogResult.OK)
+          return;
+        List<BundleFile> written;
+        try {
+          written = DiagnosticBundle.Write(dialog.FileName, files, HealthReportBuilder.CurrentVersion(), DateTime.UtcNow);
+        } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException) {
+          ModernMessage.Show(owner, "Diagnostic bundle", "The ZIP could not be saved: " + ex.Message, "Not saved", Severity.Hot);
+          return;
+        }
+        owner.DialogResult = DialogResult.OK;
+        owner.Close();
+        long size = 0;
+        try {
+          size = new FileInfo(dialog.FileName).Length;
+        } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        }
+        using (MessageSheet sheet = new MessageSheet(uiTheme, "Diagnostic bundle saved",
+          written.Count.ToString(CultureInfo.CurrentCulture) + " files, " + DiagnosticBundle.Size(size) +
+          ". Its README lists what is inside. Nothing was sent anywhere.")) {
+          sheet.Files("File", ("Diagnostic bundle", dialog.FileName));
+          sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+          sheet.Ask(ReportOwner);
+        }
+      }
+    }
+
+    private void ReportFailed(string caption, Exception ex) {
+      NonFatalErrors.Report(caption, ex);
+      try {
+        ModernMessage.Show(ReportOwner, caption, "It could not be made: " + ex.Message, "Not made", Severity.Hot);
+      } catch (Exception) {
+        // Nothing more can be done without a working message box.
+      }
+    }
+  }
+}

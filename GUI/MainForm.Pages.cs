@@ -161,6 +161,7 @@ namespace OpenHardwareMonitor.GUI {
       AddUpdateMenuItem(menu);
       menu.Items.Add(new ToolStripMenuItem("Save technical report…", null,
         delegate { saveReportMenuItem_Click(this, EventArgs.Empty); }));
+      AddReportMenuItems(menu); // MainForm.Reports.cs
       menu.Items.Add(new ToolStripMenuItem("Reset minimum and maximum values", null,
         delegate { resetMinMaxMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripSeparator());
