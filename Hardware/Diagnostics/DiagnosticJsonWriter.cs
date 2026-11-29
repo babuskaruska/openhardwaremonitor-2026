@@ -73,6 +73,18 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
           w.WritePropertyName("cooling");
           Health.CoolingFormat.Write(w, snapshot.Cooling, false);
         }
+        if (snapshot.DriveWear != null) {
+          w.WritePropertyName("driveWear");
+          Health.DriveWearFormat.Write(w, snapshot.DriveWear);
+        }
+        if (snapshot.Throttling != null) {
+          w.WritePropertyName("throttling");
+          Health.ThrottleFormat.Write(w, snapshot.Throttling);
+        }
+        if (snapshot.NetworkUsage != null) {
+          w.WritePropertyName("networkUsage");
+          Network.NetworkUsageFormat.Write(w, snapshot.NetworkUsage);
+        }
 
         w.WriteStartArray("hardware");
         foreach (DiagnosticHardware hardware in snapshot.Hardware)

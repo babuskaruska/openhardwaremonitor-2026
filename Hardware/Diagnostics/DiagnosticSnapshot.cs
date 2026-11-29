@@ -45,6 +45,15 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     /// </summary>
     public Health.CoolingReport? Cooling { get; set; }
 
+    /// <summary>The drive wear forecast to include. Null leaves the section out.</summary>
+    public Health.DriveWearReport? DriveWear { get; set; }
+
+    /// <summary>The throttling log to include (heat throttling joins the findings). Null leaves it out.</summary>
+    public Health.ThrottleReport? Throttling { get; set; }
+
+    /// <summary>Network data usage to include. Null leaves the section out.</summary>
+    public Network.NetworkUsageReport? NetworkUsage { get; set; }
+
     // Test seams: fixed clock and environment instead of the live machine.
     internal DateTimeOffset? Now { get; set; }
     internal DiagnosticSystemInfo? SystemInfo { get; set; }
@@ -96,6 +105,15 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     /// <summary>Long-term cooling health, when the capture included it.</summary>
     public Health.CoolingReport? Cooling { get; internal set; }
+
+    /// <summary>The drive wear forecast, when the capture included it.</summary>
+    public Health.DriveWearReport? DriveWear { get; internal set; }
+
+    /// <summary>The throttling log, when the capture included it.</summary>
+    public Health.ThrottleReport? Throttling { get; internal set; }
+
+    /// <summary>Network data usage, when the capture included it.</summary>
+    public Network.NetworkUsageReport? NetworkUsage { get; internal set; }
 
     /// <summary>Problems reading individual nodes; the rest was still captured.</summary>
     public IReadOnlyList<string> CaptureErrors { get; internal set; } =
@@ -174,6 +192,9 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       snapshot.RecentAlerts = options.RecentAlerts == null
         ? null : new List<AlertRecord>(options.RecentAlerts);
       snapshot.Cooling = options.Cooling;
+      snapshot.DriveWear = options.DriveWear;
+      snapshot.Throttling = options.Throttling;
+      snapshot.NetworkUsage = options.NetworkUsage;
       snapshot.Findings = DiagnosticAnalyzer.Analyze(snapshot);
       return snapshot;
     }

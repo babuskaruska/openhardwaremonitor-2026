@@ -93,6 +93,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     public const string CoolantTemperatureHigh = "coolant-temperature-high";
     public const string CoolingWorse = "cooling-worse";
     public const string CoolingWatch = "cooling-watch";
+    public const string ThermalThrottling = "thermal-throttling";
+    public const string DataCap = "network-data-cap";
   }
 
   /// <summary>Every limit the analyzer uses, in the sensor's canonical unit.</summary>
@@ -100,6 +102,9 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     /// <summary>Assumed when a CPU temperature sensor has no TjMax parameter.</summary>
     public const float CpuDefaultTjMax = 100f;
+
+    /// <summary>Heat throttling over the last 7 days worth a note, s.</summary>
+    public const double ThrottlingNoteSeconds = 60;
     public const float CpuTjMaxWarningMargin = 15f;
     public const float CpuTjMaxCriticalMargin = 5f;
 
@@ -176,6 +181,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       CheckAccess(snapshot, findings);
       CheckCaptureErrors(snapshot, findings);
       CheckCooling(snapshot, findings);
+      CheckThrottling(snapshot, findings);
 
       // OrderBy is stable, so rules keep their evaluation order within a severity.
       return findings.OrderByDescending(f => f.Severity).ToList();
@@ -908,6 +914,40 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
           HardwareName = component.HardwareName,
           HardwareIdentifier = component.Id,
           Evidence = evidence
+        });
+      }
+    }
+
+    // ---- throttling log ------------------------------------------------------
+
+    /// <summary>
+    /// Heat, PROCHOT or hardware slowdowns of a minute or more over the last
+    /// seven days, from the throttling log: a note, with what was running.
+    /// Power and current limits are designed behaviour and stay out.
+    /// </summary>
+    private static void CheckThrottling(DiagnosticSnapshot snapshot, List<DiagnosticFinding> findings) {
+      Health.ThrottleReport? log = snapshot.Throttling;
+      if (log == null)
+        return;
+      foreach (Health.ThrottleSummary s in log.Last7Days) {
+        if (!s.IsConcern || s.Seconds < DiagnosticThresholds.ThrottlingNoteSeconds)
+          continue;
+        findings.Add(new DiagnosticFinding {
+          Severity = DiagnosticSeverity.Info,
+          RuleId = DiagnosticRules.ThermalThrottling,
+          Title = s.HardwareName + " was held back in the last 7 days",
+          Explanation = s.Sentence + " over " + s.Episodes.ToString(CultureInfo.InvariantCulture) +
+            (s.Episodes == 1 ? " episode" : " episodes") + ", from the throttling log. " +
+            Health.ThrottleText.Explain(s.Reason),
+          HardwareName = s.HardwareName,
+          Evidence = new List<DiagnosticEvidence> {
+            new DiagnosticEvidence {
+              HardwareName = s.HardwareName,
+              Type = double.IsNaN(s.PeakTemperature) ? (SensorType?)null : SensorType.Temperature,
+              Value = double.IsNaN(s.PeakTemperature) ? (float?)null : (float)s.PeakTemperature,
+              Note = "Peak temperature during these episodes"
+            }
+          }
         });
       }
     }

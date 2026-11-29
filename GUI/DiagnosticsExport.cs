@@ -47,6 +47,24 @@ namespace OpenHardwareMonitor.GUI {
       }
     }
 
+    /// <summary>Supply the drive wear, throttling and network usage reports to include; set by the application.</summary>
+    internal static Func<Hardware.Health.DriveWearReport?>? DriveWearReport;
+
+    /// <inheritdoc cref="DriveWearReport"/>
+    internal static Func<Hardware.Health.ThrottleReport?>? ThrottleReport;
+
+    /// <inheritdoc cref="DriveWearReport"/>
+    internal static Func<Hardware.Network.NetworkUsageReport?>? NetworkUsageReport;
+
+    private static T? TryGet<T>(Func<T?>? supplier, string what) where T : class {
+      try {
+        return supplier?.Invoke();
+      } catch (Exception ex) {
+        Hardware.Maintenance.NonFatalErrors.Report(what, ex);
+        return null;
+      }
+    }
+
     // A message box pumps messages, so a second click (for example from the
     // tray) could otherwise start another export while one is being reported.
     private static bool running;
@@ -89,13 +107,19 @@ namespace OpenHardwareMonitor.GUI {
         Cursor.Current = Cursors.WaitCursor;
         // Cooling health keeps its own copy of its data; read it outside the hardware lock.
         Hardware.Health.CoolingReport? cooling = TryGetCoolingReport();
+        Hardware.Health.DriveWearReport? driveWear = TryGet(DriveWearReport, "Drive wear");
+        Hardware.Health.ThrottleReport? throttling = TryGet(ThrottleReport, "Throttling log");
+        Hardware.Network.NetworkUsageReport? networkUsage = TryGet(NetworkUsageReport, "Network data usage");
         DiagnosticSnapshot snapshot;
         lock (hardwareLock ?? new object())
           snapshot = DiagnosticSnapshot.Capture(computer,
           new DiagnosticCaptureOptions {
             ApplicationName = "Open Hardware Monitor",
             RecentAlerts = recentAlerts,
-            Cooling = cooling
+            Cooling = cooling,
+            DriveWear = driveWear,
+            Throttling = throttling,
+            NetworkUsage = networkUsage
           });
         return DiagnosticExporter.WriteFiles(snapshot,
           DiagnosticExporter.DefaultDirectory);
