@@ -74,6 +74,11 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
           Health.CoolingFormat.Write(w, snapshot.Cooling, false);
         }
 
+        if (snapshot.Energy != null) {
+          w.WritePropertyName("energy");
+          Energy.EnergyFormat.Write(w, snapshot.Energy, false);
+        }
+
         w.WriteStartArray("hardware");
         foreach (DiagnosticHardware hardware in snapshot.Hardware)
           WriteHardware(w, hardware);

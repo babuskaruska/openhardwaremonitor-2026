@@ -224,7 +224,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
             }
             if (sample.Value.HasValue && float.IsFinite(sample.Value.Value)) {
               client.Publish(HomeAssistantDiscovery.StateTopic(options.TopicPrefix, options.NodeId, objectId),
-                HomeAssistantDiscovery.FormatState(sample.SensorType, sample.Value.Value),
+                HomeAssistantDiscovery.FormatState(sample, sample.Value.Value),
                 options.StateQos, options.RetainStates);
               Interlocked.Increment(ref publishedCount);
             }

@@ -37,6 +37,18 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Supplies the cooling-health report to include; set by the application.</summary>
     internal static Func<Hardware.Health.CoolingReport?>? CoolingReport;
 
+    /// <summary>Supplies the energy report to include; set by the application.</summary>
+    internal static Func<Hardware.Energy.EnergyReport?>? EnergyReport { get; set; }
+
+    private static Hardware.Energy.EnergyReport? TryGetEnergyReport() {
+      try {
+        return EnergyReport?.Invoke();
+      } catch (Exception ex) {
+        Hardware.Maintenance.NonFatalErrors.Report("Energy", ex);
+        return null;
+      }
+    }
+
     private static Hardware.Health.CoolingReport? TryGetCoolingReport() {
       try {
         return CoolingReport?.Invoke();
@@ -89,13 +101,15 @@ namespace OpenHardwareMonitor.GUI {
         Cursor.Current = Cursors.WaitCursor;
         // Cooling health keeps its own copy of its data; read it outside the hardware lock.
         Hardware.Health.CoolingReport? cooling = TryGetCoolingReport();
+        Hardware.Energy.EnergyReport? energy = TryGetEnergyReport();
         DiagnosticSnapshot snapshot;
         lock (hardwareLock ?? new object())
           snapshot = DiagnosticSnapshot.Capture(computer,
           new DiagnosticCaptureOptions {
             ApplicationName = "Open Hardware Monitor",
             RecentAlerts = recentAlerts,
-            Cooling = cooling
+            Cooling = cooling,
+            Energy = energy
           });
         return DiagnosticExporter.WriteFiles(snapshot,
           DiagnosticExporter.DefaultDirectory);

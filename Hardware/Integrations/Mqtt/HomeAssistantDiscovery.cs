@@ -97,9 +97,34 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
       }
     }
 
-    /// <summary>The state payload: a plain number in the unit of <see cref="KindOf"/>.</summary>
+    /// <summary>
+    /// The kind of one sensor: as <see cref="KindOf(SensorType)"/>, except
+    /// that the energy counters of the "This PC" item (a power monitor) are
+    /// published in kWh with the energy device class, which Home Assistant's
+    /// Energy dashboard accepts.
+    /// </summary>
+    public static HomeAssistantKind KindOf(SensorSample sample) {
+      if (IsEnergyMeter(sample))
+        return new HomeAssistantKind("energy", "kWh", 1e-6, 3);
+      return KindOf(sample.SensorType);
+    }
+
+    /// <summary>An energy counter of a power monitor: published with state_class total_increasing.</summary>
+    public static bool IsEnergyMeter(SensorSample sample) {
+      return sample.SensorType == SensorType.Energy && sample.HardwareType == HardwareType.PowerMonitor;
+    }
+
+    /// <summary>The state payload of one sensor, in the unit of <see cref="KindOf(SensorSample)"/>.</summary>
+    public static string FormatState(SensorSample sample, float value) {
+      return FormatState(KindOf(sample), value);
+    }
+
+    /// <summary>The state payload: a plain number in the unit of <see cref="KindOf(SensorType)"/>.</summary>
     public static string FormatState(SensorType type, float value) {
-      HomeAssistantKind kind = KindOf(type);
+      return FormatState(KindOf(type), value);
+    }
+
+    private static string FormatState(HomeAssistantKind kind, float value) {
       double exact = double.Parse(value.ToString("R", CultureInfo.InvariantCulture),
         NumberStyles.Float, CultureInfo.InvariantCulture);
       double scaled = Math.Round(exact * kind.Scale, Math.Max(kind.Precision, 3),
@@ -114,7 +139,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
       string softwareVersion, int expireAfterSeconds) {
       string objectId = SensorSamples.ObjectId(sample.SensorId);
       string deviceId = node + "_" + SensorSamples.ObjectId(sample.HardwareId);
-      HomeAssistantKind kind = KindOf(sample.SensorType);
+      HomeAssistantKind kind = KindOf(sample);
 
       using (MemoryStream stream = new MemoryStream())
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream)) {
@@ -129,7 +154,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
           w.WriteString("device_class", kind.DeviceClass);
         if (kind.Unit != null)
           w.WriteString("unit_of_measurement", kind.Unit);
-        w.WriteString("state_class", "measurement");
+        w.WriteString("state_class", IsEnergyMeter(sample) ? "total_increasing" : "measurement");
         w.WriteNumber("suggested_display_precision", kind.Precision);
         if (kind.Icon != null)
           w.WriteString("icon", kind.Icon);

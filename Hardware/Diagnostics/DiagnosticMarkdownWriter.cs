@@ -40,6 +40,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       WriteRecentAlerts(md, snapshot);
       if (snapshot.Cooling != null)
         md.Append(Health.CoolingFormat.ToMarkdown(snapshot.Cooling));
+      if (snapshot.Energy != null)
+        md.Append(Energy.EnergyFormat.ToMarkdown(snapshot.Energy));
       WriteHardware(md, snapshot);
       WriteAppendix(md, snapshot);
       return md.ToString();

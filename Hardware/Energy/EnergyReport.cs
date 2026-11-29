@@ -194,5 +194,17 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     public DateTime? TrackingSinceUtc { get; init; }
     /// <summary>True when the processor's power is estimated from its load (no full sensor access).</summary>
     public bool CpuPowerEstimated { get; init; }
+
+    // ---- added by the engine (not in the first contract) ----
+
+    /// <summary>The price rule in words, for example "Day-ahead price EE + 0.05 €/kWh, VAT 24 %" or "No price".</summary>
+    public string PriceDescription { get; init; } = "No price";
+    /// <summary>
+    /// The price per kWh the "typical" costs use: the mean of what was paid over the
+    /// last 30 days, or from the settings until enough is recorded; null without a price.
+    /// </summary>
+    public double? AveragePricePerKWh { get; init; }
+    /// <summary>The wall meter factor (1 when not calibrated). It applies only to the estimate, not to a measuring power supply.</summary>
+    public double CalibrationFactor { get; init; } = 1;
   }
 }
