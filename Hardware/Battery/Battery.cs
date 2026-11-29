@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -76,6 +76,10 @@ namespace OpenHardwareMonitor.Hardware.Battery {
       chargeCurrent = new Sensor("Charge Current", 0, SensorType.Current, this, settings);
       dischargeCurrent = new Sensor("Discharge Current", 1, SensorType.Current, this, settings);
       remainingTime = new Sensor("Remaining Time", 0, SensorType.TimeSpan, this, settings);
+      remainingTime.SetSource(SensorSource.Estimated,
+        "Estimated by Windows from the present discharge rate; it changes with the load.");
+      wearLevel.SetSource(SensorSource.Computed,
+        "Computed: the lost share of the designed capacity, from the battery's own figures.");
       temperature = new Sensor("Battery", 0, SensorType.Temperature, this, settings);
 
       buffer = Marshal.AllocHGlobal(BufferSize);

@@ -34,7 +34,21 @@ namespace OpenHardwareMonitor.Hardware {
     
     private float sum;
     private int count;
-   
+
+    // Confidence and customisation; see ISensor. All value types, so an
+    // update allocates nothing.
+    private SensorSource source = SensorSource.Measured;
+    private string sourceDetail;
+    private SensorCorrection correction = SensorCorrection.None;
+    private bool hasCorrection;
+    private float? rawValue;
+    private SensorQualityTracker quality;
+    private double averageSum;
+    private long averageCount;
+    private float loadReference = float.NaN;
+    private sbyte countsForSystem = -1;
+    private bool everHadValue;
+
     public Sensor(string name, int index, SensorType sensorType,
       Hardware hardware, ISettings settings) : 
       this(name, index, sensorType, hardware, null, settings) { }
@@ -63,8 +77,11 @@ namespace OpenHardwareMonitor.Hardware {
       this.defaultName = name; 
       this.name = settings.GetValue(
         new Identifier(Identifier, "name").ToString(), name);
+      correction = SensorCorrection.Parse(settings.GetValue(
+        new Identifier(Identifier, CorrectionSetting).ToString(), null));
+      hasCorrection = !correction.IsNone;
 
-      GetSensorValuesFromSettings();      
+      GetSensorValuesFromSettings();
 
       hardware.Closing += delegate(IHardware h) {
         SensorValue[] copy = new SensorValue[values.Count];
@@ -187,6 +204,17 @@ namespace OpenHardwareMonitor.Hardware {
         while (values.Count > 0 && now - values.First.Time > SensorHistory.Retention)
           values.RemoveFirst();
 
+        // The one place a correction is applied: everything else (history,
+        // min/max, the interface, logging, alerts, integrations) reads the
+        // corrected value from here, so nothing applies it twice.
+        rawValue = value;
+        if (hasCorrection && value.HasValue)
+          value = correction.Apply(value.Value);
+
+        if (sensorType == SensorType.Load && value.HasValue)
+          TrackLoad(value.Value);
+        quality.Observe(value, sensorType, now, hardware.loadChanges, LoadActivity.System);
+
         if (value.HasValue) {
           sum += value.Value;
           count++;
@@ -194,6 +222,11 @@ namespace OpenHardwareMonitor.Hardware {
             AppendValue(sum / count, now);
             sum = 0;
             count = 0;
+          }
+          everHadValue = true;
+          if (float.IsFinite(value.Value)) {
+            averageSum += value.Value;
+            averageCount++;
           }
         }
 
@@ -205,6 +238,27 @@ namespace OpenHardwareMonitor.Hardware {
       }
     }
 
+    /// <summary>Counts large moves of a load, for the stuck-sensor check.</summary>
+    private void TrackLoad(float value) {
+      if (!float.IsFinite(value))
+        return;
+      if (float.IsNaN(loadReference)) {
+        loadReference = value;
+        return;
+      }
+      if (Math.Abs(value - loadReference) < SensorQualityTracker.LoadStep)
+        return;
+      loadReference = value;
+      hardware.loadChanges++;
+      if (countsForSystem < 0) {
+        HardwareType type = hardware.HardwareType;
+        countsForSystem = (sbyte)(type == HardwareType.CPU || type == HardwareType.GpuNvidia ||
+          type == HardwareType.GpuAti || type == HardwareType.GpuIntel ? 1 : 0);
+      }
+      if (countsForSystem > 0)
+        LoadActivity.System++;
+    }
+
     public float? Min { get { return minValue; } }
     public float? Max { get { return maxValue; } }
 
@@ -214,6 +268,107 @@ namespace OpenHardwareMonitor.Hardware {
 
     public void ResetMax() {
       maxValue = null;
+    }
+
+    public float? Average {
+      get {
+        long n = averageCount;
+        return n > 0 ? (float)(averageSum / n) : (float?)null;
+      }
+    }
+
+    public void ResetAverage() {
+      averageSum = 0;
+      averageCount = 0;
+    }
+
+    public float? RawValue { get { return rawValue; } }
+
+    public string DefaultName { get { return defaultName; } }
+
+    /// <summary>Settings key under the identifier for <see cref="Correction"/>.</summary>
+    public const string CorrectionSetting = "correction";
+
+    public SensorCorrection Correction {
+      get { return correction; }
+      set {
+        if (value.Equals(correction))
+          return;
+        correction = value;
+        hasCorrection = !value.IsNone;
+        string key = new Identifier(Identifier, CorrectionSetting).ToString();
+        if (hasCorrection)
+          settings.SetValue(key, value.Serialize());
+        else
+          settings.Remove(key);
+        // A new scale: earlier extremes, the average and quality counts no
+        // longer compare with the readings to come.
+        minValue = null;
+        maxValue = null;
+        ResetAverage();
+        quality.Reset();
+        if (rawValue.HasValue)
+          currentValue = hasCorrection ? correction.Apply(rawValue.Value) : rawValue;
+      }
+    }
+
+    /// <summary>
+    /// Marks how the hardware code obtains this reading. Cheap: call it on
+    /// every update when the source can change (the energy estimate).
+    /// </summary>
+    internal void SetSource(SensorSource source, string detail) {
+      this.source = source;
+      this.sourceDetail = detail;
+    }
+
+    public SensorSource Source {
+      get {
+        if (!currentValue.HasValue)
+          return SensorSource.NoReading;
+        if (hasCorrection)
+          return SensorSource.Calibrated;
+        return source;
+      }
+    }
+
+    public string SourceDetail {
+      get {
+        if (!currentValue.HasValue)
+          return !everHadValue
+            ? "No reading: not supported at this access level, or the hardware gives none."
+            : "No reading at the moment.";
+        if (!hasCorrection)
+          return sourceDetail;
+        string text = "Corrected by you: " + DescribeCorrection(correction, sensorType) + ".";
+        if (correction.CalibratedUtc.HasValue)
+          text += " Calibrated on " + correction.CalibratedUtc.Value.ToLocalTime()
+            .ToString("d MMM yyyy", CultureInfo.CurrentCulture) +
+            (correction.Method != null ? " against a " + correction.Method.ToLowerInvariant() : "") + ".";
+        if (sourceDetail != null)
+          text += " " + sourceDetail;
+        return text;
+      }
+    }
+
+    /// <summary>"× 1.020 + 1.5 °C", "+ 2 °C"; for people.</summary>
+    public static string DescribeCorrection(SensorCorrection correction, SensorType type) {
+      CultureInfo c = CultureInfo.CurrentCulture;
+      string unit = SensorTypeInfo.Unit(type);
+      string text = "";
+      if (correction.Multiplier != 1)
+        text = "× " + correction.Multiplier.ToString("0.000", c);
+      if (correction.Offset != 0)
+        text += (text.Length > 0 ? " " : "") + (correction.Offset < 0 ? "− " : "+ ") +
+          Math.Abs(correction.Offset).ToString("0.###", c) + (unit.Length > 0 ? " " + unit : "");
+      return text.Length > 0 ? text : "none";
+    }
+
+    public SensorQuality Quality {
+      get { return quality.Evaluate(DateTime.UtcNow); }
+    }
+
+    public string QualityReason {
+      get { return quality.Describe(sensorType, DateTime.UtcNow); }
     }
 
     public IEnumerable<SensorValue> Values {

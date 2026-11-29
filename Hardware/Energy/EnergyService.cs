@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -505,6 +505,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       if (s == null)
         return;
       double scale = raw.Wall > 0 ? smoothedWall / raw.Wall : 1;
+      MarkSources(s);
       s.Wall.Value = (float)smoothedWall;
       s.Cpu.Value = (float)(raw.Cpu * scale);
       s.Gpu.Value = raw.Gpu.Length > 0 ? (float)(raw.GpuTotal * scale) : (float?)null;
@@ -513,6 +514,48 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       double currentWh = current?.Wh ?? 0;
       s.Today.Value = (float)((closedTodayWh + currentWh) * 1000);
       s.Total.Value = (float)((closedTotalWh + currentWh) * 1000);
+    }
+
+    // Constant strings, so marking the sources on every sample allocates nothing.
+    internal const string WallEstimated = "Estimated: the sum of the processor's and graphics card's power, a model of the rest of the PC and the power supply's losses.";
+    internal const string WallCalibrated = "Estimated, then scaled to match the wall meter reading you entered.";
+    internal const string WallMeasured = "Measured by the power supply at its input.";
+    internal const string PartEstimated = "Estimated from the load and the part's power limits: no power sensor is readable at this access level.";
+    internal const string PartMeasured = "From the part's own power sensor, smoothed like the whole-PC figure.";
+    internal const string RestEstimated = "Estimated: typical figures for the board, memory, drives and fans, or the figure you set.";
+    internal const string LossEstimated = "Estimated from the power supply efficiency in the settings.";
+    internal const string LossMeasured = "Measured: the power supply's input minus its output.";
+    internal const string EnergyEstimated = "Computed by adding up the whole-PC power over time, so it is as accurate as that estimate.";
+    internal const string EnergyMeasured = "Computed by adding up the power supply's measured input over time.";
+
+    private void MarkSources(PcPowerHardware s) {
+      bool psu = raw.Source == PowerSource.MeasuredPsu;
+      if (psu)
+        s.Wall.SetSource(SensorSource.Measured, WallMeasured);
+      else if (raw.Source == PowerSource.Calibrated)
+        s.Wall.SetSource(SensorSource.Calibrated, WallCalibrated);
+      else
+        s.Wall.SetSource(SensorSource.Estimated, WallEstimated);
+      if (raw.CpuEstimated)
+        s.Cpu.SetSource(SensorSource.Estimated, PartEstimated);
+      else
+        s.Cpu.SetSource(SensorSource.Measured, PartMeasured);
+      bool gpuEstimated = false;
+      for (int i = 0; i < raw.GpuEstimated.Length; i++)
+        gpuEstimated |= raw.GpuEstimated[i];
+      if (gpuEstimated)
+        s.Gpu.SetSource(SensorSource.Estimated, PartEstimated);
+      else
+        s.Gpu.SetSource(SensorSource.Measured, PartMeasured);
+      s.Rest.SetSource(SensorSource.Estimated, RestEstimated);
+      if (psu)
+        s.Loss.SetSource(SensorSource.Measured, LossMeasured);
+      else
+        s.Loss.SetSource(SensorSource.Estimated, LossEstimated);
+      SensorSource energy = psu ? SensorSource.Computed : SensorSource.Estimated;
+      string energyDetail = psu ? EnergyMeasured : EnergyEstimated;
+      s.Today.SetSource(energy, energyDetail);
+      s.Total.SetSource(energy, energyDetail);
     }
 
     /// <summary>The final price per kWh at a moment, or NaN. Cached per period. Under the lock.</summary>

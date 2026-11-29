@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -29,6 +29,14 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       Loss = Add("Power supply losses", 4, SensorType.Power);
       Today = Add("Today", 0, SensorType.Energy);
       Total = Add("Total", 1, SensorType.Energy);
+      // Until the first sample says otherwise (EnergyService.MarkSources).
+      Wall.SetSource(SensorSource.Estimated, EnergyService.WallEstimated);
+      Cpu.SetSource(SensorSource.Estimated, EnergyService.PartEstimated);
+      Gpu.SetSource(SensorSource.Estimated, EnergyService.PartEstimated);
+      Rest.SetSource(SensorSource.Estimated, EnergyService.RestEstimated);
+      Loss.SetSource(SensorSource.Estimated, EnergyService.LossEstimated);
+      Today.SetSource(SensorSource.Estimated, EnergyService.EnergyEstimated);
+      Total.SetSource(SensorSource.Estimated, EnergyService.EnergyEstimated);
     }
 
     public readonly Sensor Wall;
