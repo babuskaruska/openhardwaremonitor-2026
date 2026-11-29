@@ -34,6 +34,42 @@ namespace OpenHardwareMonitor.GUI {
     private void InitializeIntegrations() {
       integrations = new IntegrationService(computer, settings, poller.Sync,
         () => unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit);
+      logger.SetSelection(IntegrationDefaults.ParseIdentifiers(
+        settings.GetValue(LoggedSensorsSetting, "")), false);
+    }
+
+    // ---- CSV log: which sensors (a row in the logging section) -------------------
+
+    private const string LoggedSensorsSetting = "logSensors.sensors";
+
+    private void BuildLoggingSelection(SettingsSection logging) {
+      logging.AddButton("Logged sensors", null, "Log all", () => SetLoggedSensors(null),
+        visible: () => !logger.LogsAllSensors,
+        describe: () => (logger.LogsAllSensors ? "Every sensor."
+          : logger.SelectedCount.ToString(CultureInfo.CurrentCulture) + " chosen sensors.") +
+          " Right-click a sensor under Sensors and choose \"Log to file\" to change. " +
+          "Each day gets its own file; the header names each sensor with its unit.");
+    }
+
+    private void SetLoggedSensors(System.Collections.Generic.List<string>? ids) {
+      logger.SetSelection(ids);
+      settings.SetValue(LoggedSensorsSetting, ids == null ? "" : IntegrationDefaults.FormatIdentifiers(ids));
+      settingsPage?.RefreshValues();
+    }
+
+    private void ToggleLogged(ISensor sensor) {
+      System.Collections.Generic.List<string> ids;
+      if (logger.LogsAllSensors) {
+        ids = new System.Collections.Generic.List<string>();
+        foreach (SensorSample sample in SensorSamples.Collect(computer.Hardware))
+          ids.Add(sample.SensorId);
+      } else {
+        ids = IntegrationDefaults.ParseIdentifiers(settings.GetValue(LoggedSensorsSetting, ""));
+      }
+      string id = sensor.Identifier.ToString();
+      if (!ids.Remove(id))
+        ids.Add(id);
+      SetLoggedSensors(ids.Count > 0 ? ids : new System.Collections.Generic.List<string> { "/none" });
     }
 
     // ---- Prometheus (a row in the web server section) ----------------------------
@@ -203,6 +239,11 @@ namespace OpenHardwareMonitor.GUI {
       };
       overlay.Click += delegate { service.SetInOverlay(sensor, !overlay.Checked); };
       menu.Items.Add(overlay);
+      ToolStripMenuItem log = new ToolStripMenuItem("Log to file") {
+        Checked = logger.IsLogged(sensor)
+      };
+      log.Click += delegate { ToggleLogged(sensor); };
+      menu.Items.Add(log);
     }
   }
 }

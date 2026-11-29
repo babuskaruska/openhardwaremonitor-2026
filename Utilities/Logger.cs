@@ -31,6 +31,40 @@ namespace OpenHardwareMonitor.Utilities {
 
     private DateTime lastLoggedTime = DateTime.MinValue;
 
+    // The sensors to log, by identifier; null logs every sensor. Replaced
+    // as a whole from the UI thread and read on the sensor thread.
+    private volatile HashSet<string> selection;
+    private volatile bool selectionChanged;
+
+    /// <summary>
+    /// Chooses the sensors to log; null or empty logs all of them. A change
+    /// starts a new file (the day's name with -2, -3 ...) on the next sample,
+    /// because the columns of the current one no longer match.
+    /// </summary>
+    /// <param name="changed">False when restoring the saved selection at
+    /// start-up, so the day's file is continued.</param>
+    public void SetSelection(IEnumerable<string> identifiers, bool changed = true) {
+      HashSet<string> chosen = identifiers == null ? null
+        : new HashSet<string>(identifiers, StringComparer.Ordinal);
+      selection = chosen == null || chosen.Count == 0 ? null : chosen;
+      if (changed)
+        selectionChanged = true;
+    }
+
+    /// <summary>Whether a sensor is written to the log (all are without a selection).</summary>
+    public bool IsLogged(ISensor sensor) {
+      HashSet<string> chosen = selection;
+      return chosen == null || chosen.Contains(sensor.Identifier.ToString());
+    }
+
+    public bool LogsAllSensors {
+      get { return selection == null; }
+    }
+
+    public int SelectedCount {
+      get { return selection?.Count ?? 0; }
+    }
+
     public Logger(IComputer computer) {
       this.computer = computer;
       this.computer.HardwareAdded += HardwareAdded;
@@ -89,9 +123,51 @@ namespace OpenHardwareMonitor.Utilities {
       }
     }
 
-    private static string GetFileName(DateTime date) {
-      return Path.Combine(LogDirectory,
-        string.Format(CultureInfo.InvariantCulture, fileNameFormat, date));
+    private static string GetFileName(DateTime date, int part = 1) {
+      string name = string.Format(CultureInfo.InvariantCulture, fileNameFormat, date);
+      if (part > 1)
+        name = Path.GetFileNameWithoutExtension(name) + "-" +
+          part.ToString(CultureInfo.InvariantCulture) + Path.GetExtension(name);
+      return Path.Combine(LogDirectory, name);
+    }
+
+    /// <summary>The identifiers a new file would get, in tree order.</summary>
+    private List<ISensor> SensorsToLog() {
+      List<ISensor> list = new List<ISensor>();
+      HashSet<string> chosen = selection;
+      SensorVisitor visitor = new SensorVisitor(sensor => {
+        if (chosen == null || chosen.Contains(sensor.Identifier.ToString()))
+          list.Add(sensor);
+      });
+      visitor.VisitComputer(computer);
+      return list;
+    }
+
+    /// <summary>
+    /// Opens today's file, or the first numbered one whose columns match the
+    /// current selection, or starts a new numbered file. Without a selection
+    /// today's file is continued as before, unless the selection was just
+    /// cleared: then a file holding every current sensor is needed.
+    /// </summary>
+    private void OpenLogFile(DateTime date, bool afterSelectionChange) {
+      HashSet<string> chosen = selection;
+      string[] wanted = chosen != null || afterSelectionChange
+        ? SensorsToLog().Select(s => s.Identifier.ToString()).ToArray() : null;
+      for (int part = 1; part <= 100; part++) {
+        fileName = GetFileName(date, part);
+        if (!File.Exists(fileName) || new FileInfo(fileName).Length == 0) {
+          CreateNewLogFile();
+          return;
+        }
+        if (!OpenExistingLogFile())
+          continue;   // unreadable: leave it alone and use the next name
+        if (wanted == null ||
+          (chosen != null ? identifiers.SequenceEqual(wanted) : wanted.All(identifiers.Contains)))
+          return;
+      }
+      // A hundred files in one day: keep adding to the last one.
+      if (!OpenExistingLogFile())
+        CreateNewLogFile();
     }
 
     private bool OpenExistingLogFile() {
@@ -127,36 +203,31 @@ namespace OpenHardwareMonitor.Utilities {
       return true;
     }
 
+    /// <summary>
+    /// Writes the two header rows: identifiers, then names with their unit
+    /// ("CPU Package (°C)"). Values are always in these units: temperatures
+    /// in Celsius whatever the display setting. The file starts with a UTF-8
+    /// byte order mark so spreadsheet programs read the units correctly.
+    /// </summary>
     private void CreateNewLogFile() {
-      IList<ISensor> list = new List<ISensor>();
-      SensorVisitor visitor = new SensorVisitor(sensor => {
-        list.Add(sensor);
-      });
-      visitor.VisitComputer(computer);
-      sensors = list.ToArray();
+      sensors = SensorsToLog().ToArray();
       identifiers = sensors.Select(s => s.Identifier.ToString()).ToArray();
 
-      using (StreamWriter writer = new StreamWriter(fileName, false)) {
+      using (StreamWriter writer = new StreamWriter(fileName, false,
+        new System.Text.UTF8Encoding(true))) {
         writer.Write(",");
-        for (int i = 0; i < sensors.Length; i++) {
-          writer.Write(sensors[i].Identifier);
-          if (i < sensors.Length - 1)
-            writer.Write(",");
-          else
-            writer.WriteLine();
-        }
+        writer.WriteLine(string.Join(",", identifiers));
 
-        writer.Write("Time,");
+        writer.Write("Time");
         for (int i = 0; i < sensors.Length; i++) {
-          writer.Write('"');
+          string unit = Hardware.SensorTypeInfo.Unit(sensors[i].SensorType);
+          string header = unit.Length > 0 ? sensors[i].Name + " (" + unit + ")" : sensors[i].Name;
           // A quote inside a sensor name would otherwise end the CSV field.
-          writer.Write(sensors[i].Name.Replace("\"", "\"\""));
+          writer.Write(",\"");
+          writer.Write(header.Replace("\"", "\"\""));
           writer.Write('"');
-          if (i < sensors.Length - 1)
-            writer.Write(",");
-          else
-            writer.WriteLine();
         }
+        writer.WriteLine();
       }
     }
 
@@ -169,13 +240,12 @@ namespace OpenHardwareMonitor.Utilities {
         return;
 
       try {
-        if (day != now.Date || !File.Exists(fileName)) {
+        bool reselect = selectionChanged;
+        if (day != now.Date || !File.Exists(fileName) || reselect) {
           Directory.CreateDirectory(LogDirectory);
+          selectionChanged = false;
           day = now.Date;
-          fileName = GetFileName(day);
-
-          if (!OpenExistingLogFile())
-            CreateNewLogFile();
+          OpenLogFile(day, reselect);
         }
 
         if (sensors == null)
