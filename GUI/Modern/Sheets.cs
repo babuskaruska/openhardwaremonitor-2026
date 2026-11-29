@@ -71,6 +71,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? font;
 
     public TextBlock(Theme theme, Role role, string text) {
+      SetStyle(ControlStyles.Selectable, false);
+      TabStop = false;
       this.theme = theme;
       this.role = role;
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -164,6 +166,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? numberFont, textFont, selectedFont;
 
     public StepRail(Theme theme, string[] steps) {
+      SetStyle(ControlStyles.Selectable, false);
+      TabStop = false;
       this.theme = theme;
       this.steps = steps;
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -318,6 +322,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? titleFont, bodyFont, asideFont;
 
     public FactList(Theme theme, IEnumerable<Item> items) {
+      SetStyle(ControlStyles.Selectable, false);
+      TabStop = false;
       this.theme = theme;
       this.items = new List<Item>(items);
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |

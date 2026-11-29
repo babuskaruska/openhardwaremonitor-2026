@@ -264,6 +264,11 @@ namespace OpenHardwareMonitor.GUI {
         case Keys.Control | Keys.E:
           exportDiagnosticsMenuItem_Click(this, EventArgs.Empty);
           return true;
+        case Keys.F10:
+          // The ⋯ menu is drawn in the bar, not a focusable button, so the
+          // key that opens a window's menu in Windows opens it.
+          navigation.ShowMore();
+          return true;
       }
       return base.ProcessCmdKey(ref msg, keyData);
     }

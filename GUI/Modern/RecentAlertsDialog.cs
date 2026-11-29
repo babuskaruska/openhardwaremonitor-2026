@@ -101,6 +101,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         this.counts = counts;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
           ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
         AccessibleRole = AccessibleRole.StaticText;
         AccessibleName = string.Join(", ", counts.Where(c => c.Count > 0)
           .Select(c => c.Count + " " + c.Label));

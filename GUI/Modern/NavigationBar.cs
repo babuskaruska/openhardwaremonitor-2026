@@ -416,6 +416,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Select(was, true);
     }
 
+    /// <summary>Opens the ⋯ menu under its button, as a click does; F10 calls it.</summary>
+    public void ShowMore() {
+      EnsureLayout();
+      MoreClicked?.Invoke(this, PointToScreen(new Point(moreBounds.Right, moreBounds.Bottom + (int)S(4))));
+    }
+
     protected override void Dispose(bool disposing) {
       if (disposing) {
         pulseTimer.Dispose();

@@ -144,6 +144,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       private readonly Theme theme;
 
       public AboutHero(Theme theme) {
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
         this.theme = theme;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
           ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);

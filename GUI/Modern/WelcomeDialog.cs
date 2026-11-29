@@ -157,7 +157,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ModernButton skip = Button("Skip the tour", ButtonKind.Subtle, Close);
       back.Visible = step > 0;
       skip.Visible = !last;
-      footer.Controls.AddRange(new Control[] { next, back, skip });
+      // Tab goes from left to right: Skip, Back, Next.
+      footer.Controls.AddRange(new Control[] { skip, back, next });
       footer.Resize += delegate {
         int x = footer.ClientSize.Width - Px(24);
         // Visible reads false until the window shows, so the step decides.
@@ -425,6 +426,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public TierCard(Theme theme, string caption, string title, bool current, string[] items,
       string footnote) {
+      SetStyle(ControlStyles.Selectable, false);
+      TabStop = false;
       this.theme = theme;
       this.caption = caption;
       this.title = title;
@@ -532,6 +535,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? buttonFont, titleFont, bodyFont, keyFont;
 
     public FeatureRow(Theme theme, Replica replica, string title, string text, string[] keys) {
+      SetStyle(ControlStyles.Selectable, false);
+      TabStop = false;
       this.theme = theme;
       this.replica = replica;
       this.title = title;

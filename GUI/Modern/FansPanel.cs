@@ -988,6 +988,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? titleFont, subtitleFont, noteFont;
 
     public PageHeader() {
+      SetStyle(ControlStyles.Selectable, false);
+      TabStop = false;
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
     }

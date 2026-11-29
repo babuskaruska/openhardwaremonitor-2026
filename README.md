@@ -345,9 +345,10 @@ administrator rights).
     Home Assistant, In-game overlay, Hardware access, Updates, and Diagnostics
     and about.
 
-  The ⋯ button holds the less common actions: technical report, reset
-  minimum and maximum, sensor history, desktop gadget, hidden sensors, rescan
-  hardware, report a problem, the welcome tour, what is new, about and exit.
+  The ⋯ button (or F10) holds the less common actions: technical report,
+  reset minimum and maximum, sensor history, desktop gadget, hidden sensors,
+  rescan hardware, report a problem, the welcome tour, what is new, about and
+  exit.
   Light and dark themes, crisp at any display scaling. Motion is subtle,
   follows the Windows animation effects setting and can be turned off under
   Settings → Appearance:

@@ -289,6 +289,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public AddAlertRuleCard(Theme theme, IReadOnlyList<AlertSensorChoice> sensors,
       UnitManager unitManager) {
+      TabStop = false;
       this.theme = theme;
       this.unitManager = unitManager;
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
