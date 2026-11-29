@@ -457,6 +457,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       scroller.AutoScrollMargin = new Size(0, margin);
       scroller.ResumeLayout(true);
+      header.RightInset = Math.Max(0, scroller.Width - scroller.ClientSize.Width);
     }
 
     /// <summary>The height of everything in the scrolling area, for renders.</summary>
@@ -514,6 +515,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string chip = "";
     private TestTone tone;
     private Rectangle chipBounds;
+    private int rightInset;
+
+    /// <summary>
+    /// Room on the right taken by the content's scroll bar, so the chip lines
+    /// up with the modules below it.
+    /// </summary>
+    public int RightInset {
+      get { return rightInset; }
+      set {
+        if (rightInset == value)
+          return;
+        rightInset = value;
+        Invalidate();
+      }
+    }
 
     public TestHeader() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -588,7 +604,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Size size = TestPaint.LampSize(chip, chipFont!, S(1));
         if (tone == TestTone.Running)
           size.Width = Math.Max(size.Width, TestPaint.LampSize("Running  00:00:00", chipFont!, S(1)).Width);
-        chipBounds = new Rectangle(Width - margin - size.Width, (int)(y + (titleFont!.Height - size.Height) / 2),
+        chipBounds = new Rectangle(Width - margin - rightInset - size.Width, (int)(y + (titleFont!.Height - size.Height) / 2),
           size.Width, size.Height);
       }
       if (g != null) {

@@ -89,7 +89,7 @@ namespace OpenHardwareMonitor.GUI {
     // ---- settings ---------------------------------------------------------------
 
     private void BuildAlertSettings(SettingsPanel page) {
-      SettingsSection section = page.AddSection("Alerts",
+      SettingsSection section = page.AddSection("Watching and notifications",
         "Readings are checked after every update. You are told when something needs attention.");
       section.AddToggle("Watch for problems", "Check sensors against the rules below.",
         () => alerts.Enabled, value => alerts.Enabled = value);

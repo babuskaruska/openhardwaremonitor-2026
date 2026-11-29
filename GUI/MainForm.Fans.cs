@@ -94,7 +94,7 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void BuildFanSettings(SettingsPanel page) {
-      SettingsSection fans = page.AddSection("Fans");
+      SettingsSection fans = page.AddSection("Fan control");
       fans.AddToggle("Let Open Hardware Monitor control fans",
         "When off, no fan speed is ever changed: fixed speeds, curves, profiles and " +
         "detection stop, and every fan follows the motherboard and graphics driver. " +

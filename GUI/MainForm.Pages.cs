@@ -118,6 +118,19 @@ namespace OpenHardwareMonitor.GUI {
       navigation.SelectedIndex = currentPage;
     }
 
+    /// <summary>
+    /// The narrowest window in which the navigation bar keeps every tab clear
+    /// of its buttons (also while recording) and the pages keep their layout.
+    /// </summary>
+    private void ApplyMinimumSize() {
+      MinimumSize = SizeFromClientSize(new Size(ScaleLogical(760), ScaleLogical(480)));
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e) {
+      base.OnDpiChanged(e);
+      ApplyMinimumSize();
+    }
+
     /// <summary>Index of the Settings page in <see cref="pages"/>.</summary>
     private int SettingsPageIndex {
       get { return Math.Max(0, Array.IndexOf(pages, settingsPage)); }

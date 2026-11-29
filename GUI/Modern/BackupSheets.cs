@@ -18,7 +18,7 @@ using OpenHardwareMonitor.Hardware.Maintenance;
 
 namespace OpenHardwareMonitor.GUI.Modern {
 
-  /// <summary>The sheets of Settings › Data and privacy › Back up and Restore.</summary>
+  /// <summary>The sheets of Settings › Data and backup › Back up and Restore.</summary>
   internal static class BackupSheets {
 
     /// <summary>What a file of the data folder holds, in words.</summary>

@@ -330,6 +330,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       scroller.AutoScrollMargin = new Size(0, margin);
       scroller.ResumeLayout(true);
+      header.RightInset = Math.Max(0, scroller.Width - scroller.ClientSize.Width);
     }
 
     /// <summary>Keeps the scroll position when a child takes focus.</summary>
@@ -358,6 +359,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string lamp = "";
     private HealthLamp lampKind;
     private string? note;
+
+    private int rightInset;
+
+    /// <summary>
+    /// Room on the right taken by the content's scroll bar, so the lamp lines
+    /// up with the modules below it.
+    /// </summary>
+    public int RightInset {
+      get { return rightInset; }
+      set {
+        if (rightInset == value)
+          return;
+        rightInset = value;
+        Invalidate();
+      }
+    }
 
     public EnergyHeader() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -443,7 +460,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, TitleText, titleFont!, new Point(margin, (int)y), theme.Text,
           Flags | TextFormatFlags.SingleLine);
         if (lamp.Length > 0)
-          DrawLamp(g, new Rectangle(Width - margin - lampSize.Width,
+          DrawLamp(g, new Rectangle(Width - margin - rightInset - lampSize.Width,
             (int)(y + (titleFont!.Height - lampSize.Height) / 2), lampSize.Width, lampSize.Height));
       }
       y += titleFont!.Height + S(6);
@@ -550,7 +567,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           (source == PowerSource.Calibrated
             ? "It is scaled by " + report.CalibrationFactor.ToString("0.00", CultureInfo.CurrentCulture) +
               " to match the wall meter reading you entered. "
-            : "A plug-in wall meter makes it exact: calibrate once and every figure follows. ");
+            : "A plug-in wall meter brings it close to what the wall really supplies: calibrate once and every figure follows. ");
       string priced = report.PriceMode == PriceMode.None ? ""
         : "Costs use the price of each moment; energy recorded before a price was set is priced when one is. ";
       double covered = report.AllTime?.CoveredHours ?? 0;

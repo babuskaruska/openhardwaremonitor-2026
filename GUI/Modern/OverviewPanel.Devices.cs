@@ -48,7 +48,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static void AddEngineRows(CardModel model, IList<ISensor> sensors) {
       foreach (ISensor engine in sensors
         .Where(s => s.SensorType == SensorType.Load && !s.IsDefaultHidden &&
-          s.Name.StartsWith("D3D ", StringComparison.Ordinal) && HasValue(s))
+          s.DefaultName.StartsWith("D3D ", StringComparison.Ordinal) && HasValue(s))
         .OrderBy(s => s.Index).Take(6))
         model.Rows.Add(new CardMetric(EngineLabel(engine.Name),
           Percent(engine.Value), fraction: engine.Value / 100));
@@ -279,7 +279,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<ISensor> temperatures = sensors
         .Where(s => s.SensorType == SensorType.Temperature && HasValue(s)).ToList();
       ISensor? liquid = temperatures.FirstOrDefault(s =>
-        Contains(s.Name, "Liquid") || Contains(s.Name, "Coolant")) ?? temperatures.FirstOrDefault();
+        Contains(s.DefaultName, "Liquid") || Contains(s.DefaultName, "Coolant")) ?? temperatures.FirstOrDefault();
       ISensor? flow = sensors.FirstOrDefault(s => s.SensorType == SensorType.Flow && HasValue(s));
 
       // Coolant above about 40 °C means the loop is near its capacity.
@@ -299,7 +299,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (ISensor fan in sensors.Where(s => s.SensorType == SensorType.Fan &&
         HasValue(s)).Take(8)) {
         ISensor? duty = sensors.FirstOrDefault(s => s.SensorType == SensorType.Control &&
-          s.Name == fan.Name && HasValue(s));
+          s.DefaultName == fan.DefaultName && HasValue(s));
         model.Rows.Add(new CardMetric(fan.Name, Rpm(fan.Value), fraction: duty?.Value / 100));
       }
       return model;

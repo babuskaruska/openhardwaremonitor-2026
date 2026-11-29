@@ -98,7 +98,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           parts.Add(worse.ToString(C) + " worse");
         int other = Count(ChangeKind.Changed) - Rows.FindAll(r => r.Area == "Hardware" && r.Change == ChangeKind.Changed).Count;
         if (other > 0)
-          parts.Add(other.ToString(C) + " changed");
+          parts.Add(other.ToString(C) + (other == 1 ? " other change" : " other changes"));
         return parts.Count == 0 ? "Nothing measurable changed." : string.Join(", ", parts) + ".";
       }
     }
@@ -180,7 +180,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         double share = (f.Latest - old.Latest) / old.Latest;
         bool better = f.HigherIsBetter ? share > 0 : share < 0;
         ChangeKind change = Math.Abs(share) < BenchmarkThreshold ? ChangeKind.Same : better ? ChangeKind.Better : ChangeKind.Worse;
-        Add("Benchmarks", f.Name, old.Latest.ToString("0.#", C) + " " + f.Unit, f.Latest.ToString("0.#", C) + " " + f.Unit, change,
+        Add("Benchmarks", f.Name, old.Latest.ToString("#,0.#", C) + " " + f.Unit, f.Latest.ToString("#,0.#", C) + " " + f.Unit, change,
           Math.Abs(share) < 0.005 ? "" : (share >= 0 ? "+" : "−") + Math.Abs(share * 100).ToString("0.#", C) + " %");
       }
     }

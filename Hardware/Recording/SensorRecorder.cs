@@ -21,6 +21,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
     internal RecordedSensor(ISensor sensor, int padding) {
       Identifier = sensor.Identifier.ToString();
       Name = sensor.Name;
+      DefaultName = sensor.DefaultName;
       HardwareName = sensor.Hardware.Name;
       HardwareType = sensor.Hardware.HardwareType;
       SensorType = sensor.SensorType;
@@ -33,6 +34,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       HardwareType hardwareType, SensorType sensorType) {
       Identifier = identifier;
       Name = name;
+      DefaultName = name;
       HardwareName = hardwareName;
       HardwareType = hardwareType;
       SensorType = sensorType;
@@ -41,7 +43,15 @@ namespace OpenHardwareMonitor.Hardware.Recording {
     internal readonly List<float> values = new List<float>();
 
     public string Identifier { get; }
+    /// <summary>The name shown, which the user may have changed.</summary>
     public string Name { get; }
+
+    /// <summary>
+    /// The hardware's own name for the sensor. The report finds its sensors
+    /// (CPU Package, GPU Core...) by this, so a renamed sensor is not lost.
+    /// </summary>
+    public string DefaultName { get; }
+
     public string HardwareName { get; }
     public HardwareType HardwareType { get; }
     public SensorType SensorType { get; }

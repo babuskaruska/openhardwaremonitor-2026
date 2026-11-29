@@ -44,7 +44,7 @@ namespace OpenHardwareMonitor.GUI {
       if (lighting == null)
         return;
       LightingService service = lighting;
-      SettingsSection section = page.AddSection("Lighting",
+      SettingsSection section = page.AddSection("Lighting control",
         "RGB lighting of motherboards, memory, graphics cards, fans and peripherals through OpenRGB.");
       section.AddToggle("Control lighting",
         "When off, nothing is ever sent to a lighting device. Your effects and profiles are kept.",
@@ -62,7 +62,7 @@ namespace OpenHardwareMonitor.GUI {
       LightingReleaseMode[] modes = { LightingReleaseMode.LeaveAsIs, LightingReleaseMode.TurnOff, LightingReleaseMode.Restore };
       section.AddChoice("When lighting control ends",
         "Applies when you turn control off and when Open Hardware Monitor exits. " +
-        "\"Hand back\" returns each device to the effect it ran before.",
+        "“Hand back” returns each device to the effect it ran before.",
         new[] { "Keep colours", "Turn off", "Hand back" },
         () => Array.IndexOf(modes, service.ReleaseMode),
         index => service.ReleaseMode = modes[index]);

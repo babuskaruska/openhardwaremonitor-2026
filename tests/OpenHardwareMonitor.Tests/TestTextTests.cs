@@ -191,7 +191,7 @@ namespace OpenHardwareMonitor.Tests {
       });
       Assert.Equal("P-core 7 returned a wrong result after 14" + S + "min.",
         TestText.ResultHeadline(status, HybridCores));
-      Assert.StartsWith("Your undervolt or Curve Optimizer offset on this core is too aggressive.", TestText.ResultAdvice(status));
+      Assert.StartsWith("Only this core gave a wrong result. If it runs with an undervolt or a Curve Optimizer offset", TestText.ResultAdvice(status));
     }
 
     [Fact]

@@ -22,7 +22,7 @@ using OpenHardwareMonitor.Hardware.Maintenance;
 namespace OpenHardwareMonitor.GUI {
 
   /// <summary>
-  /// Settings › Data and privacy: the data folder, backing up and restoring
+  /// Settings › Data and backup: the data folder, backing up and restoring
   /// the settings and everything learned (<see cref="DataBackup"/>), and
   /// deleting what each feature learned.
   /// </summary>
@@ -55,24 +55,24 @@ namespace OpenHardwareMonitor.GUI {
       SettingsSection learned = page.AddSection("Learned data",
         "What each feature learned on this PC. Deleting it starts that feature over; settings are kept.");
       if (coolingHealth != null)
-        learned.AddButton("Cooling health", "Temperatures per load over weeks, and the baseline.", "Reset",
+        learned.AddButton("Cooling health", "Temperatures per load over weeks, and the baseline.", "Delete…",
           ResetCoolingData);
       if (energy != null)
-        learned.AddButton("Energy", "Every hour, day and month of energy use.", "Delete", DeleteEnergyData);
+        learned.AddButton("Energy", "Every hour, day and month of energy use.", "Delete…", DeleteEnergyData);
       if (driveWear != null)
-        learned.AddButton("Drive wear", "Daily writes and health counters of each SSD.", "Delete",
+        learned.AddButton("Drive wear", "Daily writes and health counters of each SSD.", "Delete…",
           ResetDriveWearData);
       if (throttleLog != null)
-        learned.AddButton("Throttling log", "When and why the processor or graphics card was held back.", "Clear",
+        learned.AddButton("Throttling log", "When and why the processor or graphics card was held back.", "Delete…",
           ResetThrottleLogData);
       if (networkUsage != null)
-        learned.AddButton("Network data usage", "Downloads and uploads per day.", "Reset", ResetNetworkUsageData);
+        learned.AddButton("Network data usage", "Downloads and uploads per day.", "Delete…", ResetNetworkUsageData);
 
       SettingsSection folder = page.AddSection("Where things are kept",
         "Everything stays on this PC. Nothing is sent anywhere unless you send it yourself, such as a problem " +
         "report. Downloads are only update checks, exchange prices if you use them, and PawnIO modules when you " +
         "set them up.");
-      folder.AddButton("Data folder", null, "Open", () => OpenFolder(AppDataPaths.Root),
+      folder.AddButton("Data folder", null, "Open folder", () => OpenFolder(AppDataPaths.Root),
         describe: DescribeDataFolder);
       folder.KeywordsForLastRow("appdata location files portable usb");
       folder.AddButton("Portable mode", "Keeps settings and data in a Data folder next to OpenHardwareMonitor.exe, " +

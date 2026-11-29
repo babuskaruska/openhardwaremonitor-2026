@@ -132,7 +132,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Add(options, w => options.MeasureHeight(w));
       int sections = report.Sections.Count(s => s.Devices.Count > 0);
       int fields = report.AllFields().Count();
-      caption = new TextBlock(theme, TextBlock.Role.Caption,
+      // A sentence, so body type: captions are for short labels.
+      caption = new TextBlock(theme, TextBlock.Role.Body,
         "The saved report has " + sections.ToString(CultureInfo.CurrentCulture) + " sections and " +
         fields.ToString(CultureInfo.CurrentCulture) + " facts. HTML follows light or dark mode; CSV opens in a spreadsheet; " +
         "XML is for other programs.");
@@ -405,7 +406,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public ReportPickDialog(Theme theme, IReadOnlyList<(HealthReport Report, string Path)> saved)
       : base(theme, "Compare health reports", "Before and after a repair, a cleaning or an upgrade: what changed.", 600) {
       lead = new TextBlock(theme, TextBlock.Role.Body,
-        "Tick two reports. \"Now\" makes a fresh report of this PC first. Reports are kept in the Reports folder of the data folder.");
+        "Tick two reports. “Now” makes a fresh report of this PC first. Reports are kept in the Reports folder of the data folder.");
       Add(lead, w => lead.MeasureHeight(w));
       list = new PickList(theme);
       Add(list, w => list.MeasureHeight(w));
@@ -446,7 +447,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         (HealthReport Report, string Path)? opened = OpenFile?.Invoke(dialog.FileName);
         if (opened == null)
           return;
-        list.Add(new PickList.Row(opened.Value.Report.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.CurrentCulture),
+        list.Add(new PickList.Row(opened.Value.Report.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture),
           System.IO.Path.GetFileName(opened.Value.Path), null, opened.Value.Path), true);
         FitHeight();
       }
@@ -621,7 +622,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           "checksum does not match. Its figures may not be what this PC measured.") { Color = theme.Hot };
         Add(warning, w => warning.MeasureHeight(w), 8);
       }
-      TextBlock note = new TextBlock(theme, TextBlock.Role.Caption, "Temperatures are compared at the same load. Differences under " +
+      TextBlock note = new TextBlock(theme, TextBlock.Role.Body, "Temperatures are compared at the same load. Differences under " +
         "3 °C and benchmark differences under 5 % are normal variation and count as the same.");
       Add(note, w => note.MeasureHeight(w), 8);
       ComparisonTable table = new ComparisonTable(theme, comparison.Rows);

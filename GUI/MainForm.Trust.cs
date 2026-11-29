@@ -184,7 +184,8 @@ namespace OpenHardwareMonitor.GUI {
           StoredFile? now = Files().Find(f => f.Name == name);
           if (now == null)
             return "Removed.";
-          string size = DiagnosticBundle.Size(now.Size) + (now.Count > 1 ? " in " + now.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) + " files" : "");
+          string size = now.Size == 0 && name.EndsWith("\\", StringComparison.Ordinal) ? "Empty"
+            : DiagnosticBundle.Size(now.Size) + (now.Count > 1 ? " in " + now.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) + " files" : "");
           return (now.What.Length > 0 ? now.What + ". " : "") + size + ".";
         });
       }
@@ -199,7 +200,7 @@ namespace OpenHardwareMonitor.GUI {
 
       SettingsSection copy = page.AddSection("Updates and this copy");
       copy.AddInfo("Update verification", () => TrustCenter.UpdateVerification() + (updateChecker.LastCheck.HasValue
-        ? " Last check: " + updateChecker.LastCheck.Value.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) + "."
+        ? " Last check " + updateChecker.LastCheck.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) + "."
         : " Not checked yet."));
       copy.KeywordsForLastRow("sha256 checksum github release");
       copy.AddInfo("Code signing", () => exeSignature.HasValue ? TrustCenter.CodeSigning(exeSignature.Value)

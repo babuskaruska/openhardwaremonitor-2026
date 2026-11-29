@@ -8,6 +8,7 @@
 
 */
 
+using System.Collections.Generic;
 using OpenHardwareMonitor.Hardware.Maintenance;
 using Xunit;
 
@@ -92,10 +93,15 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void HighlightsAreShortAndPlain() {
-      foreach (ReleaseHighlight highlight in ReleaseHighlights.For(SemanticVersion.Parse("0.15.0"))) {
-        Assert.InRange(highlight.Title.Length, 1, 40);
-        Assert.InRange(highlight.Text.Length, 1, 200);
-        Assert.EndsWith(".", highlight.Text);
+      foreach (string version in new[] { "0.14.0", "0.15.0", "0.16.0", "0.17.0", "1.0.0" }) {
+        IReadOnlyList<ReleaseHighlight> list = ReleaseHighlights.For(SemanticVersion.Parse(version));
+        Assert.InRange(list.Count, 1, 8); // the What is new dialog shows up to eight without scrolling
+        foreach (ReleaseHighlight highlight in list) {
+          Assert.InRange(highlight.Title.Length, 1, 40);
+          Assert.InRange(highlight.Text.Length, 1, 200);
+          Assert.EndsWith(".", highlight.Text);
+          Assert.DoesNotContain("..", highlight.Text);
+        }
       }
       Assert.Empty(ReleaseHighlights.For(SemanticVersion.Parse("0.1.0")));
     }

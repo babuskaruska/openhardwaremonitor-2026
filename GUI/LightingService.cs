@@ -266,7 +266,7 @@ namespace OpenHardwareMonitor.GUI {
         bool gpu = type == HardwareType.GpuNvidia || type == HardwareType.GpuAti;
         if (sensor.SensorType == SensorType.Temperature) {
           if (type == HardwareType.CPU) {
-            if (cpuPackage == null && sensor.Name.Contains("Package", StringComparison.OrdinalIgnoreCase))
+            if (cpuPackage == null && sensor.DefaultName.Contains("Package", StringComparison.OrdinalIgnoreCase))
               cpuPackage = sensor;
             cpuTemperature ??= sensor;
           } else if (gpu && gpuTemperature == null) {
@@ -274,7 +274,7 @@ namespace OpenHardwareMonitor.GUI {
           }
         } else if (sensor.SensorType == SensorType.Load) {
           if (type == HardwareType.CPU && cpuTotal == null &&
-            sensor.Name.Contains("Total", StringComparison.OrdinalIgnoreCase))
+            sensor.DefaultName.Contains("Total", StringComparison.OrdinalIgnoreCase))
             cpuTotal = sensor;
           else if (gpu && gpuLoad == null)
             gpuLoad = sensor;

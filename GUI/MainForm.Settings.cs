@@ -142,9 +142,13 @@ namespace OpenHardwareMonitor.GUI {
           BuildDriveAndThrottleSettings(p); // MainForm.Extras.cs
         });
 
-      page.AddCategory(SettingsCategories.Energy, "Energy",
+      SettingsCategory energyCategory = page.AddCategory(SettingsCategories.Energy, "Energy",
         "What the PC draws from the wall, the energy it uses and what that costs.", SettingsGlyph.Energy,
         BuildEnergySettings); // MainForm.Energy.cs
+      energyCategory.Reset = ResetEnergySettings; // MainForm.Energy.cs
+      energyCategory.ResetSummary = "Energy tracking goes on and the power estimate goes back to automatic: " +
+        "88 % power supply efficiency, the rest of the PC worked out from its parts, and no monitor. Your " +
+        "electricity prices, the currency, a wall meter calibration and the recorded energy are kept.";
 
       page.AddCategory(SettingsCategories.Network, "Network data",
         "What this PC downloads and uploads per day and month, and a monthly data cap.", SettingsGlyph.Network,
@@ -175,7 +179,7 @@ namespace OpenHardwareMonitor.GUI {
       updates.Reset = ResetUpdateSettings;
       updates.ResetSummary = "Daily checks go on and automatic installation goes off.";
 
-      SettingsCategory data = page.AddCategory(SettingsCategories.Data, "Data and privacy",
+      SettingsCategory data = page.AddCategory(SettingsCategories.Data, "Data and backup",
         "Where everything is kept, backups, and deleting what was learned. Nothing leaves this PC unless you send it.",
         SettingsGlyph.Data, BuildDataSettings); // MainForm.Backup.cs
       data.Keywords = "backup restore folder delete";
@@ -220,17 +224,42 @@ namespace OpenHardwareMonitor.GUI {
             celsiusMenuItem_Click(this, EventArgs.Empty);
         });
       measure.KeywordsForLastRow("celsius fahrenheit units");
+      int[] updateIntervals = WithCurrent(UpdateIntervals, poller.IntervalMilliseconds);
       measure.AddChoice("Update interval",
         "How often sensors are read. Longer intervals use less power.",
-        new[] { "0.5 s", "1 s", "2 s", "5 s" },
-        () => Array.IndexOf(UpdateIntervals, poller.IntervalMilliseconds),
-        index => SetUpdateInterval(UpdateIntervals[index]));
+        Array.ConvertAll(updateIntervals, ms => FormatInterval(TimeSpan.FromMilliseconds(ms))),
+        () => Array.IndexOf(updateIntervals, poller.IntervalMilliseconds),
+        index => SetUpdateInterval(updateIntervals[index]));
       measure.KeywordsForLastRow("polling refresh rate");
       measure.AddButton("Minimum and maximum values", "Start recording lows, highs and averages again (Ctrl+R).",
         "Reset", () => resetMinMaxMenuItem_Click(this, EventArgs.Empty));
     }
 
     private static readonly int[] UpdateIntervals = { 500, 1000, 2000, 5000 };
+
+    /// <summary>
+    /// The usual choices plus the current value when it is none of them (set
+    /// in an older version, the classic menu or the settings file), in order,
+    /// so a choice is never shown with nothing selected.
+    /// </summary>
+    private static int[] WithCurrent(int[] usual, int current) {
+      if (Array.IndexOf(usual, current) >= 0 || current < 0)
+        return usual;
+      int[] all = new int[usual.Length + 1];
+      usual.CopyTo(all, 0);
+      all[usual.Length] = current;
+      Array.Sort(all);
+      return all;
+    }
+
+    /// <summary>"0.5 s", "30 s", "2 min", "6 h".</summary>
+    private static string FormatInterval(TimeSpan interval) {
+      if (interval.TotalHours >= 1 && interval.TotalHours == Math.Floor(interval.TotalHours))
+        return interval.TotalHours.ToString("0", CultureInfo.CurrentCulture) + " h";
+      if (interval.TotalMinutes >= 1 && interval.TotalMinutes == Math.Floor(interval.TotalMinutes))
+        return interval.TotalMinutes.ToString("0", CultureInfo.CurrentCulture) + " min";
+      return interval.TotalSeconds.ToString("0.##", CultureInfo.CurrentCulture) + " s";
+    }
 
     private void SetUpdateInterval(int milliseconds) {
       poller.IntervalMilliseconds = milliseconds;
@@ -282,7 +311,7 @@ namespace OpenHardwareMonitor.GUI {
         SettingsSection desktop = page.AddSection("Desktop gadget");
         desktop.AddToggle("Desktop gadget",
           "A small window on the desktop with the sensors you choose (right-click a sensor and choose " +
-          "\"Show in gadget\"). Its size and opacity are in its own right-click menu.",
+          "“Show in gadget”). Its size and opacity are in its own right-click menu.",
           () => showGadget.Value, value => showGadget.Value = value);
         desktop.KeywordsForLastRow("widget");
       }
@@ -383,18 +412,28 @@ namespace OpenHardwareMonitor.GUI {
       logging.AddToggle("Log sensors to a file", "Writes the sensors (all, or the ones you choose) to a CSV file " +
         "in the log folder.", () => logSensors.Value, value => logSensors.Value = value);
       logging.KeywordsForLastRow("csv excel spreadsheet");
+      int[] logIntervals = WithCurrent(LogIntervals,
+        loggingInterval.Value < LogIntervalLengths.Length ? loggingInterval.Value : -1);
       logging.AddChoice("Log interval", null,
-        new[] { "1 s", "5 s", "30 s", "1 min", "5 min", "30 min" },
-        () => Array.IndexOf(LogIntervals, loggingInterval.Value),
-        index => loggingInterval.Value = LogIntervals[index]);
+        Array.ConvertAll(logIntervals, position => FormatInterval(LogIntervalLengths[position])),
+        () => Array.IndexOf(logIntervals, loggingInterval.Value),
+        index => loggingInterval.Value = logIntervals[index]);
       BuildLoggingSelection(logging); // MainForm.Integrations.cs
       logging.AddButton("Log folder", Logger.LogDirectory.Replace(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "%LOCALAPPDATA%",
-        StringComparison.OrdinalIgnoreCase), "Open", () => OpenFolder(Logger.LogDirectory));
+        StringComparison.OrdinalIgnoreCase), "Open folder", () => OpenFolder(Logger.LogDirectory));
     }
 
     // Positions in the classic menu's list of intervals (1 s, 2 s, 5 s, 10 s, 30 s, 1 min, 2 min, 5 min, 10 min, 30 min…).
     private static readonly int[] LogIntervals = { 0, 2, 4, 5, 7, 9 };
+
+    /// <summary>The length of each position in the classic menu's list.</summary>
+    private static readonly TimeSpan[] LogIntervalLengths = {
+      TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10),
+      TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5),
+      TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(2),
+      TimeSpan.FromHours(6)
+    };
 
     private void ResetLoggingSettings() {
       logSensors.Value = false;

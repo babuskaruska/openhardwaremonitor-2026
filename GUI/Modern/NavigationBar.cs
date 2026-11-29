@@ -57,12 +57,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool showName = true;
     private bool showVersion = true;
     private bool showNumbers = true;
+    // Before the version goes, the Record button drops its word and keeps
+    // the dot (and the elapsed time while recording).
+    private bool compactRecord;
     private RectangleF versionPill;
     private string version = ShortVersion(Application.ProductVersion);
 
     // The recording dot breathes at 1 Hz. A slow timer repainting only the
     // dot costs far less than running the shared frame clock for minutes.
     private readonly Timer pulseTimer = new Timer { Interval = 50 };
+
+    // Names the buttons that show no word: the menu, and Record when compact.
+    private readonly ToolTip tip = new ToolTip { InitialDelay = 500, ShowAlways = false };
+    private string? tipText;
 
     public NavigationBar() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -220,7 +227,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float withName = mark + S(10) + nameWidth + (pill > 0 ? S(8) + pill : 0) + S(28);
       float withVersion = pill > 0 ? mark + S(10) + pill + S(22) : mark + S(20);
       float alone = mark + S(20);
-      float available = Width - RightClusterWidth() - S(16);
       int gaps = Math.Max(0, tabs.Length - 1);
 
       // From the roomiest layout down: the name and version stay as long as
@@ -235,14 +241,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
         (alone, false, false, false, S(12)),
         (alone, false, false, false, S(8)),
       };
-      var chosen = layouts[layouts.Length - 1];
-      foreach (var layout in layouts) {
-        float spread = (layout.Numbers ? tabsWidth : bareWidth) + gaps * layout.Gap;
-        if (layout.Start + spread <= available) {
-          chosen = layout;
-          break;
+      // Index of the roomiest layout that fits, or layouts.Length when none does.
+      int Choose(float available) {
+        for (int i = 0; i < layouts.Length; i++) {
+          float spread = (layouts[i].Numbers ? tabsWidth : bareWidth) + gaps * layouts[i].Gap;
+          if (layouts[i].Start + spread <= available)
+            return i;
         }
+        return layouts.Length;
       }
+      int full = Choose(Width - RightClusterWidth(false) - S(16));
+      int compact = Choose(Width - RightClusterWidth(true) - S(16));
+      // The word on the Record button goes before the version does, and
+      // before the tabs would run under the buttons.
+      compactRecord = full == layouts.Length ||
+        (compact < full && (layouts[compact].Version && !layouts[full].Version ||
+          layouts[compact].Name && !layouts[full].Name));
+      var chosen = layouts[Math.Min(layouts.Length - 1, compactRecord ? compact : full)];
       showName = chosen.Name;
       showVersion = chosen.Version && pill > 0;
       showNumbers = chosen.Numbers;
@@ -267,11 +282,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// (recording, with an hour on the clock) so the tabs do not move when
     /// a recording starts.
     /// </summary>
-    private float RightClusterWidth() {
+    private float RightClusterWidth(bool compact) {
       float more = S(30);
       float export = TextRenderer.MeasureText(ExportText, buttonFont!, Size.Empty, Flags).Width + S(28);
-      float record = S(8) + S(8) + TextRenderer.MeasureText("Stop", buttonFont!, Size.Empty, Flags).Width +
-        S(10) + TextRenderer.MeasureText("0:00:00", timeFont!, Size.Empty, Flags).Width + S(28);
+      float time = TextRenderer.MeasureText("0:00:00", timeFont!, Size.Empty, Flags).Width;
+      float record = compact ? S(8) + S(8) + time + S(28)
+        : S(8) + S(8) + TextRenderer.MeasureText("Stop", buttonFont!, Size.Empty, Flags).Width + S(10) + time + S(28);
       return S(Theme.PageMargin) + more + S(8) + export + S(8) + record;
     }
 
@@ -356,9 +372,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, tabs[i], font, new Point((int)nameX, (int)textTop), color, Flags);
         if (i == markedTab) {
           float nameWidth = TextRenderer.MeasureText(tabs[i], font, Size.Empty, Flags).Width;
-          float lamp = S(5);
+          // Small enough to leave air before the next tab at the tightest gap (8 px).
+          float lamp = S(4.5f);
           using (SolidBrush brush = new SolidBrush(theme.ForSeverity(markSeverity)))
-            g.FillRectangle(brush, nameX + nameWidth + S(2), textTop + S(2), lamp, lamp);
+            g.FillRectangle(brush, nameX + nameWidth + S(1), textTop + S(2), lamp, lamp);
         }
       }
       if (tabs.Length > 0) {
@@ -410,11 +427,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool recording = recordingTime != null;
       bool saving = recording && recordingTime!.EndsWith("…", StringComparison.Ordinal);
       string label = !recording ? "Record" : saving ? recordingTime! : "Stop";
-      Size labelSize = TextRenderer.MeasureText(label, buttonFont!, Size.Empty, Flags);
+      if (compactRecord && !saving)
+        label = "";
+      Size labelSize = label.Length == 0 ? Size.Empty : TextRenderer.MeasureText(label, buttonFont!, Size.Empty, Flags);
       Size timeSize = recording && !saving
         ? TextRenderer.MeasureText(recordingTime!, timeFont!, Size.Empty, Flags) : Size.Empty;
       float dotSize = S(8);
-      float contentWidth = dotSize + S(8) + labelSize.Width + (timeSize.Width > 0 ? S(10) + timeSize.Width : 0);
+      float contentWidth = label.Length == 0 && timeSize.Width == 0 ? dotSize
+        : dotSize + S(8) + labelSize.Width + (timeSize.Width > 0 ? (labelSize.Width > 0 ? S(10) : 0) + timeSize.Width : 0);
       RectangleF record = new RectangleF(export.Left - S(8) - contentWidth - S(28), top,
         contentWidth + S(28), buttonHeight);
       if (pressedTarget == RecordTarget)
@@ -442,12 +462,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
           g.FillEllipse(brush, recordDot);
       }
       float textX = recordDot.Right + S(8);
-      TextRenderer.DrawText(g, label, buttonFont!,
-        new Rectangle((int)textX, (int)record.Top, labelSize.Width + (int)S(2), (int)record.Height),
-        theme.Text, Flags | TextFormatFlags.VerticalCenter);
+      if (labelSize.Width > 0)
+        TextRenderer.DrawText(g, label, buttonFont!,
+          new Rectangle((int)textX, (int)record.Top, labelSize.Width + (int)S(2), (int)record.Height),
+          theme.Text, Flags | TextFormatFlags.VerticalCenter);
       if (timeSize.Width > 0)
         TextRenderer.DrawText(g, recordingTime!, timeFont!,
-          new Rectangle((int)(textX + labelSize.Width + S(10)), (int)record.Top, timeSize.Width + (int)S(2),
+          new Rectangle((int)(textX + labelSize.Width + (labelSize.Width > 0 ? S(10) : 0)), (int)record.Top, timeSize.Width + (int)S(2),
             (int)record.Height), theme.Hot, Flags | TextFormatFlags.VerticalCenter);
       recordBounds = Rectangle.Round(record);
     }
@@ -469,6 +490,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       moreHover.Set(overMore ? 1 : 0);
       recordHover.Set(overRecord ? 1 : 0);
       Cursor = tab >= 0 || overExport || overMore || overRecord ? Cursors.Hand : Cursors.Default;
+      string? want = overMore ? "More (F10)"
+        : overRecord && compactRecord ? (recordingTime != null ? "Stop recording (Ctrl+Shift+R)" : "Record (Ctrl+Shift+R)")
+        : null;
+      if (want != tipText) {
+        tipText = want;
+        tip.SetToolTip(this, want);
+      }
       if (tab != hoverTab) {
         hoverTab = tab;
         Invalidate();
@@ -483,6 +511,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       moreHover.Set(0);
       recordHover.Set(0);
       Cursor = Cursors.Default;
+      tipText = null;
+      tip.SetToolTip(this, null);
       Invalidate();
     }
 
@@ -513,6 +543,136 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Select(was, true);
     }
 
+    protected override AccessibleObject CreateAccessibilityInstance() {
+      return new BarAccessible(this);
+    }
+
+    /// <summary>
+    /// Screen readers see the tabs as page tabs (with their Ctrl shortcut)
+    /// and the three buttons on the right, although all are drawn.
+    /// </summary>
+    private sealed class BarAccessible : ControlAccessibleObject {
+
+      private readonly NavigationBar bar;
+
+      public BarAccessible(NavigationBar bar) : base(bar) {
+        this.bar = bar;
+      }
+
+      public override AccessibleRole Role {
+        get { return AccessibleRole.PageTabList; }
+      }
+
+      public override string? Name {
+        get { return "Pages"; }
+      }
+
+      public override int GetChildCount() {
+        return bar.tabs.Length + 3;
+      }
+
+      public override AccessibleObject? GetChild(int index) {
+        return index >= 0 && index < GetChildCount() ? new PartAccessible(bar, index) : null;
+      }
+
+      public override AccessibleObject? GetSelected() {
+        return bar.selectedIndex >= 0 && bar.selectedIndex < bar.tabs.Length
+          ? new PartAccessible(bar, bar.selectedIndex) : null;
+      }
+    }
+
+    /// <summary>A tab (0 to n-1), then Record, Export for AI and More.</summary>
+    private sealed class PartAccessible : AccessibleObject {
+
+      private readonly NavigationBar bar;
+      private readonly int index;
+
+      public PartAccessible(NavigationBar bar, int index) {
+        this.bar = bar;
+        this.index = index;
+      }
+
+      private int Button {
+        get { return index - bar.tabs.Length; }
+      }
+
+      public override string? Name {
+        get {
+          if (index < bar.tabs.Length)
+            return bar.tabs[index];
+          switch (Button) {
+            case 0: return bar.recordingTime != null ? "Stop recording" : "Record";
+            case 1: return ExportText;
+            default: return "More";
+          }
+        }
+      }
+
+      public override string? KeyboardShortcut {
+        get {
+          if (index < bar.tabs.Length)
+            return index < 9 ? "Ctrl+" + (index + 1).ToString(CultureInfo.InvariantCulture) : null;
+          switch (Button) {
+            case 0: return "Ctrl+Shift+R";
+            case 1: return "Ctrl+E";
+            default: return "F10";
+          }
+        }
+      }
+
+      public override string? Value {
+        get { return Button == 0 ? bar.recordingTime : null; }
+      }
+
+      public override AccessibleRole Role {
+        get { return index < bar.tabs.Length ? AccessibleRole.PageTab : AccessibleRole.PushButton; }
+      }
+
+      public override AccessibleObject? Parent {
+        get { return bar.AccessibilityObject; }
+      }
+
+      public override AccessibleStates State {
+        get {
+          if (index >= bar.tabs.Length)
+            return AccessibleStates.None;
+          AccessibleStates state = AccessibleStates.Selectable;
+          if (index == bar.selectedIndex)
+            state |= AccessibleStates.Selected;
+          return state;
+        }
+      }
+
+      public override Rectangle Bounds {
+        get {
+          bar.EnsureLayout();
+          Rectangle local = index < bar.tabs.Length ? Rectangle.Round(bar.tabBounds[index])
+            : Button == 0 ? bar.recordBounds : Button == 1 ? bar.exportBounds : bar.moreBounds;
+          return bar.RectangleToScreen(local);
+        }
+      }
+
+      public override string DefaultAction {
+        get { return index < bar.tabs.Length ? "Open" : "Press"; }
+      }
+
+      public override void DoDefaultAction() {
+        if (index < bar.tabs.Length)
+          bar.Select(index, true);
+        else if (Button == 0)
+          bar.RecordClicked?.Invoke(bar, EventArgs.Empty);
+        else if (Button == 1)
+          bar.ExportClicked?.Invoke(bar, EventArgs.Empty);
+        else
+          bar.ShowMore();
+      }
+
+      public override void Select(AccessibleSelection flags) {
+        if (index < bar.tabs.Length && (flags & (AccessibleSelection.TakeSelection | AccessibleSelection.AddSelection)) != 0)
+          DoDefaultAction();
+      }
+    }
+
     /// <summary>Opens the ⋯ menu under its button, as a click does; F10 calls it.</summary>
     public void ShowMore() {
       EnsureLayout();
@@ -522,6 +682,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void Dispose(bool disposing) {
       if (disposing) {
         pulseTimer.Dispose();
+        tip.Dispose();
         foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont })
           font?.Dispose();
       }

@@ -98,12 +98,12 @@ namespace OpenHardwareMonitor.GUI {
       List<ISensor> temperatures = GetTemperatureSensors();
       ISensor? pick;
       if (IsGraphicsCard(control)) {
-        pick = temperatures.FirstOrDefault(t => t.Hardware == control.Hardware && t.Name == "GPU Core") ??
+        pick = temperatures.FirstOrDefault(t => t.Hardware == control.Hardware && t.DefaultName == "GPU Core") ??
           temperatures.FirstOrDefault(t => t.Hardware == control.Hardware);
       } else {
         List<ISensor> processor = temperatures.Where(
           t => t.Hardware?.HardwareType == HardwareType.CPU).ToList();
-        pick = processor.FirstOrDefault(t => t.Name == "CPU Package") ?? processor.FirstOrDefault() ??
+        pick = processor.FirstOrDefault(t => t.DefaultName == "CPU Package") ?? processor.FirstOrDefault() ??
           temperatures.FirstOrDefault(t => t.Hardware == control.Hardware);
       }
       return (pick ?? temperatures.FirstOrDefault())?.Identifier.ToString();

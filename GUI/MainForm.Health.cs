@@ -258,15 +258,15 @@ namespace OpenHardwareMonitor.GUI {
         });
       section.AddButton("Learned data",
         "Deletes everything learned so far, including the baseline. Learning starts over.",
-        "Reset", ResetCoolingData);
+        "Delete…", ResetCoolingData);
     }
 
-    /// <summary>Asks, then deletes what cooling health learned (also under Settings › Data and privacy).</summary>
+    /// <summary>Asks, then deletes what cooling health learned (also under Settings › Data and backup).</summary>
     private void ResetCoolingData() {
       CoolingHealthService? service = coolingHealth;
-      if (service != null && ModernMessage.Confirm(this, "Reset learned cooling data?",
+      if (service != null && ModernMessage.Confirm(this, "Delete learned cooling data?",
         "Everything learned about your PC's temperatures is deleted, including the baseline, and " +
-        "learning starts over. This cannot be undone.", "Reset"))
+        "learning starts over. This cannot be undone.", "Delete"))
         RunCoolingAction(service.ResetData);
     }
 

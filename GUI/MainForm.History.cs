@@ -118,7 +118,7 @@ namespace OpenHardwareMonitor.GUI {
             found = candidate;
           int score = candidate.SensorType != SensorType.Temperature ? 0
             : candidate.Hardware.HardwareType != HardwareType.CPU ? 1
-            : candidate.Name.IndexOf("Package", StringComparison.OrdinalIgnoreCase) >= 0 ? 3 : 2;
+            : candidate.DefaultName.IndexOf("Package", StringComparison.OrdinalIgnoreCase) >= 0 ? 3 : 2;
           if (score > bestScore) {
             best = candidate;
             bestScore = score;
