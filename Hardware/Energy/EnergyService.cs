@@ -210,6 +210,24 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       get { return loadProblem; }
     }
 
+    /// <summary>Energy recorded since tracking began (or the last <see cref="ResetData"/>), kWh. Only grows otherwise.</summary>
+    public double TotalKWh {
+      get {
+        lock (sync)
+          return (closedTotalWh + (current?.Wh ?? 0)) / 1000;
+      }
+    }
+
+    /// <summary>Energy recorded since local midnight, kWh.</summary>
+    public double TodayKWh {
+      get {
+        lock (sync) {
+          bool today = current != null && currentDate == EnergyTime.LocalDate(clock(), zone);
+          return (closedTodayWh + (today ? current!.Wh : 0)) / 1000;
+        }
+      }
+    }
+
     /// <summary>Whether the newest reading comes from a power supply that measures its input.</summary>
     public bool HasPowerSupplyTelemetry {
       get {

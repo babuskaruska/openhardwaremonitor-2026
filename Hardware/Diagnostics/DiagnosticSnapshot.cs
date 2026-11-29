@@ -45,6 +45,9 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     /// </summary>
     public Health.CoolingReport? Cooling { get; set; }
 
+    /// <summary>The energy report to include (power now, energy and costs). Null leaves the section out.</summary>
+    public Energy.EnergyReport? Energy { get; set; }
+
     // Test seams: fixed clock and environment instead of the live machine.
     internal DateTimeOffset? Now { get; set; }
     internal DiagnosticSystemInfo? SystemInfo { get; set; }
@@ -96,6 +99,9 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     /// <summary>Long-term cooling health, when the capture included it.</summary>
     public Health.CoolingReport? Cooling { get; internal set; }
+
+    /// <summary>Whole-PC power, energy and costs, when the capture included them.</summary>
+    public Energy.EnergyReport? Energy { get; internal set; }
 
     /// <summary>Problems reading individual nodes; the rest was still captured.</summary>
     public IReadOnlyList<string> CaptureErrors { get; internal set; } =
@@ -174,6 +180,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       snapshot.RecentAlerts = options.RecentAlerts == null
         ? null : new List<AlertRecord>(options.RecentAlerts);
       snapshot.Cooling = options.Cooling;
+      snapshot.Energy = options.Energy;
       snapshot.Findings = DiagnosticAnalyzer.Analyze(snapshot);
       return snapshot;
     }
