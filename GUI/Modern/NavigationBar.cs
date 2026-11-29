@@ -51,6 +51,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int fontDpi;
     private Font? appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont;
     private bool layoutValid;
+    // A narrow window drops the name beside the mark and tightens the
+    // tabs, so the tabs never slide under the buttons on the right.
+    private bool showName = true;
 
     // The recording dot breathes at 1 Hz. A slow timer repainting only the
     // dot costs far less than running the shared frame clock for minutes.
@@ -160,20 +163,51 @@ namespace OpenHardwareMonitor.GUI.Modern {
       EnsureFonts();
       if (layoutValid)
         return;
-      float x = S(Theme.PageMargin) + S(22) + S(10) +
+      float[] widths = new float[tabs.Length];
+      float tabsWidth = 0;
+      for (int i = 0; i < tabs.Length; i++) {
+        widths[i] = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags).Width +
+          S(6) + TextRenderer.MeasureText(tabs[i], tabSelectedFont!, Size.Empty, Flags).Width;
+        tabsWidth += widths[i];
+      }
+      float mark = S(Theme.PageMargin) + S(22);
+      float withName = mark + S(10) +
         TextRenderer.MeasureText(AppName, appFont!, Size.Empty, Flags).Width + S(28);
+      float available = Width - RightClusterWidth() - S(16);
+      float gap = S(24);
+      float spread = tabsWidth + Math.Max(0, tabs.Length - 1) * gap;
+      showName = withName + spread <= available;
+      float x = showName ? withName : mark + S(20);
+      if (x + spread > available)
+        gap = S(14);
       tabBounds = new RectangleF[tabs.Length];
       for (int i = 0; i < tabs.Length; i++) {
-        float width = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags).Width +
-          S(6) + TextRenderer.MeasureText(tabs[i], tabSelectedFont!, Size.Empty, Flags).Width;
-        tabBounds[i] = new RectangleF(x, 0, width, Height);
-        x += width + S(24);
+        tabBounds[i] = new RectangleF(x, 0, widths[i], Height);
+        x += widths[i] + gap;
       }
       layoutValid = true;
       if (selectedIndex >= 0 && selectedIndex < tabs.Length) {
         indicatorLeft.Set(tabBounds[selectedIndex].Left, false);
         indicatorWidth.Set(tabBounds[selectedIndex].Width, false);
       }
+    }
+
+    /// <summary>
+    /// Room the buttons on the right take, measured for the widest state
+    /// (recording, with an hour on the clock) so the tabs do not move when
+    /// a recording starts.
+    /// </summary>
+    private float RightClusterWidth() {
+      float more = S(30);
+      float export = TextRenderer.MeasureText(ExportText, buttonFont!, Size.Empty, Flags).Width + S(28);
+      float record = S(8) + S(8) + TextRenderer.MeasureText("Stop", buttonFont!, Size.Empty, Flags).Width +
+        S(10) + TextRenderer.MeasureText("0:00:00", timeFont!, Size.Empty, Flags).Width + S(28);
+      return S(Theme.PageMargin) + more + S(8) + export + S(8) + record;
+    }
+
+    protected override void OnSizeChanged(EventArgs e) {
+      base.OnSizeChanged(e);
+      layoutValid = false;
     }
 
     protected override void OnDpiChangedAfterParent(EventArgs e) {
@@ -226,8 +260,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float markSize = S(22);
       RectangleF mark = new RectangleF(S(Theme.PageMargin), (Height - markSize) / 2, markSize, markSize);
       DrawMark(g, mark);
-      TextRenderer.DrawText(g, AppName, appFont!,
-        new Point((int)(mark.Right + S(10)), (int)((Height - appFont!.Height) / 2)), theme.Text, Flags);
+      if (showName)
+        TextRenderer.DrawText(g, AppName, appFont!,
+          new Point((int)(mark.Right + S(10)), (int)((Height - appFont!.Height) / 2)), theme.Text, Flags);
 
       // Tabs: shortcut number in caption type, then the name.
       for (int i = 0; i < tabs.Length; i++) {
