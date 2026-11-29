@@ -37,6 +37,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     private static readonly Dictionary<string, ReleaseHighlight[]> highlights =
       new Dictionary<string, ReleaseHighlight[]>(StringComparer.Ordinal) {
         ["0.15"] = new[] {
+          new ReleaseHighlight("Grafana, Home Assistant, game overlay",
+            "Prometheus metrics at /metrics, MQTT with Home Assistant discovery, and sensors on top " +
+            "of games through RivaTuner. All off until you turn them on in Settings."),
           new ReleaseHighlight("A welcome for new users",
             "A short tour explains the two levels of sensor access and the first settings. " +
             "Open it again any time from ⋯ › Welcome."),
