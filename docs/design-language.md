@@ -150,7 +150,7 @@ Defined in `GUI/Modern/Animator.cs` (`Motion` constants and `Easing`).
 * Lead with the number. One hero per module.
 * Use captions in uppercase Bahnschrift for labels; sentences in Segoe.
 * Put enthusiast data in Details sheets, grouped and labelled.
-* Keep keyboard paths: Ctrl+1..7 for pages (shown as numbers in the bar),
+* Keep keyboard paths: Ctrl+1..8 for pages (shown as numbers in the bar),
   Escape to go back or close a dialog, Enter to open a module, Space for its
   Details, F10 for the ⋯ menu, the menu key (Shift+F10) for a sensor's menu.
   Tab stops only where something can be done,

@@ -104,6 +104,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Raised with the screen point where a menu should open.</summary>
     public event EventHandler<Point>? MoreClicked;
 
+    private int markedTab = -1;
+    private Severity markSeverity;
+
+    /// <summary>
+    /// A small square lamp after one tab's name, for work that goes on while
+    /// another page is open (a stability test running, or its result); -1
+    /// for none. It sits in the gap after the name, so no tab moves.
+    /// </summary>
+    public void SetTabMark(int index, Severity severity) {
+      if (markedTab == index && markSeverity == severity)
+        return;
+      markedTab = index;
+      markSeverity = severity;
+      Invalidate();
+    }
+
     public string[] Tabs {
       get { return tabs; }
       set {
@@ -338,6 +354,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
         Color color = selected || hot ? theme.Text : theme.TextSecondary;
         TextRenderer.DrawText(g, tabs[i], font, new Point((int)nameX, (int)textTop), color, Flags);
+        if (i == markedTab) {
+          float nameWidth = TextRenderer.MeasureText(tabs[i], font, Size.Empty, Flags).Width;
+          float lamp = S(5);
+          using (SolidBrush brush = new SolidBrush(theme.ForSeverity(markSeverity)))
+            g.FillRectangle(brush, nameX + nameWidth + S(2), textTop + S(2), lamp, lamp);
+        }
       }
       if (tabs.Length > 0) {
         RectangleF indicator = new RectangleF(indicatorLeft.Value, Height - S(2),

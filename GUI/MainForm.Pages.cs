@@ -25,7 +25,7 @@ using OpenHardwareMonitor.Utilities;
 namespace OpenHardwareMonitor.GUI {
 
   /// <summary>
-  /// Page navigation (Overview, Sensors, Fans, Health, Energy, Lighting, Settings), the Fans page's
+  /// Page navigation (Overview, Sensors, Fans, Health, Energy, Test, Lighting, Settings), the Fans page's
   /// connection to the hardware, and every setting in one place. Replaces the
   /// classic menu bar, whose items remain as the backing options.
   /// </summary>
@@ -60,7 +60,7 @@ namespace OpenHardwareMonitor.GUI {
       navigation = new NavigationBar {
         Dock = DockStyle.Top,
         Theme = uiTheme,
-        Tabs = new[] { "Overview", "Sensors", "Fans", "Health", "Energy", "Lighting", "Settings" }
+        Tabs = new[] { "Overview", "Sensors", "Fans", "Health", "Energy", "Test", "Lighting", "Settings" }
       };
       navigation.SelectedIndexChanged += delegate { ShowPage(navigation.SelectedIndex); };
       navigation.ExportClicked += delegate { exportDiagnosticsMenuItem_Click(this, EventArgs.Empty); };
@@ -84,6 +84,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeRecording(); // MainForm.Recording.cs
       InitializeCoolingHealth(); // MainForm.Health.cs
       InitializeEnergy(); // MainForm.Energy.cs
+      InitializeStress(); // MainForm.Stress.cs: the Test page
       InitializeExtras(); // MainForm.Extras.cs: drive wear, data usage, throttling
       InitializeIntroduction(); // MainForm.Welcome.cs
 
@@ -94,6 +95,8 @@ namespace OpenHardwareMonitor.GUI {
       Controls.SetChildIndex(healthPage!, 0);
       Controls.Add(energyPage!);
       Controls.SetChildIndex(energyPage!, 0);
+      Controls.Add(testPage!);
+      Controls.SetChildIndex(testPage!, 0);
       Controls.Add(lightingPage!);
       Controls.SetChildIndex(lightingPage!, 0);
       Controls.Add(settingsPage);
@@ -109,7 +112,7 @@ namespace OpenHardwareMonitor.GUI {
       overview.ShowDetailsButton = false;
       detailsHeader.Visible = false;
 
-      pages = new Control[] { overview, splitContainer, fansPage, healthPage!, energyPage!, lightingPage!, settingsPage };
+      pages = new Control[] { overview, splitContainer, fansPage, healthPage!, energyPage!, testPage!, lightingPage!, settingsPage };
       currentPage = splitContainer.Visible ? 1 : 0;
       navigation.SelectedIndex = currentPage;
     }
@@ -139,6 +142,8 @@ namespace OpenHardwareMonitor.GUI {
         RefreshHealthPage(); // MainForm.Health.cs
       if (to == energyPage)
         RefreshEnergyPage(); // MainForm.Energy.cs
+      if (to == testPage)
+        RefreshTestPage(); // MainForm.Stress.cs
       if (to == settingsPage) {
         EnsureSettingsBuilt();
         settingsPage.RefreshValues();

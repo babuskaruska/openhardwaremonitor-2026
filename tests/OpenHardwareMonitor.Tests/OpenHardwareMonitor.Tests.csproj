@@ -26,6 +26,7 @@
   <ItemGroup>
     <!-- Pure formatting from the user interface (no WinForms), tested here directly. -->
     <Compile Include="..\..\GUI\Modern\EnergyText.cs" Link="Linked\EnergyText.cs" />
+    <Compile Include="..\..\GUI\Modern\TestText.cs" Link="Linked\TestText.cs" />
   </ItemGroup>
 
 </Project>
