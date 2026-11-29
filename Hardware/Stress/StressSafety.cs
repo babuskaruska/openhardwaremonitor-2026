@@ -1,0 +1,173 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace OpenHardwareMonitor.Hardware.Stress {
+
+  /// <summary>A fan the safety check watches.</summary>
+  internal readonly struct FanReading {
+    public FanReading(string id, string name, float? rpm, bool isGpu) {
+      Id = id;
+      Name = name;
+      Rpm = rpm;
+      IsGpu = isGpu;
+    }
+
+    public string Id { get; }
+    public string Name { get; }
+    public float? Rpm { get; }
+    /// <summary>A graphics card fan (watched only while the card is under test).</summary>
+    public bool IsGpu { get; }
+  }
+
+  /// <summary>One second of the readings the safety check needs.</summary>
+  internal sealed class SafetySample {
+    public float? CpuTemperature;
+    public float? GpuTemperature;
+    public float? GpuHotSpot;
+    public IReadOnlyList<FanReading> Fans = Array.Empty<FanReading>();
+  }
+
+  /// <summary>
+  /// The safety stops, as pure logic over samples and times so they can be
+  /// tested with fake sensors and a fake clock. A limit has to hold for a
+  /// moment before it stops the run, so one bad reading does not end an
+  /// hour-long test:
+  /// <list type="bullet">
+  /// <item>a temperature at or over its limit for 2 s;</item>
+  /// <item>a fan that was seen spinning under load reading 0 for 3 s (a
+  /// graphics card's fan only once the card is loaded and its fan has spun
+  /// up, because cards stop their fans at idle);</item>
+  /// <item>a temperature that was read at the start and then cannot be read for 5 s.</item>
+  /// </list>
+  /// It never writes anything: it only says "stop".
+  /// </summary>
+  internal sealed class StressSafety {
+
+    internal static readonly TimeSpan TemperatureHold = TimeSpan.FromSeconds(2);
+    internal static readonly TimeSpan FanHold = TimeSpan.FromSeconds(3);
+    internal static readonly TimeSpan LossHold = TimeSpan.FromSeconds(5);
+    /// <summary>A fan at or above this has been seen spinning.</summary>
+    internal const float SpinningRpm = 300;
+    /// <summary>A fan below this counts as stopped.</summary>
+    internal const float StoppedRpm = 50;
+
+    private readonly double cpuLimit, gpuLimit, hotSpotLimit;
+    private readonly bool watchCpu, watchGpu;
+    private TimeSpan? cpuOverSince, gpuOverSince, hotSpotOverSince;
+    private TimeSpan? cpuLostSince, gpuLostSince;
+    private bool cpuSeen, gpuSeen;
+    private readonly Dictionary<string, (bool Spinning, TimeSpan? StoppedSince)> fans =
+      new Dictionary<string, (bool, TimeSpan?)>();
+
+    /// <param name="watchCpu">The processor is under test (its fans and temperature reading are watched).</param>
+    /// <param name="watchGpu">The graphics card is under test.</param>
+    public StressSafety(double cpuLimit, double gpuLimit, double hotSpotLimit, bool watchCpu, bool watchGpu) {
+      this.cpuLimit = cpuLimit;
+      this.gpuLimit = gpuLimit;
+      this.hotSpotLimit = hotSpotLimit;
+      this.watchCpu = watchCpu;
+      this.watchGpu = watchGpu;
+    }
+
+    public double CpuLimit => cpuLimit;
+    public double GpuLimit => gpuLimit;
+    public double HotSpotLimit => hotSpotLimit;
+
+    /// <summary>The processor limit: the option, else TjMax − 5, else 95 °C.</summary>
+    public static double CpuLimitFor(double? option, double? tjMax) {
+      if (option.HasValue && option.Value > 0)
+        return option.Value;
+      if (tjMax.HasValue && tjMax.Value > 60 && tjMax.Value < 130)
+        return tjMax.Value - 5;
+      return 95;
+    }
+
+    /// <summary>The graphics card core and hot spot limits from the options.</summary>
+    public static (double Core, double HotSpot) GpuLimitsFor(double? core, double? hotSpot) {
+      double c = core.HasValue && core.Value > 0 ? core.Value : 90;
+      double h = hotSpot.HasValue && hotSpot.Value > 0 ? hotSpot.Value
+        : core.HasValue && core.Value > 0 ? core.Value + 15 : 105;
+      return (c, h);
+    }
+
+    /// <summary>
+    /// Looks at one sample taken at <paramref name="now"/> (time under load).
+    /// Returns the sentence to stop with, or null to go on.
+    /// </summary>
+    public string? Check(SafetySample s, TimeSpan now) {
+      CultureInfo c = CultureInfo.InvariantCulture;
+
+      string? reason = Over(s.CpuTemperature, cpuLimit, ref cpuOverSince, now);
+      if (reason != null)
+        return "Stopped: the processor reached " + reason + " °C (limit " + cpuLimit.ToString("0", c) + " °C).";
+      reason = Over(s.GpuTemperature, gpuLimit, ref gpuOverSince, now);
+      if (reason != null)
+        return "Stopped: the graphics card reached " + reason + " °C (limit " + gpuLimit.ToString("0", c) + " °C).";
+      reason = Over(s.GpuHotSpot, hotSpotLimit, ref hotSpotOverSince, now);
+      if (reason != null)
+        return "Stopped: the graphics card's hot spot reached " + reason + " °C (limit " + hotSpotLimit.ToString("0", c) + " °C).";
+
+      if (watchCpu && Lost(s.CpuTemperature, ref cpuSeen, ref cpuLostSince, now))
+        return "Stopped: the processor temperature could no longer be read.";
+      if (watchGpu && Lost(s.GpuTemperature, ref gpuSeen, ref gpuLostSince, now))
+        return "Stopped: the graphics card temperature could no longer be read.";
+
+      foreach (FanReading fan in s.Fans) {
+        if (fan.IsGpu ? !watchGpu : !watchCpu)
+          continue;
+        fans.TryGetValue(fan.Id, out var state);
+        float rpm = fan.Rpm.HasValue && !float.IsNaN(fan.Rpm.Value) ? fan.Rpm.Value : 0;
+        if (rpm >= SpinningRpm) {
+          state = (true, null);
+        } else if (state.Spinning && rpm < StoppedRpm) {
+          state.StoppedSince ??= now;
+          if (now - state.StoppedSince.Value >= FanHold) {
+            fans[fan.Id] = state;
+            return "Stopped: the fan \"" + fan.Name + "\" stopped while it was cooling under load.";
+          }
+        } else if (rpm >= StoppedRpm) {
+          state.StoppedSince = null;
+        }
+        fans[fan.Id] = state;
+      }
+      return null;
+    }
+
+    private static string? Over(float? value, double limit, ref TimeSpan? since, TimeSpan now) {
+      if (!value.HasValue || float.IsNaN(value.Value) || value.Value < limit) {
+        since = null;
+        return null;
+      }
+      since ??= now;
+      if (now - since.Value >= TemperatureHold)
+        return value.Value.ToString("0", CultureInfo.InvariantCulture);
+      return null;
+    }
+
+    private static bool Lost(float? value, ref bool seen, ref TimeSpan? since, TimeSpan now) {
+      bool valid = value.HasValue && !float.IsNaN(value.Value) && value.Value > -50;
+      if (valid) {
+        seen = true;
+        since = null;
+        return false;
+      }
+      if (!seen)
+        return false;
+      since ??= now;
+      return now - since.Value >= LossHold;
+    }
+  }
+}
