@@ -441,18 +441,23 @@ namespace OpenHardwareMonitor.Hardware.Health {
       }
 
       bool replacing = history.AmbientId != null;
+      // Found later than the first components (hardware access came later):
+      // their baselines were learned without a room reference.
+      bool late = !replacing && history.Components.Exists(r => r.Days.Count > 0);
       ambient = best.Sensor;
       ambientPending = false;
       missingSeconds = 0;
       history.AmbientId = best.Sensor.Identifier.ToString();
       history.AmbientName = best.Sensor.Name;
-      if (replacing) {
-        // Rises against another sensor are not comparable: every baseline starts over.
+      if (replacing || late) {
+        // Rises against another reference are not comparable: every baseline starts over.
         FlushDay();
-        history.AmbientEpoch++;
-        DateTime now = last;
-        EventRecord e = new EventRecord(now, CoolingEventKind.AmbientChanged, null,
-          "Room temperature now from " + best.Sensor.Name) { LocalDate = currentDate };
+        if (replacing)
+          history.AmbientEpoch++;
+        EventRecord e = new EventRecord(last, CoolingEventKind.AmbientChanged, null,
+          (replacing ? "Room temperature now from " : "Room temperature sensor found: ") + best.Sensor.Name) {
+          LocalDate = currentDate
+        };
         history.Events.Add(e);
         foreach (ComponentRecord record in history.Components) {
           record.BaselineStart = currentDate;

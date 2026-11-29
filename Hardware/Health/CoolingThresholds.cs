@@ -49,15 +49,19 @@ namespace OpenHardwareMonitor.Hardware.Health {
     /// </summary>
     public const double MaxSampleGapSeconds = 15;
 
-    /// <summary>One sample never counts for more than this, s.</summary>
-    public const double MaxSampleWeightSeconds = 5;
+    /// <summary>
+    /// One sample never counts for more than this, s. Samples count for the
+    /// time since the previous one, so a 5 s update interval counts as much
+    /// steady time as five 1 s updates.
+    /// </summary>
+    public const double MaxSampleWeightSeconds = MaxSampleGapSeconds;
 
     /// <summary>
     /// How long the load must stay in a band before samples count, s, per
     /// component kind (rows) and band (columns: idle, light, medium, heavy).
     /// Processor dies settle in under a minute, but the cooler takes longer
     /// to cool after a load (hence 90 s idle); graphics cards carry a larger
-    /// heatsink; drives, chipsets and memory only follow slowly.
+    /// heatsink; power stages, drives, chipsets and memory only follow slowly.
     /// </summary>
     public static double DwellSeconds(CoolingComponentKind kind, LoadBand band) {
       switch (kind) {
@@ -65,8 +69,6 @@ namespace OpenHardwareMonitor.Hardware.Health {
           return band == LoadBand.Idle ? 90 : 60;
         case CoolingComponentKind.Gpu:
           return 120;
-        case CoolingComponentKind.Vrm:
-          return 180;
         default:
           return 300;
       }
@@ -84,7 +86,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
         case CoolingComponentKind.Gpu:
           return 0.75;
         default:
-          return 0.5;
+          return 0.4;
       }
     }
 
@@ -164,8 +166,8 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public const double SimilarLoad = 10;
 
     /// <summary>°C per W, relative: Watch and Worse (medium and heavy bands).</summary>
-    public const double ResistanceWatch = 0.10;
-    public const double ResistanceWorse = 0.20;
+    public const double ResistanceWatch = 0.08;
+    public const double ResistanceWorse = 0.15;
 
     /// <summary>
     /// Power needed for °C per W to mean anything, W: CPU and VRM, GPU.
@@ -174,14 +176,20 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public const double MinCpuPower = 25;
     public const double MinGpuPower = 50;
 
+    /// <summary>
+    /// °C per W needs at least this rise over idle, °C. Many sensors report
+    /// whole degrees, so a smaller step is mostly rounding.
+    /// </summary>
+    public const double MinResistanceRise = 10;
+
     /// <summary>Mean powers this far apart (ratio) are not compared.</summary>
-    public const double PowerRatioLimit = 1.6;
+    public const double PowerRatioLimit = 1.3;
 
     /// <summary>Fan speed at a similar temperature, relative: Watch only.</summary>
     public const double FanWatch = 0.15;
 
-    /// <summary>Temperatures within this many °C count as similar for the fan comparison.</summary>
-    public const double SimilarTemperature = 3;
+    /// <summary>Temperatures (and rises) within this many °C count as similar for the fan comparison.</summary>
+    public const double SimilarTemperature = 2;
 
     /// <summary>Fan settings within this many % points count as similar.</summary>
     public const double SimilarDuty = 5;

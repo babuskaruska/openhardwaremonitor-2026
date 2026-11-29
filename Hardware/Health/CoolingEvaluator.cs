@@ -220,6 +220,18 @@ namespace OpenHardwareMonitor.Hardware.Health {
     // ---- one component ----------------------------------------------------------
 
     private ComponentHealth EvaluateComponent(ComponentSnapshot c) {
+      List<DateTime> referenceDates = new List<DateTime>();
+      foreach (DayRecord day in c.Days) {
+        BandDay? idle = day[LoadBand.Idle];
+        if (day.Date >= c.BaselineStart && day.Date < input.Today && idle != null &&
+          idle.Seconds >= ReferenceIdleMinutes * 60) {
+          referenceDates.Add(day.Date);
+          if (referenceDates.Count == CoolingThresholds.BaselineDays)
+            break;
+        }
+      }
+      HashSet<string> references = ReferenceSet(c.Id, referenceDates);
+
       List<DayValue>[] values = new List<DayValue>[CoolingBands.Count];
       for (int b = 0; b < values.Length; b++)
         values[b] = new List<DayValue>();
@@ -227,7 +239,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
         for (int b = 0; b < CoolingBands.Count; b++) {
           BandDay? band = day.Bands[b];
           if (band != null && band.Temperature.Count > 0)
-            values[b].Add(ToValue(c, day, (LoadBand)b, band));
+            values[b].Add(ToValue(c, day, (LoadBand)b, band, references));
         }
 
       List<CoolingFinding> findings = new List<CoolingFinding>();
@@ -291,9 +303,14 @@ namespace OpenHardwareMonitor.Hardware.Health {
           judged |= JudgeFanAtTemperature(c, band, health, baseline, recent, findings, ref bandVerdict);
           judged |= JudgeFanAtDuty(c, band, baseline, recent, findings, ref bandVerdict);
         }
-        health.Verdict = judged ? bandVerdict : CoolingVerdict.Learning;
-        if (health.Verdict > verdict)
-          verdict = health.Verdict;
+        if (judged) {
+          health.Verdict = bandVerdict;
+          if (bandVerdict > verdict)
+            verdict = bandVerdict;
+        } else {
+          // Learned, but no comparison applies to this band (or too few recent days).
+          health.Verdict = recent.Count >= CoolingThresholds.MinRecentDays ? CoolingVerdict.Good : CoolingVerdict.Learning;
+        }
       }
 
       AddAfterResetFindings(c, values, findings);
@@ -339,7 +356,29 @@ namespace OpenHardwareMonitor.Hardware.Health {
       return result;
     }
 
-    private DayValue ToValue(ComponentSnapshot c, DayRecord day, LoadBand band, BandDay d) {
+    /// <summary>
+    /// The components whose idle temperatures stand in for the room: those
+    /// with idle data on nearly every one of <paramref name="dates"/>. A
+    /// fixed set, so a drive that is added or removed later does not move
+    /// the reference.
+    /// </summary>
+    private HashSet<string> ReferenceSet(string id, List<DateTime> dates) {
+      Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.Ordinal);
+      foreach (DateTime date in dates)
+        if (idleByDate.TryGetValue(date, out List<(string Id, double Temperature)>? list))
+          foreach ((string other, double _) in list)
+            if (other != id)
+              counts[other] = counts.TryGetValue(other, out int n) ? n + 1 : 1;
+      HashSet<string> set = new HashSet<string>(StringComparer.Ordinal);
+      int needed = Math.Max(1, dates.Count - 2);
+      foreach (KeyValuePair<string, int> pair in counts)
+        if (pair.Value >= needed)
+          set.Add(pair.Key);
+      return set;
+    }
+
+    private DayValue ToValue(ComponentSnapshot c, DayRecord day, LoadBand band, BandDay d,
+      HashSet<string> references) {
       DayValue v = new DayValue {
         Date = day.Date,
         Epoch = day.AmbientEpoch,
@@ -355,16 +394,18 @@ namespace OpenHardwareMonitor.Hardware.Health {
         Gap = d.Gap.MeanOrNaN,
         Load = d.Load.MeanOrNaN
       };
-      if (idleByDate.TryGetValue(day.Date, out List<(string Id, double Temperature)>? others)) {
+      if (references.Count > 0 &&
+        idleByDate.TryGetValue(day.Date, out List<(string Id, double Temperature)>? others)) {
         double sum = 0;
         int n = 0;
         foreach ((string id, double temperature) in others) {
-          if (id == c.Id)
+          if (!references.Contains(id))
             continue;
           sum += temperature;
           n++;
         }
-        if (n > 0)
+        // Only when every reference component was there that day.
+        if (n == references.Count)
           v.RiseRelative = v.Abs - sum / n;
       }
       return v;
@@ -404,9 +445,12 @@ namespace OpenHardwareMonitor.Hardware.Health {
       int n = deltas.Count;
       if (!double.IsNaN(worse) && n >= CoolingThresholds.SuddenDays &&
         deltas[n - 1] >= 2 * worse && deltas[n - 2] >= 2 * worse) {
+        // A sudden change: report the last two days, not the window.
         j.Judged = true;
         j.Verdict = CoolingVerdict.Worse;
         j.Affected = Count(deltas, 2 * worse);
+        j.Recent = (recent[n - 1] + recent[n - 2]) / 2;
+        j.Change = relative ? j.Recent / j.Baseline - 1 : j.Recent - j.Baseline;
         return j;
       }
       if (n < CoolingThresholds.MinRecentDays)
@@ -653,7 +697,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
           idleT = medianT;
           idleP = medianP;
         }
-        if (double.IsNaN(idleT) || double.IsNaN(idleP) || v.Power - idleP < minPower / 2)
+        // Too small a step over idle is mostly sensor resolution (whole degrees).
+        if (double.IsNaN(idleT) || double.IsNaN(idleP) || v.Power - idleP < minPower / 2 ||
+          t - idleT < CoolingThresholds.MinResistanceRise)
           continue;
         result.Add((t - idleT) / (v.Power - idleP));
       }
@@ -664,6 +710,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
       List<DayValue> baseline, List<DayValue> recent, List<DayValue> idleDays, List<CoolingFinding> findings,
       ref CoolingVerdict verdict) {
       if (!c.HasPower)
+        return false;
+      // The power stage heats slowly and only a little in medium use; its
+      // medium-band ratio is mostly session length. Heavy use only.
+      if (c.Kind == CoolingComponentKind.Vrm && band != LoadBand.Heavy)
         return false;
       double minPower = MinPower(c.Kind);
       double basePower = MedianOf(baseline, v => v.Power);
@@ -738,12 +788,23 @@ namespace OpenHardwareMonitor.Hardware.Health {
       return true;
     }
 
+    /// <summary>
+    /// Fan speed under identical conditions: the same temperature (where a
+    /// fan curve gives the same setting), the same rise over the room (so
+    /// the room is the same too) and the same power. A healthy cooler then
+    /// needs the same speed; more speed means it needs more air for the same
+    /// work (a target-temperature controller compensating) or the curve changed.
+    /// </summary>
     private bool JudgeFanAtTemperature(ComponentSnapshot c, LoadBand band, CoolingBandHealth health,
       List<DayValue> baseline, List<DayValue> recent, List<CoolingFinding> findings, ref CoolingVerdict verdict) {
       if (c.FanName == null)
         return false;
       double baseFan = MedianOf(baseline, v => v.Fan);
       double baseTemp = MedianOf(baseline, v => v.Abs);
+      double basePower = MedianOf(baseline, v => v.Power);
+      double baseLoad = MedianOf(baseline, v => v.Load);
+      CoolingReference reference = ChooseRiseReference(baseline, recent, out int epoch);
+      double baseRise = MedianOf(baseline, v => RiseOf(v, reference, epoch));
       health.BaselineFanRpm = baseFan;
       if (double.IsNaN(baseFan) || baseFan < CoolingThresholds.MinFanRpm)
         return false;
@@ -752,9 +813,22 @@ namespace OpenHardwareMonitor.Hardware.Health {
       foreach (DayValue v in baseline)
         if (!double.IsNaN(v.Fan))
           b.Add(v.Fan);
-      foreach (DayValue v in recent)
-        if (!double.IsNaN(v.Fan) && Math.Abs(v.Abs - baseTemp) <= CoolingThresholds.SimilarTemperature)
-          r.Add(v.Fan);
+      foreach (DayValue v in recent) {
+        if (double.IsNaN(v.Fan) || Math.Abs(v.Abs - baseTemp) > CoolingThresholds.SimilarTemperature)
+          continue;
+        if (reference != CoolingReference.Absolute) {
+          double rise = RiseOf(v, reference, epoch);
+          if (double.IsNaN(rise) || double.IsNaN(baseRise) ||
+            Math.Abs(rise - baseRise) > CoolingThresholds.SimilarTemperature)
+            continue;
+        }
+        if (!double.IsNaN(basePower) && !double.IsNaN(v.Power) && basePower > 0 &&
+          (v.Power / basePower > 1.15 || basePower / v.Power > 1.15))
+          continue;
+        if (!double.IsNaN(baseLoad) && !double.IsNaN(v.Load) && Math.Abs(v.Load - baseLoad) > CoolingThresholds.SimilarLoad)
+          continue;
+        r.Add(v.Fan);
+      }
       health.RecentFanRpm = Median(r);
       Judgement j = Judge(b, r, CoolingThresholds.FanWatch, double.NaN, true);
       if (!j.Judged)
@@ -871,13 +945,20 @@ namespace OpenHardwareMonitor.Hardware.Health {
         foreach (KeyValuePair<DateTime, List<(string, double)>> pair in idle)
           evaluator.idleByDate[pair.Key] = pair.Value;
 
+      List<DateTime> referenceDates = new List<DateTime>();
+      for (int i = c.Days.Count - 1; i >= 0 && referenceDates.Count < CoolingThresholds.RecentDays; i--) {
+        BandDay? idleDay = c.Days[i][LoadBand.Idle];
+        if (idleDay != null && idleDay.Seconds >= ReferenceIdleMinutes * 60)
+          referenceDates.Add(c.Days[i].Date);
+      }
+      HashSet<string> references = evaluator.ReferenceSet(c.Id, referenceDates);
       List<DayValue>[] values = new List<DayValue>[CoolingBands.Count];
       for (int b = 0; b < values.Length; b++) {
         values[b] = new List<DayValue>();
         foreach (DayRecord day in c.Days) {
           BandDay? band = day.Bands[b];
           if (band != null && band.Temperature.Count > 0 && day.Date >= today.AddDays(-CoolingThresholds.RecentWindowDays))
-            values[b].Add(evaluator.ToValue(c, day, (LoadBand)b, band));
+            values[b].Add(evaluator.ToValue(c, day, (LoadBand)b, band, references));
         }
       }
       List<DayValue> idleRecent = Latest(values[(int)LoadBand.Idle]);
