@@ -73,6 +73,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     public const string RestWattsSetting = "energy.restWatts";         // "auto" or watts for board, memory, drives, fans
     public const string MonitorWattsSetting = "energy.monitorWatts";   // watts to add for a monitor, default 0
     public const string CalibrationSetting = "energy.calibration";     // factor from a wall meter, default 1
+    public const string CalibratedAtSetting = "energy.calibratedAt";   // UTC ticks of the last calibration
 
     /// <summary>How often the history is saved while something changed.</summary>
     public static readonly TimeSpan SaveInterval = TimeSpan.FromMinutes(10);
@@ -702,14 +703,58 @@ namespace OpenHardwareMonitor.Hardware.Energy {
           return;
         factor = (wallMeterWatts - config.MonitorWatts) / smoothedUncalibrated;
       }
+      SetCalibrationFactor(factor);
+    }
+
+    /// <summary>
+    /// The estimate now, before the calibration factor and without the
+    /// monitor, W; NaN when there is none or a power supply measures its
+    /// input. The calibration wizard keeps it with each wall meter reading.
+    /// </summary>
+    public double UncalibratedWatts {
+      get {
+        lock (sync) {
+          if (!raw.Valid || raw.Source == PowerSource.MeasuredPsu || smoothedUncalibrated <= 1)
+            return double.NaN;
+          return smoothedUncalibrated;
+        }
+      }
+    }
+
+    /// <summary>The monitor's fixed watts from the settings, which a calibration leaves unscaled.</summary>
+    public double MonitorWatts {
+      get { return config.MonitorWatts; }
+    }
+
+    /// <summary>
+    /// Stores a calibration factor found from one or more wall meter points
+    /// (see <see cref="CalibrationMath.EnergyFactor"/>), limited to
+    /// <see cref="MinCalibration"/> .. <see cref="MaxCalibration"/>, and the
+    /// date. Returns the factor stored.
+    /// </summary>
+    public double SetCalibrationFactor(double factor) {
+      if (!double.IsFinite(factor) || factor <= 0)
+        throw new ArgumentOutOfRangeException(nameof(factor));
       factor = Math.Min(MaxCalibration, Math.Max(MinCalibration, factor));
       settings.SetValue(CalibrationSetting, factor.ToString("R", CultureInfo.InvariantCulture));
+      settings.SetValue(CalibratedAtSetting, clock().Ticks.ToString(CultureInfo.InvariantCulture));
       ApplyCalibrationChange();
+      return factor;
+    }
+
+    /// <summary>When the estimate was last calibrated, or null.</summary>
+    public DateTime? CalibratedAtUtc {
+      get {
+        string? text = settings.GetValue(CalibratedAtSetting, null);
+        return long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long ticks) &&
+          ticks > 0 && ticks <= DateTime.MaxValue.Ticks ? new DateTime(ticks, DateTimeKind.Utc) : (DateTime?)null;
+      }
     }
 
     /// <summary>Forgets the calibration.</summary>
     public void ClearCalibration() {
       settings.SetValue(CalibrationSetting, "1");
+      settings.Remove(CalibratedAtSetting);
       ApplyCalibrationChange();
     }
 

@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -33,6 +33,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// </summary>
     public Func<(double Watts, string? Caption)>? PowerStatus { get; set; }
 
+    /// <summary>
+    /// "EST" or "CAL" after the readout's label when the figure is estimated
+    /// or calibrated rather than measured; null for a measured one.
+    /// </summary>
+    public Func<string?>? PowerTag { get; set; }
+
     /// <summary>Raised when the power readout is clicked.</summary>
     public event EventHandler? PowerRequested;
 
@@ -42,13 +48,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       }
       (double watts, string? caption) = PowerStatus();
+      header.SetPowerTag(PowerTag?.Invoke());
       header.SetPower(watts, caption);
     }
   }
 
   partial class OverviewHeader {
 
-    private const string PowerLabel = "PC POWER  ›";
+    private const string PowerLabelMeasured = "PC POWER  ›";
+    private const string PowerLabelEstimated = "PC POWER · EST  ›";
+    private const string PowerLabelCalibrated = "PC POWER · CAL  ›";
+    private string PowerLabel = PowerLabelMeasured;
+
+    /// <summary>Marks the figure as estimated ("EST") or calibrated ("CAL"); null for measured.</summary>
+    public void SetPowerTag(string? tag) {
+      string label = tag == "EST" ? PowerLabelEstimated : tag == "CAL" ? PowerLabelCalibrated : PowerLabelMeasured;
+      if (ReferenceEquals(label, PowerLabel))
+        return;
+      PowerLabel = label;
+      if (!powerBounds.IsEmpty)
+        Invalidate();
+    }
 
     // Whole watts as text, made once each: the readout changes every second
     // and should not allocate a string for it.

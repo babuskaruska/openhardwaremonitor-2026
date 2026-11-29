@@ -103,12 +103,60 @@ namespace OpenHardwareMonitor.GUI {
 
     private void InsertSorted(Node node, ISensor sensor) {
       int i = 0;
-      while (i < node.Nodes.Count &&
-        ((SensorNode)node.Nodes[i]).Sensor.Index < sensor.Index)
-        i++;
       SensorNode sensorNode = new SensorNode(sensor, settings, unitManager);
+      int key = sensorNode.SortKey;
+      while (i < node.Nodes.Count && SortsBefore((SensorNode)node.Nodes[i], key, sensor.Index))
+        i++;
       sensorNode.PlotSelectionChanged += SensorPlotSelectionChanged;
       node.Nodes.Insert(i, sensorNode);
+    }
+
+    /// <summary>The user's order first, the hardware's index between equals.</summary>
+    private static bool SortsBefore(SensorNode existing, int key, int index) {
+      int other = existing.SortKey;
+      return other < key || (other == key && existing.Sensor.Index < index);
+    }
+
+    /// <summary>
+    /// Moves a sensor one place up or down in its group and stores the new
+    /// order for every sensor of the group. False when it is already at that end.
+    /// </summary>
+    public static bool Move(SensorNode node, int direction) {
+      Node parent = node.Parent;
+      if (parent == null)
+        return false;
+      int from = parent.Nodes.IndexOf(node);
+      int to = from + Math.Sign(direction);
+      if (from < 0 || to < 0 || to >= parent.Nodes.Count)
+        return false;
+      parent.Nodes.RemoveAt(from);
+      parent.Nodes.Insert(to, node);
+      for (int i = 0; i < parent.Nodes.Count; i++)
+        if (parent.Nodes[i] is SensorNode sibling)
+          sibling.SortKey = i;
+      return true;
+    }
+
+    /// <summary>Puts a group back in the hardware's order (after the order was reset).</summary>
+    public void Resort() {
+      foreach (TypeNode typeNode in typeNodes) {
+        List<SensorNode> sorted = new List<SensorNode>();
+        foreach (Node child in typeNode.Nodes)
+          if (child is SensorNode s)
+            sorted.Add(s);
+        sorted.Sort((a, b) => {
+          int c = a.SortKey.CompareTo(b.SortKey);
+          return c != 0 ? c : a.Sensor.Index.CompareTo(b.Sensor.Index);
+        });
+        bool same = true;
+        for (int i = 0; i < sorted.Count && same; i++)
+          same = ReferenceEquals(typeNode.Nodes[i], sorted[i]);
+        if (same)
+          continue;
+        typeNode.Nodes.Clear();
+        foreach (SensorNode s in sorted)
+          typeNode.Nodes.Add(s);
+      }
     }
 
     private void SensorPlotSelectionChanged(object sender, EventArgs e) {

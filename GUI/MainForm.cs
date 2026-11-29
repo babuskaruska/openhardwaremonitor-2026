@@ -1,4 +1,4 @@
-/*
+﻿/*
  
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -159,6 +159,7 @@ namespace OpenHardwareMonitor.GUI {
       fanCurves = new FanCurveController(computer, settings);
       AppDomain.CurrentDomain.ProcessExit += delegate { fanCurves.Release(); };
 
+      InitializeSensorColumns(); // MainForm.SensorCustomization.cs
       InitializeModernInterface();
 
       computer.HardwareAdded += new HardwareEventHandler(HardwareAdded);
@@ -666,6 +667,7 @@ namespace OpenHardwareMonitor.GUI {
             };
             treeContextMenu.Items.Add(item);
           }
+          AddCustomizationMenuItems(treeContextMenu, node); // MainForm.SensorCustomization.cs
           treeContextMenu.Items.Add(new ToolStripSeparator());
           {
             ToolStripMenuItem item = new ToolStripMenuItem("Show in tray");
@@ -871,6 +873,7 @@ namespace OpenHardwareMonitor.GUI {
         delegate(ISensor sensor) {
           sensor.ResetMin();
           sensor.ResetMax();
+          sensor.ResetAverage();
         })));
     }
 

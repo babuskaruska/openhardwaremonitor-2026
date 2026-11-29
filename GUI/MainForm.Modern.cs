@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -103,7 +103,7 @@ namespace OpenHardwareMonitor.GUI {
       splitContainer.Border3DStyle = Border3DStyle.Adjust;
 
       treeStyle = SensorTreeStyle.Attach(treeView, uiTheme, nodeTextBoxText,
-        new[] { nodeTextBoxValue, nodeTextBoxMin, nodeTextBoxMax });
+        new[] { nodeTextBoxValue, nodeTextBoxMin, nodeTextBoxMax, nodeTextBoxAverage });
       root.Image = ModernIcons.Computer();
 
       // The lower pane held the plot window, which the history page replaced.

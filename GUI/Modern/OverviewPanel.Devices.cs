@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -201,8 +201,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       model.Metrics.Add(new CardMetric(charging ? "Charging at" : "Drawing",
         Watts(charging ? charge?.Value : discharge?.Value)));
-      model.Metrics.Add(new CardMetric(discharging ? "Time left" : "Remaining time",
-        Duration(remaining?.Value)));
+      model.Metrics.Add(FromSensor(discharging ? "Time left" : "Remaining time",
+        Duration(remaining?.Value), remaining));
       model.Metrics.Add(new CardMetric("Wear", Percent(wear?.Value),
         AtLeast(wear?.Value, 30, 50), wear?.Value / 100));
       if (HasValue(full) && HasValue(design))
