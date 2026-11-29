@@ -246,8 +246,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         default: {
           ComputePowerResult();
           SettingsSection s = p.AddSection(Caption("Check and save"), problem ?? warning ??
-            "The estimate is multiplied by the factor from now on, including the energy and cost recorded " +
-            "from now on. The figure is then marked calibrated, with today's date.");
+            "From now on the estimate is multiplied by this factor, and so are the energy and cost recorded " +
+            "after this. The figure is then marked calibrated, with today's date.");
           s.AddInfo("Points", () => PowerPointsText());
           if (problem == null) {
             s.AddInfo("Factor", () => resultFactor.ToString("0.000", CultureInfo.CurrentCulture) +

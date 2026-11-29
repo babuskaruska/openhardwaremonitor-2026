@@ -57,8 +57,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       SettingsSection reading = sheet.AddSection("Reading", null);
       reading.AddInfo("Now", () => NowText());
-      reading.AddInfo("Source", () => SensorText.SourceName(sensor.Source) + ". " +
-        SourceDetailSentence());
+      reading.AddInfo("Source", () => SensorText.SourceSentence(sensor, units));
       reading.AddInfo("Quality", () => sensor.QualityReason ??
         "Nothing unusual in the recent readings: no gaps, sudden jumps, stuck or impossible values.");
       reading.AddInfo("Minimum · maximum · average", () => node.Min + "  ·  " + node.Max + "  ·  " + node.Average +
@@ -105,7 +104,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         correction.AddButton("Remove the correction", "Show the hardware's reading as it is.", "Remove", () => {
           factor.Text = "1";
           offset.Text = "0";
-        }, visible: () => !c.IsNone);
+        });
+        correction.ShowLastRowWhen(() => Typed() is SensorCorrection typed && !typed.IsNone);
         factor.TextChanged += delegate { OnCorrectionEdited(); };
         offset.TextChanged += delegate { OnCorrectionEdited(); };
       }
@@ -131,11 +131,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private float DisplayOffset(float celsius) {
       return Fahrenheit ? celsius * 1.8f : celsius;
-    }
-
-    private string SourceDetailSentence() {
-      string sentence = SensorText.SourceSentence(sensor, units);
-      return sentence;
     }
 
     private string NowText() {

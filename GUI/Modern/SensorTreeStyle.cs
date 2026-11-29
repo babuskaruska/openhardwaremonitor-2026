@@ -1,4 +1,4 @@
-/*
+﻿/*
 
   This Source Code Form is subject to the terms of the Mozilla Public
   License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -154,7 +154,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         } else {
           bool primary = sender is NodeTextBox box && box.ParentColumn == valueColumn;
           e.Font = primary ? valueFont! : secondaryFont!;
-          e.TextColor = primary ? theme.Text : theme.TextSecondary;
+          // An estimate reads quieter than a measurement (its mark says EST).
+          bool estimate = primary && ((SensorNode)tag).Sensor.Source == SensorSource.Estimated;
+          e.TextColor = primary && !estimate ? theme.Text : theme.TextSecondary;
         }
       } else {
         e.TextColor = theme.Text;
