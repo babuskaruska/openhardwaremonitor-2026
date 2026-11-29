@@ -40,7 +40,7 @@ namespace OpenHardwareMonitor.Tests {
     [Theory]
     [InlineData(45f, "45 s")]
     [InlineData(720f, "12 min")]
-    [InlineData(7500f, "2 h 05 min")]
+    [InlineData(7500f, "2h 05m")]
     [InlineData(3600f * 1234, "1,234 h")]
     [InlineData(-1f, "–")]
     public void DurationsReadLikeClocks(float seconds, string expected) {

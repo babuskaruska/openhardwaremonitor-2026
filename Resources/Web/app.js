@@ -59,14 +59,14 @@
   };
   const isGpu = (type) => type === 'GpuNvidia' || type === 'GpuAti' || type === 'GpuIntel';
 
-  /** Seconds as "45 s", "12 min" or "2 h 05 min". */
+  /** Seconds as "45 s", "12 min" or "2h 05m". */
   function formatDuration(seconds) {
     if (seconds < 60) return formatNumber(seconds, 0) + ' s';
     const minutes = Math.floor(seconds / 60);
     if (minutes < 60) return minutes + ' min';
     const hours = Math.floor(minutes / 60);
     if (hours >= 100) return formatNumber(hours, 0) + ' h';
-    return hours + ' h ' + String(minutes % 60).padStart(2, '0') + ' min';
+    return hours + 'h ' + String(minutes % 60).padStart(2, '0') + 'm';
   }
   const HISTORY_SECONDS = 300;
 

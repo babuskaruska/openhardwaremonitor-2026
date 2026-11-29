@@ -50,8 +50,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
         .Where(s => s.SensorType == SensorType.Load && !s.IsDefaultHidden &&
           s.Name.StartsWith("D3D ", StringComparison.Ordinal) && HasValue(s))
         .OrderBy(s => s.Index).Take(6))
-        model.Rows.Add(new CardMetric(engine.Name.Substring(4) + " engine",
+        model.Rows.Add(new CardMetric(EngineLabel(engine.Name),
           Percent(engine.Value), fraction: engine.Value / 100));
+    }
+
+    /// <summary>"D3D Video Decode" becomes "Video decode engine".</summary>
+    internal static string EngineLabel(string sensorName) {
+      string name = sensorName.StartsWith("D3D ", StringComparison.Ordinal) ?
+        sensorName.Substring(4) : sensorName;
+      if (name.Length > 1)
+        name = name.Substring(0, 1) + name.Substring(1).ToLowerInvariant();
+      return name.Replace("3d", "3D", StringComparison.Ordinal) + " engine";
     }
 
     // ---- network ----------------------------------------------------------------

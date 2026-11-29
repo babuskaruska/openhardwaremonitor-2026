@@ -78,7 +78,7 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     /// <summary>
-    /// A duration in seconds for people: "45 s", "12 min", "2 h 05 min", or
+    /// A duration in seconds for people: "45 s", "12 min", "2h 05m", or
     /// whole hours from 100 h on (power supply uptimes run to thousands).
     /// </summary>
     public static string FormatDuration(float seconds) {
@@ -93,8 +93,8 @@ namespace OpenHardwareMonitor.Hardware {
       double hours = System.Math.Floor(minutes / 60);
       if (hours >= 100)
         return hours.ToString("N0", c) + " h";
-      return hours.ToString("F0", c) + " h " +
-        (minutes - hours * 60).ToString("00", c) + " min";
+      return hours.ToString("F0", c) + "h " +
+        (minutes - hours * 60).ToString("00", c) + "m";
     }
 
     /// <summary>The name of a group of sensors of this type, for headings.</summary>
