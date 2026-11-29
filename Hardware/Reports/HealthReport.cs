@@ -414,8 +414,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           .Append(", against the median of up to five earlier runs. A few per cent either way is normal.</p>")
           .Append("<table><tr><th>Figure</th><th class=\"n\">Latest</th><th class=\"n\">Earlier</th><th class=\"n\">Change</th></tr>");
         foreach (BenchmarkFigure b in Benchmarks) {
-          sb.Append("<tr><td>").Append(E(b.Name)).Append("</td><td class=\"n\">").Append(b.Latest.ToString("0.#", c)).Append(' ').Append(E(b.Unit))
-            .Append("</td><td class=\"n\">").Append(b.Earlier.HasValue ? b.Earlier.Value.ToString("0.#", c) + " " + E(b.Unit) : "–").Append("</td><td class=\"n\">");
+          sb.Append("<tr><td>").Append(E(b.Name)).Append("</td><td class=\"n\">").Append(b.Latest.ToString("#,0.#", c)).Append(' ').Append(E(b.Unit))
+            .Append("</td><td class=\"n\">").Append(b.Earlier.HasValue ? b.Earlier.Value.ToString("#,0.#", c) + " " + E(b.Unit) : "–").Append("</td><td class=\"n\">");
           if (b.Earlier.HasValue && b.Earlier.Value > 0) {
             double change = (b.Latest - b.Earlier.Value) / b.Earlier.Value * 100;
             bool better = b.HigherIsBetter ? change > 0 : change < 0;

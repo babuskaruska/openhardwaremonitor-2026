@@ -311,7 +311,7 @@ namespace OpenHardwareMonitor.GUI {
         SettingsSection desktop = page.AddSection("Desktop gadget");
         desktop.AddToggle("Desktop gadget",
           "A small window on the desktop with the sensors you choose (right-click a sensor and choose " +
-          "\"Show in gadget\"). Its size and opacity are in its own right-click menu.",
+          "“Show in gadget”). Its size and opacity are in its own right-click menu.",
           () => showGadget.Value, value => showGadget.Value = value);
         desktop.KeywordsForLastRow("widget");
       }
@@ -421,7 +421,7 @@ namespace OpenHardwareMonitor.GUI {
       BuildLoggingSelection(logging); // MainForm.Integrations.cs
       logging.AddButton("Log folder", Logger.LogDirectory.Replace(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "%LOCALAPPDATA%",
-        StringComparison.OrdinalIgnoreCase), "Open", () => OpenFolder(Logger.LogDirectory));
+        StringComparison.OrdinalIgnoreCase), "Open folder", () => OpenFolder(Logger.LogDirectory));
     }
 
     // Positions in the classic menu's list of intervals (1 s, 2 s, 5 s, 10 s, 30 s, 1 min, 2 min, 5 min, 10 min, 30 min…).

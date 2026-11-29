@@ -251,7 +251,7 @@ namespace OpenHardwareMonitor.GUI {
       network.AddButton("Details and data cap", "Today, this month and the last 30 days, per adapter; the cap " +
         "and the billing day.", "Open", ShowNetworkUsage);
       network.KeywordsForLastRow("quota allowance billing");
-      network.AddButton("Recorded data", "Deletes the recorded days. Counting goes on from now.", "Reset",
+      network.AddButton("Recorded data", "Deletes the recorded days. Counting goes on from now.", "Delete…",
         ResetNetworkUsageData);
     }
 
@@ -283,8 +283,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private void ResetNetworkUsageData() {
       NetworkUsageService? usage = networkUsage;
-      if (usage != null && ModernMessage.Confirm(this, "Reset network data usage?", "Every recorded day is " +
-        "deleted, and the month starts again from zero. This cannot be undone.", "Reset"))
+      if (usage != null && ModernMessage.Confirm(this, "Delete the network data usage?", "Every recorded day is " +
+        "deleted, and the month starts again from zero. This cannot be undone.", "Delete"))
         RunExtras("Network data usage", usage.ResetData);
     }
 
@@ -298,8 +298,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private void ResetThrottleLogData() {
       ThrottleLogService? throttling = throttleLog;
-      if (throttling != null && ModernMessage.Confirm(this, "Clear the throttling log?", "Every logged throttling " +
-        "event is deleted. This cannot be undone.", "Clear"))
+      if (throttling != null && ModernMessage.Confirm(this, "Delete the throttling log?", "Every logged throttling " +
+        "event is deleted. This cannot be undone.", "Delete"))
         RunExtras("Throttling log", throttling.ResetData);
     }
 

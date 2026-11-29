@@ -342,7 +342,7 @@ namespace OpenHardwareMonitor.Hardware {
         string text = "Corrected by you: " + DescribeCorrection(correction, sensorType) + ".";
         if (correction.CalibratedUtc.HasValue)
           text += " Calibrated on " + correction.CalibratedUtc.Value.ToLocalTime()
-            .ToString("d MMM yyyy", CultureInfo.CurrentCulture) +
+            .ToString("d MMM yyyy", CultureInfo.InvariantCulture) +
             (correction.Method != null ? " against a " + correction.Method.ToLowerInvariant() : "") + ".";
         if (sourceDetail != null)
           text += " " + sourceDetail;

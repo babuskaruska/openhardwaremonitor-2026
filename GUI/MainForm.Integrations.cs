@@ -47,7 +47,7 @@ namespace OpenHardwareMonitor.GUI {
         visible: () => !logger.LogsAllSensors,
         describe: () => (logger.LogsAllSensors ? "Every sensor."
           : ChosenSensors(logger.SelectedCount)) +
-          " Right-click a sensor under Sensors and choose \"Log to file\" to change. " +
+          " Right-click a sensor under Sensors and choose “Log to file” to change. " +
           "Each day gets its own file; the header names each sensor with its unit.");
     }
 
@@ -157,7 +157,7 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private static string DescribeSelection(bool defaults, int count, string defaultSet, string menuItem) {
-      string tip = " Right-click a sensor under Sensors and choose \"" + menuItem + "\" to change.";
+      string tip = " Right-click a sensor under Sensors and choose “" + menuItem + "” to change.";
       if (defaults)
         return defaultSet + (count >= 0 ? " (" + count.ToString(CultureInfo.CurrentCulture) + " sensors)." : ".") + tip;
       return (count >= 0 ? ChosenSensors(count) : "Chosen sensors.") + tip;

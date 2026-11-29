@@ -47,7 +47,7 @@ namespace OpenHardwareMonitor.GUI {
       s.Append("Page:           ").AppendLine(page >= 0 && page < names.Length
         ? names[page] : page.ToString(c));
       s.Append("Window:         ").AppendLine(IsDisposed ? "closed" : !Visible ? "hidden"
-        : WindowState == FormWindowState.Minimized ? "minimised" : "shown");
+        : WindowState == FormWindowState.Minimized ? "minimized" : "shown");
       SensorPoller? sensors = poller;
       if (sensors != null) {
         s.Append("Sensor update:  ").Append(sensors.LastUpdateMilliseconds.ToString("0", c))

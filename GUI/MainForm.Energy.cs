@@ -352,7 +352,7 @@ namespace OpenHardwareMonitor.GUI {
       tracking.AddInfo("Now", DescribeEnergy);
       tracking.AddButton("Energy page", "Power, use and cost by hour, day and month (Ctrl+5).", "Open", ShowEnergyPage);
       tracking.AddButton("Recorded energy", "Deletes every hour, day and month recorded so far. Settings and prices " +
-        "are kept.", "Delete", DeleteEnergyData);
+        "are kept.", "Delete…", DeleteEnergyData);
 
       // Price.
       SettingsSection section = page.AddSection(EnergyPriceSection,

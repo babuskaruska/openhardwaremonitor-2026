@@ -46,7 +46,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           new ReleaseHighlight("The cheapest hours",
             "With exchange prices, the price curve for today and tomorrow and the cheapest " +
             "three hours, a good time for a long render, a game download or a backup."),
-          new ReleaseHighlight("Exact with a wall meter",
+          new ReleaseHighlight("Matched to a wall meter",
             "Calibrate once with a plug-in meter and every figure follows. Power supplies that " +
             "measure themselves are read directly."),
           new ReleaseHighlight("How long your SSDs last",

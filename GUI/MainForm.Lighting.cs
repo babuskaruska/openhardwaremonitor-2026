@@ -62,7 +62,7 @@ namespace OpenHardwareMonitor.GUI {
       LightingReleaseMode[] modes = { LightingReleaseMode.LeaveAsIs, LightingReleaseMode.TurnOff, LightingReleaseMode.Restore };
       section.AddChoice("When lighting control ends",
         "Applies when you turn control off and when Open Hardware Monitor exits. " +
-        "\"Hand back\" returns each device to the effect it ran before.",
+        "“Hand back” returns each device to the effect it ran before.",
         new[] { "Keep colours", "Turn off", "Hand back" },
         () => Array.IndexOf(modes, service.ReleaseMode),
         index => service.ReleaseMode = modes[index]);

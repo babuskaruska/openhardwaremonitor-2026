@@ -104,7 +104,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       DateTime local = time.LocalDateTime;
       return local.Date == DateTime.Today
         ? local.ToString("T", CultureInfo.CurrentCulture)
-        : local.ToString("g", CultureInfo.CurrentCulture);
+        : local.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
     }
   }
 

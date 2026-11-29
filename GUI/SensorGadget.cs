@@ -573,7 +573,7 @@ namespace OpenHardwareMonitor.GUI {
       if (sensors.Count == 0) {
         x = leftBorder + 1;
         g.DrawString("Right-click on a sensor in the main window and select " + 
-          "\"Show in gadget\" to show the sensor here.", 
+          "“Show in gadget” to show the sensor here.", 
           smallFont, Brushes.White,
           new Rectangle(x, y - 1, w - rightBorder - x, 0));
       }

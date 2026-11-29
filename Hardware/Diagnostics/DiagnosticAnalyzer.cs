@@ -529,7 +529,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         "or data integrity error(s) over its lifetime. Each one is a read or write " +
         "the drive could not complete correctly, which can cause corrupted files, " +
         "failed updates or crashes when affected data is used. A small, stable count " +
-        "can be old, but a rising count means the drive is failing. Back up " +
+        "can be old, but a rising count is a warning that the drive may be failing. Back up " +
         "important data, run the manufacturer's diagnostic tool, and watch whether " +
         "the number grows.",
         hardware, new[] { Evidence(sensor, 0, null) }));

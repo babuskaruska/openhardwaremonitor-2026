@@ -546,8 +546,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
             case StressKind.CpuCoreCycle:
             case StressKind.Cpu:
               return error?.Core != null
-                ? "Your undervolt or Curve Optimizer offset on this core is too aggressive. Give it a little more " +
-                  "voltage (a smaller negative offset) and test again."
+                ? "Only this core gave a wrong result. If it runs with an undervolt or a Curve Optimizer offset, " +
+                  "give it a little more voltage (a smaller negative offset) and test again. At default settings, " +
+                  "run the test once more; a core that fails twice there may be faulty."
                 : "The processor is not stable at these settings: an overclock, undervolt or memory profile " +
                   "(XMP or EXPO) is too aggressive, or it runs too hot.";
             case StressKind.Memory:
