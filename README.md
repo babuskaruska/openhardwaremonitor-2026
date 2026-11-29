@@ -6,8 +6,9 @@
   <b>A free, open-source hardware monitor for Windows 11 and 10.</b><br>
   It shows Intel and AMD Ryzen CPU temperatures, power and limits (PL1/PL2, PPT/TDC/EDC),
   NVIDIA, AMD Radeon and Intel GPUs, fan speeds and voltages on 400+ motherboards, memory
-  and NVMe drive health, network and battery. It also controls fans and RGB lighting, and it
-  uses no WinRing0 driver.
+  and NVMe drive health, network and battery. It shows what the whole PC draws from the wall
+  and what it costs to run (fixed, day/night or Nord Pool exchange prices), controls fans and
+  RGB lighting, and uses no WinRing0 driver.
 </p>
 
 <p align="center">
@@ -23,6 +24,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#features">Features</a> ·
+  <a href="#energy-and-electricity-cost">Energy and cost</a> ·
   <a href="#frequently-asked-questions">FAQ</a>
 </p>
 
@@ -40,7 +42,10 @@ This is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor
 - understands **2026-era hardware**: hybrid Intel CPUs with P-cores and E-cores,
   NVMe drives, current NVIDIA GPUs and DDR5 memory;
 - has a new interface with fan control, RGB lighting, benchmark recording,
-  alerts, 24-hour history and a web dashboard for your phone.
+  alerts, 24-hour history and a web dashboard for your phone;
+- learns in the background: **what the PC costs to run**, whether **cooling
+  gets worse** over the months, how long each **SSD** lasts at your pace, and
+  what **held the processor or graphics card back**.
 
 ## Quick start
 
@@ -66,6 +71,7 @@ Updates arrive through **Settings › Updates**: choose **Install**, or turn on
 |---|---|
 | <img src="docs/images/overview-light.png" alt="Overview page in the light theme" width="440"><br>**Overview** in the light theme. Every module opens a spec sheet. | <img src="docs/images/sensors-dark.png" alt="Sensor list with per-core clock speeds of an Intel Core i7-14700KF, P-cores and E-cores" width="440"><br>**Sensors**: every reading with its minimum and maximum. P-cores and E-cores are listed separately. |
 | <img src="docs/images/lighting-dark.png" alt="RGB lighting page with live LED previews of motherboard, memory and fan lighting through OpenRGB" width="440"><br>**Lighting**: RGB effects through OpenRGB, with live LED previews (demo devices). | <img src="docs/images/fan-curve-dark.png" alt="Fan curve editor: GPU fan speed following the GPU core temperature" width="440"><br>**Fan curves**: drag the points. Hysteresis and a fail-safe are built in. |
+| <img src="docs/images/energy-dark.png" alt="Energy page: 224 W from the wall split into processor, graphics card, rest of PC and power supply losses; cost now, today, this month and all time; hourly energy bars with the exchange price; today's and tomorrow's electricity prices with the cheapest hours" width="440"><br>**Energy**: watts from the wall, kWh and cost, with exchange prices and the cheapest hours (sample data). | <img src="docs/images/health-dark.png" alt="Health page with per-part cooling verdicts, a band table and a weekly trend" width="440"><br>**Health**: cooling health, SSD wear forecasts and a throttling log (simulated data). |
 | <img src="docs/images/fans-dark.png" alt="Fans page with automatic, fixed speed and curve modes and Silent, Balanced and Performance profiles" width="440"><br>**Fans**: Automatic, Fixed speed or Curve for each fan, profiles, and one switch that hands every fan back to the hardware. | <img src="docs/images/web-dashboard.png" alt="Web dashboard showing CPU package temperature, power and VID, GPU temperature and active power limit chips" width="440"><br>**Web dashboard** for a phone or second screen. Active limits appear as chips (sample values). |
 
 The application screenshots show Base tier on a real Intel Core i7-14700KF and
@@ -134,6 +140,13 @@ RTX 3070 PC, with the computer name replaced.
 - **Export for AI**: a one-click diagnostics snapshot with automatic findings.
 - **Alerts** with Windows notifications: a CPU near TjMax, a hot GPU or drive,
   a stopped fan, a voltage out of range, NVMe errors.
+- **Energy and electricity cost**: what the whole PC draws from the wall, kWh
+  per hour, day and month, and what it costs at a fixed price, day and night
+  rates or the hourly exchange price (Nord Pool and other European areas),
+  with the cheapest hours of today and tomorrow. See
+  [Energy and electricity cost](#energy-and-electricity-cost).
+- **SSD wear forecast, network data per month and a throttling log**: see
+  [Drives, throttling and network data](#drives-throttling-and-network-data).
 - **Cooling health**: learns over months how warm each part runs at each load
   and tells you when cooling gets worse (dust, dried thermal paste, a weaker
   fan or pump). See [Cooling health](#cooling-health).
@@ -626,6 +639,68 @@ value for a chosen time. While an alert is active, the overview's status chip
 shows it; click the chip for the recent alerts. Export for AI includes the last
 100 alerts.
 
+## Energy and electricity cost
+
+<img src="docs/images/energy-dark.png" alt="Energy page: wall power now with its breakdown, cost tiles, hourly energy bars with the exchange price line, and a price chart for today and tomorrow with the cheapest three hours marked" width="900">
+
+*The Energy page with sample data and Estonian exchange prices.*
+
+The **Energy** page (Ctrl+5) and the **PC POWER** readout at the top of the
+overview show what the whole PC draws from the wall, and what that costs.
+
+How the figure is made:
+- the processor's and each graphics card's **own power sensors** (with Base
+  tier, without full sensor access, the processor's power is estimated from
+  its load, and the page says so);
+- an estimate for the **rest of the PC**: motherboard and chipset, memory
+  modules, drives and fans, from what was detected (or a fixed figure you set);
+- the **power supply's losses**, from its efficiency (88 % by default, a little
+  worse at light load), and a **monitor** if you add its watts;
+- **exact with a wall meter**: plug the PC into a plug-in energy meter once,
+  choose *Calibrate with a wall meter…* and type what it shows; every figure
+  follows from then on;
+- a **power supply that measures itself** (Corsair HXi/RMi, MSI MEG Ai1300P) is
+  read directly, and the page says *Measured by PSU*.
+
+What it shows:
+- **now**: watts with the last five minutes, the split between processor,
+  graphics card, rest and losses, and the cost of an hour like this;
+- **today, this month** (with where the month is heading), **all time**;
+- **energy use** per hour (last 48 hours), per day or per month, split by part,
+  with the exchange price drawn over the hours;
+- **good to know**: what idling around the clock costs a month, what an hour
+  of gaming costs, what sleeping instead of idling overnight would save,
+  typical idle and heavy draw, this month against last month.
+
+Electricity prices (Settings › Energy):
+- **None**: energy only;
+- **Fixed**: one price per kWh;
+- **Day and night**: two prices, the night hours, and weekends as night if your
+  contract says so;
+- **Exchange price**: the day-ahead price for your bidding area, from
+  [Elering](https://dashboard.elering.ee) (Estonia, Latvia, Lithuania, Finland)
+  or [Energy-Charts](https://www.energy-charts.info) (about 35 other European
+  areas), in 15-minute or hourly steps, plus your seller's margin and network
+  fee per kWh, plus VAT (the area's usual rate by default). Today's and
+  tomorrow's prices are drawn as a chart, and the **cheapest three hours** are
+  named: a good time for a long render, a game download or a backup. Exchange
+  prices are in euros.
+
+Each hour remembers the price it was used at, so changing the price later does
+not rewrite past costs; energy counted before any price was set is priced once
+one is. Energy is counted while Open Hardware Monitor runs, in
+`energy-history.json` in the data folder (hours for 400 days, then days; under
+1 MB a year). Only the exchange price mode uses the network, to download the
+public price list once or twice a day; nothing about the PC is sent.
+
+The figures are also ordinary sensors under **This PC** (*PC power (wall)*,
+*CPU*, *GPU*, *Rest*, *Power supply losses*, energy *Today* and *Total*), so
+the tray icon, the gadget, logging, the in-game overlay, Prometheus
+(`ohm_pc_power_watts`, `ohm_energy_kwh_total`) and MQTT can show them. In Home
+Assistant the energy sensors are published as kWh with `total_increasing`, so
+they can be added to the **Energy dashboard**. The full report is at
+`GET /api/v1/energy`.
+
 ## Cooling health
 
 <img src="docs/images/health-dark.png" alt="Health page: the graphics card is marked Worse because its hot spot now runs 12 °C further above the core under heavy load than in the first week; a weekly chart shows the trend" width="900">
@@ -794,6 +869,7 @@ Settings → Web server → Port and connection link.
 | `GET /api/v1/diagnostics` | The Export for AI snapshot as JSON |
 | `GET /api/v1/diagnostics.md` | The same snapshot as Markdown |
 | `GET /api/v1/cooling` | The cooling health report: verdicts, bands, findings and weekly trends (see [Cooling health](#cooling-health)) |
+| `GET /api/v1/energy` | Power now with its parts, energy and cost per hour, day and month, prices and the cheapest hours (see [Energy and electricity cost](#energy-and-electricity-cost)) |
 | `GET /api/v1/network-usage` | Network data usage: today, the billing cycle and 30 days per adapter, daily bytes and the data cap |
 | `GET /metrics` | Prometheus metrics, when turned on (see [Integrations](#integrations)) |
 
@@ -992,6 +1068,20 @@ For scripted setups, these keys live in `OpenHardwareMonitor.config`:
 | `rtss.layout` | `0` | 0 = a line per device, 1 = one line |
 | `rtss.sensors` | empty | Sensor IDs; empty = defaults |
 | `logSensors.sensors` | empty | Logged sensor IDs; empty = all |
+| `energy.enabled` | `true` | Count energy and cost |
+| `energy.priceMode` | `None` | `None`, `Fixed`, `DayNight` or `Spot` |
+| `energy.price` | empty | Fixed price per kWh |
+| `energy.dayPrice`, `energy.nightPrice` | empty | Day and night prices per kWh |
+| `energy.nightStart`, `energy.nightEnd` | `22`, `7` | Night hours |
+| `energy.weekendIsNight` | `false` | Weekends at the night price |
+| `energy.spotArea` | from the region | Bidding area, for example `EE` |
+| `energy.spotExtra` | `0` | Added to the exchange price per kWh (margin, network fee) |
+| `energy.vatPercent` | the area's rate | VAT on the exchange price and extra |
+| `energy.currency` | from the region | ISO code; exchange prices are always EUR |
+| `energy.psuEfficiency` | `88` | Power supply efficiency, percent |
+| `energy.restWatts` | `auto` | Watts for board, memory, drives and fans |
+| `energy.monitorWatts` | `0` | Watts added for a monitor |
+| `energy.calibration` | `1` | Factor from a wall meter reading |
 
 ## Building
 
@@ -1076,13 +1166,16 @@ was tested with no driver installed:
 | GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
 | Network adapters: speed and data transferred | ✅ verified |
 | No battery on a desktop: the battery group stays empty | ✅ verified |
-| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (1,059 tests in total); reports from real hardware are welcome |
+| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (1,351 tests in total); reports from real hardware are welcome |
 | Prometheus `/metrics` from the real web server and real sensors (404 while off, valid exposition when on); format and escaping | ✅ verified and unit tests |
 | MQTT: real sensors published to a local test broker with discovery, availability, last will and DISCONNECT on exit; client against an in-process broker (TLS, refusals, drops, reconnect with backoff) | ✅ verified and unit tests |
 | MQTT with a real Mosquitto broker and Home Assistant | ⚠️ not yet tested |
 | In-game overlay: real sensors written to an RTSS-format shared memory block, slot claimed and released | ✅ verified and unit tests |
 | In-game overlay with real RivaTuner Statistics Server in a game | ⚠️ not yet tested |
 | CSV logging with a sensor selection and units in the header | ✅ verified |
+| Energy: wall power estimate from the real CPU, RTX 3070, memory and drives (about 82 W idle at Base tier); Elering exchange prices for Estonia (192 quarter hours) | ✅ verified (no wall meter comparison yet) and unit tests |
+| Energy page, overview power readout, Settings › Energy; drive wear, throttling log and network data usage | ✅ verified (off-screen, light and dark, sample data) and unit tests |
+| Drive wear forecast, network data usage and throttling log over real weeks; Intel PL1/PL2 flags at idle | ⚠️ unit tests only so far |
 | ARM64 | ⚠️ untested |
 
 Reports from other hardware are welcome. Please include the output of

@@ -49,6 +49,15 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           new ReleaseHighlight("Exact with a wall meter",
             "Calibrate once with a plug-in meter and every figure follows. Power supplies that " +
             "measure themselves are read directly."),
+          new ReleaseHighlight("How long your SSDs last",
+            "The Health page learns how much you write to each SSD a day and forecasts how long " +
+            "its rated endurance lasts. Media errors and low spare blocks are flagged."),
+          new ReleaseHighlight("Network data per month",
+            "Downloads and uploads per day and per billing month, on the network module. Set a " +
+            "monthly cap to be told at 80 and 100 %."),
+          new ReleaseHighlight("What held your PC back",
+            "A throttling log: when heat or a power limit slowed the processor or graphics card, " +
+            "for how long, and which program was running."),
           new ReleaseHighlight("Name and version on top",
             "The name and version now stay in the top bar and the title bar, and the tabs fit " +
             "narrow windows.")
