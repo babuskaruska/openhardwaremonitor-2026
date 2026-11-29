@@ -212,8 +212,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (rebuildPending)
         Rebuild();
 
+      // The header repaints only when its text or state changed.
+      string title = header.Title, subtitle = header.Subtitle, chip = header.Chip;
+      Severity chipSeverity = header.ChipSeverity;
+      bool chipClickable = header.ChipClickable;
       UpdateHeader();
-      header.Invalidate();
+      if (header.Title != title || header.Subtitle != subtitle || header.Chip != chip ||
+        header.ChipSeverity != chipSeverity || header.ChipClickable != chipClickable)
+        header.Invalidate();
 
       foreach (CardSlot slot in slots)
         Refresh(slot);

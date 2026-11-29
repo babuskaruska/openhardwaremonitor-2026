@@ -194,6 +194,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int preferredWidth = -1;
     private int preferredHeight;
 
+    private string? noteMeasured;
+    private Font? noteMeasuredFont;
+    private int noteMeasuredWidth;
+    private Size noteSize;
+
+    private string? unitMeasured;
+    private Font? unitMeasuredFont;
+    private int unitWidth;
+
     private string? badgeMeasured;
     private Font? badgeMeasuredFont;
     private Size badgeTextSize;
@@ -212,6 +221,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? badgeFont, titleFont, captionFont, heroFont, unitFont, valueFont,
       rowFont, rowValueFont, noteFont, specFont, specValueFont, monoFont;
     private Size detailsSize;
+    private int titleFontHeight, captionFontHeight, heroFontHeight, valueFontHeight, rowFontHeight,
+      rowValueFontHeight, specFontHeight, specValueFontHeight;
 
     // Reused per paint so a trend costs no allocations in the steady state.
     private PointF[] trendPoints = Array.Empty<PointF>();
@@ -228,7 +239,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       hover.Set(0);
       press = new AnimatedValue(this, Motion.Micro);
       press.Set(0);
-      odometer = new Odometer(this) { InvalidateRegion = () => RegionFor(heroRegion) };
+      odometer = new Odometer(this) { InvalidateRegion = () => RegionFor(DigitsRegion()) };
       needle = new AnimatedValue(this, Motion.Medium, Easing.Spring) {
         InvalidateRegion = () => RegionFor(scaleRegion)
       };
@@ -529,6 +540,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       specValueFont = Theme.FigureFont(dpi, 10f);
       monoFont = Theme.CreateFont(Theme.MonoFamily, 8.5f, FontStyle.Regular, dpi);
       detailsSize = TextRenderer.MeasureText(DetailsText, captionFont, Size.Empty, Flags);
+      // Font.Height creates a screen device context on every call; a paint
+      // asks dozens of times, so the heights are read once per font.
+      titleFontHeight = titleFont.Height;
+      captionFontHeight = captionFont.Height;
+      heroFontHeight = heroFont.Height;
+      valueFontHeight = valueFont.Height;
+      rowFontHeight = rowFont.Height;
+      rowValueFontHeight = rowValueFont.Height;
+      specFontHeight = specFont.Height;
+      specValueFontHeight = specValueFont.Height;
     }
 
     private void DisposeFonts() {
@@ -681,6 +702,37 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, text, font, bounds, color, flags);
     }
 
+    /// <summary>
+    /// The rolling digits and the unit after them, old and new text alike:
+    /// all an odometer frame repaints. The rest of the hero line, and the
+    /// trend beside it, stay untouched.
+    /// </summary>
+    private RectangleF DigitsRegion() {
+      if (heroRegion.IsEmpty || heroFont == null || unitFont == null)
+        return heroRegion;
+      if (!ReferenceEquals(unitMeasured, model.HeroUnit) ||
+        !ReferenceEquals(unitMeasuredFont, unitFont)) {
+        unitWidth = TextRenderer.MeasureText(model.HeroUnit, unitFont, Size.Empty, Flags).Width;
+        unitMeasured = model.HeroUnit;
+        unitMeasuredFont = unitFont;
+      }
+      float width = S(1) + odometer.MeasureWidest(heroFont) + S(4) + unitWidth + S(2);
+      return new RectangleF(heroRegion.X - S(1), heroRegion.Y,
+        Math.Min(width, heroRegion.Width + S(1)), heroRegion.Height);
+    }
+
+    private Size NoteSize(string note, int width) {
+      if (!ReferenceEquals(noteMeasured, note) || noteMeasuredWidth != width ||
+        !ReferenceEquals(noteMeasuredFont, noteFont)) {
+        noteSize = TextRenderer.MeasureText(note, noteFont!, new Size(width, int.MaxValue),
+          TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
+        noteMeasured = note;
+        noteMeasuredWidth = width;
+        noteMeasuredFont = noteFont;
+      }
+      return noteSize;
+    }
+
     private Size BadgeTextSize() {
       if (!ReferenceEquals(badgeMeasured, model.Badge) ||
         !ReferenceEquals(badgeMeasuredFont, badgeFont)) {
@@ -704,6 +756,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// </summary>
     private float Render(Graphics? g, int width, float hoverAmount = 0) {
       EnsureFonts();
+      System.Diagnostics.Debug.Assert(badgeFont != null && titleFont != null &&
+        captionFont != null && heroFont != null && unitFont != null && valueFont != null &&
+        rowFont != null && rowValueFont != null && noteFont != null && specFont != null &&
+        specValueFont != null && monoFont != null);
       bool drawing = g != null;
       float pad = S(Theme.ModulePadding);
       float x = pad;
@@ -711,14 +767,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float inner = Math.Max(S(120), width - 2 * pad);
 
       // Header: code box, title, caption subtitle, Details toggle.
-      float headerHeight = titleFont!.Height + S(2) + captionFont!.Height;
+      float headerHeight = titleFontHeight + S(2) + captionFontHeight;
       float toggleWidth = detailsSize.Width + S(26);
       Size badgeText = BadgeTextSize();
       float badgeWidth = Math.Max(S(30), badgeText.Width + S(10));
       float titleX = x + badgeWidth + S(10);
       float titleWidth = Math.Max(S(40), width - pad - titleX - toggleWidth - S(10));
       RectangleF toggle = new RectangleF(width - pad - toggleWidth + S(4), y - S(4),
-        toggleWidth, captionFont.Height + S(8));
+        toggleWidth, captionFontHeight + S(8));
       if (drawing) {
         detailsHitRegion = ToControl(RectangleF.Inflate(toggle, S(6), S(4)));
         if (Dirty(new RectangleF(0, 0, width, pad + headerHeight))) {
@@ -727,10 +783,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
             g!.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, S(1))), path);
           Write(g!, model.Badge, badgeFont!, badge, theme.TextSecondary,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-          Write(g!, model.Title, titleFont, new RectangleF(titleX, y - S(2), titleWidth, titleFont.Height),
+          Write(g!, model.Title, titleFont, new RectangleF(titleX, y - S(2), titleWidth, titleFontHeight),
             theme.Text);
           Write(g!, Theme.Caption(model.Subtitle), captionFont,
-            new RectangleF(titleX, y - S(2) + titleFont.Height + S(2), titleWidth, captionFont.Height),
+            new RectangleF(titleX, y - S(2) + titleFontHeight + S(2), titleWidth, captionFontHeight),
             theme.TextTertiary);
           DrawDetailsToggle(g!, toggle);
         }
@@ -744,16 +800,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
         anything = true;
         float trendWidth = model.Trend != null && model.Trend.Length > 1
           ? Math.Min(S(170), inner * 0.44f) : 0;
-        float heroHeight = heroFont!.Height + captionFont.Height;
+        float heroHeight = heroFontHeight + captionFontHeight;
         RectangleF heroBlock = new RectangleF(x, y,
           inner - (trendWidth > 0 ? trendWidth + S(12) : 0), heroHeight);
         RectangleF area = trendWidth > 0
           ? new RectangleF(width - pad - trendWidth, y + S(10), trendWidth,
-            heroFont.Height - S(14))
+            heroFontHeight - S(14))
           : RectangleF.Empty;
 
         if (drawing) {
-          heroRegion = ToControl(new RectangleF(x, y, heroBlock.Width, heroFont.Height));
+          heroRegion = ToControl(new RectangleF(x, y, heroBlock.Width, heroFontHeight));
           trendRegion = trendWidth > 0
             ? ToControl(RectangleF.Inflate(area, S(10), S(10)))
             : RectangleF.Empty;
@@ -774,7 +830,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Write(g!, model.HeroUnit, unitFont!, x + heroWidth + S(4),
             baseline - Theme.Ascent(unitFont!), theme.TextTertiary);
           Write(g!, Theme.Caption(model.HeroLabel), captionFont,
-            new RectangleF(x, y + heroFont.Height - S(2), Math.Max(S(40), heroBlock.Width), captionFont.Height),
+            new RectangleF(x, y + heroFontHeight - S(2), Math.Max(S(40), heroBlock.Width), captionFontHeight),
             theme.TextTertiary);
         }
 
@@ -785,7 +841,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           DrawTrend(g!, area, model.Trend!, trendColor, MinimumTrendRange(), trendReveal.Value);
           bool opens = trendHover && TrendClickable;
           Write(g!, opens ? OpenHistoryText + "  ›" : Theme.Caption(model.TrendLabel), captionFont,
-            new RectangleF(area.Left, y + heroFont.Height - S(2), area.Width, captionFont.Height),
+            new RectangleF(area.Left, y + heroFontHeight - S(2), area.Width, captionFontHeight),
             opens ? theme.Text : theme.TextTertiary, TextFormatFlags.Right);
         }
         y += heroHeight;
@@ -825,13 +881,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float columnGap = S(16);
         float cellWidth = (inner - (columns - 1) * columnGap) / columns;
         bool bars = model.Metrics.Exists(m => m.Fraction.HasValue);
-        float cellHeight = captionFont.Height + S(3) + valueFont!.Height + (bars ? S(10) : 0);
+        float cellHeight = captionFontHeight + S(3) + valueFontHeight + (bars ? S(10) : 0);
         for (int i = 0; i < count; i++) {
           CardMetric metric = model.Metrics[i];
           float cx = x + (i % columns) * (cellWidth + columnGap);
           float cy = y + (i / columns) * (cellHeight + S(12));
           RectangleF barRect = new RectangleF(cx,
-            cy + captionFont.Height + S(3) + valueFont.Height + S(5), cellWidth, S(4));
+            cy + captionFontHeight + S(3) + valueFontHeight + S(5), cellWidth, S(4));
           if (!drawing)
             continue;
           metricBarRegions.Add(metric.Fraction.HasValue ? ToControl(barRect) : RectangleF.Empty);
@@ -840,11 +896,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (!Dirty(cell))
             continue;
           // Each part on its own, so a moving meter does not redraw the text above it.
-          RectangleF captionRect = new RectangleF(cx, cy, cellWidth, captionFont.Height);
+          RectangleF captionRect = new RectangleF(cx, cy, cellWidth, captionFontHeight);
           if (Dirty(captionRect))
             Write(g!, Theme.Caption(metric.Label), captionFont, captionRect, theme.TextTertiary);
-          RectangleF valueRect = new RectangleF(cx, cy + captionFont.Height + S(3), cellWidth,
-            valueFont.Height);
+          RectangleF valueRect = new RectangleF(cx, cy + captionFontHeight + S(3), cellWidth,
+            valueFontHeight);
           if (Dirty(valueRect)) {
             Color valueColor = metric.Severity == Severity.Normal
               ? theme.Text : theme.ForSeverity(metric.Severity);
@@ -870,7 +926,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         anything = true;
         for (int i = 0; i < model.Rows.Count; i++) {
           CardMetric row = model.Rows[i];
-          float lineHeight = Math.Max(rowFont!.Height, rowValueFont!.Height);
+          float lineHeight = Math.Max(rowFontHeight, rowValueFontHeight);
           float rowHeight = lineHeight + (row.Fraction.HasValue ? S(7) : 0);
           RectangleF barRect = new RectangleF(x, y + lineHeight + S(4), inner, S(3));
           if (drawing) {
@@ -879,12 +935,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
             if (Dirty(new RectangleF(x, y, inner, rowHeight))) {
               Size valueSize = TextRenderer.MeasureText(row.Value, rowValueFont, Size.Empty, Flags);
               Write(g!, row.Label, rowFont,
-                new RectangleF(x, y + (lineHeight - rowFont.Height) / 2,
-                  inner - valueSize.Width - S(12), rowFont.Height), theme.TextSecondary);
+                new RectangleF(x, y + (lineHeight - rowFontHeight) / 2,
+                  inner - valueSize.Width - S(12), rowFontHeight), theme.TextSecondary);
               Color valueColor = row.Severity == Severity.Normal
                 ? theme.Text : theme.ForSeverity(row.Severity);
               Write(g!, row.Value, rowValueFont, x + inner - valueSize.Width,
-                y + (lineHeight - rowValueFont.Height) / 2, valueColor);
+                y + (lineHeight - rowValueFontHeight) / 2, valueColor);
               if (row.Fraction.HasValue && i < rowBars.Count)
                 DrawMeter(g!, barRect, rowBars[i].Value, row.Severity);
             }
@@ -897,9 +953,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Footnote.
       if (!string.IsNullOrEmpty(model.Note)) {
         y += anything ? S(14) : S(12);
-        Size noteSize = TextRenderer.MeasureText(model.Note, noteFont!,
-          new Size((int)inner, int.MaxValue),
-          TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
+        Size noteSize = NoteSize(model.Note!, (int)inner);
         if (drawing && Dirty(new RectangleF(x, y, inner, noteSize.Height)))
           Write(g!, model.Note!, noteFont!,
             new Rectangle((int)x, (int)y, (int)inner, noteSize.Height),
@@ -924,7 +978,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           g.FillPath(PaintCache.Brush(ColorMath.WithAlpha(theme.SurfaceSunken, h)), path);
       }
       Color color = ColorMath.Lerp(theme.TextSecondary, theme.Text, h);
-      Write(g!, DetailsText, captionFont!, toggle.X + S(6), toggle.Y + (toggle.Height - captionFont!.Height) / 2, color);
+      Write(g!, DetailsText, captionFont!, toggle.X + S(6), toggle.Y + (toggle.Height - captionFontHeight) / 2, color);
       // Chevron: points down when closed, up when open, turned on a spring.
       float cx = toggle.Right - S(9), cy = toggle.Y + toggle.Height / 2;
       float t = chevron.Value;
@@ -940,28 +994,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// small tables right-aligned in figure type.
     /// </summary>
     private float RenderSpecs(Graphics? g, int width, float x, float y, float inner) {
+      System.Diagnostics.Debug.Assert(titleFont != null && captionFont != null &&
+        specFont != null && specValueFont != null && monoFont != null);
       bool drawing = g != null;
       y += S(14);
       if (drawing && Dirty(new RectangleF(0, y - S(1), width, S(2))))
         Rule(g!, y, width);
       y += S(4);
-      float rowHeight = Math.Max(specFont!.Height, specValueFont!.Height) + S(7);
+      float rowHeight = Math.Max(specFontHeight, specValueFontHeight) + S(7);
       Pen hairline = PaintCache.Pen(ColorMath.WithAlpha(theme.Border, 0.7f), Math.Max(1f, S(1)));
       foreach (SpecGroup group in model.Specs) {
         if (group.Heading) {
           y += S(18);
-          if (drawing && Dirty(new RectangleF(x, y, inner, titleFont!.Height)))
-            Write(g!, group.Title, titleFont!, new RectangleF(x, y, inner, titleFont!.Height), theme.Text);
-          y += titleFont!.Height - S(4);
+          if (drawing && Dirty(new RectangleF(x, y, inner, titleFontHeight)))
+            Write(g!, group.Title, titleFont!, new RectangleF(x, y, inner, titleFontHeight), theme.Text);
+          y += titleFontHeight - S(4);
           continue;
         }
         if (group.Rows.Count == 0)
           continue;
         y += S(12);
-        if (drawing && Dirty(new RectangleF(x, y, inner, captionFont!.Height)))
-          Write(g!, Theme.Caption(group.Title), captionFont!, new RectangleF(x, y, inner, captionFont!.Height),
+        if (drawing && Dirty(new RectangleF(x, y, inner, captionFontHeight)))
+          Write(g!, Theme.Caption(group.Title), captionFont!, new RectangleF(x, y, inner, captionFontHeight),
             theme.TextTertiary);
-        y += captionFont!.Height + S(4);
+        y += captionFontHeight + S(4);
         if (group.Columns != null) {
           int n = group.Columns.Length;
           float first = inner * (n > 3 ? 0.34f : 0.44f);
@@ -970,7 +1026,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             for (int c = 0; c < n; c++) {
               RectangleF cell = c == 0 ? new RectangleF(x, y, first, rowHeight)
                 : new RectangleF(x + first + (c - 1) * column, y, column, rowHeight);
-              Write(g!, Theme.Caption(group.Columns[c]), captionFont, cell, theme.TextTertiary,
+              Write(g!, Theme.Caption(group.Columns[c]), captionFont!, cell, theme.TextTertiary,
                 TextFormatFlags.VerticalCenter | (c == 0 ? TextFormatFlags.Left : TextFormatFlags.Right));
             }
             g!.DrawLine(hairline, x, (float)Math.Round(y + rowHeight) - 0.5f, x + inner, (float)Math.Round(y + rowHeight) - 0.5f);
@@ -981,7 +1037,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
               for (int c = 0; c < n && c < row.Length; c++) {
                 RectangleF cell = c == 0 ? new RectangleF(x, y, first, rowHeight)
                   : new RectangleF(x + first + (c - 1) * column, y, column, rowHeight);
-                Write(g!, row[c], c == 0 ? specFont : specValueFont, cell,
+                Write(g!, row[c], c == 0 ? specFont! : specValueFont!, cell,
                   c == 0 ? theme.TextSecondary : theme.Text,
                   TextFormatFlags.VerticalCenter | (c == 0 ? TextFormatFlags.Left : TextFormatFlags.Right));
               }
@@ -1010,13 +1066,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Footer link to the full list.
       y += S(14);
       Size linkSize = TextRenderer.MeasureText(AllSensorsText + "  ›", captionFont!, Size.Empty, Flags);
-      RectangleF link = new RectangleF(x, y, linkSize.Width, captionFont!.Height);
+      RectangleF link = new RectangleF(x, y, linkSize.Width, captionFontHeight);
       if (drawing) {
         allSensorsHitRegion = ToControl(RectangleF.Inflate(link, S(6), S(6)));
         if (Dirty(link))
           Write(g!, AllSensorsText + "  ›", captionFont, x, y, allSensorsHover ? theme.Text : theme.TextSecondary);
       }
-      return y + captionFont.Height;
+      return y + captionFontHeight;
     }
 
     /// <summary>
