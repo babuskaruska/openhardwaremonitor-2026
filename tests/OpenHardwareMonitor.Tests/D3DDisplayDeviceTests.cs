@@ -128,6 +128,42 @@ namespace OpenHardwareMonitor.Tests {
       }
     }
 
+    [Theory]
+    [InlineData("Intel(R) UHD Graphics 770", "Intel UHD Graphics 770")]
+    [InlineData("Intel(R) Arc(TM) A770 Graphics", "Intel Arc A770 Graphics")]
+    public void IntelNamesLoseTrademarks(string raw, string expected) {
+      Assert.Equal(expected, IntelGpu.NormalizeName(raw));
+    }
+
+    /// <summary>
+    /// The Intel GPU works from D3D data alone; any adapter (here usually
+    /// another vendor's) exercises it.
+    /// </summary>
+    [Fact]
+    public void D3DOnlyGpuShowsLoadAndMemory() {
+      IReadOnlyList<D3DAdapter> adapters = D3DDisplayDevice.GetAdapters();
+      if (adapters.Count == 0)
+        return;
+      IntelGpu gpu = new IntelGpu(adapters[0], 0, new TestSettings());
+      try {
+        System.Threading.Thread.Sleep(50);
+        gpu.Update();
+        bool core = false, dedicated = false;
+        foreach (ISensor sensor in gpu.Sensors) {
+          if (sensor.SensorType == SensorType.Load && sensor.Name == "GPU Core")
+            core = true;
+          if (sensor.SensorType == SensorType.SmallData &&
+            sensor.Name == "D3D Dedicated Memory Used")
+            dedicated = true;
+        }
+        Assert.True(core);
+        Assert.True(dedicated);
+        Assert.Equal(HardwareType.GpuIntel, gpu.HardwareType);
+      } finally {
+        gpu.Close();
+      }
+    }
+
     private sealed class TestHardware : OpenHardwareMonitor.Hardware.Hardware {
       public TestHardware() : base("GPU", new Identifier("testgpu", "0"),
         new TestSettings()) { }

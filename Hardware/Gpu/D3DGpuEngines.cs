@@ -39,6 +39,7 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
     private readonly Sensor dedicatedUsed;
     private readonly Sensor sharedUsed;
     private readonly Sensor? sharedTotal;
+    private readonly Sensor? dedicatedTotal;
     private readonly Action<ISensor> activate;
     private IntPtr buffer;
     private long previousTimestamp;
@@ -53,10 +54,13 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
     /// Also add "GPU Core" load, the busiest engine, as Task Manager shows it;
     /// for GPUs without a vendor load sensor.
     /// </param>
-    /// <param name="withSharedTotal">Also show the shared memory limit (integrated GPUs).</param>
+    /// <param name="withTotals">
+    /// Also show the dedicated and shared memory sizes, for GPUs without a
+    /// vendor memory sensor.
+    /// </param>
     public D3DGpuEngines(Hardware hardware, D3DAdapter adapter, ISettings settings,
       Action<ISensor> activate, int loadIndex, int dataIndex, bool withTotal,
-      bool withSharedTotal)
+      bool withTotals)
     {
       this.activate = activate;
       luidLow = adapter.LuidLow;
@@ -97,7 +101,12 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
         SensorType.SmallData, hardware, settings);
       sharedUsed = new Sensor("D3D Shared Memory Used", dataIndex++,
         SensorType.SmallData, hardware, settings);
-      if (withSharedTotal && adapter.SharedSystemMemory > 0) {
+      if (withTotals && adapter.DedicatedVideoMemory > 0) {
+        dedicatedTotal = new Sensor("D3D Dedicated Memory Total", dataIndex++,
+          SensorType.SmallData, hardware, settings);
+        dedicatedTotal.Value = adapter.DedicatedVideoMemory / (1024f * 1024f);
+      }
+      if (withTotals && adapter.SharedSystemMemory > 0) {
         sharedTotal = new Sensor("D3D Shared Memory Total", dataIndex++,
           SensorType.SmallData, hardware, settings);
         sharedTotal.Value = adapter.SharedSystemMemory / (1024f * 1024f);
@@ -200,6 +209,8 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
       sharedUsed.Value = shared / (1024f * 1024f);
       activate(dedicatedUsed);
       activate(sharedUsed);
+      if (dedicatedTotal != null)
+        activate(dedicatedTotal);
       if (sharedTotal != null)
         activate(sharedTotal);
     }

@@ -103,6 +103,7 @@ namespace OpenHardwareMonitor.Hardware {
       if (gpuEnabled) {
         Add(new ATI.ATIGroup(settings));
         Add(new Nvidia.NvidiaGroup(settings));
+        Add(new Gpu.IntelGpuGroup(settings));
       }
 
       if (fanControllerEnabled) {
@@ -178,9 +179,11 @@ namespace OpenHardwareMonitor.Hardware {
           if (value) {
             Add(new ATI.ATIGroup(settings));
             Add(new Nvidia.NvidiaGroup(settings));
+            Add(new Gpu.IntelGpuGroup(settings));
           } else {
             RemoveType<ATI.ATIGroup>();
             RemoveType<Nvidia.NvidiaGroup>();
+            RemoveType<Gpu.IntelGpuGroup>();
           }
         }
         gpuEnabled = value;
