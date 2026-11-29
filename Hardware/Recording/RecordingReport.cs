@@ -672,13 +672,23 @@ namespace OpenHardwareMonitor.Hardware.Recording {
           Row(md, "TDP", Watts(l.TdpWatts.Value));
         if (l.CurrentLimitAmps.HasValue)
           Row(md, "Current limit (IccMax)", Number(l.CurrentLimitAmps.Value, 2) + " A");
+        if (l.PptWatts.HasValue)
+          Row(md, "PPT (package power)", Watts(l.PptWatts.Value));
+        if (l.TdcAmps.HasValue)
+          Row(md, "TDC (sustained current)", Number(l.TdcAmps.Value, 1) + " A");
+        if (l.EdcAmps.HasValue)
+          Row(md, "EDC (peak current)", Number(l.EdcAmps.Value, 1) + " A");
+        bool amdOnly = l.IsAmd && !l.Pl1Watts.HasValue;
         if (l.TjMax.HasValue)
-          Row(md, "TjMax", Temp(l.TjMax.Value) + (l.TccOffset > 0
+          Row(md, amdOnly ? "Thermal limit" : "TjMax", Temp(l.TjMax.Value) + (l.TccOffset > 0
             ? ", TCC offset " + l.TccOffset.Value.ToString(C) + " °C" : ""));
-        Row(md, "Limits locked", l.Locked ? "yes" : "no");
+        if (!amdOnly)
+          Row(md, "Limits locked", l.Locked ? "yes" : "no");
         md.AppendLine();
-        md.AppendLine("These are the processor's own registers. A motherboard can also set a second copy " +
-          "of the power limits that cannot be read here; the processor obeys the lower one.");
+        md.AppendLine(amdOnly
+          ? "These are the limits the processor's SMU firmware currently applies, from its power table."
+          : "These are the processor's own registers. A motherboard can also set a second copy " +
+            "of the power limits that cannot be read here; the processor obeys the lower one.");
         md.AppendLine();
       }
 
@@ -807,6 +817,11 @@ namespace OpenHardwareMonitor.Hardware.Recording {
           WriteNumber(json, "currentLimitAmps", l.CurrentLimitAmps);
           WriteNumber(json, "tjMax", l.TjMax);
           WriteNumber(json, "tccOffset", l.TccOffset);
+          if (l.IsAmd) {
+            WriteNumber(json, "pptWatts", l.PptWatts);
+            WriteNumber(json, "tdcAmps", l.TdcAmps);
+            WriteNumber(json, "edcAmps", l.EdcAmps);
+          }
           json.WriteBoolean("locked", l.Locked);
           json.WriteEndObject();
         }
