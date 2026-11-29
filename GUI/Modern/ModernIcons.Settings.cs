@@ -33,7 +33,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     Updates,
     Data,
     About,
-    Search
+    Search,
+    Trust
   }
 
   public static partial class ModernIcons {
@@ -84,6 +85,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SettingsGlyph.Data: return DrawArchive;
         case SettingsGlyph.About: return DrawInfo;
         case SettingsGlyph.Search: return DrawMagnifier;
+        case SettingsGlyph.Trust: return DrawLock;
         default: return DrawDevice;
       }
     }
@@ -160,6 +162,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.DrawEllipse(pen, R(3, 3, 10, 10, s));
       g.DrawLine(pen, P(8, 7.4f, s), P(8, 10.8f, s));
       g.FillEllipse(brush, R(7.25f, 4.9f, 1.5f, 1.5f, s));
+    }
+
+    private static void DrawLock(Graphics g, float s, Pen pen, Brush brush) {
+      Rounded(g, pen, 3.8f, 7.2f, 8.4f, 6, 1, s);
+      g.DrawArc(pen, R(5.4f, 2.8f, 5.2f, 6.8f, s), 180, 180);
+      g.DrawLine(pen, P(5.4f, 6.2f, s), P(5.4f, 7.2f, s));
+      g.DrawLine(pen, P(10.6f, 6.2f, s), P(10.6f, 7.2f, s));
+      g.FillEllipse(brush, R(7.25f, 9.3f, 1.5f, 1.5f, s));
     }
 
     private static void DrawMagnifier(Graphics g, float s, Pen pen, Brush brush) {

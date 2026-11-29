@@ -26,6 +26,11 @@ namespace OpenHardwareMonitor.Hardware {
 
     private SMBIOS smbios;
 
+    /// <summary>The SMBIOS tables read at Open, or null before; for the hardware report's serial numbers.</summary>
+    internal SMBIOS Smbios {
+      get { return smbios; }
+    }
+
     private bool open;
 
     private bool mainboardEnabled;
