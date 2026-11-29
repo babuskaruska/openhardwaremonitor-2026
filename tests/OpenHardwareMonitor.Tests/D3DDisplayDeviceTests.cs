@@ -70,8 +70,8 @@ namespace OpenHardwareMonitor.Tests {
     [Fact]
     public void NodeMetadataIsPassedWithItsHeaderSize() {
       // UINT + DXGK_NODEMETADATA (EngineType, WCHAR[32], Flags, two
-      // BOOLEANs, padded to four bytes).
-      Assert.Equal(4 + 4 + 64 + 4 + 4, D3DDisplayDevice.NodeMetadataSize);
+      // BOOLEANs) without padding: the kernel refuses the padded 80 bytes.
+      Assert.Equal(4 + 4 + 64 + 4 + 2, D3DDisplayDevice.NodeMetadataSize);
     }
 
     [Fact]

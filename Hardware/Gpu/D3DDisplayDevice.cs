@@ -110,10 +110,11 @@ namespace OpenHardwareMonitor.Hardware.Gpu {
     internal const int SegmentAperture = 40;
 
     // D3DKMT_NODEMETADATA: NodeOrdinalAndAdapterIndex, EngineType,
-    // FriendlyName[32], Flags, GpuMmuSupported, IoMmuSupported. The two
-    // BOOLEANs end at 78, and DXGK_NODEMETADATA is padded to a multiple of
-    // four, so sizeof is 80 (what the headers and Process Hacker use).
-    internal const int NodeMetadataSize = 80;
+    // FriendlyName[32], Flags, GpuMmuSupported, IoMmuSupported. The kernel
+    // wants exactly 78 bytes, the packed size: 80 (the padded sizeof) is
+    // refused, and every engine then shows as "D3D Unknown" (checked on an
+    // RTX 3070 with Windows 11).
+    internal const int NodeMetadataSize = 78;
 
     // D3DKMT_ADAPTERTYPE bits.
     private const uint AdapterTypeSoftwareDevice = 1u << 2;
