@@ -103,11 +103,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
           AtLeast(load?.Value, 80, 95), load?.Value / 100));
       }
 
+      // The same units as the rows below: kbit/s, Mbit/s or Gbit/s.
       float mbit = (down ?? 0) * MegabitsPerMegabyte;
-      model.HeroNumber = down.HasValue ? (mbit >= 1000 ? mbit / 1000 : mbit) : (float?)null;
-      model.HeroDecimals = mbit >= 1000 || mbit < 10 ? 1 : 0;
+      float scale = mbit >= 1000 ? 0.001f : mbit >= 1 ? 1 : 1000;
+      float shown = mbit * scale;
+      model.HeroNumber = down.HasValue ? shown : (float?)null;
+      model.HeroDecimals = mbit >= 1000 || (mbit >= 1 && mbit < 10) ? 1 : 0;
       model.HeroValue = "–";
-      model.HeroUnit = mbit >= 1000 ? "Gbit/s" : "Mbit/s";
+      model.HeroUnit = mbit >= 1000 ? "Gbit/s" : mbit >= 1 ? "Mbit/s" : "kbit/s";
       model.HeroLabel = "Download";
       model.HeroSeverity = Severity.Normal;
       model.Trend = Trend(trend);
