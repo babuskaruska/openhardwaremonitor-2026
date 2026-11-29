@@ -157,6 +157,16 @@ namespace OpenHardwareMonitor.Utilities {
       HashSet<string> chosen = selection;
       string[] wanted = chosen != null || afterSelectionChange
         ? SensorsToLog().Select(s => s.Identifier.ToString()).ToArray() : null;
+      if (wanted != null && wanted.Length == 0) {
+        // Every logged sensor was unticked (or is gone): a file without
+        // columns would collect all samples on one endless line, and a new
+        // one would be started each time. Write nothing until there is
+        // something to write.
+        fileName = null;
+        identifiers = null;
+        sensors = null;
+        return;
+      }
       for (int part = 1; part <= 100; part++) {
         fileName = GetFileName(date, part);
         if (!File.Exists(fileName) || new FileInfo(fileName).Length == 0) {
