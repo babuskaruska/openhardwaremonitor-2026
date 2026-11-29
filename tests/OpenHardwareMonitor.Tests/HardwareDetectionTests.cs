@@ -67,6 +67,45 @@ namespace OpenHardwareMonitor.Tests {
       }
     }
 
+    private sealed class RecordingGroup : IGroup {
+      public bool Closed;
+      public IHardware[] Hardware { get { return Array.Empty<IHardware>(); } }
+      public string GetReport() { return ""; }
+      public void Close() { Closed = true; }
+    }
+
+    /// <summary>
+    /// A group that fails to detect costs only itself: the groups after it
+    /// are still detected, the failure is reported, and Close still closes
+    /// everything that was added (and so hands back fans under control).
+    /// </summary>
+    [Fact]
+    public void AFailingGroupDoesNotStopDetectionOrClosing() {
+      RecordingGroup first = new RecordingGroup();
+      Computer computer = new Computer(new TestSettings()) {
+        CPUEnabled = true, RAMEnabled = true
+      };
+      computer.ExtraGroupsForTesting =
+        new System.Collections.Generic.List<Func<ISettings, IGroup>> {
+          _ => first,
+          _ => throw new InvalidOperationException("broken driver")
+        };
+      bool cpuAdded = false;
+      computer.HardwareAdded += hardware => {
+        if (hardware.HardwareType == HardwareType.CPU)
+          cpuAdded = true;
+      };
+      try {
+        InvalidOperationException e =
+          Assert.Throws<InvalidOperationException>(() => computer.Open());
+        Assert.Equal("broken driver", e.Message);
+        Assert.True(cpuAdded);
+      } finally {
+        computer.Close();
+      }
+      Assert.True(first.Closed);
+    }
+
     private sealed class TestSettings : ISettings {
       private readonly System.Collections.Generic.Dictionary<string, string> values =
         new System.Collections.Generic.Dictionary<string, string>();
