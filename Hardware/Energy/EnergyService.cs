@@ -353,11 +353,21 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         if (hasLast && dt <= 0 && dt > -1)
           return;   // the same moment again
         bool integrate = hasLast && dt > 0 && dt <= MaxGapSeconds;
+        DateTime previousUtc = lastUtc;
         hasLast = true;
         lastUtc = utc;
 
-        if (current == null || utc >= currentEnd || utc < current.StartUtc)
+        double remaining = integrate ? dt : 0;
+        if (current == null || utc >= currentEnd || utc < current.StartUtc) {
+          // An interval across the end of the hour is split between the two.
+          if (integrate && current != null && utc >= currentEnd && previousUtc < currentEnd &&
+            previousUtc >= current.StartUtc) {
+            double before = (currentEnd - previousUtc).TotalSeconds;
+            Accumulate(current, before, previousUtc, cfg);
+            remaining -= before;
+          }
           newHour = Roll(utc);
+        }
 
         // The shown power follows quickly but not jumpily; energy uses the raw figure.
         if (!integrate || double.IsNaN(smoothedWall)) {
@@ -372,33 +382,8 @@ namespace OpenHardwareMonitor.Hardware.Energy {
 
         UpdateBands(integrate ? dt : 0);
 
-        if (integrate) {
-          EnergyBucket b = current!;
-          double h = dt / 3600;
-          double wh = raw.Wall * h;
-          b.Seconds += dt;
-          b.Wh += wh;
-          b.CpuWh += raw.Cpu * h;
-          b.GpuWh += raw.GpuTotal * h;
-          b.RestWh += raw.Rest * h;
-          b.LossWh += raw.Loss * h;
-          b.MonitorWh += raw.Monitor * h;
-          if (smoothedWall > b.PeakW)
-            b.PeakW = smoothedWall;
-          double p = PriceAt(utc, cfg);
-          if (!double.IsNaN(p)) {
-            b.Cost += wh * p / 1000;
-            b.PricedWh += wh;
-          }
-          if (cpuBand == 0 && (gpuBand <= 0)) {
-            b.IdleSeconds += dt;
-            b.IdleWh += wh;
-          } else if (cpuBand == 3 || gpuBand == 3) {
-            b.HeavySeconds += dt;
-            b.HeavyWh += wh;
-          }
-          dirty = true;
-        }
+        if (remaining > 0)
+          Accumulate(current!, remaining, utc, cfg);
 
         readingVersion++;
         WriteSensors();
@@ -410,6 +395,35 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         ThreadPool.UnsafeQueueUserWorkItem(saveCallback, null);
       if (newHour)
         RaiseChanged();
+    }
+
+    /// <summary>Adds <paramref name="seconds"/> at the current raw power to a bucket. Under the lock.</summary>
+    private void Accumulate(EnergyBucket b, double seconds, DateTime priceUtc, EnergySettings cfg) {
+      double h = seconds / 3600;
+      double wh = raw.Wall * h;
+      b.Seconds += seconds;
+      b.Wh += wh;
+      b.CpuWh += raw.Cpu * h;
+      b.GpuWh += raw.GpuTotal * h;
+      b.RestWh += raw.Rest * h;
+      b.LossWh += raw.Loss * h;
+      b.MonitorWh += raw.Monitor * h;
+      double peak = double.IsNaN(smoothedWall) ? raw.Wall : smoothedWall;
+      if (peak > b.PeakW)
+        b.PeakW = peak;
+      double p = PriceAt(priceUtc, cfg);
+      if (!double.IsNaN(p)) {
+        b.Cost += wh * p / 1000;
+        b.PricedWh += wh;
+      }
+      if (cpuBand == 0 && gpuBand <= 0) {
+        b.IdleSeconds += seconds;
+        b.IdleWh += wh;
+      } else if (cpuBand == 3 || gpuBand == 3) {
+        b.HeavySeconds += seconds;
+        b.HeavyWh += wh;
+      }
+      dirty = true;
     }
 
     /// <summary>False in tests: no background saving.</summary>
@@ -646,7 +660,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         factor = (wallMeterWatts - config.MonitorWatts) / smoothedUncalibrated;
       }
       factor = Math.Min(MaxCalibration, Math.Max(MinCalibration, factor));
-      settings.SetValue(CalibrationSetting, factor.ToString("0.####", CultureInfo.InvariantCulture));
+      settings.SetValue(CalibrationSetting, factor.ToString("R", CultureInfo.InvariantCulture));
       ApplyCalibrationChange();
     }
 

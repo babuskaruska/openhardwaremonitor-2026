@@ -193,9 +193,9 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       for (int i = 0; i < clean.Count; i++) {
         s[i] = clean[i].Start;
         long length = i + 1 < clean.Count ? clean[i + 1].Start - clean[i].Start : common;
-        // A gap in the data must not stretch one price over hours.
-        if (length <= 0 || length > 3600)
-          length = Math.Min(common, 3600);
+        // A gap in the data must not stretch a price over the missing periods.
+        if (length <= 0 || length > common)
+          length = common;
         l[i] = (int)length;
         pr[i] = clean[i].Price;
       }
