@@ -9,6 +9,7 @@
 
 */
 
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -16,6 +17,7 @@ using System.IO;
 using System.Text;
 using System.Xml;
 using OpenHardwareMonitor.Hardware;
+using OpenHardwareMonitor.Hardware.Maintenance;
 
 namespace OpenHardwareMonitor {
 
@@ -33,26 +35,28 @@ namespace OpenHardwareMonitor {
     private readonly IDictionary<string, string> settings =
       new Dictionary<string, string>();
 
+    /// <summary>
+    /// Reads the settings. Nothing is ever deleted: a damaged file is moved
+    /// aside (OpenHardwareMonitor.corrupt-&lt;time&gt;.config) and the copy from
+    /// the previous save (".bak", or ".backup" from versions before 1.0) is
+    /// read instead; a file that exists but cannot be read (another program
+    /// holds it) is tried again briefly and, failing that, is never
+    /// overwritten without a copy (see <see cref="SafeFile"/>).
+    /// </summary>
     public void Load(string fileName) {
-      XmlDocument doc = new XmlDocument();
-      try {
-        doc.Load(fileName);
-      } catch {
-        try {
-          File.Delete(fileName);
-        } catch { }
-
-        string backupFileName = fileName + ".backup";
-        try {
-          doc.Load(backupFileName);
-        } catch {
-          try {
-            File.Delete(backupFileName);
-          } catch { }
-
-          return;
+      LoadProblem = null;
+      XmlDocument doc = TryLoad(fileName, true);
+      if (doc == null) {
+        foreach (string backup in new[] { fileName + ".bak", fileName + ".backup" }) {
+          doc = TryLoad(backup, false);
+          if (doc != null) {
+            LoadProblem = (LoadProblem ?? "") + " The settings from the previous save were used.";
+            break;
+          }
         }
       }
+      if (doc == null)
+        return;
 
       XmlNodeList list = doc.GetElementsByTagName("appSettings");
       lock (sync) {
@@ -73,6 +77,37 @@ namespace OpenHardwareMonitor {
             }
           }
         }
+      }
+    }
+
+    /// <summary>What went wrong at the last <see cref="Load"/>, in a sentence; null when nothing did.</summary>
+    public string LoadProblem { get; private set; }
+
+    private XmlDocument TryLoad(string fileName, bool main) {
+      if (!File.Exists(fileName))
+        return null;
+      byte[] data;
+      try {
+        data = SafeFile.ReadAllBytes(fileName);
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        if (main) {
+          SafeFile.MarkUnread(fileName);
+          LoadProblem = "The settings file could not be read: " + ex.Message;
+        }
+        return null;
+      }
+      XmlDocument doc = new XmlDocument { XmlResolver = null };
+      try {
+        using (MemoryStream stream = new MemoryStream(data))
+        using (XmlReader reader = XmlReader.Create(stream, new XmlReaderSettings {
+          DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
+          doc.Load(reader);
+        return doc;
+      } catch (XmlException) {
+        string kept = SafeFile.MoveAside(fileName, ".corrupt-" + SafeFile.Stamp(DateTime.UtcNow));
+        if (main)
+          LoadProblem = "The settings file was damaged" + (kept != null ? " and was kept as " + kept : "") + ".";
+        return null;
       }
     }
 
@@ -114,25 +149,9 @@ namespace OpenHardwareMonitor {
         file = memory.ToArray();
       }
 
-      string backupFileName = fileName + ".backup";
-      if (File.Exists(fileName)) {
-        try {
-          File.Delete(backupFileName);
-        } catch { }
-        try {
-          File.Move(fileName, backupFileName);
-        } catch { }
-      }
-
-      using (var stream = new FileStream(fileName,
-        FileMode.Create, FileAccess.Write))
-      {
-        stream.Write(file, 0, file.Length);
-      }
-
-      try {
-        File.Delete(backupFileName);
-      } catch { }
+      // A temporary file, then a replace that keeps the previous file as
+      // ".bak": a crash or a full disk mid-write never leaves a half file.
+      SafeFile.WriteAtomic(fileName, file);
     }
 
     public bool Contains(string name) {

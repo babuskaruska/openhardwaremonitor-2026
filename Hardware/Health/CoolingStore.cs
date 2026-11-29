@@ -414,25 +414,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     /// <summary>Writes atomically: a temporary file, then a replace that keeps the old file as ".bak".</summary>
     public static void WriteFile(string path, byte[] data) {
-      string? directory = Path.GetDirectoryName(path);
-      if (!string.IsNullOrEmpty(directory))
-        Directory.CreateDirectory(directory);
-      string temporary = path + ".tmp";
-      using (FileStream stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None,
-        4096, FileOptions.WriteThrough)) {
-        stream.Write(data, 0, data.Length);
-        stream.Flush(true);
-      }
-      if (File.Exists(path)) {
-        try {
-          File.Replace(temporary, path, path + ".bak", true);
-          return;
-        } catch (IOException) {
-          // Some file systems cannot replace; fall back to a move.
-        } catch (PlatformNotSupportedException) {
-        }
-      }
-      File.Move(temporary, path, true);
+      Maintenance.SafeFile.WriteAtomic(path, data);
     }
   }
 }
