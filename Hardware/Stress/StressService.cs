@@ -343,6 +343,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       StressCertificate? certificate = null;
       StressOutcome outcome = StressOutcome.CouldNotRun;
       string? message = null;
+      bool engineStillRunning = false;
       try {
         GpuAdapterInfo? adapter = null;
         if (LoadsGpu(options.Kind)) {
@@ -463,6 +464,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         foreach (Thread t in engines)
           t.Join(TimeSpan.FromSeconds(30));
       } finally {
+        // An engine thread that did not stop in time may still be using its
+        // native memory or Direct3D device: freeing them now would crash the
+        // whole application, so they are left to the process instead.
+        foreach (Thread t in engines)
+          engineStillRunning |= t.IsAlive;
+        if (engineStillRunning)
+          disposables.Clear();
         foreach (IDisposable d in disposables) {
           try {
             d.Dispose();
@@ -482,7 +490,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         lastStatus = final;
         current = null;
       }
-      run.Dispose();
+      if (!engineStillRunning)
+        run.Dispose();   // a late engine still reads its token
       try {
         Finished?.Invoke(this, certificate);
       } catch (Exception) {
@@ -771,8 +780,11 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         if (Interlocked.CompareExchange(ref benchmarkRunning, 1, 0) != 0)
           return Task.FromException<BenchmarkResult>(new InvalidOperationException("A benchmark is already running."));
       }
+      // Not started with the token: a task cancelled before it runs never
+      // runs its finally, which would leave the benchmark marked as running.
       return Task.Factory.StartNew(() => {
         try {
+          cancellation.ThrowIfCancellationRequested();
           var runner = new BenchmarkRunner();
           string cpuName = SystemSnapshot.Take(computer).Cpu;
           BenchmarkResult result = runner.Run(progress, cancellation, MeasureGpu, cpuName, AppVersion());
@@ -781,7 +793,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         } finally {
           Interlocked.Exchange(ref benchmarkRunning, 0);
         }
-      }, cancellation, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+      }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
       (double?, string?) MeasureGpu() {
         List<GpuAdapterInfo> list;

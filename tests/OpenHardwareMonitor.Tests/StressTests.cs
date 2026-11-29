@@ -668,6 +668,29 @@ namespace OpenHardwareMonitor.Tests {
       }
     }
 
+    [Theory]
+    [InlineData("[\"Windows\",\"Windows 11\"]", "[\"Windows\"]")]
+    [InlineData("\"kind\":\"Cpu\"", "\"kind\":\"Toaster\"")]
+    [InlineData("\"durationSeconds\":1800", "\"durationSeconds\":9223372036854775807")]
+    public void ADamagedFileIsSkippedAndFailsVerification(string original, string damaged) {
+      string folder = Path.Combine(Path.GetTempPath(), "ohm-stress-tests", Guid.NewGuid().ToString("N"));
+      try {
+        Directory.CreateDirectory(folder);
+        StressCertificates.Save(Sample(), folder, null);
+        string json = Encoding.UTF8.GetString(StressCertificates.Write(Sample(), true, false));
+        Assert.Contains(original, json);
+        string path = Path.Combine(folder, "OHM-2026-ZZZZ-0000.json");
+        File.WriteAllText(path, json.Replace(original, damaged));
+        Assert.Throws<FormatException>(() => StressCertificates.Parse(File.ReadAllBytes(path)));
+        Assert.False(StressService.VerifyCertificate(path));
+        // One damaged file must not take the whole list down.
+        Assert.Single(StressCertificates.Load(folder));
+      } finally {
+        if (Directory.Exists(folder))
+          Directory.Delete(folder, true);
+      }
+    }
+
     [Fact]
     public void HtmlIsSelfContainedAndEscaped() {
       string html = StressCertificates.Html(Sample());
@@ -914,6 +937,19 @@ namespace OpenHardwareMonitor.Tests {
       DateTime deadline = DateTime.UtcNow.AddSeconds(30);
       while (DateTime.UtcNow < deadline && service.Status?.Phase != "running")
         Thread.Sleep(20);
+    }
+
+    [Fact]
+    public async Task ABenchmarkCancelledBeforeItStartsDoesNotStayMarkedAsRunning() {
+      using var service = new StressService(new SimComputer(), new MemorySettings(),
+        Path.Combine(Path.GetTempPath(), "ohm-stress-tests", Guid.NewGuid().ToString("N")));
+      using var cancelled = new CancellationTokenSource();
+      cancelled.Cancel();
+      for (int i = 0; i < 2; i++) {
+        // The second call must not be refused with "A benchmark is already running".
+        Exception? ex = await Record.ExceptionAsync(() => service.RunBenchmarkAsync(null, cancelled.Token));
+        Assert.IsAssignableFrom<OperationCanceledException>(ex);
+      }
     }
 
     [Fact]
