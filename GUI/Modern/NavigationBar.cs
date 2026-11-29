@@ -49,11 +49,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string? recordingTime;
     private Theme theme = Theme.Current;
     private int fontDpi;
-    private Font? appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont;
+    private Font? appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont;
     private bool layoutValid;
-    // A narrow window drops the name beside the mark and tightens the
-    // tabs, so the tabs never slide under the buttons on the right.
+    // A narrow window first drops the name beside the mark, keeping the
+    // version, then the version too, and tightens the tabs, so the tabs
+    // never slide under the buttons on the right.
     private bool showName = true;
+    private bool showVersion = true;
+    private bool showNumbers = true;
+    private RectangleF versionPill;
+    private string version = ShortVersion(Application.ProductVersion);
 
     // The recording dot breathes at 1 Hz. A slow timer repainting only the
     // dot costs far less than running the shared frame clock for minutes.
@@ -111,6 +116,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    /// <summary>The version shown after the name, for example "0.16.0".</summary>
+    public string Version {
+      get { return version; }
+      set {
+        version = ShortVersion(value);
+        layoutValid = false;
+        Invalidate();
+      }
+    }
+
+    /// <summary>"0.16.0+abc123" becomes "0.16.0": the build hash is for the About box.</summary>
+    internal static string ShortVersion(string? value) {
+      if (string.IsNullOrWhiteSpace(value))
+        return "";
+      string text = value!.Trim();
+      int plus = text.IndexOf('+');
+      return plus >= 0 ? text.Substring(0, plus) : text;
+    }
+
     public int SelectedIndex {
       get { return selectedIndex; }
       set { Select(value, false); }
@@ -144,7 +168,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void EnsureFonts() {
       if (fontDpi == DeviceDpi && appFont != null)
         return;
-      foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont })
+      foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont })
         font?.Dispose();
       fontDpi = DeviceDpi;
       appFont = Theme.CreateFont(Theme.SemiboldFamily, 10f, FontStyle.Regular, DeviceDpi);
@@ -153,6 +177,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       numberFont = Theme.CaptionFont(DeviceDpi, 7.5f);
       buttonFont = Theme.CreateFont(Theme.SemiboldFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       timeFont = Theme.FigureFont(DeviceDpi, 10.5f);
+      versionFont = Theme.FigureFont(DeviceDpi, 8f);
       int height = (int)Math.Round(S(52));
       if (Height != height)
         Height = height;
@@ -164,22 +189,51 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (layoutValid)
         return;
       float[] widths = new float[tabs.Length];
-      float tabsWidth = 0;
+      float[] bare = new float[tabs.Length];
+      float tabsWidth = 0, bareWidth = 0;
       for (int i = 0; i < tabs.Length; i++) {
-        widths[i] = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags).Width +
-          S(6) + TextRenderer.MeasureText(tabs[i], tabSelectedFont!, Size.Empty, Flags).Width;
+        bare[i] = TextRenderer.MeasureText(tabs[i], tabSelectedFont!, Size.Empty, Flags).Width;
+        widths[i] = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags).Width + S(6) + bare[i];
         tabsWidth += widths[i];
+        bareWidth += bare[i];
       }
       float mark = S(Theme.PageMargin) + S(22);
-      float withName = mark + S(10) +
-        TextRenderer.MeasureText(AppName, appFont!, Size.Empty, Flags).Width + S(28);
+      float pill = version.Length == 0 ? 0
+        : TextRenderer.MeasureText(version, versionFont!, Size.Empty, Flags).Width + S(12);
+      float nameWidth = TextRenderer.MeasureText(AppName, appFont!, Size.Empty, Flags).Width;
+      float withName = mark + S(10) + nameWidth + (pill > 0 ? S(8) + pill : 0) + S(28);
+      float withVersion = pill > 0 ? mark + S(10) + pill + S(22) : mark + S(20);
+      float alone = mark + S(20);
       float available = Width - RightClusterWidth() - S(16);
-      float gap = S(24);
-      float spread = tabsWidth + Math.Max(0, tabs.Length - 1) * gap;
-      showName = withName + spread <= available;
-      float x = showName ? withName : mark + S(20);
-      if (x + spread > available)
-        gap = S(14);
+      int gaps = Math.Max(0, tabs.Length - 1);
+
+      // From the roomiest layout down: the name and version stay as long as
+      // possible (people asked to see them), the Ctrl numbers go before the
+      // version, the version last.
+      (float Start, bool Name, bool Version, bool Numbers, float Gap)[] layouts = {
+        (withName, true, true, true, S(24)),
+        (withName, true, true, true, S(14)),
+        (withName, true, true, false, S(14)),
+        (withVersion, false, true, true, S(14)),
+        (withVersion, false, true, false, S(14)),
+        (alone, false, false, false, S(12)),
+        (alone, false, false, false, S(8)),
+      };
+      var chosen = layouts[layouts.Length - 1];
+      foreach (var layout in layouts) {
+        float spread = (layout.Numbers ? tabsWidth : bareWidth) + gaps * layout.Gap;
+        if (layout.Start + spread <= available) {
+          chosen = layout;
+          break;
+        }
+      }
+      showName = chosen.Name;
+      showVersion = chosen.Version && pill > 0;
+      showNumbers = chosen.Numbers;
+      float x = chosen.Start;
+      float gap = chosen.Gap;
+      if (!showNumbers)
+        widths = bare;
       tabBounds = new RectangleF[tabs.Length];
       for (int i = 0; i < tabs.Length; i++) {
         tabBounds[i] = new RectangleF(x, 0, widths[i], Height);
@@ -244,25 +298,46 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float markSize = S(22);
       RectangleF mark = new RectangleF(S(Theme.PageMargin), (Height - markSize) / 2, markSize, markSize);
       DrawMark(g, mark);
-      if (showName)
-        TextRenderer.DrawText(g, AppName, appFont!,
-          new Point((int)(mark.Right + S(10)), (int)((Height - appFont!.Height) / 2)), theme.Text, Flags);
+      float nameTop = (Height - appFont!.Height) / 2;
+      float versionLeft = mark.Right + S(10);
+      if (showName) {
+        TextRenderer.DrawText(g, AppName, appFont!, new Point((int)versionLeft, (int)nameTop), theme.Text, Flags);
+        versionLeft += TextRenderer.MeasureText(AppName, appFont!, Size.Empty, Flags).Width + S(8);
+      }
+      versionPill = RectangleF.Empty;
+      if (showVersion) {
+        // A quiet pill in figure type, centred on the name's line.
+        Size text = TextRenderer.MeasureText(version, versionFont!, Size.Empty, Flags);
+        float pillHeight = text.Height + S(4);
+        versionPill = new RectangleF(versionLeft, (Height - pillHeight) / 2, text.Width + S(12), pillHeight);
+        using (GraphicsPath path = Theme.RoundedRect(versionPill, pillHeight / 2))
+        using (SolidBrush pillFill = new SolidBrush(theme.SurfaceSunken))
+        using (Pen pen = new Pen(theme.Border, Math.Max(1f, S(1)))) {
+          g.FillPath(pillFill, path);
+          g.DrawPath(pen, path);
+        }
+        TextRenderer.DrawText(g, version, versionFont!, Rectangle.Round(versionPill), theme.TextSecondary,
+          Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+      }
 
       // Tabs: shortcut number in caption type, then the name.
       for (int i = 0; i < tabs.Length; i++) {
         bool selected = i == selectedIndex;
         bool hot = i == hoverTab;
         RectangleF bounds = tabBounds[i];
-        Size numberSize = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags);
         Font font = selected ? tabSelectedFont! : tabFont!;
         float textTop = (Height - font.Height) / 2;
         float baseline = textTop + Theme.Ascent(font);
-        TextRenderer.DrawText(g, tabNumbers[i], numberFont!,
-          new Point((int)bounds.X, (int)Math.Round(baseline - Theme.Ascent(numberFont!))),
-          selected ? theme.TextSecondary : theme.TextTertiary, Flags);
+        float nameX = bounds.X;
+        if (showNumbers) {
+          Size numberSize = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags);
+          TextRenderer.DrawText(g, tabNumbers[i], numberFont!,
+            new Point((int)bounds.X, (int)Math.Round(baseline - Theme.Ascent(numberFont!))),
+            selected ? theme.TextSecondary : theme.TextTertiary, Flags);
+          nameX += numberSize.Width + S(6);
+        }
         Color color = selected || hot ? theme.Text : theme.TextSecondary;
-        TextRenderer.DrawText(g, tabs[i], font,
-          new Point((int)(bounds.X + numberSize.Width + S(6)), (int)textTop), color, Flags);
+        TextRenderer.DrawText(g, tabs[i], font, new Point((int)nameX, (int)textTop), color, Flags);
       }
       if (tabs.Length > 0) {
         RectangleF indicator = new RectangleF(indicatorLeft.Value, Height - S(2),
@@ -425,7 +500,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void Dispose(bool disposing) {
       if (disposing) {
         pulseTimer.Dispose();
-        foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont })
+        foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont })
           font?.Dispose();
       }
       base.Dispose(disposing);
