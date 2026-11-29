@@ -144,6 +144,7 @@ namespace OpenHardwareMonitor.GUI {
       try { alerts.Update(); } catch (Exception ex) { NonFatalErrors.Report("Alerts", ex); }
       try { recorder?.Tick(); } catch (Exception ex) { NonFatalErrors.Report("Recording", ex); }
       try { coolingHealth?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Cooling health", ex); }
+      try { energy?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Energy", ex); }
       try { lighting?.OnSensorThread(); } catch (Exception ex) { NonFatalErrors.Report("Lighting", ex); }
       try { integrations?.OnSensorThread(); } catch (Exception ex) { NonFatalErrors.Report("Integrations", ex); }
       try {
@@ -163,6 +164,8 @@ namespace OpenHardwareMonitor.GUI {
     /// failing view never stops the others (or crashes the application).
     /// </summary>
     private void RefreshAfterPoll() {
+      // Before the overview, whose power readout shows the reading it smooths.
+      try { UpdateEnergyLive(); } catch (Exception ex) { NonFatalErrors.Report("Energy", ex); }
       try { overview.UpdateValues(); } catch (Exception ex) { NonFatalErrors.Report("Overview", ex); }
       if (splitContainer.Visible)
         treeView.Invalidate();

@@ -25,7 +25,7 @@ using OpenHardwareMonitor.Utilities;
 namespace OpenHardwareMonitor.GUI {
 
   /// <summary>
-  /// Page navigation (Overview, Sensors, Fans, Health, Lighting, Settings), the Fans page's
+  /// Page navigation (Overview, Sensors, Fans, Health, Energy, Lighting, Settings), the Fans page's
   /// connection to the hardware, and every setting in one place. Replaces the
   /// classic menu bar, whose items remain as the backing options.
   /// </summary>
@@ -60,7 +60,7 @@ namespace OpenHardwareMonitor.GUI {
       navigation = new NavigationBar {
         Dock = DockStyle.Top,
         Theme = uiTheme,
-        Tabs = new[] { "Overview", "Sensors", "Fans", "Health", "Lighting", "Settings" }
+        Tabs = new[] { "Overview", "Sensors", "Fans", "Health", "Energy", "Lighting", "Settings" }
       };
       navigation.SelectedIndexChanged += delegate { ShowPage(navigation.SelectedIndex); };
       navigation.ExportClicked += delegate { exportDiagnosticsMenuItem_Click(this, EventArgs.Empty); };
@@ -83,6 +83,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
       InitializeCoolingHealth(); // MainForm.Health.cs
+      InitializeEnergy(); // MainForm.Energy.cs
       InitializeIntroduction(); // MainForm.Welcome.cs
 
       SuspendLayout();
@@ -90,6 +91,8 @@ namespace OpenHardwareMonitor.GUI {
       Controls.SetChildIndex(fansPage, 0);
       Controls.Add(healthPage!);
       Controls.SetChildIndex(healthPage!, 0);
+      Controls.Add(energyPage!);
+      Controls.SetChildIndex(energyPage!, 0);
       Controls.Add(lightingPage!);
       Controls.SetChildIndex(lightingPage!, 0);
       Controls.Add(settingsPage);
@@ -105,7 +108,7 @@ namespace OpenHardwareMonitor.GUI {
       overview.ShowDetailsButton = false;
       detailsHeader.Visible = false;
 
-      pages = new Control[] { overview, splitContainer, fansPage, healthPage!, lightingPage!, settingsPage };
+      pages = new Control[] { overview, splitContainer, fansPage, healthPage!, energyPage!, lightingPage!, settingsPage };
       currentPage = splitContainer.Visible ? 1 : 0;
       navigation.SelectedIndex = currentPage;
     }
@@ -133,6 +136,8 @@ namespace OpenHardwareMonitor.GUI {
         fansPage.UpdateValues();
       if (to == healthPage)
         RefreshHealthPage(); // MainForm.Health.cs
+      if (to == energyPage)
+        RefreshEnergyPage(); // MainForm.Energy.cs
       if (to == settingsPage) {
         EnsureSettingsBuilt();
         settingsPage.RefreshValues();
@@ -335,6 +340,7 @@ namespace OpenHardwareMonitor.GUI {
 
       BuildAlertSettings(page);
       BuildCoolingHealthSettings(page); // MainForm.Health.cs
+      BuildEnergySettings(page); // MainForm.Energy.cs
 
       SettingsSection logging = page.AddSection("Logging");
       logging.AddToggle("Log sensors to a file", "Writes sensors (all, or the ones you choose) to a CSV file in the log folder.",
