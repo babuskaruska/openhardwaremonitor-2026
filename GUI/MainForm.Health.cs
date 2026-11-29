@@ -56,14 +56,17 @@ namespace OpenHardwareMonitor.GUI {
         }
       });
 
-      coolingTimer = new System.Windows.Forms.Timer {
-        Interval = (int)CoolingHealthService.SaveInterval.TotalMilliseconds
+      // The first run comes two minutes in, once the hardware is open and the
+      // components are known; then every ten minutes.
+      coolingTimer = new System.Windows.Forms.Timer { Interval = 120_000 };
+      coolingTimer.Tick += delegate {
+        coolingTimer.Interval = (int)CoolingHealthService.SaveInterval.TotalMilliseconds;
+        MaintainCoolingHealth();
       };
-      coolingTimer.Tick += delegate { MaintainCoolingHealth(); };
       coolingTimer.Start();
 
       server.CoolingHealth = service;
-      DiagnosticsExport.CoolingReport = () => service.LatestReport ?? service.Evaluate();
+      DiagnosticsExport.CoolingReport = () => FreshCoolingReport(service);
 
       // After the sensor thread has stopped (MainForm_FormClosed runs first).
       FormClosed += delegate {
@@ -92,6 +95,14 @@ namespace OpenHardwareMonitor.GUI {
           NonFatalErrors.Report("Cooling health", ex);
         }
       });
+    }
+
+    /// <summary>The cached report, re-evaluated when older than a minute (a few milliseconds).</summary>
+    private static CoolingReport FreshCoolingReport(CoolingHealthService service) {
+      CoolingReport? report = service.LatestReport;
+      if (report == null || (DateTime.UtcNow - report.GeneratedUtc).Duration() > TimeSpan.FromMinutes(1))
+        report = service.Evaluate();
+      return report;
     }
 
     /// <summary>Raised on the thread pool; the alert engine notifies through the tray.</summary>
@@ -146,9 +157,9 @@ namespace OpenHardwareMonitor.GUI {
         return "";
       if (!service.Enabled)
         return "Off. What was learned is kept.";
-      CoolingReport? report = service.LatestReport;
-      if (report == null)
+      if (coolingLoad != null && !coolingLoad.IsCompleted)
         return "Starting.";
+      CoolingReport report = FreshCoolingReport(service);
       int present = 0;
       ComponentHealth? worst = null;
       ComponentHealth? learning = null;

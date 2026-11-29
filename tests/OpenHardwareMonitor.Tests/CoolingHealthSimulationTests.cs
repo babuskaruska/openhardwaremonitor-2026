@@ -89,6 +89,16 @@ namespace OpenHardwareMonitor.Tests {
         Assert.True(july.MeanAmbient - january.MeanAmbient > 6);
         Assert.InRange(july.MeanRise - january.MeanRise, -2, 2);
         Assert.Equal(5, sim.Last.Components.Count);
+
+        // A year of history: file size and the cost of an evaluation.
+        Assert.True(sim.Service.Save());
+        long bytes = new System.IO.FileInfo(sim.Service.FilePath).Length;
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 5; i++)
+          sim.Service.Evaluate();
+        output.WriteLine("history file after a year: " + (bytes / 1024) + " KB; evaluation " +
+          (watch.Elapsed.TotalMilliseconds / 5).ToString("0.0") + " ms");
+        Assert.InRange(bytes, 100_000, 5_000_000);
       }
     }
 

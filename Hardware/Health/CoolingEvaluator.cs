@@ -900,7 +900,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
         return;
       List<double> after = new List<double>();
       foreach (DayValue v in values[(int)LoadBand.Idle]) {
-        if (v.Date < reset.LocalDate || v.Date >= input.Today || !v.Qualifies)
+        if (v.Date <= reset.LocalDate || v.Date >= input.Today || !v.Qualifies)
           continue;
         double x = RiseOf(v, before.Reference, before.AmbientEpoch);
         if (!double.IsNaN(x))
