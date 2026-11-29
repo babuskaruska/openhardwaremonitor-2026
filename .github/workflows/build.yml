@@ -41,6 +41,24 @@ jobs:
       - name: Test
         run: dotnet test tests/OpenHardwareMonitor.Tests/OpenHardwareMonitor.Tests.csproj -c Release --no-build --logger "trx;LogFileName=results.trx"
 
+      # Build logs need a GitHub sign-in to read; annotations do not. Each
+      # failed test becomes an annotation with its message, so a failure that
+      # only happens on the build agent can be understood from the outside.
+      - name: Report failed tests
+        if: failure()
+        shell: pwsh
+        run: |
+          $trx = Get-ChildItem -Recurse -Filter results.trx | Select-Object -First 1
+          if (-not $trx) { Write-Output "No test results found."; exit 0 }
+          [xml]$doc = Get-Content $trx.FullName
+          $ns = @{ t = 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010' }
+          Select-Xml -Xml $doc -Namespace $ns -XPath '//t:UnitTestResult[@outcome="Failed"]' | ForEach-Object {
+            $r = $_.Node
+            $message = ([string]$r.Output.ErrorInfo.Message) -replace "`r?`n", ' | '
+            if ($message.Length -gt 900) { $message = $message.Substring(0, 900) }
+            Write-Output ("::error title=Test failed: " + $r.testName + "::" + $message)
+          }
+
       - name: Publish win-x64 (self-contained, single file)
         run: dotnet publish OpenHardwareMonitor.csproj -c Release -p:PublishProfile=SelfContained-win-x64
 
