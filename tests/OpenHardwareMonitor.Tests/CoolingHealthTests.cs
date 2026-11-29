@@ -293,6 +293,10 @@ namespace OpenHardwareMonitor.Tests {
         Assert.Null(loaded.LoadProblem);
         CoolingReport after = loaded.Evaluate();
         Assert.Equal(before.DaysRecorded, after.DaysRecorded);
+        // Evaluated before the first sensor reading, as the application does
+        // right after a start or an update: the parts are still shown.
+        foreach (ComponentHealth c in before.Components)
+          Assert.Equal(c.IsPresent, after.Find(c.Id)!.IsPresent);
         Assert.Equal("System 1", before.AmbientSensorName);
         foreach (ComponentHealth c in before.Components) {
           ComponentHealth d = after.Find(c.Id)!;
@@ -411,6 +415,8 @@ namespace OpenHardwareMonitor.Tests {
           () => Start.AddDays(5), TimeZoneInfo.Utc);
         service.Load();
         Assert.Null(service.LoadProblem);
+        // Once the sensors were read, a part that is not there is not present.
+        service.Sample();
         CoolingReport report = service.Evaluate();
         ComponentHealth drive = Assert.Single(report.Components);
         Assert.Equal(2, drive.DaysRecorded);

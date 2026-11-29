@@ -47,6 +47,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     private const int MaxEvents = 200;
 
+    /// <summary>Before the first sensor reading, parts seen this recently count as present.</summary>
+    private const double RecentlySeenDays = 7;
+
     private readonly object sync = new object();
     private readonly object fileSync = new object();
     private readonly ISettings settings;
@@ -187,9 +190,16 @@ namespace OpenHardwareMonitor.Hardware.Health {
         AmbientName = sampler.Ambient != null ? history.AmbientName : null,
         LoadProblem = loadProblem
       };
+      // Until the sensors have been read once (right after start, before the
+      // hardware is open), nothing is known to be missing: a part seen in the
+      // last week counts as present. Otherwise the page showed "Nothing
+      // learned yet" for the first minutes after every start and update.
+      bool detected = sampler.HasDay;
       foreach (ComponentRecord record in history.Components) {
         today.TryGetValue(record, out DayRecord? partial);
-        input.Components.Add(ComponentSnapshot.From(record, partial, present.Contains(record)));
+        bool isPresent = detected ? present.Contains(record)
+          : (utc - record.LastSeenUtc).TotalDays <= RecentlySeenDays;
+        input.Components.Add(ComponentSnapshot.From(record, partial, isPresent));
       }
       input.Events.AddRange(history.Events);
       return input;
