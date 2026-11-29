@@ -124,6 +124,25 @@ namespace OpenHardwareMonitor.Tests {
       monitorRegisters[address] = value;
     }
 
+    /// <summary>Sets a register of a logical device's configuration space.</summary>
+    public void SetDeviceRegister(byte device, byte register, byte value) {
+      Device(device)[register] = value;
+    }
+
+    public byte GetDeviceRegister(byte device, byte register) {
+      return Device(device)[register];
+    }
+
+    /// <summary>Sets a global configuration register (below 0x30).</summary>
+    public void SetGlobalRegister(byte register, byte value) {
+      globalRegisters[register] = value;
+    }
+
+    /// <summary>Puts the chip into configuration mode, as firmware may.</summary>
+    public void ForceConfigMode() {
+      InConfigMode = true;
+    }
+
     public byte GetMonitorRegister(int address) {
       return monitorRegisters.TryGetValue(address, out byte value)
         ? value : (byte)0;
