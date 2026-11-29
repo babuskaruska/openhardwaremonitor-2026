@@ -46,7 +46,6 @@ namespace OpenHardwareMonitor.GUI {
     private readonly CancellationTokenSource energyCancel = new CancellationTokenSource();
     private System.Windows.Forms.Timer? energyPriceTimer, energyReloadTimer;
     private EnergyPanel? energyPage;
-    private SettingsSection? energySection;
     private int energyChangeQueued;
 
     // The live reading, smoothed lightly so one-second spikes do not jump
@@ -180,7 +179,7 @@ namespace OpenHardwareMonitor.GUI {
         Theme = uiTheme,
         Visible = false
       };
-      energyPage.PriceSettingsRequested += delegate { ShowEnergySettings(); };
+      energyPage.PriceSettingsRequested += delegate { ShowEnergySettings(true); };
       energyPage.SettingsRequested += delegate { ShowEnergySettings(); };
       energyPage.CalibrateRequested += delegate { ShowEnergyCalibration(); };
       energyPage.SetUpAccessRequested += delegate { ShowPawnIoSetup(); };
@@ -279,13 +278,12 @@ namespace OpenHardwareMonitor.GUI {
       energyPage.SetLive(energyShown, energyTrend, energyTrendCount, energyTrendNext);
     }
 
-    /// <summary>Opens Settings and scrolls to the Energy section.</summary>
-    private void ShowEnergySettings() {
-      ShowPage(SettingsPageIndex);
-      EnsureSettingsBuilt();
-      if (settingsPage != null && energySection != null)
-        settingsPage.ScrollTo(energySection);
+    /// <summary>Opens Settings › Energy; "Add price" goes straight to the price.</summary>
+    private void ShowEnergySettings(bool price = false) {
+      ShowSettings(SettingsCategories.Energy, price ? EnergyPriceSection : null);
     }
+
+    private const string EnergyPriceSection = "Electricity price";
 
     private void ShowEnergyCalibration() {
       EnergyService? service = energy;
@@ -346,17 +344,19 @@ namespace OpenHardwareMonitor.GUI {
       EnergyService? service = energy;
       if (service == null)
         return;
-      SettingsSection section = page.AddSection("Energy",
-        "What the whole PC draws from the wall, the energy it uses and what that costs to run. Worked out from " +
-        "the power sensors, and stays on this PC.");
-      energySection = section;
-      section.AddToggle("Track energy", "Counts energy while Open Hardware Monitor runs (a few kilobytes a day).",
+      SettingsSection tracking = page.AddSection("Energy tracking",
+        "Worked out from the power sensors, and stays on this PC.");
+      tracking.AddToggle("Track energy", "Counts energy while Open Hardware Monitor runs (a few kilobytes a day).",
         () => service.Enabled, SetEnergyEnabled);
-      section.AddInfo("Now", DescribeEnergy);
-      section.AddButton("Energy page", "Power, use and cost by hour, day and month (Ctrl+5).", "Open", ShowEnergyPage);
+      tracking.AddInfo("Now", DescribeEnergy);
+      tracking.AddButton("Energy page", "Power, use and cost by hour, day and month (Ctrl+5).", "Open", ShowEnergyPage);
+      tracking.AddButton("Recorded energy", "Deletes every hour, day and month recorded so far. Settings and prices " +
+        "are kept.", "Delete", DeleteEnergyData);
 
       // Price.
-      section.AddChoice("Electricity price", "What you pay per kWh, with network fees and taxes.",
+      SettingsSection section = page.AddSection(EnergyPriceSection,
+        "What you pay, so the Energy page can show the cost.");
+      section.AddChoice("Price", "What you pay per kWh, with network fees and taxes.",
         new[] { "None", "Fixed", "Day and night", "Exchange price" },
         () => (int)EnergyPriceMode,
         index => {
@@ -404,12 +404,15 @@ namespace OpenHardwareMonitor.GUI {
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
       section.AddEditor("Currency", "For a fixed or day and night price. The exchange price is always in euros.",
         EnergyCurrencyPicker());
+      section.KeywordsForLastRow("eur usd gbp money");
 
       // The estimate.
-      section.AddEditor("Power supply efficiency (%)", "How much of what it takes from the wall reaches the parts. " +
+      SettingsSection estimate = page.AddSection("Power estimate",
+        "How the draw from the wall is worked out from the parts that have power sensors.");
+      estimate.AddEditor("Power supply efficiency (%)", "How much of what it takes from the wall reaches the parts. " +
         "About 85 to 92 for a good one; see its 80 PLUS rating.",
         EnergyField(EnergyService.PsuEfficiencySetting, 70, v => v >= 50 && v <= 99.5));
-      section.AddChoice("Rest of the PC", "Motherboard, memory, drives and fans, which have no power sensor.",
+      estimate.AddChoice("Rest of the PC", "Motherboard, memory, drives and fans, which have no power sensor.",
         new[] { "Automatic", "Fixed watts" },
         () => IsEnergyRestAutomatic() ? 0 : 1,
         index => {
@@ -418,15 +421,15 @@ namespace OpenHardwareMonitor.GUI {
           else if (IsEnergyRestAutomatic())
             settings.SetValue(EnergyService.RestWattsSetting, "40");
           ReloadEnergySettings(false);
-          section.RefreshValues();
+          estimate.RefreshValues();
         });
-      section.AddEditor("Rest of the PC (W)", "Watts for the motherboard, memory, drives and fans together.",
+      estimate.AddEditor("Rest of the PC (W)", "Watts for the motherboard, memory, drives and fans together.",
         EnergyField(EnergyService.RestWattsSetting, 70, v => v >= 0 && v <= 500));
-      section.ShowLastRowWhen(() => !IsEnergyRestAutomatic());
-      section.AddEditor("Monitor (W)", "Added to the total when the monitor should count; see its label or the " +
+      estimate.ShowLastRowWhen(() => !IsEnergyRestAutomatic());
+      estimate.AddEditor("Monitor (W)", "Added to the total when the monitor should count; see its label or the " +
         "manufacturer's sheet. 0 leaves it out.",
         EnergyField(EnergyService.MonitorWattsSetting, 70, v => v >= 0 && v <= 1000));
-      section.AddButton("Wall meter", null, "Calibrate…", ShowEnergyCalibration, ButtonKind.Secondary,
+      estimate.AddButton("Wall meter", null, "Calibrate…", ShowEnergyCalibration, ButtonKind.Secondary,
         () => !service.HasPowerSupplyTelemetry,
         () => service.HasPowerSupplyTelemetry
           ? "Your power supply measures what it takes from the wall, so no calibration is needed."
@@ -434,18 +437,20 @@ namespace OpenHardwareMonitor.GUI {
             ? "Calibrated: every figure is scaled by " + EnergyCalibration().ToString("0.00", CultureInfo.CurrentCulture) +
               " to match the wall meter reading you entered."
             : "Enter what a plug-in wall meter shows, and every figure is scaled to match it.");
-      section.AddButton("Calibration", "Go back to the estimate from the sensors alone.", "Clear", () => {
+      estimate.AddButton("Calibration", "Go back to the estimate from the sensors alone.", "Clear", () => {
         RunEnergyAction(service.ClearCalibration);
-        section.RefreshValues();
+        estimate.RefreshValues();
       });
-      section.ShowLastRowWhen(IsEnergyCalibrated);
-      section.AddButton("Recorded energy", "Deletes every hour, day and month recorded so far. Settings and prices " +
-        "are kept.", "Delete", () => {
-          if (ModernMessage.Confirm(this, "Delete the recorded energy data?",
-            "Every hour, day and month recorded so far is deleted, and the totals start from zero. Your settings " +
-            "and prices are kept. This cannot be undone.", "Delete"))
-            RunEnergyAction(service.ResetData);
-        });
+      estimate.ShowLastRowWhen(IsEnergyCalibrated);
+    }
+
+    /// <summary>Asks, then deletes the recorded energy (Settings › Energy and › Data and privacy).</summary>
+    private void DeleteEnergyData() {
+      EnergyService? service = energy;
+      if (service != null && ModernMessage.Confirm(this, "Delete the recorded energy data?",
+        "Every hour, day and month recorded so far is deleted, and the totals start from zero. Your settings " +
+        "and prices are kept. This cannot be undone.", "Delete"))
+        RunEnergyAction(service.ResetData);
     }
 
     /// <summary>An example number as the user types it: "0,18" on an Estonian Windows. Either mark is accepted.</summary>

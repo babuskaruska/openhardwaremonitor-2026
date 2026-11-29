@@ -1,0 +1,196 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using OpenHardwareMonitor.GUI.Modern;
+using OpenHardwareMonitor.Hardware.Maintenance;
+
+namespace OpenHardwareMonitor.GUI {
+
+  /// <summary>
+  /// Settings › Data and privacy: the data folder, backing up and restoring
+  /// the settings and everything learned (<see cref="DataBackup"/>), and
+  /// deleting what each feature learned.
+  /// </summary>
+  partial class MainForm {
+
+    private bool backupBusy;
+
+    private static string ShortPath(string path) {
+      return path.Replace(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "%LOCALAPPDATA%", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void BuildDataSettings(SettingsPanel page) {
+      SettingsSection backup = page.AddSection("Back up and restore",
+        "Settings and learned data in one file: for a new PC, a fresh Windows, or before trying something.");
+      backup.AddButton("Back up settings and learned data", "Settings (with fan curves, alert rules and lighting " +
+        "profiles), cooling health, energy, drive wear, network data, the throttling log and test results.",
+        "Back up…", BackUpData, ButtonKind.Primary);
+      backup.KeywordsForLastRow("backup export save zip migrate");
+      backup.AddButton("Restore from a backup", "Replaces the files the backup holds and restarts. The files it " +
+        "replaces are kept in Backups in the data folder.", "Restore…", RestoreData);
+      backup.KeywordsForLastRow("import load zip");
+      backup.AddButton("Restore waiting", "A backup is put in place the next time Open Hardware Monitor starts.",
+        "Cancel", () => {
+          DataBackup.CancelPending(AppDataPaths.Root);
+          settingsPage?.RefreshValues();
+        });
+      backup.ShowLastRowWhen(() => DataBackup.HasPending(AppDataPaths.Root));
+
+      SettingsSection learned = page.AddSection("Learned data",
+        "What each feature learned on this PC. Deleting it starts that feature over; settings are kept.");
+      if (coolingHealth != null)
+        learned.AddButton("Cooling health", "Temperatures per load over weeks, and the baseline.", "Reset",
+          ResetCoolingData);
+      if (energy != null)
+        learned.AddButton("Energy", "Every hour, day and month of energy use.", "Delete", DeleteEnergyData);
+      if (driveWear != null)
+        learned.AddButton("Drive wear", "Daily writes and health counters of each SSD.", "Delete",
+          ResetDriveWearData);
+      if (throttleLog != null)
+        learned.AddButton("Throttling log", "When and why the processor or graphics card was held back.", "Clear",
+          ResetThrottleLogData);
+      if (networkUsage != null)
+        learned.AddButton("Network data usage", "Downloads and uploads per day.", "Reset", ResetNetworkUsageData);
+
+      SettingsSection folder = page.AddSection("Where things are kept",
+        "Everything stays on this PC. Nothing is sent anywhere unless you send it yourself, such as a problem " +
+        "report, and the only things downloaded are update checks and, if you use them, exchange prices.");
+      folder.AddButton("Data folder", ShortPath(AppDataPaths.Root), "Open", () => OpenFolder(AppDataPaths.Root));
+      folder.KeywordsForLastRow("appdata location files");
+      folder.AddButton("Crash reports", "Written when something goes wrong. They stay here until you attach one " +
+        "to a report yourself.", "Open folder", () => OpenFolder(CrashReport.DefaultDirectory));
+      folder.AddButton("Application log", "What Open Hardware Monitor did and when, for finding a problem.",
+        "Open folder", () => OpenFolder(ApplicationLog.DefaultDirectory));
+    }
+
+    /// <summary>Asks what goes in, where to save it, then writes it on a background thread.</summary>
+    private async void BackUpData() {
+      if (backupBusy)
+        return;
+      string root = AppDataPaths.Root;
+      SaveConfiguration();
+      List<string> names = DataBackup.CollectFiles(root);
+      if (names.Count == 0) {
+        ModernMessage.Show(this, "Back up", "There is nothing to back up yet.");
+        return;
+      }
+      if (!BackupSheets.ConfirmBackup(this, uiTheme, names))
+        return;
+      string path;
+      using (SaveFileDialog dialog = new SaveFileDialog {
+        Title = "Back up settings and learned data",
+        Filter = "Backup (*.zip)|*.zip",
+        FileName = DataBackup.SuggestedFileName(DateTime.Now),
+        InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        OverwritePrompt = true
+      }) {
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+          return;
+        path = dialog.FileName;
+      }
+      backupBusy = true;
+      try {
+        DataBackupManifest manifest = await Task.Run(() => {
+          // The latest of what was learned, not the last periodic save.
+          SaveLearnedData();
+          return DataBackup.Create(root, path, Application.ProductVersion, DateTimeOffset.Now);
+        });
+        ApplicationLog.Info("Backed up " + manifest.Files.Count.ToString(CultureInfo.InvariantCulture) + " files.");
+        using (MessageSheet sheet = new MessageSheet(uiTheme, "Backup saved",
+          manifest.Files.Count.ToString(CultureInfo.CurrentCulture) + " files, " +
+          BackupSheets.FormatSize(manifest.TotalSize) + " before compression.")) {
+          sheet.Files("Backup", ("Backup file", path));
+          sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+          sheet.Ask(this);
+        }
+      } catch (DataBackupException ex) {
+        ModernMessage.Show(this, "Back up", ex.Message, "Not saved", Severity.Hot);
+      } catch (Exception ex) {
+        ApplicationLog.Error("Backing up failed.", ex);
+        ModernMessage.Show(this, "Back up", "The backup could not be written: " + ex.Message, "Not saved",
+          Severity.Hot);
+      } finally {
+        backupBusy = false;
+      }
+    }
+
+    /// <summary>Writes each history file now. Each service saves atomically under its own lock.</summary>
+    private void SaveLearnedData() {
+      try { coolingHealth?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
+      try { energy?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
+      try { driveWear?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
+      try { throttleLog?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
+      try { networkUsage?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
+    }
+
+    /// <summary>Checks a backup, shows what it replaces, stages it and restarts.</summary>
+    private async void RestoreData() {
+      if (backupBusy)
+        return;
+      string path;
+      using (OpenFileDialog dialog = new OpenFileDialog {
+        Title = "Restore from a backup",
+        Filter = "Backup (*.zip)|*.zip",
+        InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+      }) {
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+          return;
+        path = dialog.FileName;
+      }
+      string root = AppDataPaths.Root;
+      backupBusy = true;
+      try {
+        DataBackupManifest manifest = await Task.Run(() => DataBackup.Read(path));
+        List<string> replaced = DataBackup.WouldReplace(manifest, root);
+        if (!BackupSheets.ConfirmRestore(this, uiTheme, manifest, replaced, Application.ProductVersion))
+          return;
+        await Task.Run(() => DataBackup.Stage(path, root));
+        ApplicationLog.Info("A backup with " + manifest.Files.Count.ToString(CultureInfo.InvariantCulture) +
+          " files is staged; restarting to restore it.");
+        if (StartNewInstance(false)) {
+          Close();
+        } else {
+          settingsPage?.RefreshValues();
+          ModernMessage.Show(this, "Restore", "The backup is ready and is put in place the next time Open " +
+            "Hardware Monitor starts. Exit it and start it again.", "Waiting", Severity.Warm);
+        }
+      } catch (DataBackupException ex) {
+        ModernMessage.Show(this, "Restore", ex.Message, "Not restored", Severity.Hot);
+      } catch (Exception ex) {
+        ApplicationLog.Error("Restoring failed.", ex);
+        ModernMessage.Show(this, "Restore", "The backup could not be restored: " + ex.Message, "Not restored",
+          Severity.Hot);
+      } finally {
+        backupBusy = false;
+      }
+    }
+
+    /// <summary>After a restart that restored a backup: say so once.</summary>
+    private void AnnounceRestore() {
+      DataRestoreResult? result = Program.RestoreResult;
+      if (result == null)
+        return;
+      systemTray.ShowNotification("Backup restored",
+        result.Restored.ToString(CultureInfo.CurrentCulture) + (result.Restored == 1 ? " file was" : " files were") +
+        " restored." + (result.SafetyFolder != null
+          ? " The files it replaced are in " + ShortPath(result.SafetyFolder) + "." : ""),
+        ToolTipIcon.Info, () => ShowSettings(SettingsCategories.Data));
+    }
+  }
+}

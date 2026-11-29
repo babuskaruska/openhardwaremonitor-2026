@@ -240,41 +240,67 @@ namespace OpenHardwareMonitor.GUI {
 
     // ---- settings -----------------------------------------------------------------------
 
-    private void BuildExtrasSettings(SettingsPanel page) {
+    private void BuildNetworkUsageSettings(SettingsPanel page) {
       NetworkUsageService? usage = networkUsage;
-      DriveWearService? drives = driveWear;
-      ThrottleLogService? throttling = throttleLog;
-      if (usage == null || drives == null || throttling == null)
+      if (usage == null)
         return;
-
       SettingsSection network = page.AddSection("Network data usage",
         "Adds up what this PC downloads and uploads per day, across restarts, and warns before a monthly data " +
         "cap runs out. Stays on this PC.");
       network.AddInfo("Status", () => DescribeNetworkUsage(usage));
       network.AddButton("Details and data cap", "Today, this month and the last 30 days, per adapter; the cap " +
         "and the billing day.", "Open", ShowNetworkUsage);
-      network.AddButton("Recorded data", "Deletes the recorded days. Counting goes on from now.", "Reset", () => {
-        if (ModernMessage.Confirm(this, "Reset network data usage?", "Every recorded day is deleted, and the " +
-          "month starts again from zero. This cannot be undone.", "Reset"))
-          RunExtras("Network data usage", usage.ResetData);
-      });
+      network.KeywordsForLastRow("quota allowance billing");
+      network.AddButton("Recorded data", "Deletes the recorded days. Counting goes on from now.", "Reset",
+        ResetNetworkUsageData);
+    }
 
+    private void BuildDriveAndThrottleSettings(SettingsPanel page) {
+      DriveWearService? drives = driveWear;
+      ThrottleLogService? throttling = throttleLog;
+      if (drives == null || throttling == null)
+        return;
       SettingsSection health = page.AddSection("Drive wear and throttling",
         "Two more things the Health page learns in the background. Both stay on this PC.");
       health.AddToggle("Forecast drive wear",
         "One row a day per SSD with its writes and health counters (a few kilobytes a year).",
         () => drives.Enabled, value => RunExtras("Drive wear", () => drives.Enabled = value));
+      health.KeywordsForLastRow("ssd nvme tbw endurance");
       health.AddToggle("Log throttling",
         "Each time the processor or graphics card is held back, with the reason and its peak temperature.",
         () => throttling.Enabled, value => RunExtras("Throttling log", () => throttling.Enabled = value));
       health.AddToggle("Note the program in front",
         "Which program was in the foreground when throttling started, such as a game.",
         () => throttling.RecordApps, value => throttling.RecordApps = value, () => throttling.Enabled);
-      health.AddButton("Health page", "Drives and throttling are below the cooling modules.", "Open",
+      health.AddButton("Health page", "Drives and throttling are below the cooling modules (Ctrl+4).", "Open",
         () => {
           ShowHealthPage(null);
           healthPage?.RevealDrives();
         });
+    }
+
+    // ---- deleting what was learned (also under Settings › Data and privacy) ----------------
+
+    private void ResetNetworkUsageData() {
+      NetworkUsageService? usage = networkUsage;
+      if (usage != null && ModernMessage.Confirm(this, "Reset network data usage?", "Every recorded day is " +
+        "deleted, and the month starts again from zero. This cannot be undone.", "Reset"))
+        RunExtras("Network data usage", usage.ResetData);
+    }
+
+    private void ResetDriveWearData() {
+      DriveWearService? drives = driveWear;
+      if (drives != null && ModernMessage.Confirm(this, "Delete the drive wear history?", "Every daily row of " +
+        "writes and health counters is deleted, and the forecast starts over. The drives themselves are not " +
+        "touched. This cannot be undone.", "Delete"))
+        RunExtras("Drive wear", drives.ResetData);
+    }
+
+    private void ResetThrottleLogData() {
+      ThrottleLogService? throttling = throttleLog;
+      if (throttling != null && ModernMessage.Confirm(this, "Clear the throttling log?", "Every logged throttling " +
+        "event is deleted. This cannot be undone.", "Clear"))
+        RunExtras("Throttling log", throttling.ResetData);
     }
 
     private string DescribeNetworkUsage(NetworkUsageService usage) {

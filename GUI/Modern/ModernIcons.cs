@@ -24,7 +24,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// the current theme: a softly tinted rounded badge with a simple line
   /// glyph. Sensor kinds get their own hue so a long list scans at a glance.
   /// </summary>
-  public static class ModernIcons {
+  public static partial class ModernIcons {
 
     private delegate void Glyph(Graphics g, float s, Pen pen, Brush brush);
 
