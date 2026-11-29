@@ -126,8 +126,21 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     private IGroup[] Timed(string name, Func<IGroup[]> create) {
+      // Safe mode leaves out a group that was being opened when the
+      // application last stopped unexpectedly.
+      if (Maintenance.SafeMode.IsGroupSkipped(name)) {
+        lock (timings)
+          timings.Add((name + " (left out in safe mode)", 0));
+        return Array.Empty<IGroup>();
+      }
       Stopwatch clock = Stopwatch.StartNew();
-      IGroup[] created = create();
+      Maintenance.SafeMode.ReportGroupOpening(name, true);
+      IGroup[] created;
+      try {
+        created = create();
+      } finally {
+        Maintenance.SafeMode.ReportGroupOpening(name, false);
+      }
       lock (timings)
         timings.Add((name, clock.ElapsedMilliseconds));
       return created;

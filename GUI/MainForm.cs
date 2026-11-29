@@ -292,7 +292,12 @@ namespace OpenHardwareMonitor.GUI {
 
       runWebServer = new UserOption("runWebServerMenuItem", false,
         runWebServerMenuItem, settings);
+      // Adding the handler runs it once with the saved value; safe mode does
+      // not start the web server then (the saved choice is kept).
+      bool webServerSaved = true;
       runWebServer.Changed += delegate(object sender, EventArgs e) {
+        if (webServerSaved && Hardware.Maintenance.SafeMode.IsActive)
+          return;
         if (runWebServer.Value) {
           // Starting used to fail silently (port in use, no rights to bind),
           // leaving Run checked with nothing listening.
@@ -331,6 +336,7 @@ namespace OpenHardwareMonitor.GUI {
               error, "Web Server", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
       };
+      webServerSaved = false;
       webMenuItem.DropDownItems.Insert(1, allowRemoteMenuItem);
 
       logSensors = new UserOption("logSensorsMenuItem", false, logSensorsMenuItem,

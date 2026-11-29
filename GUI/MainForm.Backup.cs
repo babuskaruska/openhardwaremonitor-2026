@@ -72,12 +72,70 @@ namespace OpenHardwareMonitor.GUI {
         "Everything stays on this PC. Nothing is sent anywhere unless you send it yourself, such as a problem " +
         "report. Downloads are only update checks, exchange prices if you use them, and PawnIO modules when you " +
         "set them up.");
-      folder.AddButton("Data folder", ShortPath(AppDataPaths.Root), "Open", () => OpenFolder(AppDataPaths.Root));
-      folder.KeywordsForLastRow("appdata location files");
+      folder.AddButton("Data folder", null, "Open", () => OpenFolder(AppDataPaths.Root),
+        describe: DescribeDataFolder);
+      folder.KeywordsForLastRow("appdata location files portable usb");
+      folder.AddButton("Portable mode", "Keeps settings and data in a Data folder next to OpenHardwareMonitor.exe, " +
+        "for example on a USB stick. Your data is copied there; the current folder is left as it is.",
+        "Make portable…", MakePortable, visible: () => AppDataPaths.Mode == DataFolderMode.Standard);
+      folder.KeywordsForLastRow("portable usb stick copy move data folder");
       folder.AddButton("Crash reports", "Written when something goes wrong. They stay here until you attach one " +
         "to a report yourself.", "Open folder", () => OpenFolder(CrashReport.DefaultDirectory));
       folder.AddButton("Application log", "What Open Hardware Monitor did and when, for finding a problem.",
         "Open folder", () => OpenFolder(ApplicationLog.DefaultDirectory));
+    }
+
+    /// <summary>The data folder row: where, and in which mode.</summary>
+    internal static string DescribeDataFolder() {
+      switch (AppDataPaths.Mode) {
+        case DataFolderMode.Portable:
+          return "Portable: " + AppDataPaths.Root + ". Delete portable.ini next to the program to go back to " +
+            @"%LOCALAPPDATA%\OpenHardwareMonitor.";
+        case DataFolderMode.Overridden:
+          return "Chosen by " + AppDataPaths.OverrideVariable + ": " + AppDataPaths.Root;
+        default:
+          return "Installed: " + ShortPath(AppDataPaths.Root);
+      }
+    }
+
+    /// <summary>
+    /// Copies the data next to the executable after a confirmation and a
+    /// check that the folder is writable, then restarts in portable mode.
+    /// </summary>
+    private void MakePortable() {
+      if (backupBusy)
+        return;
+      string exeDirectory = AppDataPaths.ExecutableDirectory;
+      string source = AppDataPaths.Root;
+      string? problem = PortableMode.Problem(exeDirectory, source);
+      if (problem != null) {
+        ModernMessage.Show(this, "Portable mode", problem, "Not possible here", Severity.Warm);
+        return;
+      }
+      string target = AppDataPaths.PortableRoot(exeDirectory);
+      if (!ModernMessage.Confirm(this, "Make portable",
+        "Your settings and learned data are copied to " + target + ", and Open Hardware Monitor restarts " +
+        "and keeps everything there from now on. " + ShortPath(source) + " is left as it is, so nothing is lost." +
+        (startupManager != null && startupManager.Startup
+          ? " Starting with Windows keeps starting this program file." : ""),
+        "Copy and restart"))
+        return;
+      backupBusy = true;
+      try {
+        SaveConfiguration();
+        int copied = PortableMode.MakePortable(source, exeDirectory, DateTime.Now);
+        ApplicationLog.Info("Portable mode: copied " + copied.ToString(CultureInfo.InvariantCulture) +
+          " files to " + target + "; restarting.");
+        if (StartNewInstance(false))
+          Close();
+        else
+          ModernMessage.Show(this, "Portable mode", "The data was copied. Exit Open Hardware Monitor and start it " +
+            "again to use it.", "Copied", Severity.Normal);
+      } catch (PortableModeException ex) {
+        ModernMessage.Show(this, "Portable mode", ex.Message, "Not changed", Severity.Hot);
+      } finally {
+        backupBusy = false;
+      }
     }
 
     /// <summary>Asks what goes in, where to save it, then writes it on a background thread.</summary>

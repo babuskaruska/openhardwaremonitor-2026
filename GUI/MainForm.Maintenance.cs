@@ -106,7 +106,9 @@ namespace OpenHardwareMonitor.GUI {
         bool updated = pending == PendingUpdateState.FirstStart ||
           (pending == PendingUpdateState.None && File.Exists(executable + ".old"));
         UpdateInstaller.CleanUp(executable);
-        if (pending != PendingUpdateState.None)
+        // Safe mode hides the problems a new version may have, so it does not
+        // count as proof that the update works (MainForm.SafeMode.cs).
+        if (pending != PendingUpdateState.None && !SafeMode.IsActive)
           ConfirmUpdateLater(executable);
         if (updated) {
           ApplicationLog.Info("Updated to " + Application.ProductVersion + ".");
@@ -328,6 +330,9 @@ namespace OpenHardwareMonitor.GUI {
         string downloaded = await new UpdateInstaller(Application.ProductVersion)
           .DownloadAsync(update, executable, progress, updateCancellation.Token);
         SetInstallStatus("Installing version " + version + "…");
+        SaveConfiguration();
+        await System.Threading.Tasks.Task.Run(() => DataBackup.CreateSafetyBackup(AppDataPaths.Root, Application.ProductVersion,
+          DateTimeOffset.Now));
         UpdateInstaller.Replace(downloaded, executable);
         ApplicationLog.Info("Installed version " + version + "; restarting.");
         try {

@@ -24,6 +24,9 @@ namespace OpenHardwareMonitor.Hardware {
     public const string EnabledKey = "fanControl.enabled";
 
     public static bool IsEnabled(ISettings settings) {
+      // Safe mode writes no fan speed this session; the saved choice is kept.
+      if (Maintenance.SafeMode.IsActive)
+        return false;
       return settings.GetValue(EnabledKey, "true") != "false";
     }
 
