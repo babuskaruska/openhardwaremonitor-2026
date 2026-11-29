@@ -139,7 +139,16 @@ namespace OpenHardwareMonitor.Hardware.Controller {
       HidStream? stream = Stream;
       if (stream == null)
         throw new System.IO.IOException("The device cannot be opened.");
-      if (stream.Read(report, 0, report.Length) <= model.FirmwareOffset + 1)
+      // The device pushes a report about once a second on its own; give the
+      // first one time to arrive.
+      int count;
+      stream.ReadTimeout = FirstReportTimeoutMs;
+      try {
+        count = stream.Read(report, 0, report.Length);
+      } finally {
+        stream.ReadTimeout = TimeoutMs;
+      }
+      if (count <= model.FirmwareOffset + 1)
         throw new System.IO.IOException("The device sent a short report.");
       FirmwareVersion = HidDecode.UInt16BE(report, model.FirmwareOffset);
 
@@ -162,10 +171,27 @@ namespace OpenHardwareMonitor.Hardware.Controller {
     }
 
     protected override void Read(HidStream stream) {
-      if (stream.Read(report, 0, report.Length) < model.ReportLength / 2)
+      int count;
+      try {
+        count = stream.Read(report, 0, report.Length);
+      } catch (TimeoutException) {
+        // Reports come at the device's own pace, so a poll can fall between
+        // two of them. Keep the last readings unless the device has really
+        // gone quiet; reopening the stream every time only lost readings.
+        if (++missedReports < MaxMissedReports)
+          return;
+        missedReports = 0;
+        throw;
+      }
+      missedReports = 0;
+      if (count < model.ReportLength / 2)
         throw new System.IO.IOException("The device sent a short report.");
       Decode();
     }
+
+    private const int FirstReportTimeoutMs = 3000;
+    internal const int MaxMissedReports = 6;
+    private int missedReports;
 
     private void Decode() {
       for (int i = 0; i < sensors.Length; i++) {
