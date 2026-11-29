@@ -12,6 +12,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -52,7 +54,11 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Called from InitializePages.</summary>
     private void InitializeStress() {
       try {
-        stress = new StressService(computer, settings, AppDataPaths.Root);
+        // The engine reads sensor values only when a run starts, so it can be made before the computer opens.
+        stress = new StressService(computer, settings, AppDataPaths.Root) { CertificateImageWriter = WriteCertificateImage };
+        StressService service = stress;
+        server.Stress = service;
+        DiagnosticsExport.StressSummary = () => StressFormat.ToMarkdown(service);
       } catch (Exception ex) {
         NonFatalErrors.Report("Stress tests", ex);
         stress = null;
@@ -77,28 +83,61 @@ namespace OpenHardwareMonitor.GUI {
       stressTimer = new System.Windows.Forms.Timer { Interval = 1000 };
       stressTimer.Tick += delegate { UpdateStressRun(); };
 
-      if (stress != null)
+      if (stress != null && stress.IsAvailable)
         stress.Finished += OnStressFinished;
       else
         SetStressUnavailable();
 
+      // OnFormClosing disposes the engine before the hardware closes; this catches any other way out.
       FormClosed += delegate {
         stressTimer.Dispose();
-        benchmarkCancel?.Cancel();
-        driveCancel?.Cancel();
-        StressService? service = stress;
-        stress = null;
-        if (service == null)
-          return;
-        service.Finished -= OnStressFinished;
-        try {
-          if (service.IsRunning)
-            service.Stop();
-          service.Dispose();
-        } catch (Exception ex) {
-          NonFatalErrors.Report("Stress tests", ex);
-        }
+        DisposeStress();
       };
+    }
+
+    /// <summary>Stops a run and frees the engine (it waits up to 15 seconds). Before the computer closes.</summary>
+    private void DisposeStress() {
+      benchmarkCancel?.Cancel();
+      driveCancel?.Cancel();
+      StressService? service = stress;
+      stress = null;
+      if (service == null)
+        return;
+      service.Finished -= OnStressFinished;
+      server.Stress = null;
+      DiagnosticsExport.StressSummary = null;
+      try {
+        service.Dispose();
+      } catch (Exception ex) {
+        NonFatalErrors.Report("Stress tests", ex);
+      }
+    }
+
+    /// <summary>
+    /// The engine's PNG copy of a certificate, drawn by the page's renderer so
+    /// the saved image is the certificate the page shows. Called on a worker
+    /// thread; the drawing shares caches with the window, so it runs on the
+    /// window's thread, with the engine's own renderer if that does not answer.
+    /// </summary>
+    private bool WriteCertificateImage(StressCertificate certificate, string path) {
+      bool written = false;
+      try {
+        if (!IsDisposed && IsHandleCreated) {
+          IAsyncResult call = BeginInvoke((Action)(() => {
+            using (Bitmap image = CertificateRenderer.Render(certificate))
+              image.Save(path, ImageFormat.Png);
+            written = true;
+          }));
+          if (call.AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(10))) {
+            EndInvoke(call);
+            if (written)
+              return true;
+          }
+        }
+      } catch (Exception ex) {
+        ApplicationLog.Warning("The certificate image could not be drawn by the page.", ex);
+      }
+      return written || Utilities.StressCertificateImage.Save(certificate, path);
     }
 
     private void SetStressUnavailable() {
@@ -119,10 +158,10 @@ namespace OpenHardwareMonitor.GUI {
         return;
       }
       try {
-        testEnvironment = BuildTestEnvironment(service);
+        // What this PC offers is read once (adapters need Direct3D); free space every time.
+        testEnvironment = testEnvironment == null ? BuildTestEnvironment(service) : WithVolumes(testEnvironment, service);
         testPage.Environment = testEnvironment;
-        // The contract stub knows no instruction set and no drives; a built engine always does.
-        if (!stressUnavailable && testEnvironment.CpuInstructionSet.Length == 0 && testEnvironment.Volumes.Count == 0)
+        if (!service.IsAvailable)
           SetStressUnavailable();
         if (benchmarkCancel == null)
           testPage.ShowBenchmarks(service.BenchmarkHistory, false, null, benchmarkProblem);
@@ -139,8 +178,22 @@ namespace OpenHardwareMonitor.GUI {
       }
     }
 
+    private TestEnvironment WithVolumes(TestEnvironment e, StressService service) {
+      return new TestEnvironment {
+        CpuName = e.CpuName, CpuInstructionSet = e.CpuInstructionSet, CoreKinds = e.CoreKinds, GpuAdapters = e.GpuAdapters,
+        Volumes = service.BenchmarkVolumes, CpuLimitDefault = e.CpuLimitDefault, GpuLimitDefault = e.GpuLimitDefault,
+        GpuHotSpotLimitDefault = e.GpuHotSpotLimitDefault,
+        Fahrenheit = unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit
+      };
+    }
+
     private TestEnvironment BuildTestEnvironment(StressService service) {
       List<string> kinds = new List<string>();
+      // The engine's cores, numbered like the sensors; the sensors when it has none.
+      foreach (StressCoreResult core in service.Cores)
+        kinds.Add(core.Type);
+      bool fromSensors = kinds.Count == 0;
+      double cpuLimit = 95;
       string cpuName = "";
       // The sensor list changes on the sensor thread; read it under the lock.
       poller.RunLocked(() => {
@@ -148,6 +201,8 @@ namespace OpenHardwareMonitor.GUI {
           if (hardware.HardwareType != HardwareType.CPU)
             continue;
           cpuName = hardware.Name;
+          if (!fromSensors)
+            break;
           SortedDictionary<int, string> cores = new SortedDictionary<int, string>();
           foreach (ISensor sensor in hardware.Sensors) {
             if (sensor.SensorType != SensorType.Load)
@@ -159,6 +214,8 @@ namespace OpenHardwareMonitor.GUI {
           kinds.AddRange(cores.Values);
           break;
         }
+        // TjMax − 5 when the processor reports it; read with the sensors.
+        cpuLimit = service.DefaultCpuTemperatureLimit;
       });
       return new TestEnvironment {
         CpuName = cpuName,
@@ -166,6 +223,9 @@ namespace OpenHardwareMonitor.GUI {
         CoreKinds = kinds,
         GpuAdapters = service.GpuAdapters,
         Volumes = service.BenchmarkVolumes,
+        CpuLimitDefault = cpuLimit,
+        GpuLimitDefault = StressService.DefaultGpuTemperatureLimit,
+        GpuHotSpotLimitDefault = StressService.DefaultGpuHotSpotLimit,
         Fahrenheit = unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit
       };
     }
@@ -320,6 +380,7 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>Raised on a worker thread when a run ends.</summary>
     private void OnStressFinished(object? sender, StressCertificate? certificate) {
+      certificate ??= stress?.Status?.Certificate;
       if (UiThread.Redirect(() => FinishStress(certificate)))
         return;
       FinishStress(certificate);
@@ -386,24 +447,18 @@ namespace OpenHardwareMonitor.GUI {
         }
       }
       base.OnFormClosing(e);
-      if (!e.Cancel && service != null && service.IsRunning) {
-        try {
-          service.Stop();
-        } catch (Exception ex) {
-          NonFatalErrors.Report("Stress tests", ex);
-        }
-      }
+      // The engine stops a run and frees memory and the graphics card before the hardware closes.
+      if (!e.Cancel)
+        DisposeStress();
     }
 
-    /// <summary>
-    /// The engine's finished runs as the page's entries, newest first. The
-    /// engine adds StressService.RunHistory (StressRunRecord) in its branch;
-    /// at the merge this maps each record field by field (start, kind,
-    /// intensity, length, ran, outcome, errors, WHEA, failing core or part,
-    /// BIOS, memory speed, certificate id). Until then there is nothing to show.
-    /// </summary>
+    /// <summary>The engine's finished runs (stress-history.json, oldest first) as the page's entries, newest first.</summary>
     private static IReadOnlyList<TestRunEntry> TestRunHistory(StressService service) {
-      return Array.Empty<TestRunEntry>();
+      IReadOnlyList<StressRunRecord> records = service.RunHistory;
+      List<TestRunEntry> entries = new List<TestRunEntry>(records.Count);
+      for (int i = records.Count - 1; i >= 0; i--)
+        entries.Add(TestRunEntry.From(records[i]));
+      return entries;
     }
 
     // ---- benchmarks -----------------------------------------------------------------

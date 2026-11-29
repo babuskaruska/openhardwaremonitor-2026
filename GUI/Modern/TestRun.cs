@@ -68,6 +68,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Visited.Add(previous);
         lastCore = core;
       }
+      // The engine reports each core's state; otherwise it is worked out from the core under test.
+      if (status.Options.Kind == StressKind.CpuCoreCycle && status.CoreResults.Count > 0) {
+        int n = 0;
+        foreach (StressCoreResult r in status.CoreResults)
+          n = Math.Max(n, r.Core + 1);
+        coreStates = new int[n];
+        foreach (StressCoreResult r in status.CoreResults)
+          if (r.Core >= 0)
+            coreStates[r.Core] = r.State switch {
+              StressCoreState.Passed => 1,
+              StressCoreState.Testing => status.Outcome == StressOutcome.Running ? 2 : 0,
+              StressCoreState.Failed => 3,
+              _ => 0
+            };
+        return;
+      }
       int cores = Environment.CoreKinds.Count;
       coreStates = status.Options.Kind == StressKind.CpuCoreCycle && cores > 0
         ? TestText.CoreStates(cores, status.Outcome == StressOutcome.Running ? status.CurrentCore : null,
@@ -305,6 +321,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    /// <summary>The line under the figures: the engine's message, or what it is doing ("AVX2 FMA · 28 threads").</summary>
+    private static string? LiveText(StressStatus status) {
+      string? text = !string.IsNullOrWhiteSpace(status.Message) ? status.Message : status.Detail;
+      if (string.IsNullOrWhiteSpace(text))
+        return status.Phase == "preparing" ? "Preparing the test…" : null;
+      return text;
+    }
+
     public void FocusStop() {
       stopButton.Focus();
     }
@@ -317,7 +341,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AccessibleDescription = TestText.KindTitle(status.Options.Kind) + ", " + TestText.Clock(status.Elapsed) +
         " of " + TestText.Clock(status.Options.Duration) + ", " + TestText.Count(status.Errors, "error", "errors");
       if (Changed(ShapeSignature(MaxEvents) + "|" + status.Options.Kind + "|" + status.Options.Duration + "|" +
-        (status.Message != null) + "|" + status.ThroughputUnit)) {
+        (LiveText(status) != null) + "|" + status.ThroughputUnit)) {
         clockSignature = tileSignature = sectionSignature = null;
         return;
       }
@@ -327,7 +351,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Invalidate(Rectangle.Inflate(ringBounds, S(2), S(2)));
         Invalidate(tiles[0]);
       }
-      string figures = status.Errors + "|" + status.WheaErrors + "|" + status.Message;
+      string figures = status.Errors + "|" + status.WheaErrors + "|" + LiveText(status);
       if (figures != tileSignature) {
         tileSignature = figures;
         Invalidate(tilesBounds);
@@ -363,14 +387,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int tileHeight = CaptionFont.Height + S(4) + TileFont.Height + S(4) + SmallFont.Height;
       int rowsCount = 4 / columns;
       int tilesHeight = rowsCount * tileHeight + (rowsCount - 1) * S(18);
-      int ty = y + Math.Max(0, (ring - tilesHeight - (Status?.Message != null ? S(18) + SmallFont.Height * 2 : 0)) / 2);
+      int ty = y + Math.Max(0, (ring - tilesHeight - (Status != null && LiveText(Status) != null ? S(18) + SmallFont.Height * 2 : 0)) / 2);
       for (int i = 0; i < 4; i++)
         tiles[i] = new Rectangle(tx + i % columns * (tileWidth + gap), ty + i / columns * (tileHeight + S(18)), tileWidth, tileHeight);
       tilesBounds = Rectangle.Union(tiles[0], tiles[3]);
       throughputBounds = new Rectangle(tiles[1].Left, tiles[1].Top + CaptionFont.Height + S(4), tiles[1].Width, TileFont.Height);
       int below = tilesBounds.Bottom;
-      if (Status?.Message != null) {
-        int h = WrapHeight(Status.Message, BodyFont, tw);
+      if (Status != null && LiveText(Status) is string line) {
+        int h = WrapHeight(line, BodyFont, tw);
         messageBounds = new Rectangle(tx, below + S(18), tw, Math.Min(h, BodyFont.Height * 2));
         below = messageBounds.Bottom;
       } else {
@@ -449,8 +473,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         wheaColor, CaptionFont, TileFont, TileUnitFont, SF(1), "Reported by Windows (WHEA)", SmallFont,
         s.WheaErrors > 0 ? TestPaint.ToneText(Theme, TestTone.Hot) : null);
 
-      if (s.Message != null && messageBounds.Height > 0)
-        Wrap(g, s.Message, BodyFont, messageBounds, Theme.TextSecondary);
+      if (LiveText(s) is string text && messageBounds.Height > 0)
+        Wrap(g, text, BodyFont, messageBounds, Theme.TextSecondary);
 
       PaintSections(g, true);
     }
@@ -583,7 +607,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (peak && series.Unit == "°C") {
           double limit = id.StartsWith("cpu", StringComparison.Ordinal)
             ? s.Options.CpuTemperatureLimit ?? Environment.CpuLimitDefault
-            : s.Options.GpuTemperatureLimit ?? Environment.GpuLimitDefault + (id == "gpu-hotspot" ? 15 : 0);
+            : id == "gpu-hotspot" ? s.Options.GpuHotSpotLimit ?? Environment.GpuHotSpotLimitDefault
+            : s.Options.GpuTemperatureLimit ?? Environment.GpuLimitDefault;
           tone = value >= limit ? TestTone.Hot : value >= limit - 10 ? TestTone.Warm : TestTone.Neutral;
         }
         Add(caption, number, unit, tone, peak ? "average " + TestText.Reading(stats.Average, series.Unit, Environment.Fahrenheit)

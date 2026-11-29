@@ -43,6 +43,26 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>The memory speed at the time, for example "DDR4-3600".</summary>
     public string? MemorySpeed { get; set; }
     public string? CertificateId { get; set; }
+
+    /// <summary>An entry from the engine's run record (stress-history.json).</summary>
+    public static TestRunEntry From(StressRunRecord r) {
+      string? where = r.FailedCores.Count > 0 ? string.Join(", ", r.FailedCores)
+        : !string.IsNullOrWhiteSpace(r.FirstMemoryError) ? r.FirstMemoryError : null;
+      return new TestRunEntry {
+        StartedUtc = r.StartedUtc,
+        Kind = r.Kind,
+        Intensity = r.Intensity,
+        Duration = r.PlannedDuration,
+        Elapsed = r.ActualDuration,
+        Outcome = r.Outcome,
+        Errors = r.Errors,
+        WheaErrors = r.WheaErrors,
+        FailedPart = where,
+        Bios = r.BiosVersion,
+        MemorySpeed = r.MemorySpeed,
+        CertificateId = r.CertificateId
+      };
+    }
   }
 
   /// <summary>The state colour of a chip or a figure on the Test page, without WinForms.</summary>
@@ -411,11 +431,26 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    /// <summary>"Core 7 (P-core)" for core index 6; <paramref name="coreKinds"/> holds "P", "E" or "" per core.</summary>
+    /// <summary>
+    /// A core numbered like the processor's sensors: P- and E-cores each from
+    /// 1 ("P-core 7", "E-core 5"), other processors "Core 3".
+    /// <paramref name="coreKinds"/> holds "P", "E" or "" per 0-based core.
+    /// </summary>
     public static string CoreLabel(int core, IReadOnlyList<string>? coreKinds) {
-      string text = "Core " + (core + 1).ToString(CultureInfo.CurrentCulture);
       string kind = coreKinds != null && core >= 0 && core < coreKinds.Count ? coreKinds[core] : "";
-      return kind == "P" ? text + " (P-core)" : kind == "E" ? text + " (E-core)" : text;
+      string number = CoreNumber(core, coreKinds).ToString(CultureInfo.CurrentCulture);
+      return kind == "P" ? "P-core " + number : kind == "E" ? "E-core " + number : "Core " + number;
+    }
+
+    /// <summary>The 1-based number of a core among the cores of its kind.</summary>
+    public static int CoreNumber(int core, IReadOnlyList<string>? coreKinds) {
+      if (coreKinds == null || core < 0 || core >= coreKinds.Count || coreKinds[core].Length == 0)
+        return core + 1;
+      int n = 0;
+      for (int i = 0; i <= core; i++)
+        if (coreKinds[i] == coreKinds[core])
+          n++;
+      return n;
     }
 
     /// <summary>"after 14 min", "after 45 s".</summary>
@@ -602,6 +637,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static string SeriesGroup(StressSeries series) {
       string id = series.Id ?? "";
       string unit = series.Unit ?? "";
+      if (id == "throughput")
+        return "throughput";
       if (id.EndsWith("-temp", StringComparison.Ordinal) || id.EndsWith("-hotspot", StringComparison.Ordinal) ||
         unit == "°C")
         return "temp";
@@ -625,6 +662,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "gpu-clock": return "Graphics clock";
         case "fan": return "Fans";
         case "%": return "Use";
+        case "throughput": return "Verified work";
         default: return group;
       }
     }
@@ -638,6 +676,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "gpu-clock": return 3;
         case "fan": return 4;
         default: return 5;
+      }
+    }
+
+    /// <summary>A short legend label: the chart's title already says what is measured.</summary>
+    public static string SeriesLabel(StressSeries series) {
+      switch (series.Id) {
+        case "cpu-temp":
+        case "cpu-power": return "Processor";
+        case "cpu-clock": return "Processor average";
+        case "gpu-temp":
+        case "gpu-power":
+        case "gpu-clock": return "Graphics card";
+        case "gpu-hotspot": return "Hot spot";
+        case "wall-power": return "Whole PC";
+        case "fan": return "Fastest fan";
+        case "throughput": return "Checked a second";
+        default: return series.Label;
       }
     }
 

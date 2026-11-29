@@ -152,8 +152,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public string CertificatesFolder { get; set; } = "";
 
     /// <summary>Checks a certificate's file: true unchanged, false edited, null missing.</summary>
-    public Func<StressCertificate, bool?> VerifyCertificate { get; set; } = c =>
-      c.HtmlPath != null && System.IO.File.Exists(c.HtmlPath) ? StressService.VerifyCertificate(c.HtmlPath) : (bool?)null;
+    public Func<StressCertificate, bool?> VerifyCertificate { get; set; } = c => {
+      // The web page, or the data file next to it.
+      foreach (string? path in new[] { c.HtmlPath, c.JsonPath })
+        if (path != null && System.IO.File.Exists(path))
+          return StressService.VerifyCertificate(path);
+      return null;
+    };
 
     public TestEnvironment Environment {
       get { return environment; }

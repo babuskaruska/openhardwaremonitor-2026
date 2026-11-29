@@ -167,9 +167,9 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Theory]
-    [InlineData(0, "P", "Core 1 (P-core)")]
-    [InlineData(6, "P", "Core 7 (P-core)")]
-    [InlineData(12, "E", "Core 13 (E-core)")]
+    [InlineData(0, "P", "P-core 1")]
+    [InlineData(6, "P", "P-core 7")]
+    [InlineData(12, "E", "E-core 5")]
     [InlineData(40, "", "Core 41")]
     public void CoreLabels(int core, string _, string expected) {
       Assert.Equal(expected, TestText.CoreLabel(core, HybridCores));
@@ -189,7 +189,7 @@ namespace OpenHardwareMonitor.Tests {
         new StressEvent(TimeSpan.FromSeconds(2), "info", "Started."),
         new StressEvent(TimeSpan.FromMinutes(14), "error", "Wrong result.", 6)
       });
-      Assert.Equal("Core 7 (P-core) returned a wrong result after 14" + S + "min.",
+      Assert.Equal("P-core 7 returned a wrong result after 14" + S + "min.",
         TestText.ResultHeadline(status, HybridCores));
       Assert.StartsWith("Your undervolt or Curve Optimizer offset on this core is too aggressive.", TestText.ResultAdvice(status));
     }
@@ -200,7 +200,7 @@ namespace OpenHardwareMonitor.Tests {
         new StressEvent(TimeSpan.FromMinutes(9), "error", "Wrong result.", 12),
         new StressEvent(TimeSpan.FromMinutes(11), "error", "Wrong result.", 3)
       });
-      Assert.Equal("3" + S + "wrong results; the first from Core 13 (E-core) after 9" + S + "min.",
+      Assert.Equal("3" + S + "wrong results; the first from E-core 5 after 9" + S + "min.",
         TestText.ResultHeadline(status, HybridCores));
     }
 
@@ -289,6 +289,7 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData("gpu-clock", "MHz", "gpu-clock")]
     [InlineData("fan", "RPM", "fan")]
     [InlineData("memory-used", "GB", "GB")]
+    [InlineData("throughput", "GFLOPS", "throughput")]
     public void SeriesAreGroupedForCharts(string id, string unit, string group) {
       Assert.Equal(group, TestText.SeriesGroup(new StressSeries(id, "x", unit, Array.Empty<float>())));
     }
@@ -457,13 +458,28 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void FailedWhereNamesTheCoreOrPart() {
-      Assert.Equal("Core 7 (P-core)", TestText.FailedWhere(Run(1, StressKind.CpuCoreCycle, StressOutcome.Failed, "F1", "x", core: 6),
+      Assert.Equal("P-core 7", TestText.FailedWhere(Run(1, StressKind.CpuCoreCycle, StressOutcome.Failed, "F1", "x", core: 6),
         HybridCores));
       Assert.Equal("Hardware error", TestText.FailedWhere(Run(1, StressKind.Cpu, StressOutcome.Failed, "F1", "x", whea: 1), null));
       Assert.Null(TestText.FailedWhere(Run(1, StressKind.Cpu, StressOutcome.Passed, "F1", "x"), null));
       TestRunEntry memory = Run(1, StressKind.Memory, StressOutcome.Failed, "F1", "x", errors: 1);
       memory.FailedPart = "Memory at 14.2 GB";
       Assert.Equal("Memory at 14.2 GB", TestText.FailedWhere(memory, null));
+    }
+
+    [Fact]
+    public void HistoryEntryFromTheEnginesRecord() {
+      TestRunEntry e = TestRunEntry.From(new StressRunRecord {
+        StartedUtc = new DateTime(2026, 11, 29, 20, 0, 0, DateTimeKind.Utc), Kind = StressKind.CpuCoreCycle,
+        PlannedDuration = TimeSpan.FromMinutes(30), ActualDuration = TimeSpan.FromMinutes(14), Outcome = StressOutcome.Failed,
+        Errors = 1, FailedCores = new[] { "P-Core #7" }, BiosVersion = "F17", MemorySpeed = "DDR4-3600", CertificateId = null
+      });
+      Assert.Equal("P-Core #7", TestText.FailedWhere(e, null));
+      Assert.Equal(TimeSpan.FromMinutes(14), e.Elapsed);
+      Assert.Equal("F17", e.Bios);
+      TestRunEntry m = TestRunEntry.From(new StressRunRecord { Kind = StressKind.Memory, Outcome = StressOutcome.Failed,
+        FirstMemoryError = "at 14.2 GB" });
+      Assert.Equal("at 14.2 GB", m.FailedPart);
     }
 
     // ---- certificates --------------------------------------------------------------------

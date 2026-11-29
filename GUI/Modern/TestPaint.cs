@@ -241,7 +241,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (!frame.IsEmpty)
             g.DrawPath(PaintCache.Pen(frame, Math.Max(1.5f, 1.5f * scale)), path);
         }
-        string number = (i + 1).ToString(CultureInfo.CurrentCulture);
+        string number = TestText.CoreNumber(i, kinds).ToString(CultureInfo.CurrentCulture);
         string kind = kinds != null && i < kinds.Count ? kinds[i] : "";
         int numberTop = box.Top + (cell - numberFont.Height - (kind.Length > 0 ? kindFont.Height : 0)) / 2;
         TextRenderer.DrawText(g, number, numberFont, new Rectangle(box.Left, numberTop, cell, numberFont.Height), text,
@@ -299,7 +299,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int lx = area.Left;
       for (int i = 0; i < series.Count; i++) {
         SeriesStats stats = TestText.Stats(series[i].Values);
-        string label = series[i].Label + " " + TestText.Reading(showNow ? stats.Last : stats.Max, series[i].Unit, fahrenheit);
+        string label = TestText.SeriesLabel(series[i]) + " " + TestText.Reading(showNow ? stats.Last : stats.Max, series[i].Unit, fahrenheit);
         Size size = TextRenderer.MeasureText(label, legendFont, Size.Empty, Flags);
         int sw = (int)Math.Round(10 * scale);
         if (lx + sw + 6 * scale + size.Width > area.Right && lx > area.Left)
@@ -452,7 +452,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static List<(string Group, List<StressSeries> Series)> ChartGroups(IReadOnlyList<StressSeries> series) {
       List<(string Group, List<StressSeries> Series)> groups = new List<(string, List<StressSeries>)>();
       foreach (StressSeries s in series) {
-        if (s.Id == "memory-used")
+        // Readings this PC does not have (no sensor, no graphics card in the test) get no chart.
+        if (s.Id == "memory-used" || TestText.Stats(s.Values).Count == 0)
           continue;
         string group = TestText.SeriesGroup(s);
         int index = groups.FindIndex(x => x.Group == group);

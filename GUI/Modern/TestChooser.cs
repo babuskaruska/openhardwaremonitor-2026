@@ -36,6 +36,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public double CpuLimitDefault { get; set; } = 95;
     /// <summary>Where the engine stops the graphics card's core when no limit is chosen (°C).</summary>
     public double GpuLimitDefault { get; set; } = 90;
+    /// <summary>Where the engine stops the graphics card's hot spot (°C).</summary>
+    public double GpuHotSpotLimitDefault { get; set; } = 105;
     public bool Fahrenheit { get; set; }
   }
 
@@ -872,7 +874,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         else
           Hide(cpuLimitField);
         if (TestText.UsesGpu(kind))
-          Field(gpuLimitField, "Graphics card stops at", "  ·  hot spot +15");
+          Field(gpuLimitField, "Graphics card stops at", "  ·  hot spot " +
+            TestText.Temperature(environment.GpuHotSpotLimitDefault, environment.Fahrenheit));
         else
           Hide(gpuLimitField);
         string note = "A stopped fan or a power problem also ends the test. Defaults are a few degrees under each " +
