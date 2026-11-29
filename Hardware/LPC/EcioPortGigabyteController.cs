@@ -74,22 +74,36 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       return true;
     }
 
+    // A status of 0xFF is a floating bus: nothing answers at 0x3F4, or the
+    // backend refused the read (PawnIO only opens the Super I/O ranges it
+    // discovered). Waiting for it to change only spun for a second at start
+    // with the ISA bus lock held.
+    private const byte NoDevice = 0xFF;
+
     private bool WaitInputBufferEmpty() {
       Stopwatch stopwatch = Stopwatch.StartNew();
-      while ((io.ReadIoPort(RegisterPort) & 2) != 0) {
+      while (true) {
+        byte status = io.ReadIoPort(RegisterPort);
+        if (status == NoDevice)
+          return false;
+        if ((status & 2) == 0)
+          return true;
         if (stopwatch.ElapsedMilliseconds > WaitTimeoutMilliseconds)
           return false;
       }
-      return true;
     }
 
     private bool WaitOutputBufferFull() {
       Stopwatch stopwatch = Stopwatch.StartNew();
-      while ((io.ReadIoPort(RegisterPort) & 1) == 0) {
+      while (true) {
+        byte status = io.ReadIoPort(RegisterPort);
+        if (status == NoDevice)
+          return false;
+        if ((status & 1) != 0)
+          return true;
         if (stopwatch.ElapsedMilliseconds > WaitTimeoutMilliseconds)
           return false;
       }
-      return true;
     }
   }
 

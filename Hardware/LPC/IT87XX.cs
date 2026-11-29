@@ -540,7 +540,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         r.AppendLine(EnabledChannels(controlsDisabled));
       }
       if (gigabyteController != null)
-        r.AppendLine("Gigabyte Fan Controller: present");
+        r.AppendLine("Gigabyte Fan Controller: attached");
       r.AppendLine();
 
       if (!port.WaitIsaBusMutex(100))
@@ -703,7 +703,17 @@ namespace OpenHardwareMonitor.Hardware.LPC {
     public void Dispose() {
       IGigabyteController controller = gigabyteController;
       gigabyteController = null;
-      controller?.Dispose();
+      if (controller == null)
+        return;
+      // The ECIO route talks to the chip through ports 0x3F0/0x3F4; hold
+      // the ISA bus like every other access to it.
+      bool locked = port.WaitIsaBusMutex(100);
+      try {
+        controller.Dispose();
+      } finally {
+        if (locked)
+          port.ReleaseIsaBusMutex();
+      }
     }
   }
 }

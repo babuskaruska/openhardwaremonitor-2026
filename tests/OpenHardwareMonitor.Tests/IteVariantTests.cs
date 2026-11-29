@@ -288,10 +288,15 @@ namespace OpenHardwareMonitor.Tests {
       IsaBridgeGigabyteController controller =
         IsaBridgeGigabyteController.TryCreate(module);
       Assert.NotNull(controller);
-      Assert.False(module.Mapped);
-      Assert.Equal(-1, module.State); // back to the original state
+      // Detection only reads: the ISA bridge decoding is left alone until
+      // fan control needs the controller.
+      Assert.DoesNotContain(IsaBridgeEc.SetStateFunction, module.Calls);
+      Assert.DoesNotContain(IsaBridgeEc.MapFunction, module.Calls);
+      Assert.DoesNotContain(IsaBridgeEc.AccessMmioFunction, module.Calls);
 
       Assert.True(controller.Enable(false));
+      Assert.False(module.Mapped);
+      Assert.Equal(-1, module.State); // back to the original state
       Assert.Equal(new byte[] { 0 }, module.Writes);
       Assert.True(controller.Enable(false));
       Assert.Equal(new byte[] { 0 }, module.Writes);
@@ -307,7 +312,15 @@ namespace OpenHardwareMonitor.Tests {
     [Fact]
     public void MissingControllerRamMeansNoController() {
       FakeIsaBridgeModule module = new FakeIsaBridgeModule { EnableValue = 0xFF };
-      Assert.Null(IsaBridgeGigabyteController.TryCreate(module));
+      IsaBridgeGigabyteController absent =
+        IsaBridgeGigabyteController.TryCreate(module);
+      Assert.NotNull(absent);
+      Assert.False(absent.Enable(false));
+      Assert.False(absent.Enable(false));
+      Assert.Empty(module.Writes);
+      Assert.False(module.Mapped);
+      Assert.Equal(-1, module.State);
+      absent.Dispose();
       Assert.True(module.Disposed);
       Assert.Empty(module.Writes);
 
@@ -382,6 +395,24 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(new[] { (0x947, (byte)0) }, ecio.Writes);
       controller.Dispose();
       Assert.Equal(new[] { (0x947, (byte)0), (0x947, (byte)1) }, ecio.Writes);
+    }
+
+    /// <summary>Nothing at 0x3F0/0x3F4: every read floats high.</summary>
+    private sealed class FloatingBus : IPortAccess {
+      public int Writes;
+      public byte ReadIoPort(ushort port) { return 0xFF; }
+      public void WriteIoPort(ushort port, byte value) { Writes++; }
+      public bool WaitIsaBusMutex(int millisecondsTimeout) { return true; }
+      public void ReleaseIsaBusMutex() { }
+    }
+
+    [Fact]
+    public void EcioProbeGivesUpAtOnceWhenNothingAnswers() {
+      FloatingBus bus = new FloatingBus();
+      System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+      Assert.Null(EcioPortGigabyteController.TryCreate(new LPCPort(0x4E, 0x4F, bus)));
+      Assert.True(clock.ElapsedMilliseconds < 500, clock.ElapsedMilliseconds + " ms");
+      Assert.Equal(0, bus.Writes);
     }
   }
 }
