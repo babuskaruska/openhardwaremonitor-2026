@@ -103,10 +103,7 @@ namespace OpenHardwareMonitor.GUI {
         if (shutDown)
           return;
         settings.MqttEnabled = value;
-        if (value && settings.MqttHost.Length > 0)
-          StartPublisher();
-        else
-          StopPublisher();
+        RestartPublisherInBackground();
         ApplicationLog.Info(value ? "MQTT publishing turned on." : "MQTT publishing turned off.");
       }
     }
@@ -116,9 +113,38 @@ namespace OpenHardwareMonitor.GUI {
       mqttIntervalMs = settings.MqttIntervalSeconds * 1000;
       if (shutDown)
         return;
-      StopPublisher();
-      if (settings.MqttEnabled && settings.MqttHost.Length > 0)
-        StartPublisher();
+      RestartPublisherInBackground();
+    }
+
+    private readonly object restartGate = new object();
+
+    /// <summary>
+    /// Stops the current publisher and, if MQTT is still wanted, starts one
+    /// with the current settings, off the UI thread: stopping waits up to
+    /// 1.5 s for a broker that may not answer. The new connection opens only
+    /// after the old one has closed, so the broker never sees the same client
+    /// twice (it would publish the old one's "offline" will after the new
+    /// "online"). Restarts run one at a time, in order.
+    /// </summary>
+    private void RestartPublisherInBackground() {
+      MqttPublisher? old;
+      lock (lifetime) {
+        old = publisher;
+        publisher = null;
+      }
+      RaiseChanged();
+      System.Threading.Tasks.Task.Run(() => {
+        lock (restartGate) {
+          try {
+            old?.Stop(TimeSpan.FromSeconds(1.5));
+            if (!shutDown && settings.MqttEnabled && settings.MqttHost.Length > 0)
+              StartPublisher();
+          } catch (Exception ex) {
+            ApplicationLog.Warning("MQTT could not be restarted.", ex);
+          }
+          RaiseChanged();
+        }
+      });
     }
 
     public string MqttStatus {
