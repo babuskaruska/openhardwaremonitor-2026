@@ -749,4 +749,186 @@ namespace OpenHardwareMonitor.GUI.Modern {
           " in the folder", SmallFont, new Point(pad, cards[cards.Count - 1].Bottom + S(10)), Theme.TextTertiary);
     }
   }
+
+  /// <summary>
+  /// Every finished stability run, newest first: date, test, how long it ran,
+  /// the outcome, errors and hardware errors, where it failed, and the BIOS
+  /// and memory speed at the time; a filter by test; and a line where
+  /// something changed ("First pass since the BIOS changed").
+  /// </summary>
+  internal sealed class TestHistoryCard : EnergyModule {
+
+    private const int MaxRows = 15;
+    private static readonly string[] Filters = { "All", "Processor", "Cores", "Memory", "Graphics", "Power" };
+
+    private readonly SegmentedControl filter;
+    private IReadOnlyList<TestRunEntry> runs = Array.Empty<TestRunEntry>();
+    private IReadOnlyList<string> coreKinds = Array.Empty<string>();
+    private readonly List<TestRunEntry> visible = new List<TestRunEntry>();
+    private (string Text, TestTone Tone)?[] highlights = Array.Empty<(string, TestTone)?>();
+    private readonly List<(Rectangle Row, int Index)> rows = new List<(Rectangle, int)>();
+    private Rectangle headerBounds, emptyBounds, moreBounds;
+    private bool wide;
+    private int hidden;
+
+    public TestHistoryCard() {
+      AccessibleName = "Test history";
+      filter = new SegmentedControl { Items = Filters, SelectedIndex = 0, AccessibleName = "Show runs of" };
+      filter.SelectedIndexChanged += delegate { Rebind(); };
+      Controls.Add(filter);
+    }
+
+    public void Bind(IReadOnlyList<TestRunEntry> newestFirst, IReadOnlyList<string> kinds) {
+      runs = newestFirst;
+      coreKinds = kinds;
+      Rebind();
+    }
+
+    /// <summary>Shows runs of one test only: 0 for all, else 1 + the index in <see cref="TestText.Kinds"/>.</summary>
+    public int Filter {
+      get { return filter.SelectedIndex; }
+      set { filter.SelectedIndex = value; Rebind(); }
+    }
+
+    private void Rebind() {
+      // Highlights compare runs of one kind, so they come from the whole list.
+      (string Text, TestTone Tone)?[] all = TestText.HistoryHighlights(runs);
+      visible.Clear();
+      List<(string, TestTone)?> shownHighlights = new List<(string, TestTone)?>();
+      int selected = Math.Max(0, filter.SelectedIndex);
+      for (int i = 0; i < runs.Count; i++) {
+        if (selected > 0 && runs[i].Kind != TestText.Kinds[selected - 1])
+          continue;
+        visible.Add(runs[i]);
+        shownHighlights.Add(all[i]);
+      }
+      highlights = shownHighlights.ToArray();
+      StringBuilder b = new StringBuilder();
+      b.Append(selected).Append('|').Append(coreKinds.Count).Append('|');
+      foreach (TestRunEntry r in visible)
+        b.Append(r.StartedUtc.Ticks).Append(r.Outcome).Append(',');
+      Changed(b.ToString());
+    }
+
+    protected override int Arrange(int width) {
+      int pad = S(Theme.ModulePadding);
+      int inner = width - 2 * pad;
+      int y = pad + HeadHeight + S(14);
+      Size fs = filter.GetPreferredSize(Size.Empty);
+      Rectangle f = new Rectangle(pad, y, Math.Min(fs.Width, inner), fs.Height);
+      if (filter.Bounds != f)
+        filter.Bounds = f;
+      y = f.Bottom + S(16);
+      rows.Clear();
+      wide = inner >= S(900);
+      if (visible.Count == 0) {
+        emptyBounds = new Rectangle(pad, y, inner, WrapHeight(EmptyText(), BodyFont, Math.Min(inner, S(760))));
+        headerBounds = moreBounds = Rectangle.Empty;
+        return emptyBounds.Bottom + pad;
+      }
+      emptyBounds = Rectangle.Empty;
+      headerBounds = new Rectangle(pad, y, inner, CaptionFont.Height);
+      y = headerBounds.Bottom + S(8);
+      int line = SmallFont.Height;
+      int count = Math.Min(MaxRows, visible.Count);
+      for (int i = 0; i < count; i++) {
+        int h = S(10) + line + (wide ? 0 : S(3) + line) + (highlights[i] != null ? S(5) + line : 0) + S(10);
+        rows.Add((new Rectangle(pad, y, inner, h), i));
+        y += h;
+      }
+      hidden = visible.Count - count;
+      moreBounds = hidden > 0 ? new Rectangle(pad, y + S(10), inner, line) : Rectangle.Empty;
+      return (hidden > 0 ? moreBounds.Bottom : y) + pad;
+    }
+
+    private string EmptyText() {
+      int selected = Math.Max(0, filter.SelectedIndex);
+      return selected == 0
+        ? "No finished runs yet. Every stability test you run is listed here, with the BIOS version and memory speed " +
+          "of the time, so a change that made the PC stable or unstable is easy to spot."
+        : "No " + TestText.KindTitle(TestText.Kinds[selected - 1]).ToLowerInvariant() + " runs yet.";
+    }
+
+    private int X(double fraction) {
+      return headerBounds.Left + (int)(headerBounds.Width * fraction);
+    }
+
+    protected override void PaintContent(Graphics g, Rectangle clip) {
+      int pad = S(Theme.ModulePadding);
+      DrawHead(g, "Test history", runs.Count == 0 ? "Every finished stability run"
+        : TestText.Count(runs.Count, "run", "runs") + "  ·  newest first", pad, pad, Width - 2 * pad);
+      if (emptyBounds.Height > 0) {
+        Wrap(g, EmptyText(), BodyFont, new Rectangle(emptyBounds.Left, emptyBounds.Top, Math.Min(emptyBounds.Width, S(760)),
+          emptyBounds.Height), Theme.TextSecondary);
+        return;
+      }
+      // Columns: date, test, ran, result, errors, WHEA; then where, BIOS and memory on wide windows.
+      int date = X(0), test = X(wide ? 0.15 : 0.27), ran = X(wide ? 0.385 : 0.6), result = X(wide ? 0.40 : 0.62),
+        errors = X(wide ? 0.585 : 0.9), whea = X(wide ? 0.645 : 1.0), where = X(0.675), bios = X(0.845), memory = X(1.0);
+      int top = headerBounds.Top;
+      Write(g, Theme.Caption("Date"), CaptionFont, new Point(date, top), Theme.TextTertiary);
+      Write(g, Theme.Caption("Test"), CaptionFont, new Point(test, top), Theme.TextTertiary);
+      if (wide)
+        TextRight(g, Theme.Caption("Ran"), CaptionFont, ran, top, Theme.TextTertiary);
+      Write(g, Theme.Caption("Result"), CaptionFont, new Point(result + S(14), top), Theme.TextTertiary);
+      TextRight(g, Theme.Caption("Errors"), CaptionFont, errors, top, Theme.TextTertiary);
+      TextRight(g, Theme.Caption("WHEA"), CaptionFont, whea, top, Theme.TextTertiary);
+      if (wide) {
+        Write(g, Theme.Caption("Failed at"), CaptionFont, new Point(where, top), Theme.TextTertiary);
+        Write(g, Theme.Caption("BIOS"), CaptionFont, new Point(bios, top), Theme.TextTertiary);
+        TextRight(g, Theme.Caption("Memory"), CaptionFont, memory, top, Theme.TextTertiary);
+      }
+      foreach ((Rectangle row, int i) in rows) {
+        TestRunEntry r = visible[i];
+        Rule(g, row.Top, row.Left, row.Right);
+        int y = row.Top + S(10);
+        Write(g, TestText.DateTimeText(r.StartedUtc.ToLocalTime()), SmallFont,
+          new Rectangle(date, y, test - date - S(8), SmallFont.Height), Theme.TextSecondary);
+        string name = TestText.KindTitle(r.Kind) + (TestText.UsesIntensity(r.Kind) ? "  ·  " + TestText.IntensityTitle(r.Intensity) : "") +
+          (wide ? "" : "  ·  " + TestText.Length(r.Duration));
+        Write(g, name, SmallFont, new Rectangle(test, y, (wide ? ran - S(70) : result) - test - S(8), SmallFont.Height), Theme.Text);
+        if (wide) {
+          string ranText = r.Outcome == StressOutcome.Passed ? TestText.Length(r.Duration)
+            : TestText.Clock(r.Elapsed) + " of " + TestText.Length(r.Duration);
+          TextRight(g, ranText, SmallFont, ran, y, Theme.TextSecondary);
+        }
+        TestTone tone = TestText.OutcomeTone(r.Outcome);
+        Lamp(g, result, y, SmallFont, TestPaint.Tone(Theme, tone));
+        Write(g, TestText.OutcomeTitle(r.Outcome) + (r.CertificateId != null ? "  ·  certificate" : ""), SmallFont,
+          new Rectangle(result + S(14), y, errors - result - S(14) - S(48), SmallFont.Height),
+          tone == TestTone.Neutral ? Theme.TextSecondary : TestPaint.ToneText(Theme, tone));
+        TextRight(g, r.Errors.ToString("N0", CultureInfo.CurrentCulture), SmallFont, errors, y,
+          r.Errors > 0 ? TestPaint.ToneText(Theme, TestTone.Hot) : Theme.TextTertiary);
+        TextRight(g, r.WheaErrors.ToString("N0", CultureInfo.CurrentCulture), SmallFont, whea, y,
+          r.WheaErrors > 0 ? TestPaint.ToneText(Theme, TestTone.Hot) : Theme.TextTertiary);
+        string? failed = TestText.FailedWhere(r, coreKinds);
+        if (wide) {
+          Write(g, failed ?? TestText.Dash, SmallFont, new Rectangle(where, y, bios - where - S(8), SmallFont.Height),
+            failed != null ? Theme.TextSecondary : Theme.TextTertiary);
+          Write(g, r.Bios ?? TestText.Dash, SmallFont, new Rectangle(bios, y, X(0.92) - bios, SmallFont.Height), Theme.TextSecondary);
+          TextRight(g, r.MemorySpeed ?? TestText.Dash, SmallFont, memory, y, Theme.TextSecondary);
+        } else {
+          y += SmallFont.Height + S(3);
+          List<string> parts = new List<string>();
+          if (failed != null)
+            parts.Add("Failed: " + failed);
+          if (r.Bios != null)
+            parts.Add("BIOS " + r.Bios);
+          if (r.MemorySpeed != null)
+            parts.Add(r.MemorySpeed);
+          Write(g, string.Join("  ·  ", parts), SmallFont, new Rectangle(test, y, row.Right - test, SmallFont.Height),
+            Theme.TextTertiary);
+        }
+        if (highlights[i] is (string text, TestTone htone)) {
+          y += SmallFont.Height + S(5);
+          Color color = htone == TestTone.Neutral ? Theme.TextTertiary : TestPaint.Tone(Theme, htone);
+          g.FillRectangle(PaintCache.Brush(color), test, y + SmallFont.Height / 2 - S(1), S(10), Math.Max(1, S(2)));
+          Write(g, text, SmallFont, new Rectangle(test + S(16), y, row.Right - test - S(16), SmallFont.Height),
+            htone == TestTone.Neutral ? Theme.TextSecondary : TestPaint.ToneText(Theme, htone));
+        }
+      }
+      if (hidden > 0)
+        Write(g, "+ " + TestText.Count(hidden, "older run", "older runs"), SmallFont, moreBounds, Theme.TextTertiary);
+    }
+  }
 }

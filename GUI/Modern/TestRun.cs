@@ -64,7 +64,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         lastCore = null;
       }
       if (status.CurrentCore is int core) {
-        if (lastCore is int previous && previous != core)
+        if (lastCore is int previous && previous != core && status.Outcome == StressOutcome.Running)
           Visited.Add(previous);
         lastCore = core;
       }
@@ -76,6 +76,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private int? lastCore;
+
+    /// <summary>Takes over the cores another module saw under test in the same run (the live view, for the result).</summary>
+    public void TakeCores(TestRunModule other) {
+      visitedRun = other.visitedRun;
+      lastCore = other.lastCore;
+      Visited.Clear();
+      Visited.UnionWith(other.Visited);
+    }
 
     /// <summary>After a pass, every core that was reached counts as done.</summary>
     private ISet<int> FinishedCores(StressStatus status) {

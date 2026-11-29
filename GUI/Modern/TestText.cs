@@ -18,6 +18,33 @@ using OpenHardwareMonitor.Hardware.Stress;
 
 namespace OpenHardwareMonitor.GUI.Modern {
 
+  /// <summary>
+  /// One finished stability run, as the Test history shows it. The page's own
+  /// model: the owner fills it from the engine's run records (a thin adapter),
+  /// so the page does not depend on the record type's shape.
+  /// </summary>
+  public sealed class TestRunEntry {
+    public DateTime StartedUtc { get; set; }
+    public StressKind Kind { get; set; }
+    public StressIntensity Intensity { get; set; }
+    /// <summary>The chosen length.</summary>
+    public TimeSpan Duration { get; set; }
+    /// <summary>How long it ran.</summary>
+    public TimeSpan Elapsed { get; set; }
+    public StressOutcome Outcome { get; set; }
+    public int Errors { get; set; }
+    public int WheaErrors { get; set; }
+    /// <summary>The failing core (0-based), when known.</summary>
+    public int? FailedCore { get; set; }
+    /// <summary>Where it failed in words when not a core, for example "Memory at 14.2 GB".</summary>
+    public string? FailedPart { get; set; }
+    /// <summary>The BIOS version at the time, for example "F17".</summary>
+    public string? Bios { get; set; }
+    /// <summary>The memory speed at the time, for example "DDR4-3600".</summary>
+    public string? MemorySpeed { get; set; }
+    public string? CertificateId { get; set; }
+  }
+
   /// <summary>The state colour of a chip or a figure on the Test page, without WinForms.</summary>
   internal enum TestTone {
     Neutral,
@@ -580,6 +607,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return "temp";
       if (id.EndsWith("-power", StringComparison.Ordinal) || unit == "W")
         return "power";
+      // Processor and graphics clocks are far apart: one chart each.
+      if (id.StartsWith("gpu", StringComparison.Ordinal) && (id.EndsWith("-clock", StringComparison.Ordinal) || unit == "MHz"))
+        return "gpu-clock";
       if (id.EndsWith("-clock", StringComparison.Ordinal) || unit == "MHz" || unit == "GHz")
         return "clock";
       if (id.StartsWith("fan", StringComparison.Ordinal) || unit == "RPM")
@@ -591,7 +621,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       switch (group) {
         case "temp": return "Temperature";
         case "power": return "Power";
-        case "clock": return "Clock";
+        case "clock": return "Processor clock";
+        case "gpu-clock": return "Graphics clock";
         case "fan": return "Fans";
         case "%": return "Use";
         default: return group;
@@ -604,8 +635,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "temp": return 0;
         case "power": return 1;
         case "clock": return 2;
-        case "fan": return 3;
-        default: return 4;
+        case "gpu-clock": return 3;
+        case "fan": return 4;
+        default: return 5;
       }
     }
 
@@ -761,6 +793,92 @@ namespace OpenHardwareMonitor.GUI.Modern {
         values[i] = double.IsNaN(v) || double.IsInfinity(v) || v <= 0 ? float.NaN : (float)v;
       }
       return values;
+    }
+
+    // ---- test history ---------------------------------------------------------------------
+
+    /// <summary>"Core 7 (P-core)", the part in words, or null when nothing failed.</summary>
+    public static string? FailedWhere(TestRunEntry run, IReadOnlyList<string>? coreKinds) {
+      if (run.FailedCore is int core)
+        return CoreLabel(core, coreKinds);
+      if (!string.IsNullOrWhiteSpace(run.FailedPart))
+        return run.FailedPart;
+      if (run.Outcome == StressOutcome.Failed && run.Errors == 0 && run.WheaErrors > 0)
+        return "Hardware error";
+      return null;
+    }
+
+    /// <summary>
+    /// What changed around each run, compared with the run of the same kind
+    /// before it: "First pass since the BIOS changed (F16 → F17)", "Failed
+    /// after the memory speed changed (DDR4-3200 → DDR4-3600)", "Passes again
+    /// after 2 failed runs". <paramref name="newestFirst"/> in that order; the
+    /// result has one entry (or null) per run.
+    /// </summary>
+    public static (string Text, TestTone Tone)?[] HistoryHighlights(IReadOnlyList<TestRunEntry> newestFirst) {
+      var result = new (string Text, TestTone Tone)?[newestFirst.Count];
+      for (int i = 0; i < newestFirst.Count; i++) {
+        TestRunEntry run = newestFirst[i];
+        if (run.Outcome != StressOutcome.Passed && run.Outcome != StressOutcome.Failed)
+          continue;
+        // Earlier runs of the same kind that gave a verdict, newest first.
+        List<TestRunEntry> earlier = new List<TestRunEntry>();
+        for (int j = i + 1; j < newestFirst.Count; j++)
+          if (newestFirst[j].Kind == run.Kind &&
+            (newestFirst[j].Outcome == StressOutcome.Passed || newestFirst[j].Outcome == StressOutcome.Failed))
+            earlier.Add(newestFirst[j]);
+        if (earlier.Count == 0)
+          continue;
+        TestRunEntry previous = earlier[0];
+        bool biosChanged = Known(run.Bios) && Known(previous.Bios) && run.Bios != previous.Bios;
+        bool memoryChanged = Known(run.MemorySpeed) && Known(previous.MemorySpeed) && run.MemorySpeed != previous.MemorySpeed;
+        if (run.Outcome == StressOutcome.Passed) {
+          // The first pass since a BIOS change: look back to the last run with another BIOS.
+          if (Known(run.Bios)) {
+            bool passedOnThisBios = false;
+            string? before = null;
+            foreach (TestRunEntry e in earlier) {
+              if (e.Bios != run.Bios) {
+                before = e.Bios;
+                break;
+              }
+              if (e.Outcome == StressOutcome.Passed)
+                passedOnThisBios = true;
+            }
+            if (!passedOnThisBios && Known(before)) {
+              result[i] = ("First pass since the BIOS changed (" + before + " → " + run.Bios + ")", TestTone.Good);
+              continue;
+            }
+          }
+          int failures = 0;
+          foreach (TestRunEntry e in earlier) {
+            if (e.Outcome != StressOutcome.Failed)
+              break;
+            failures++;
+          }
+          if (failures > 0) {
+            result[i] = ("Passes again after " + (failures == 1 ? "a failed run" : Count(failures, "failed run", "failed runs")) +
+              (memoryChanged ? ", with the memory at " + run.MemorySpeed : ""), TestTone.Good);
+            continue;
+          }
+          if (memoryChanged)
+            result[i] = ("Passed with the memory at " + run.MemorySpeed + " (was " + previous.MemorySpeed + ")", TestTone.Neutral);
+        } else {
+          if (memoryChanged)
+            result[i] = ((run.Kind == StressKind.Memory ? "Memory failed" : "Failed") + " after the memory speed changed (" +
+              previous.MemorySpeed + " → " + run.MemorySpeed + ")", TestTone.Hot);
+          else if (biosChanged)
+            result[i] = ("Failed after the BIOS changed (" + previous.Bios + " → " + run.Bios + ")", TestTone.Hot);
+          else if (previous.Outcome == StressOutcome.Passed)
+            result[i] = ("Passed before at the same BIOS and memory speed: something else changed, or it is on the edge",
+              TestTone.Warm);
+        }
+      }
+      return result;
+    }
+
+    private static bool Known(string? value) {
+      return !string.IsNullOrWhiteSpace(value);
     }
 
     // ---- certificates ---------------------------------------------------------------------

@@ -44,6 +44,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly TestBenchmarkCard bench;
     private readonly TestDriveCard drive;
     private readonly TestCertificatesCard certificates;
+    private readonly TestHistoryCard history;
+    private IReadOnlyList<TestRunEntry> runs = Array.Empty<TestRunEntry>();
     private Theme theme = Theme.Current;
     private TestEnvironment environment = new TestEnvironment();
     private StressStatus? status;
@@ -95,9 +97,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       certificates.VerifyClicked += (sender, c) => Verify(c);
       certificates.FolderClicked += delegate { CertificateActions.OpenFolder(null, CertificatesFolder); };
 
-      foreach (EnergyModule module in new EnergyModule[] { chooser, live, result, bench, drive, certificates })
+      history = new TestHistoryCard { Visible = false };
+      foreach (EnergyModule module in new EnergyModule[] { chooser, live, result, history, bench, drive, certificates })
         module.HeightChanged += delegate { LayoutContent(); };
-      foreach (Control c in new Control[] { unavailableCard, chooser, live, result, bench, drive, certificates })
+      foreach (Control c in new Control[] { unavailableCard, chooser, live, result, history, bench, drive, certificates })
         scroller.Controls.Add(c);
       Controls.Add(scroller);
       Controls.Add(header);
@@ -106,6 +109,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Show(bench, true);
       Show(drive, true);
       Show(certificates, true);
+      Show(history, true);
+      history.Bind(runs, environment.CoreKinds);
       bench.Bind(benchHistory, false, null, null, null);
       drive.Bind(environment.Volumes, driveHistory, false, null, null, null);
       certificates.Bind(Array.Empty<StressCertificate>());
@@ -155,6 +160,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       set {
         environment = value;
         chooser.Bind(value);
+        history.Bind(runs, value.CoreKinds);
         drive.Bind(value.Volumes, driveHistory, driveRunning, driveProgress, driveProblem, DriveBlocked);
         if (status != null && running)
           live.Bind(status, value);
@@ -193,7 +199,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       scroller.BackColor = theme.Background;
       header.Theme = theme;
       unavailableCard.Theme = theme;
-      foreach (EnergyModule m in new EnergyModule[] { chooser, live, result, bench, drive, certificates })
+      foreach (EnergyModule m in new EnergyModule[] { chooser, live, result, history, bench, drive, certificates })
         m.Theme = theme;
       theme.ApplyScrollbars(scroller);
       Invalidate(true);
@@ -263,6 +269,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool focus = ContainsFocus;
       status = value;
       running = false;
+      result.TakeCores(live);
       result.Bind(value, certificate, environment);
       Show(live, false);
       Show(chooser, false);
@@ -302,6 +309,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       driveProgress = progress;
       driveProblem = problem;
       UpdateBlocks();
+    }
+
+    /// <summary>Every finished stability run, newest first.</summary>
+    public void ShowHistory(IReadOnlyList<TestRunEntry> newestFirst) {
+      runs = newestFirst;
+      history.Bind(newestFirst, environment.CoreKinds);
+    }
+
+    /// <summary>The history's filter: 0 for all tests, else 1 + the test's place in the chooser.</summary>
+    public int HistoryFilter {
+      get { return history.Filter; }
+      set { history.Filter = value; }
     }
 
     public void ShowCertificates(IReadOnlyList<StressCertificate> list) {
@@ -401,7 +420,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return c is EnergyModule m ? m.MeasureHeight(w) : c is HealthMessageCard n ? n.MeasureHeight(w) : 0;
       }
 
-      foreach (Control c in new Control[] { unavailableCard, result, live, chooser }) {
+      foreach (Control c in new Control[] { unavailableCard, result, live, chooser, history }) {
         if (!shown.Contains(c))
           continue;
         int h = Height(c, width);
@@ -449,6 +468,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Scrolls the page to the stability test, the benchmarks or the certificates (renders, links).</summary>
     public void Reveal(string part) {
       Control? target = part switch {
+        "history" => history,
         "benchmarks" => bench,
         "storage" => drive,
         "certificates" => certificates,

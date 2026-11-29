@@ -129,6 +129,7 @@ namespace OpenHardwareMonitor.GUI {
         if (driveCancel == null)
           testPage.ShowDrives(service.DriveBenchmarkHistory, false, null, driveProblem);
         testPage.ShowCertificates(service.Certificates);
+        testPage.ShowHistory(TestRunHistory(service));
         if (service.IsRunning)
           UpdateStressRun();
       } catch (NotSupportedException) {
@@ -339,6 +340,7 @@ namespace OpenHardwareMonitor.GUI {
       testPage.ShowResult(status, certificate);
       try {
         testPage.ShowCertificates(stress.Certificates);
+        testPage.ShowHistory(TestRunHistory(stress));
       } catch (Exception ex) {
         NonFatalErrors.Report("Stress tests", ex);
       }
@@ -390,6 +392,17 @@ namespace OpenHardwareMonitor.GUI {
           NonFatalErrors.Report("Stress tests", ex);
         }
       }
+    }
+
+    /// <summary>
+    /// The engine's finished runs as the page's entries, newest first. The
+    /// engine adds StressService.RunHistory (StressRunRecord) in its branch;
+    /// at the merge this maps each record field by field (start, kind,
+    /// intensity, length, ran, outcome, errors, WHEA, failing core or part,
+    /// BIOS, memory speed, certificate id). Until then there is nothing to show.
+    /// </summary>
+    private static IReadOnlyList<TestRunEntry> TestRunHistory(StressService service) {
+      return Array.Empty<TestRunEntry>();
     }
 
     // ---- benchmarks -----------------------------------------------------------------

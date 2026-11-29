@@ -285,7 +285,8 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData("cpu-temp", "°C", "temp")]
     [InlineData("gpu-hotspot", "°C", "temp")]
     [InlineData("wall-power", "W", "power")]
-    [InlineData("gpu-clock", "MHz", "clock")]
+    [InlineData("cpu-clock", "MHz", "clock")]
+    [InlineData("gpu-clock", "MHz", "gpu-clock")]
     [InlineData("fan", "RPM", "fan")]
     [InlineData("memory-used", "GB", "GB")]
     public void SeriesAreGroupedForCharts(string id, string unit, string group) {
@@ -409,6 +410,60 @@ namespace OpenHardwareMonitor.Tests {
       float[] values = TestText.History(history, r => r.CpuMultiThreadScore);
       Assert.True(float.IsNaN(values[1]));
       Assert.Equal(0, TestText.Change(history, r => r.CpuMultiThreadScore).SinceFirst!.Value, 6);
+    }
+
+    // ---- test history ---------------------------------------------------------------------
+
+    private static TestRunEntry Run(int day, StressKind kind, StressOutcome outcome, string bios, string memory,
+      int? core = null, int errors = 0, int whea = 0) {
+      return new TestRunEntry {
+        StartedUtc = new DateTime(2026, 11, day, 20, 0, 0, DateTimeKind.Utc), Kind = kind, Outcome = outcome,
+        Duration = TimeSpan.FromMinutes(30), Bios = bios, MemorySpeed = memory, FailedCore = core, Errors = errors,
+        WheaErrors = whea
+      };
+    }
+
+    [Fact]
+    public void HistoryHighlightsWhatChanged() {
+      List<TestRunEntry> newestFirst = new List<TestRunEntry> {
+        Run(29, StressKind.Cpu, StressOutcome.Passed, "F17", "DDR4-3600"),
+        Run(28, StressKind.Memory, StressOutcome.Failed, "F17", "DDR4-3600", errors: 3),
+        Run(27, StressKind.Memory, StressOutcome.Passed, "F17", "DDR4-3200"),
+        Run(26, StressKind.Cpu, StressOutcome.Passed, "F17", "DDR4-3200"),
+        Run(21, StressKind.Cpu, StressOutcome.Failed, "F16", "DDR4-3200", whea: 2),
+        Run(18, StressKind.Power, StressOutcome.StoppedForSafety, "F16", "DDR4-3200"),
+      };
+      var highlights = TestText.HistoryHighlights(newestFirst);
+      Assert.Equal(("Passed with the memory at DDR4-3600 (was DDR4-3200)", TestTone.Neutral), highlights[0]);
+      Assert.Equal(("Memory failed after the memory speed changed (DDR4-3200 → DDR4-3600)", TestTone.Hot), highlights[1]);
+      Assert.Null(highlights[2]);
+      Assert.Equal(("First pass since the BIOS changed (F16 → F17)", TestTone.Good), highlights[3]);
+      Assert.Null(highlights[4]);
+      Assert.Null(highlights[5]);
+    }
+
+    [Fact]
+    public void HistoryNotesAPassAfterFailures() {
+      var highlights = TestText.HistoryHighlights(new[] {
+        Run(29, StressKind.CpuCoreCycle, StressOutcome.Passed, "F17", "DDR4-3200"),
+        Run(28, StressKind.CpuCoreCycle, StressOutcome.Failed, "F17", "DDR4-3200", core: 6, errors: 1),
+        Run(27, StressKind.CpuCoreCycle, StressOutcome.Failed, "F17", "DDR4-3200", core: 6, errors: 1),
+        Run(26, StressKind.CpuCoreCycle, StressOutcome.Passed, "F17", "DDR4-3200"),
+      });
+      Assert.Equal(("Passes again after 2" + S + "failed runs", TestTone.Good), highlights[0]);
+      Assert.Equal(TestTone.Warm, highlights[2]!.Value.Tone);
+      Assert.Null(highlights[3]);
+    }
+
+    [Fact]
+    public void FailedWhereNamesTheCoreOrPart() {
+      Assert.Equal("Core 7 (P-core)", TestText.FailedWhere(Run(1, StressKind.CpuCoreCycle, StressOutcome.Failed, "F1", "x", core: 6),
+        HybridCores));
+      Assert.Equal("Hardware error", TestText.FailedWhere(Run(1, StressKind.Cpu, StressOutcome.Failed, "F1", "x", whea: 1), null));
+      Assert.Null(TestText.FailedWhere(Run(1, StressKind.Cpu, StressOutcome.Passed, "F1", "x"), null));
+      TestRunEntry memory = Run(1, StressKind.Memory, StressOutcome.Failed, "F1", "x", errors: 1);
+      memory.FailedPart = "Memory at 14.2 GB";
+      Assert.Equal("Memory at 14.2 GB", TestText.FailedWhere(memory, null));
     }
 
     // ---- certificates --------------------------------------------------------------------
