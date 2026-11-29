@@ -86,6 +86,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       baselineButton.Click += delegate { BaselineRequested?.Invoke(this, EventArgs.Empty); };
       detailsButton = new ModernButton { Text = "Details", Kind = ButtonKind.Subtle };
       detailsButton.Click += delegate { Expanded = !Expanded; };
+      // Tab order follows reading order: the trend's load, then the actions.
+      bandPicker.TabIndex = 0;
+      baselineButton.TabIndex = 1;
+      detailsButton.TabIndex = 2;
       Controls.Add(bandPicker);
       Controls.Add(baselineButton);
       Controls.Add(detailsButton);
@@ -855,11 +859,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
           DashPattern = new[] { 4f, 3f }
         })
           g.DrawLine(pen, plot.Left, y, plot.Right, y);
-        string label = Theme.Caption(c.Learning.FromUser ? "New baseline" : "Baseline");
-        Size size = Measure(label, axisFont);
-        Rectangle tag = new Rectangle(plot.Left + S(2), (int)y - size.Height - S(3), size.Width + S(6), size.Height + S(1));
-        g.FillRectangle(PaintCache.Brush(theme.Surface), tag);
-        TextRenderer.DrawText(g, label, axisFont, new Point(tag.Left + S(3), tag.Top), theme.TextTertiary, Flags);
       }
 
       // The weekly line, in the band's state colour.
@@ -879,6 +878,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float dot = S(3.5f), ring = dot + S(1.5f);
       g.FillEllipse(PaintCache.Brush(theme.Surface), end.X - ring, end.Y - ring, ring * 2, ring * 2);
       g.FillEllipse(PaintCache.Brush(color), end.X - dot, end.Y - dot, dot * 2, dot * 2);
+
+      // The baseline's name on top, on the side away from the line's start.
+      if (!double.IsNaN(baseline)) {
+        float y = Y(baseline);
+        string label = Theme.Caption(c.Learning.FromUser ? "New baseline" : "Baseline");
+        Size size = Measure(label, axisFont);
+        bool above = line[0].Y > y || line[0].X > plot.Left + size.Width + S(16);
+        Rectangle tag = new Rectangle(plot.Left + S(2), above ? (int)y - size.Height - S(3) : (int)y + S(3),
+          size.Width + S(6), size.Height + S(1));
+        g.FillRectangle(PaintCache.Brush(theme.Surface), tag);
+        TextRenderer.DrawText(g, label, axisFont, new Point(tag.Left + S(3), tag.Top), theme.TextTertiary, Flags);
+      }
     }
 
     private static double NiceStep(double raw) {
