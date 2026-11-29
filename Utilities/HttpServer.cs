@@ -111,6 +111,9 @@ namespace OpenHardwareMonitor.Utilities {
 
     /// <inheritdoc cref="DriveWear"/>
     public ThrottleLogService? Throttling { get; set; }
+
+    /// <summary>Stress tests and benchmarks for GET /api/v1/stress; null answers 404. Set by the application.</summary>
+    public Hardware.Stress.StressService? Stress { get; set; }
     private readonly PersistentSettings settings;
     private readonly Dictionary<string, string> resources;
     private readonly string accessToken;
@@ -372,6 +375,9 @@ namespace OpenHardwareMonitor.Utilities {
           return;
         case "api/v1/network-usage":
           SendNetworkUsage(response, headOnly);
+          return;
+        case "api/v1/stress":
+          SendStress(response, headOnly);
           return;
         case "api/v1/diagnostics":
           SendDiagnostics(response, false, headOnly);
@@ -866,6 +872,28 @@ namespace OpenHardwareMonitor.Utilities {
         body = Hardware.Network.NetworkUsageFormat.ToUtf8Bytes(report);
       } catch (Exception) {
         SendText(response, 500, "The network usage report could not be generated.", headOnly);
+        return;
+      }
+      response.AddHeader("Cache-Control", "no-store");
+      Send(response, 200, "application/json; charset=utf-8", body, headOnly);
+    }
+
+    /// <summary>
+    /// /api/v1/stress: the stability test running now (or the last one),
+    /// the latest benchmarks, recent runs and certificates. The engine keeps
+    /// its own copies, so it runs on this thread.
+    /// </summary>
+    private void SendStress(HttpListenerResponse response, bool headOnly) {
+      Hardware.Stress.StressService? stress = Stress;
+      if (stress == null) {
+        SendText(response, 404, "Stress tests are not available.", headOnly);
+        return;
+      }
+      byte[] body;
+      try {
+        body = Hardware.Stress.StressFormat.ToUtf8Bytes(stress);
+      } catch (Exception) {
+        SendText(response, 500, "The stress test status could not be generated.", headOnly);
         return;
       }
       response.AddHeader("Cache-Control", "no-store");

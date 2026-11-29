@@ -109,7 +109,33 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       }
     }
 
-    /// <summary>Logical processors and cores, for the page's core grid before a run.</summary>
+    /// <summary>True on Windows, where every test can at least be tried (a test that cannot run ends as CouldNotRun with a reason).</summary>
+    public bool IsAvailable => System.OperatingSystem.IsWindows();
+
+    /// <summary>The processor limit used when <see cref="StressOptions.CpuTemperatureLimit"/> is null: TjMax − 5 when the processor reports TjMax, else 95 °C.</summary>
+    public double DefaultCpuTemperatureLimit {
+      get {
+        double? tjMax = null;
+        try {
+          if (computer != null)
+            tjMax = new StressSensors(computer, null).CpuTjMax;
+        } catch (Exception) {
+        }
+        return StressSafety.CpuLimitFor(null, tjMax);
+      }
+    }
+
+    /// <summary>The graphics card limits used when the options leave them null: 90 °C core, 105 °C hot spot.</summary>
+    public const double DefaultGpuTemperatureLimit = 90;
+    public const double DefaultGpuHotSpotLimit = 105;
+
+    /// <summary>
+    /// The physical cores, 0-based, in the operating system's order: P-cores
+    /// first on Intel hybrids, numbered per kind like the CPU sensors
+    /// ("P-Core #1".., "E-Core #1".., or "CPU Core #n"). Type is "P", "E" or "".
+    /// <see cref="StressStatus.CurrentCore"/>, <see cref="StressEvent.Core"/>
+    /// and <see cref="StressStatus.CoreResults"/> use the same indices.
+    /// </summary>
     public IReadOnlyList<StressCoreResult> Cores {
       get {
         CpuTopology t = CpuTopology.Current;

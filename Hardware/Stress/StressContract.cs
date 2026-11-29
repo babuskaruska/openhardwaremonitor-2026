@@ -82,7 +82,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     // ---- added by the engine ----
 
-    /// <summary>Core cycling: seconds on each core; null = Duration / cores, at least 10 s (60 s on a 10-minute run with 10 cores).</summary>
+    /// <summary>Core cycling: seconds on each core; null = Duration / cores, at least 10 s. The run cycles round again until Duration ends.</summary>
     public int? CoreCycleSeconds { get; init; }
     /// <summary>Core cycling: load both hardware threads of a core (SMT) instead of one; one thread reaches the highest boost.</summary>
     public bool CoreCycleBothThreads { get; init; }
@@ -168,7 +168,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public string ThroughputUnit { get; init; } = "";
     public int Errors { get; init; }
     public int WheaErrors { get; init; }
-    /// <summary>Core cycling: the core under test now.</summary>
+    /// <summary>Core cycling: the core under test now (0-based physical core, the index into <see cref="StressService.Cores"/>).</summary>
     public int? CurrentCore { get; init; }
     public IReadOnlyList<StressSeries> Series { get; init; } = Array.Empty<StressSeries>();
     public IReadOnlyList<StressEvent> Events { get; init; } = Array.Empty<StressEvent>();
@@ -190,6 +190,17 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public DateTime? EndedUtc { get; init; }
     /// <summary>The certificate a passed 30/60-minute run produced.</summary>
     public StressCertificate? Certificate { get; init; }
+
+    /// <summary>Core cycling: the cores already done (passed or failed), 0-based physical indices like <see cref="CurrentCore"/>.</summary>
+    public IReadOnlyList<int> TestedCores {
+      get {
+        var list = new List<int>();
+        foreach (StressCoreResult c in CoreResults)
+          if (c.State == StressCoreState.Passed || c.State == StressCoreState.Failed)
+            list.Add(c.Core);
+        return list;
+      }
+    }
   }
 
   /// <summary>A storage speed result, like a disk benchmark.</summary>

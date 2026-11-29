@@ -847,6 +847,11 @@ namespace OpenHardwareMonitor.Tests {
         Assert.Equal(StressOutcome.Passed, record.Outcome);
         Assert.Equal(issued.Id, record.CertificateId);
         Assert.Equal(60, record.CpuTemperatureMax);
+        Assert.Contains("Stability run", StressFormat.ToMarkdown(service));
+        using var json = System.Text.Json.JsonDocument.Parse(StressFormat.ToUtf8Bytes(service));
+        Assert.Equal("Passed", json.RootElement.GetProperty("status").GetProperty("outcome").GetString());
+        Assert.Equal(issued.Id, json.RootElement.GetProperty("certificates")[0].GetProperty("id").GetString());
+        Assert.DoesNotContain(folder.Replace("\\", "\\\\"), Encoding.UTF8.GetString(StressFormat.ToUtf8Bytes(service)));
         Assert.False(service.IsRunning);
       } finally {
         service.Dispose();
@@ -911,8 +916,13 @@ namespace OpenHardwareMonitor.Tests {
       Assert.NotEmpty(service.Cores);
       Assert.NotNull(service.GpuAdapters);
       Assert.Null(service.Status);
+      Assert.True(service.IsAvailable);
+      Assert.Equal(95, service.DefaultCpuTemperatureLimit);
       Assert.Empty(service.RunHistory);
       Assert.Empty(service.BenchmarkHistory);
+      using var json = System.Text.Json.JsonDocument.Parse(StressFormat.ToUtf8Bytes(service));
+      Assert.False(json.RootElement.GetProperty("running").GetBoolean());
+      Assert.Null(StressFormat.ToMarkdown(service));
     }
   }
 }

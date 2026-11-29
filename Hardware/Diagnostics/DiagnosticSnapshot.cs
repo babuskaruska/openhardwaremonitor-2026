@@ -56,6 +56,9 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     /// <summary>Network data usage to include. Null leaves the section out.</summary>
     public Network.NetworkUsageReport? NetworkUsage { get; set; }
 
+    /// <summary>The stress tests and benchmarks section (Markdown, from StressFormat.ToMarkdown). Null leaves it out.</summary>
+    public string? StressMarkdown { get; set; }
+
     // Test seams: fixed clock and environment instead of the live machine.
     internal DateTimeOffset? Now { get; set; }
     internal DiagnosticSystemInfo? SystemInfo { get; set; }
@@ -118,6 +121,9 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     /// <summary>Network data usage, when the capture included it.</summary>
     public Network.NetworkUsageReport? NetworkUsage { get; internal set; }
+
+    /// <summary>The stress tests and benchmarks section, when the capture included it.</summary>
+    public string? StressMarkdown { get; internal set; }
 
     /// <summary>Problems reading individual nodes; the rest was still captured.</summary>
     public IReadOnlyList<string> CaptureErrors { get; internal set; } =
@@ -200,6 +206,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       snapshot.DriveWear = options.DriveWear;
       snapshot.Throttling = options.Throttling;
       snapshot.NetworkUsage = options.NetworkUsage;
+      snapshot.StressMarkdown = options.StressMarkdown;
       snapshot.Findings = DiagnosticAnalyzer.Analyze(snapshot);
       return snapshot;
     }

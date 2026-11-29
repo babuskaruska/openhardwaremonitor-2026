@@ -68,6 +68,9 @@ namespace OpenHardwareMonitor.GUI {
     /// <inheritdoc cref="DriveWearReport"/>
     internal static Func<Hardware.Network.NetworkUsageReport?>? NetworkUsageReport;
 
+    /// <summary>Supplies the stress tests and benchmarks section (StressFormat.ToMarkdown); set by the application.</summary>
+    internal static Func<string?>? StressSummary { get; set; }
+
     private static T? TryGet<T>(Func<T?>? supplier, string what) where T : class {
       try {
         return supplier?.Invoke();
@@ -123,6 +126,7 @@ namespace OpenHardwareMonitor.GUI {
         Hardware.Health.DriveWearReport? driveWear = TryGet(DriveWearReport, "Drive wear");
         Hardware.Health.ThrottleReport? throttling = TryGet(ThrottleReport, "Throttling log");
         Hardware.Network.NetworkUsageReport? networkUsage = TryGet(NetworkUsageReport, "Network data usage");
+        string? stress = TryGet(StressSummary, "Stress tests");
         DiagnosticSnapshot snapshot;
         lock (hardwareLock ?? new object())
           snapshot = DiagnosticSnapshot.Capture(computer,
@@ -133,7 +137,8 @@ namespace OpenHardwareMonitor.GUI {
             Energy = energy,
             DriveWear = driveWear,
             Throttling = throttling,
-            NetworkUsage = networkUsage
+            NetworkUsage = networkUsage,
+            StressMarkdown = stress
           });
         return DiagnosticExporter.WriteFiles(snapshot,
           DiagnosticExporter.DefaultDirectory);

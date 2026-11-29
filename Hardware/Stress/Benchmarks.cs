@@ -29,14 +29,15 @@ namespace OpenHardwareMonitor.Hardware.Stress {
   /// memory latency by pointer chasing.
   ///
   /// <para>Score: 1000 points is one thread of the reference machine, an
-  /// Intel Core i7-14700KF performance core at stock settings (5.5 GHz
-  /// boost) running <see cref="CpuKernels.RunBenchmarkUnit"/>; the
+  /// Intel Core i7-14700KF performance core at stock settings with
+  /// DDR4-3200 (640 units a second of
+  /// <see cref="CpuKernels.RunBenchmarkUnit"/>, measured in November 2026); the
   /// multi-thread score adds every thread up on the same scale.</para>
   /// </summary>
   internal sealed class BenchmarkRunner {
 
     /// <summary>Benchmark units per second of one reference thread (see the class summary).</summary>
-    internal const double ReferenceUnitsPerSecond = 1000;
+    internal const double ReferenceUnitsPerSecond = 640;
 
     public TimeSpan Warmup { get; set; } = TimeSpan.FromSeconds(1);
     public TimeSpan CpuPhase { get; set; } = TimeSpan.FromSeconds(8);

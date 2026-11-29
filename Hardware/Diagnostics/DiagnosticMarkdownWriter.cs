@@ -48,6 +48,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         md.Append(Health.DriveWearFormat.ToMarkdown(snapshot.DriveWear));
       if (snapshot.NetworkUsage != null)
         md.Append(Network.NetworkUsageFormat.ToMarkdown(snapshot.NetworkUsage));
+      if (snapshot.StressMarkdown != null)
+        md.Append(snapshot.StressMarkdown).Append('\n');
       WriteHardware(md, snapshot);
       WriteAppendix(md, snapshot);
       return md.ToString();
