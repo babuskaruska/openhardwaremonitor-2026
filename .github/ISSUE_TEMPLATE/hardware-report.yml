@@ -1,0 +1,86 @@
+name: Hardware report
+description: Tell us how Open Hardware Monitor reads your hardware, so it can be listed as verified.
+title: "[Hardware report]: "
+labels: ["hardware", "verification"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Reports like this move hardware from "recognised" to "verified on real hardware" in [docs/HARDWARE.md](https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/HARDWARE.md). A report where everything looks right is just as useful as one where something is wrong.
+
+        The easiest way: in Open Hardware Monitor open **⋯ › Hardware report…**, choose **Save…** and attach the HTML or CSV file. It holds no user name, computer name or serial numbers (leave "Include serial numbers" off).
+
+        If you can, also attach **SensorDump** output, which lists every sensor and its reading. With the [.NET 10 SDK](https://dotnet.microsoft.com/download) installed, run from a copy of the repository, in a terminal opened as administrator if you use PawnIO:
+
+        ```
+        dotnet run --project tools/SensorDump -c Release > sensordump.txt
+        ```
+
+        Do not add `--report`: that text report contains the raw firmware tables, which hold serial numbers. Please look any file over before you post it.
+
+  - type: input
+    id: version
+    attributes:
+      label: Open Hardware Monitor version
+      description: Settings › About › Version.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 Pro 25H2 (build 26200.1)"
+
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: The parts you are reporting on, with exact models. The summary from the hardware report (Copy summary) is perfect here.
+      placeholder: |
+        Processor: AMD Ryzen 7 7800X3D
+        Motherboard: MSI MAG B650 TOMAHAWK WIFI (BIOS 7D75v1F)
+        Graphics: AMD Radeon RX 7800 XT
+    validations:
+      required: true
+
+  - type: dropdown
+    id: access
+    attributes:
+      label: Access tier
+      description: Settings › Hardware access.
+      options:
+        - Basic (no PawnIO, or not as administrator)
+        - Full (PawnIO and administrator)
+    validations:
+      required: true
+
+  - type: textarea
+    id: right
+    attributes:
+      label: What was right
+      description: Sensors that read correctly. Compare with the BIOS, the manufacturer's tool or another monitor if you can.
+      placeholder: "CPU temperatures and package power match HWiNFO within 1 °C / 2 W. All four fans show the right speeds."
+
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What was wrong or missing
+      description: Wrong values (with what the BIOS or another tool shows at the same time), wrong names, or missing sensors. Write "Nothing" if everything was right.
+    validations:
+      required: true
+
+  - type: textarea
+    id: files
+    attributes:
+      label: Hardware report and SensorDump output
+      description: Drag in the saved hardware report and sensordump.txt, or paste the text.
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I looked the files over, and they contain no serial numbers or anything else I do not want to share.
+          required: true

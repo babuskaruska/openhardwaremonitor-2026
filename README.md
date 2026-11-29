@@ -1156,6 +1156,8 @@ release's download address and checksum before submission.
 
 ## Verification status
 
+Which processors, graphics cards, motherboard chips and devices are verified on real hardware, and which are only recognised by the code, is listed in [docs/HARDWARE.md](docs/HARDWARE.md). To help verify yours, send a [hardware report](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml).
+
 Tested on an Intel Core i7-14700KF, NVIDIA GeForce RTX 3070, Samsung 990 PRO
 NVMe and Corsair DDR4-3200 memory on a Gigabyte B760M GAMING PLUS WIFI DDR4
 board, running Windows 11 (build 26200). Everything except the Deep tier row
