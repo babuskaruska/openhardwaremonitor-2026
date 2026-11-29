@@ -18,6 +18,7 @@ using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Alerts;
 using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Hardware.Maintenance;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -39,6 +40,7 @@ namespace OpenHardwareMonitor.GUI {
       alerts.AlertRaised += OnAlertRaised;
       overview.AlertStatus = GetAlertStatus;
       overview.AlertsRequested += delegate { ShowRecentAlerts(); };
+      InitializeTrayShortcuts(); // MainForm.Tray.cs
     }
 
     private (int Count, Severity Severity) GetAlertStatus() {
@@ -55,7 +57,7 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>Raised on the sensor thread; the tray marshals to the UI thread.</summary>
     private void OnAlertRaised(object? sender, AlertRecord record) {
-      if (!record.Notify || !settings.GetValue(AlertNotificationsSetting, true))
+      if (!record.Notify || !settings.GetValue(AlertNotificationsSetting, true) || AlertsPaused)
         return;
       // Cooling notifications open the Health page on the component they are about.
       string? cooling = record.RuleId == DiagnosticRules.CoolingWorse ? record.SensorIdentifier : null;
@@ -93,6 +95,16 @@ namespace OpenHardwareMonitor.GUI {
         () => settings.GetValue(AlertNotificationsSetting, true),
         value => settings.SetValue(AlertNotificationsSetting, value),
         () => alerts.Enabled);
+      section.KeywordsForLastRow("toast windows notifications");
+      section.AddButton("Pause notifications", "No notifications for an hour, for a game or a benchmark. Alerts " +
+        "are still recorded. Also in the menu of the icon next to the clock.", "Pause for 1 hour",
+        () => PauseAlerts(TimeSpan.FromHours(1)));
+      section.ShowLastRowWhen(() => !AlertsPaused);
+      section.KeywordsForLastRow("mute silence quiet do not disturb");
+      section.AddButton("Notifications paused", null, "Resume", ResumeAlerts,
+        describe: () => "Until " + new DateTime(System.Threading.Interlocked.Read(ref alertsPausedUntil),
+          DateTimeKind.Utc).ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ". Alerts are still recorded.");
+      section.ShowLastRowWhen(() => AlertsPaused);
 
       foreach (AlertRuleInfo rule in AlertEngine.BuiltInRules) {
         section.AddToggle(rule.Title, DescribeAlertRule(rule),
@@ -177,6 +189,39 @@ namespace OpenHardwareMonitor.GUI {
       if (latest == null)
         return alerts.Enabled ? "None since Open Hardware Monitor started." : "Alerts are off.";
       return AlertValueFormat.Time(latest.Time) + "  ·  " + latest.Title;
+    }
+
+    // ---- pausing notifications --------------------------------------------------
+
+    // UTC ticks; read on the sensor thread.
+    private long alertsPausedUntil;
+    private Timer? alertsPauseTimer;
+
+    private bool AlertsPaused {
+      get { return DateTime.UtcNow.Ticks < System.Threading.Interlocked.Read(ref alertsPausedUntil); }
+    }
+
+    private void PauseAlerts(TimeSpan duration) {
+      System.Threading.Interlocked.Exchange(ref alertsPausedUntil, DateTime.UtcNow.Add(duration).Ticks);
+      alertsPauseTimer?.Dispose();
+      alertsPauseTimer = new Timer { Interval = (int)Math.Min(int.MaxValue, duration.TotalMilliseconds + 500) };
+      alertsPauseTimer.Tick += delegate { ResumeAlerts(); };
+      alertsPauseTimer.Start();
+      ApplicationLog.Info("Alert notifications paused for " + duration.TotalMinutes.ToString("0", CultureInfo.InvariantCulture) + " minutes.");
+      OnAlertPauseChanged();
+    }
+
+    private void ResumeAlerts() {
+      alertsPauseTimer?.Dispose();
+      alertsPauseTimer = null;
+      if (System.Threading.Interlocked.Exchange(ref alertsPausedUntil, 0) != 0)
+        OnAlertPauseChanged();
+    }
+
+    private void OnAlertPauseChanged() {
+      UpdateTrayPauseItem(); // MainForm.Tray.cs
+      if (settingsPage != null && settingsPage.Visible)
+        settingsPage.RefreshValues();
     }
 
     // ---- dialogs ----------------------------------------------------------------

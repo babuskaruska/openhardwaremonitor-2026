@@ -1,0 +1,160 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Windows.Forms;
+using OpenHardwareMonitor.Hardware.Maintenance;
+
+namespace OpenHardwareMonitor.GUI.Modern {
+
+  /// <summary>The sheets of Settings › Data and privacy › Back up and Restore.</summary>
+  internal static class BackupSheets {
+
+    /// <summary>What a file of the data folder holds, in words.</summary>
+    public static string Describe(string name) {
+      switch (name.ToLowerInvariant()) {
+        case "openhardwaremonitor.config": return "Settings";
+        case "cooling-history.json": return "Cooling health";
+        case "energy-history.json": return "Energy history";
+        case "energy-prices.json": return "Electricity prices";
+        case "drive-wear.json": return "Drive wear";
+        case "network-usage.json": return "Network data usage";
+        case "throttle-log.json": return "Throttling log";
+        case "benchmarks.json": return "Benchmark results";
+      }
+      return name.StartsWith(DataBackup.CertificatesFolder + "/", StringComparison.OrdinalIgnoreCase)
+        ? "Test certificates" : name;
+    }
+
+    private static string Detail(string what) {
+      switch (what) {
+        case "Settings": return "Every setting, with fan curves and profiles, alert rules and lighting profiles.";
+        case "Cooling health": return "What was learned about your temperatures, and the baseline.";
+        case "Energy history": return "Hours, days and months of energy use.";
+        case "Electricity prices": return "Downloaded exchange prices.";
+        case "Drive wear": return "Daily writes and health counters of each SSD.";
+        case "Network data usage": return "Downloads and uploads per day.";
+        case "Throttling log": return "When the processor or graphics card was held back.";
+        case "Benchmark results": return "Your quick benchmark scores.";
+        case "Test certificates": return "Certificates of passed stability tests.";
+      }
+      return "";
+    }
+
+    /// <summary>One fact per kind of file, certificates counted together.</summary>
+    public static List<FactList.Item> Facts(IEnumerable<string> names, IReadOnlyDictionary<string, long>? sizes = null) {
+      Dictionary<string, (int Count, long Size)> kinds = new Dictionary<string, (int, long)>();
+      List<string> order = new List<string>();
+      foreach (string name in names) {
+        string what = Describe(name);
+        if (!kinds.TryGetValue(what, out (int Count, long Size) entry)) {
+          entry = (0, 0);
+          order.Add(what);
+        }
+        long size = sizes != null && sizes.TryGetValue(name, out long s) ? s : 0;
+        kinds[what] = (entry.Count + 1, entry.Size + size);
+      }
+      // Settings first, certificates last; the rest as listed.
+      order.Sort((a, b) => Rank(a).CompareTo(Rank(b)));
+      List<FactList.Item> items = new List<FactList.Item>();
+      foreach (string what in order) {
+        (int count, long size) = kinds[what];
+        string text = Detail(what);
+        if (count > 1)
+          text = count.ToString(CultureInfo.CurrentCulture) + " files. " + text;
+        items.Add(new FactList.Item(what, text.Trim(), null, sizes != null ? FormatSize(size) : null));
+      }
+      return items;
+    }
+
+    private static int Rank(string what) {
+      int index = Array.IndexOf(new[] { "Settings", "Cooling health", "Energy history", "Electricity prices",
+        "Drive wear", "Throttling log", "Network data usage", "Benchmark results", "Test certificates" }, what);
+      return index < 0 ? 50 : index;
+    }
+
+    public static string FormatSize(long bytes) {
+      if (bytes < 1024)
+        return bytes.ToString(CultureInfo.CurrentCulture) + " B";
+      if (bytes < 1024 * 1024)
+        return (bytes / 1024.0).ToString("0", CultureInfo.CurrentCulture) + " KB";
+      return (bytes / (1024.0 * 1024)).ToString("0.0", CultureInfo.CurrentCulture) + " MB";
+    }
+
+    private const string PasswordNote = "The settings include the MQTT password, if you saved one. It is encrypted " +
+      "and only works for this Windows account on this PC; elsewhere you enter it again.";
+
+    /// <summary>Before saving a backup: what goes in it.</summary>
+    public static MessageSheet BackupSheet(Theme theme, IReadOnlyList<string> names) {
+      MessageSheet sheet = new MessageSheet(theme, "Back up settings and learned data",
+        "A .zip file you can keep, or take to a new Windows installation and restore there. Logs, crash " +
+        "reports and PawnIO modules are left out.");
+      sheet.Facts(Facts(names));
+      sheet.Paragraph(PasswordNote + " Anyone with the file can read your settings, so keep it like any personal file.");
+      return sheet;
+    }
+
+    public static bool ConfirmBackup(IWin32Window owner, Theme theme, IReadOnlyList<string> names) {
+      using (MessageSheet sheet = BackupSheet(theme, names)) {
+        sheet.Button("Choose where to save…", ButtonKind.Primary, DialogResult.OK)
+          .Button("Cancel", ButtonKind.Secondary, DialogResult.Cancel);
+        return sheet.Ask(owner) == DialogResult.OK;
+      }
+    }
+
+    /// <summary>Before restoring: what the backup holds, what it replaces, and that a copy is kept.</summary>
+    public static MessageSheet RestoreSheet(Theme theme, DataBackupManifest manifest, IReadOnlyList<string> replaced,
+      string runningVersion) {
+      string made = manifest.Created == DateTimeOffset.MinValue ? "" :
+        " from " + manifest.Created.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) + " at " +
+        manifest.Created.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+      MessageSheet sheet = new MessageSheet(theme, "Restore this backup?",
+        "A backup" + made + (manifest.AppVersion.Length > 0 ? ", made with version " + manifest.AppVersion : "") +
+        ". Open Hardware Monitor restarts to put it in place.");
+      Dictionary<string, long> sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+      List<string> names = new List<string>();
+      foreach (DataBackupFile file in manifest.Files) {
+        sizes[file.Name] = file.Size;
+        names.Add(file.Name);
+      }
+      sheet.Facts(Facts(names, sizes));
+      int count = replaced.Count;
+      sheet.Lamp(count == 0 ? "Nothing replaced" : "Replaced", count == 0 ? Severity.Normal : Severity.Warm,
+        count == 0
+          ? "None of these exist here yet, so nothing is replaced."
+          : (count == 1 ? "1 file here is" : count.ToString(CultureInfo.CurrentCulture) + " files here are") +
+            " replaced. They are kept first, in Backups in the data folder, so you can go back. Everything not in " +
+            "the backup stays as it is.", false);
+      if (IsNewer(manifest.AppVersion, runningVersion))
+        sheet.Lamp("Newer", Severity.Warm, "The backup comes from a newer version (" + manifest.AppVersion +
+          "). Data this version cannot read is kept aside rather than lost; updating first is better.", false);
+      sheet.Paragraph(PasswordNote);
+      return sheet;
+    }
+
+    public static bool ConfirmRestore(IWin32Window owner, Theme theme, DataBackupManifest manifest,
+      IReadOnlyList<string> replaced, string runningVersion) {
+      using (MessageSheet sheet = RestoreSheet(theme, manifest, replaced, runningVersion)) {
+        sheet.Button("Restore and restart", ButtonKind.Primary, DialogResult.OK)
+          .Button("Cancel", ButtonKind.Secondary, DialogResult.Cancel);
+        return sheet.Ask(owner) == DialogResult.OK;
+      }
+    }
+
+    private static bool IsNewer(string backup, string running) {
+      return SemanticVersion.TryParse(backup, out SemanticVersion? b) &&
+        SemanticVersion.TryParse(running, out SemanticVersion? r) && b!.CompareTo(r!) > 0;
+    }
+  }
+}

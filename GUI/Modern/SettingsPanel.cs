@@ -14,21 +14,80 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Windows.Forms;
 
 namespace OpenHardwareMonitor.GUI.Modern {
 
+  /// <summary>One entry of the settings rail: a titled group of sections.</summary>
+  public sealed class SettingsCategory {
+
+    internal SettingsCategory(string id, string title, string description, SettingsGlyph glyph,
+      Action<SettingsPanel>? build, int index) {
+      Id = id;
+      Title = title;
+      Description = description;
+      Glyph = glyph;
+      Build = build;
+      Index = index;
+    }
+
+    public string Id { get; }
+    public string Title { get; }
+    public string Description { get; }
+    public SettingsGlyph Glyph { get; }
+
+    /// <summary>More words the category is found by in the search.</summary>
+    public string? Keywords { get; set; }
+
+    /// <summary>
+    /// Resets this category's settings to their defaults; null when the
+    /// category has nothing to reset. <see cref="ResetSummary"/> says what.
+    /// </summary>
+    public Action? Reset { get; set; }
+
+    /// <summary>What Reset changes, in a sentence for the confirmation.</summary>
+    public string? ResetSummary { get; set; }
+
+    internal Action<SettingsPanel>? Build { get; }
+    internal bool Built { get; set; }
+    internal int Index { get; }
+
+    /// <summary>Rows matching the current search, or -1 when not searching.</summary>
+    internal int MatchCount { get; set; } = -1;
+  }
+
   /// <summary>
-  /// All settings in one scrolling page of titled sections. Rows are declared
-  /// by the application with getters and setters, so the page always shows
-  /// and changes the real underlying options.
+  /// The settings: a rail of categories on the left (with a search box over
+  /// it) and the chosen category's sections on the right. Below about 880
+  /// pixels the rail folds into a category button beside the search box.
+  /// Rows are declared by the application with getters and setters, so the
+  /// page always shows and changes the real underlying options.
+  ///
+  /// Dialogs use the same panel without categories: then it is one
+  /// scrolling page of sections, as before.
   /// </summary>
   public sealed class SettingsPanel : UserControl {
 
     private readonly PageHeader header;
     private readonly Panel scroller;
     private readonly List<SettingsSection> sections = new List<SettingsSection>();
+    private readonly List<SettingsCategory> categories = new List<SettingsCategory>();
     private Theme theme = Theme.Current;
+
+    // Created with the first category.
+    private SettingsRail? rail;
+    private SettingsSearchBox? search;
+    private SettingsCategoryPicker? picker;
+    private SettingsCategoryHeader? categoryHeader;
+    private SettingsNotice? restartNotice;
+
+    private SettingsCategory? building;
+    private SettingsCategory? selected;
+    private string[] terms = Array.Empty<string>();
+    private bool compact;
+    private Timer? flashTimer;
+    private SettingsSection? flashing;
 
     public SettingsPanel() {
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
@@ -37,7 +96,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Title = "Settings",
         Subtitle = "Changes apply immediately unless noted."
       };
-      scroller = new BufferedScrollPanel { Dock = DockStyle.Fill, AutoScroll = true };
+      scroller = new BufferedScrollPanel { Dock = DockStyle.Fill, AutoScroll = true, TabIndex = 3 };
       scroller.Resize += delegate { LayoutSections(); };
       Controls.Add(scroller);
       Controls.Add(header);
@@ -56,6 +115,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       BackColor = theme.Background;
       scroller.BackColor = theme.Background;
       header.Theme = theme;
+      if (rail != null) {
+        rail.Theme = theme;
+        search!.Theme = theme;
+        picker!.Theme = theme;
+        categoryHeader!.Theme = theme;
+        restartNotice!.Theme = theme;
+      }
       foreach (SettingsSection section in sections)
         section.Theme = theme;
     }
@@ -70,9 +136,268 @@ namespace OpenHardwareMonitor.GUI.Modern {
       set { header.Visible = value; }
     }
 
+    private bool HasCategories {
+      get { return categories.Count > 0; }
+    }
+
+    // ---- categories -----------------------------------------------------------------
+
+    public IReadOnlyList<SettingsCategory> Categories {
+      get { return categories; }
+    }
+
+    /// <summary>The category on show; null while searching or without categories.</summary>
+    public SettingsCategory? SelectedCategory {
+      get { return IsSearching ? null : selected; }
+    }
+
+    public event EventHandler? SelectedCategoryChanged;
+
+    /// <summary>"Restart now" on the restart notice.</summary>
+    public event EventHandler? RestartRequested;
+
+    /// <summary>
+    /// Adds a category to the rail. Its sections are built by
+    /// <paramref name="build"/> the first time the category is shown or
+    /// searched, which keeps the cost of the page off the start of the
+    /// application.
+    /// </summary>
+    public SettingsCategory AddCategory(string id, string title, string description, SettingsGlyph glyph,
+      Action<SettingsPanel>? build) {
+      if (FindCategory(id) != null)
+        throw new ArgumentException("A category with this id exists.", nameof(id));
+      if (rail == null)
+        CreateChrome();
+      SettingsCategory category = new SettingsCategory(id, title, description, glyph, build, categories.Count);
+      categories.Add(category);
+      rail!.Invalidate();
+      if (categories.Count == 1)
+        PerformLayout(); // Now with the rail.
+      if (selected == null)
+        Select(category, false);
+      return category;
+    }
+
+    public SettingsCategory? FindCategory(string id) {
+      foreach (SettingsCategory category in categories)
+        if (string.Equals(category.Id, id, StringComparison.OrdinalIgnoreCase))
+          return category;
+      return null;
+    }
+
+    private void CreateChrome() {
+      header.Visible = false;
+      scroller.Dock = DockStyle.None;
+      search = new SettingsSearchBox { Theme = theme, TabIndex = 0 };
+      search.SearchChanged += delegate { ApplySearch(); };
+      search.NavigateOut += delegate(object? sender, Keys key) {
+        if (key == Keys.Down && !compact && !IsSearching)
+          rail?.Focus();
+        else
+          FocusContent();
+      };
+      picker = new SettingsCategoryPicker(this) { Theme = theme, TabIndex = 1, Visible = false };
+      rail = new SettingsRail(this) { Theme = theme, TabIndex = 2 };
+      rail.Picked += delegate(object? sender, SettingsCategory category) {
+        Select(category, true);
+      };
+      rail.EnterPressed += delegate { FocusContent(); };
+      categoryHeader = new SettingsCategoryHeader { Theme = theme };
+      categoryHeader.ResetClicked += delegate { ConfirmReset(); };
+      restartNotice = new SettingsNotice { Theme = theme, Visible = false };
+      restartNotice.ActionClicked += delegate { RestartRequested?.Invoke(this, EventArgs.Empty); };
+      scroller.Controls.Add(categoryHeader);
+      scroller.Controls.Add(restartNotice);
+      Controls.Add(search);
+      Controls.Add(picker);
+      Controls.Add(rail);
+    }
+
+    /// <summary>Shows a category and its first section.</summary>
+    public void Select(SettingsCategory category) {
+      Select(category, true);
+    }
+
+    private void Select(SettingsCategory category, bool scrollToTop) {
+      bool changed = selected != category || IsSearching;
+      selected = category;
+      if (IsSearching)
+        search!.Text = ""; // Raises SearchChanged, which shows the category.
+      EnsureBuilt(category);
+      if (changed || !scrollToTop) {
+        UpdateVisibility();
+        if (scrollToTop)
+          scroller.AutoScrollPosition = Point.Empty;
+        RefreshValues();
+        rail?.Invalidate();
+        picker?.Invalidate();
+        rail?.NotifySelection(category.Index);
+        if (changed)
+          SelectedCategoryChanged?.Invoke(this, EventArgs.Empty);
+      }
+    }
+
+    /// <summary>
+    /// Opens a category, and with <paramref name="sectionTitle"/> scrolls to
+    /// that section and marks it for a moment. False when the category does
+    /// not exist (the page is then left as it was).
+    /// </summary>
+    public bool ShowCategory(string id, string? sectionTitle = null) {
+      SettingsCategory? category = FindCategory(id);
+      if (category == null)
+        return false;
+      Select(category, true);
+      if (sectionTitle != null) {
+        SettingsSection? section = FindSection(category, sectionTitle);
+        if (section != null) {
+          ScrollTo(section);
+          Flash(section);
+        }
+      }
+      return true;
+    }
+
+    private SettingsSection? FindSection(SettingsCategory category, string title) {
+      foreach (SettingsSection section in sections)
+        if (section.Category == category && string.Equals(section.Title, title, StringComparison.OrdinalIgnoreCase))
+          return section;
+      return null;
+    }
+
+    private void EnsureBuilt(SettingsCategory category) {
+      if (category.Built)
+        return;
+      category.Built = true;
+      if (category.Build == null)
+        return;
+      SettingsCategory? previous = building;
+      building = category;
+      SuspendLayout();
+      try {
+        category.Build(this);
+      } finally {
+        building = previous;
+        ResumeLayout(false);
+      }
+    }
+
+    /// <summary>Builds every category; the search needs all rows.</summary>
+    public void EnsureAllBuilt() {
+      foreach (SettingsCategory category in categories)
+        EnsureBuilt(category);
+    }
+
+    private void ConfirmReset() {
+      SettingsCategory? category = SelectedCategory;
+      if (category?.Reset == null)
+        return;
+      if (!ModernMessage.Confirm(FindForm(), "Reset " + category.Title + " to defaults?",
+        (category.ResetSummary ?? "The settings in this category go back to how they were when Open Hardware Monitor was new.") +
+        " Settings in other categories and everything learned stay as they are.", "Reset"))
+        return;
+      category.Reset();
+      RefreshValues();
+    }
+
+    // ---- restart notice ---------------------------------------------------------------
+
+    /// <summary>Shows a "restart to apply" bar above the sections, or hides it with null.</summary>
+    public void SetRestartNotice(string? text) {
+      if (restartNotice == null)
+        return;
+      bool visible = text != null;
+      if (visible)
+        restartNotice.Text = text;
+      if (restartNotice.Visible != visible || visible) {
+        restartNotice.Visible = visible;
+        LayoutSections();
+      }
+    }
+
+    // ---- search ---------------------------------------------------------------------
+
+    public bool IsSearching {
+      get { return terms.Length > 0; }
+    }
+
+    /// <summary>The text in the search box.</summary>
+    public string SearchText {
+      get { return search?.Text ?? ""; }
+      set {
+        if (search != null)
+          search.Text = value;
+      }
+    }
+
+    /// <summary>Ctrl+F: puts the cursor in the search box.</summary>
+    public void FocusSearch() {
+      search?.FocusText();
+    }
+
+    private void ApplySearch() {
+      string[] newTerms = SettingsSearch.Terms(search?.Text);
+      bool was = IsSearching;
+      terms = newTerms;
+      if (IsSearching)
+        EnsureAllBuilt();
+      UpdateVisibility();
+      if (IsSearching || was)
+        scroller.AutoScrollPosition = Point.Empty;
+      RefreshValues();
+      rail?.Invalidate();
+      picker?.Invalidate();
+    }
+
+    private void UpdateVisibility() {
+      if (!HasCategories)
+        return;
+      scroller.SuspendLayout();
+      int total = 0;
+      foreach (SettingsCategory category in categories)
+        category.MatchCount = IsSearching ? 0 : -1;
+      foreach (SettingsSection section in sections) {
+        bool visible;
+        if (IsSearching) {
+          SettingsCategory? category = section.Category;
+          int matches = section.ApplySearch(terms, category);
+          if (category != null)
+            category.MatchCount += matches;
+          total += matches;
+          visible = matches > 0;
+        } else {
+          section.ClearSearch();
+          visible = section.Category == selected;
+        }
+        if (section.Visible != visible)
+          section.Visible = visible;
+      }
+      if (IsSearching) {
+        string query = (search?.Text ?? "").Trim();
+        categoryHeader!.Set(total == 0 ? "No results" : "Search results",
+          total == 0
+            ? "Nothing matches “" + query + "”. Try a shorter word, or one such as fan, tray, price or backup."
+            : (total == 1 ? "1 setting matches" : total.ToString(CultureInfo.CurrentCulture) + " settings match") +
+              " “" + query + "”. Each one works right here; its category is named above it.",
+          false);
+      } else if (selected != null) {
+        categoryHeader!.Set(selected.Title, selected.Description, selected.Reset != null);
+      }
+      scroller.ResumeLayout(false);
+      LayoutSections();
+    }
+
+    // ---- sections ---------------------------------------------------------------------
+
     public SettingsSection AddSection(string title, string? description = null) {
       SettingsSection section = new SettingsSection(title, description) { Theme = theme };
+      section.Category = building ?? (HasCategories ? categories[categories.Count - 1] : null);
       section.HeightChanged += delegate { LayoutSections(); };
+      section.EyebrowClicked += delegate {
+        if (section.Category != null)
+          ShowCategory(section.Category.Id, section.Title);
+      };
+      if (HasCategories)
+        section.Visible = !IsSearching && section.Category == selected;
       sections.Add(section);
       scroller.Controls.Add(section);
       LayoutSections();
@@ -86,20 +411,104 @@ namespace OpenHardwareMonitor.GUI.Modern {
       scroller.AutoScrollPosition = new Point(0, Math.Max(0, top));
     }
 
-    /// <summary>Re-reads every row, for values that change elsewhere.</summary>
+    private void Flash(SettingsSection section) {
+      if (flashing != null)
+        flashing.Highlighted = false;
+      flashing = section;
+      section.Highlighted = true;
+      flashTimer ??= new Timer { Interval = 1600 };
+      flashTimer.Stop();
+      flashTimer.Tick += OnFlashEnd;
+      flashTimer.Start();
+    }
+
+    private void OnFlashEnd(object? sender, EventArgs e) {
+      flashTimer!.Stop();
+      flashTimer.Tick -= OnFlashEnd;
+      if (flashing != null)
+        flashing.Highlighted = false;
+      flashing = null;
+    }
+
+    /// <summary>Re-reads the rows on show (all of them on a page without categories).</summary>
     public void RefreshValues() {
       foreach (SettingsSection section in sections)
-        section.RefreshValues();
+        if (!HasCategories || section.Visible)
+          section.RefreshValues();
+    }
+
+    private void FocusContent() {
+      scroller.SelectNextControl(null, true, true, true, true);
+    }
+
+    // ---- layout -----------------------------------------------------------------------
+
+    /// <summary>True when the rail is folded into the category button.</summary>
+    public bool IsCompact {
+      get { return compact; }
+    }
+
+    protected override void OnLayout(LayoutEventArgs e) {
+      base.OnLayout(e);
+      if (!HasCategories || rail == null)
+        return;
+      int margin = S(24);
+      bool narrow = Width < S(880);
+      if (narrow != compact) {
+        compact = narrow;
+        rail.Visible = !compact;
+        picker!.Visible = compact;
+      }
+      int fieldHeight = S(34);
+      if (!compact) {
+        int railWidth = S(216);
+        search!.Bounds = new Rectangle(margin, S(20), railWidth, fieldHeight);
+        int railTop = search.Bottom + S(12);
+        rail.Bounds = new Rectangle(margin, railTop, railWidth, Math.Max(0, Height - railTop - S(12)));
+        int left = margin + railWidth + S(20);
+        scroller.Bounds = new Rectangle(left, 0, Math.Max(0, Width - left), Height);
+      } else {
+        int pickerWidth = Math.Min(S(240), Math.Max(S(150), (Width - 2 * margin) / 2));
+        picker!.Bounds = new Rectangle(margin, S(14), pickerWidth, fieldHeight);
+        int searchLeft = picker.Right + S(8);
+        search!.Bounds = new Rectangle(searchLeft, S(14), Math.Max(S(80), Width - margin - searchLeft), fieldHeight);
+        int top = picker.Bottom + S(6);
+        scroller.Bounds = new Rectangle(0, top, Width, Math.Max(0, Height - top));
+      }
+      LayoutSections();
     }
 
     private void LayoutSections() {
       int margin = S(24), gap = S(16);
-      int width = Math.Min(S(820), Math.Max(S(360), scroller.ClientSize.Width - 2 * margin));
       int x = margin;
+      int available = scroller.ClientSize.Width - 2 * margin;
+      if (HasCategories && !compact) {
+        // The scroller starts right of the rail.
+        x = S(4);
+        available = scroller.ClientSize.Width - x - margin;
+      }
+      int width = Math.Min(S(820), Math.Max(S(300), available));
       Point scroll = scroller.AutoScrollPosition;
       int y = S(4);
       scroller.SuspendLayout();
-      foreach (SettingsSection section in sections) {
+      if (HasCategories && categoryHeader != null) {
+        y = compact ? S(10) : S(18);
+        int headerHeight = categoryHeader.MeasureHeight(width);
+        Rectangle headerBounds = new Rectangle(x + scroll.X, y + scroll.Y, width, headerHeight);
+        if (categoryHeader.Bounds != headerBounds)
+          categoryHeader.Bounds = headerBounds;
+        y += headerHeight + S(16);
+        if (restartNotice!.Visible) {
+          int noticeHeight = restartNotice.MeasureHeight(width);
+          Rectangle noticeBounds = new Rectangle(x + scroll.X, y + scroll.Y, width, noticeHeight);
+          if (restartNotice.Bounds != noticeBounds)
+            restartNotice.Bounds = noticeBounds;
+          y += noticeHeight + gap;
+        }
+      }
+      foreach (SettingsSection section in OrderedSections()) {
+        if (HasCategories && !section.Visible)
+          continue;
         int height = section.MeasureHeight(width);
         Rectangle bounds = new Rectangle(x + scroll.X, y + scroll.Y, width, height);
         if (section.Bounds != bounds)
@@ -108,6 +517,41 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       scroller.AutoScrollMargin = new Size(0, margin);
       scroller.ResumeLayout(true);
+    }
+
+    /// <summary>Sections in rail order (they are built in the order categories are first shown).</summary>
+    private IEnumerable<SettingsSection> OrderedSections() {
+      if (!HasCategories)
+        return sections;
+      List<SettingsSection> ordered = new List<SettingsSection>(sections);
+      // A stable sort: by category, then the order the sections were added.
+      Dictionary<SettingsSection, int> order = new Dictionary<SettingsSection, int>();
+      for (int i = 0; i < sections.Count; i++)
+        order[sections[i]] = i;
+      ordered.Sort((a, b) => {
+        int ca = a.Category?.Index ?? int.MaxValue, cb = b.Category?.Index ?? int.MaxValue;
+        return ca != cb ? ca.CompareTo(cb) : order[a].CompareTo(order[b]);
+      });
+      return ordered;
+    }
+
+    // ---- keys -------------------------------------------------------------------------
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
+      // Escape first clears a search, before the window takes it as "back
+      // to the overview".
+      if (keyData == Keys.Escape && search != null && search.Text.Length > 0 && ContainsFocus) {
+        search.Text = "";
+        search.FocusText();
+        return true;
+      }
+      return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    protected override void Dispose(bool disposing) {
+      if (disposing)
+        flashTimer?.Dispose();
+      base.Dispose(disposing);
     }
   }
 
@@ -121,18 +565,32 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly List<SettingRow> rows = new List<SettingRow>();
     private Theme theme = Theme.Current;
     private int fontDpi;
-    private Font? titleFont, descriptionFont;
+    private Font? titleFont, descriptionFont, eyebrowFont;
     private int lastHeight;
+    private string? eyebrow;
+    private bool highlighted;
 
     internal SettingsSection(string title, string? description) {
       TabStop = false;
       this.title = title;
       this.description = description;
+      AccessibleName = title;
+      AccessibleRole = AccessibleRole.Grouping;
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
     }
 
     internal event EventHandler? HeightChanged;
+
+    /// <summary>The category name above the title in search results was clicked.</summary>
+    internal event EventHandler? EyebrowClicked;
+
+    public string Title {
+      get { return title; }
+    }
+
+    /// <summary>The category the section belongs to, or null on a page without categories.</summary>
+    public SettingsCategory? Category { get; internal set; }
 
     public Theme Theme {
       get { return theme; }
@@ -145,6 +603,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    /// <summary>Marks the section for a moment after a link opened it.</summary>
+    internal bool Highlighted {
+      get { return highlighted; }
+      set {
+        if (highlighted == value)
+          return;
+        highlighted = value;
+        Invalidate();
+      }
+    }
+
     private float S(float logical) {
       return logical * DeviceDpi / 96f;
     }
@@ -154,16 +623,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       titleFont?.Dispose();
       descriptionFont?.Dispose();
+      eyebrowFont?.Dispose();
       fontDpi = DeviceDpi;
       titleFont = Theme.CreateFont(Theme.SemiboldFamily, 11f, FontStyle.Regular, DeviceDpi);
       descriptionFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
+      eyebrowFont = Theme.CaptionFont(DeviceDpi, 7.5f);
     }
 
     // ---- rows -------------------------------------------------------------------
 
     public void AddToggle(string title, string? description, Func<bool> get, Action<bool> set,
       Func<bool>? enabled = null) {
-      ToggleSwitch toggle = new ToggleSwitch();
+      ToggleSwitch toggle = new ToggleSwitch { AccessibleName = title };
       SettingRow row = null!;
       row = AddRow(title, description, toggle, () => {
         row.Sync(() => toggle.Checked = get());
@@ -181,9 +652,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void AddChoice(string title, string? description, string[] options, Func<int> get,
       Action<int> set) {
-      SegmentedControl choice = new SegmentedControl { Items = options };
+      SegmentedControl choice = new SegmentedControl { Items = options, AccessibleName = title };
       SettingRow row = null!;
       row = AddRow(title, description, choice, () => row.Sync(() => choice.SelectedIndex = get()));
+      row.Options = string.Join(" ", options);
       choice.SelectedIndexChanged += delegate {
         if (!row.Syncing && choice.SelectedIndex >= 0) {
           set(choice.SelectedIndex);
@@ -203,12 +675,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SettingRow row = AddRow(title, describe != null ? describe() : description, button,
         visible == null ? null : () => button.Visible = visible());
       row.DescriptionProvider = describe;
+      // A screen reader reads "Reset, Minimum and maximum values" rather than "Reset".
+      button.AccessibleName = buttonText + ", " + title;
       button.Click += delegate { action(); };
       row.RefreshValues();
     }
 
     /// <summary>A row with any shared control as its editor, such as a text field.</summary>
     public void AddEditor(string title, string? description, ModernControl editor) {
+      if (string.IsNullOrEmpty(editor.AccessibleName))
+        editor.AccessibleName = title;
       AddRow(title, description, editor, null);
     }
 
@@ -223,10 +699,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// available update). Re-evaluated whenever the values are refreshed.
     /// </summary>
     public void ShowLastRowWhen(Func<bool> visible) {
-      if (rows.Count == 0)
-        throw new InvalidOperationException("Add a row first.");
-      rows[rows.Count - 1].ShownProvider = visible;
+      LastRow.ShownProvider = visible;
       RefreshValues();
+    }
+
+    /// <summary>More words the row added last is found by, such as "fahrenheit" for the unit.</summary>
+    public void KeywordsForLastRow(string keywords) {
+      LastRow.Keywords = keywords;
+    }
+
+    /// <summary>
+    /// A small badge after the title of the row added last, such as
+    /// "Restart to apply"; null hides it. Re-read on every refresh.
+    /// </summary>
+    public void BadgeForLastRow(Func<string?> badge) {
+      LastRow.BadgeProvider = badge;
+      LastRow.RefreshValues();
+    }
+
+    private SettingRow LastRow {
+      get {
+        if (rows.Count == 0)
+          throw new InvalidOperationException("Add a row first.");
+        return rows[rows.Count - 1];
+      }
     }
 
     private SettingRow AddRow(string title, string? description, ModernControl? editor,
@@ -241,6 +737,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void RefreshValues() {
       foreach (SettingRow row in rows)
         row.RefreshValues();
+      NotifyHeight();
+    }
+
+    private void NotifyHeight() {
       int height = MeasureHeight(Width);
       if (height != lastHeight) {
         lastHeight = height;
@@ -248,12 +748,89 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    // ---- search -----------------------------------------------------------------
+
+    /// <summary>
+    /// Shows only the rows that match; all of them when the section itself
+    /// matches. Returns how many rows are shown.
+    /// </summary>
+    internal int ApplySearch(IReadOnlyList<string> terms, SettingsCategory? category) {
+      string categoryWords = category == null ? "" : category.Title + " " + category.Keywords;
+      bool sectionHit = SettingsSearch.Matches(
+        SettingsSearch.Haystack(title, description, categoryWords), terms);
+      int shown = 0;
+      SuspendLayout();
+      foreach (SettingRow row in rows) {
+        bool hit = sectionHit || SettingsSearch.Matches(row.Haystack(title + " " + categoryWords), terms);
+        row.Filtered = !hit;
+        if (row.IsShown)
+          shown++;
+      }
+      eyebrow = category?.Title;
+      Cursor = Cursors.Default;
+      ResumeLayout(true);
+      Invalidate();
+      lastHeight = MeasureHeight(Width);
+      return shown;
+    }
+
+    internal void ClearSearch() {
+      if (eyebrow == null)
+        return;
+      eyebrow = null;
+      SuspendLayout();
+      foreach (SettingRow row in rows)
+        row.Filtered = false;
+      ResumeLayout(true);
+      Invalidate();
+      lastHeight = MeasureHeight(Width);
+    }
+
+    private RectangleF EyebrowBounds {
+      get {
+        if (eyebrow == null)
+          return RectangleF.Empty;
+        EnsureFonts();
+        float pad = S(22);
+        Size size = TextRenderer.MeasureText(Theme.Caption(eyebrow) + "  ›", eyebrowFont!, Size.Empty,
+          Flags | TextFormatFlags.SingleLine);
+        return new RectangleF(pad, S(16), size.Width, size.Height);
+      }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e) {
+      base.OnMouseMove(e);
+      Cursor want = eyebrow != null && EyebrowBounds.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
+      if (Cursor != want)
+        Cursor = want;
+    }
+
+    protected override void OnMouseClick(MouseEventArgs e) {
+      base.OnMouseClick(e);
+      if (e.Button == MouseButtons.Left && eyebrow != null && EyebrowBounds.Contains(e.Location))
+        EyebrowClicked?.Invoke(this, EventArgs.Empty);
+    }
+
     // ---- layout and painting -----------------------------------------------------
+
+    private float TextTop() {
+      float pad = S(22);
+      return eyebrow != null ? S(16) + eyebrowFont!.Height + S(6) : pad;
+    }
+
+    private bool HasRowsShown {
+      get {
+        foreach (SettingRow row in rows)
+          if (row.IsShown)
+            return true;
+        return false;
+      }
+    }
 
     internal int MeasureHeight(int width) {
       EnsureFonts();
       float pad = S(22);
-      float y = pad + titleFont!.Height;
+      float y = TextTop() + titleFont!.Height;
       if (!string.IsNullOrEmpty(description))
         y += S(4) + TextRenderer.MeasureText(description, descriptionFont!,
           new Size(Math.Max(50, (int)(width - 2 * pad)), int.MaxValue),
@@ -262,6 +839,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (SettingRow row in rows)
         if (row.IsShown)
           y += row.MeasureHeight((int)(width - 2 * pad));
+      if (!HasRowsShown)
+        y += S(4);
       return (int)Math.Ceiling(y + pad - S(4));
     }
 
@@ -269,7 +848,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       base.OnLayout(levent);
       EnsureFonts();
       float pad = S(22);
-      float y = pad + titleFont!.Height;
+      float y = TextTop() + titleFont!.Height;
       if (!string.IsNullOrEmpty(description))
         y += S(4) + TextRenderer.MeasureText(description, descriptionFont!,
           new Size(Math.Max(50, (int)(Width - 2 * pad)), int.MaxValue),
@@ -293,17 +872,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RectangleF card = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
       using (GraphicsPath path = Theme.RoundedRect(card, S(Theme.RadiusModule)))
       using (SolidBrush surface = new SolidBrush(theme.Surface))
-      using (Pen border = new Pen(theme.Border, Math.Max(1f, S(1)))) {
+      using (Pen border = new Pen(highlighted ? theme.Accent : theme.Border,
+        Math.Max(1f, S(highlighted ? 1.5f : 1)))) {
         g.FillPath(surface, path);
         g.DrawPath(border, path);
       }
       float pad = S(22);
-      TextRenderer.DrawText(g, title, titleFont!, new Point((int)pad, (int)pad), theme.Text,
+      if (eyebrow != null)
+        TextRenderer.DrawText(g, Theme.Caption(eyebrow) + "  ›", eyebrowFont!,
+          Point.Round(EyebrowBounds.Location), theme.TextTertiary, Flags | TextFormatFlags.SingleLine);
+      float top = TextTop();
+      TextRenderer.DrawText(g, title, titleFont!, new Point((int)pad, (int)top), theme.Text,
         Flags | TextFormatFlags.SingleLine);
       if (!string.IsNullOrEmpty(description)) {
         int width = (int)(Width - 2 * pad);
         TextRenderer.DrawText(g, description, descriptionFont!,
-          new Rectangle((int)pad, (int)(pad + titleFont!.Height + S(4)), width, Height),
+          new Rectangle((int)pad, (int)(top + titleFont!.Height + S(4)), width, Height),
           theme.TextSecondary, Flags | TextFormatFlags.WordBreak);
       }
     }
@@ -312,6 +896,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (disposing) {
         titleFont?.Dispose();
         descriptionFont?.Dispose();
+        eyebrowFont?.Dispose();
       }
       base.Dispose(disposing);
     }
@@ -328,7 +913,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly Action? refresh;
     private Theme theme = Theme.Current;
     private int fontDpi;
-    private Font? titleFont, descriptionFont;
+    private Font? titleFont, descriptionFont, badgeFont;
+    private bool shownByState = true;
+    private bool filtered;
+    private string? badge;
 
     public SettingRow(string title, string? description, ModernControl? editor, Action? refresh) {
       TabStop = false;
@@ -341,11 +929,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (editor != null)
         Controls.Add(editor);
       AccessibleName = title;
+      AccessibleDescription = description;
     }
 
     public bool Syncing { get; private set; }
 
     public Func<string>? DescriptionProvider { get; set; }
+
+    /// <summary>The labels of a choice, which the search also looks at.</summary>
+    public string? Options { get; set; }
+
+    /// <summary>More words the search finds the row by.</summary>
+    public string? Keywords { get; set; }
+
+    public Func<string?>? BadgeProvider { get; set; }
 
     public Theme Theme {
       get { return theme; }
@@ -373,19 +970,42 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    /// <summary>Decides <see cref="IsShown"/>; see SettingsSection.ShowLastRowWhen.</summary>
+    /// <summary>Decides whether the state shows the row; see SettingsSection.ShowLastRowWhen.</summary>
     public Func<bool>? ShownProvider { get; set; }
 
+    /// <summary>Hidden by the settings search.</summary>
+    public bool Filtered {
+      get { return filtered; }
+      set {
+        if (filtered == value)
+          return;
+        filtered = value;
+        UpdateShown();
+      }
+    }
+
     /// <summary>Whether the section lays the row out. Unlike Visible, it does not depend on the parent.</summary>
-    public bool IsShown { get; private set; } = true;
+    public bool IsShown {
+      get { return shownByState && !filtered; }
+    }
+
+    private void UpdateShown() {
+      if (Visible != IsShown) {
+        Visible = IsShown;
+        Parent?.PerformLayout();
+      }
+    }
+
+    internal string Haystack(string context) {
+      return SettingsSearch.Haystack(title, description, Options, Keywords, context);
+    }
 
     public void RefreshValues() {
       if (ShownProvider != null) {
         bool shown = ShownProvider();
-        if (shown != IsShown) {
-          IsShown = shown;
-          Visible = shown;
-          Parent?.PerformLayout();
+        if (shown != shownByState) {
+          shownByState = shown;
+          UpdateShown();
         }
       }
       refresh?.Invoke();
@@ -393,6 +1013,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         string text = DescriptionProvider();
         if (text != description) {
           description = text;
+          AccessibleDescription = text;
+          Invalidate();
+        }
+      }
+      if (BadgeProvider != null) {
+        string? text = BadgeProvider();
+        if (text != badge) {
+          badge = text;
           Invalidate();
         }
       }
@@ -403,9 +1031,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       titleFont?.Dispose();
       descriptionFont?.Dispose();
+      badgeFont?.Dispose();
       fontDpi = DeviceDpi;
       titleFont = Theme.CreateFont(Theme.TextFamily, 10f, FontStyle.Regular, DeviceDpi);
       descriptionFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi);
+      badgeFont = Theme.CaptionFont(DeviceDpi, 7f);
     }
 
     private int EditorWidth {
@@ -447,8 +1077,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
         textHeight += (int)S(2) + descriptionSize.Height;
       }
       int y = (Height - textHeight) / 2;
-      TextRenderer.DrawText(g, title, titleFont, new Rectangle(0, y, textWidth, titleFont.Height),
+      int titleWidth = textWidth;
+      Size badgeSize = Size.Empty;
+      if (!string.IsNullOrEmpty(badge)) {
+        badgeSize = TextRenderer.MeasureText(Theme.Caption(badge), badgeFont!, Size.Empty,
+          Flags | TextFormatFlags.SingleLine);
+        titleWidth = Math.Max((int)S(40), textWidth - badgeSize.Width - (int)S(20));
+      }
+      TextRenderer.DrawText(g, title, titleFont, new Rectangle(0, y, titleWidth, titleFont.Height),
         theme.Text, Flags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+      if (!string.IsNullOrEmpty(badge)) {
+        // A state, so in the state colour: the setting waits for a restart.
+        int titleDrawn = Math.Min(titleWidth, TextRenderer.MeasureText(title, titleFont, Size.Empty,
+          Flags | TextFormatFlags.SingleLine).Width);
+        RectangleF chip = new RectangleF(titleDrawn + S(10), y + (titleFont.Height - badgeSize.Height - S(4)) / 2f,
+          badgeSize.Width + S(10), badgeSize.Height + S(4));
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall)))
+          g.DrawPath(PaintCache.Pen(theme.Warm, Math.Max(1f, S(1))), path);
+        TextRenderer.DrawText(g, Theme.Caption(badge), badgeFont,
+          new Point((int)(chip.X + S(5)), (int)(chip.Y + S(2))), theme.Warm, Flags | TextFormatFlags.SingleLine);
+      }
       if (!string.IsNullOrEmpty(description))
         TextRenderer.DrawText(g, description, descriptionFont!,
           new Rectangle(0, y + titleFont.Height + (int)S(2), textWidth, descriptionSize.Height),
@@ -459,6 +1108,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (disposing) {
         titleFont?.Dispose();
         descriptionFont?.Dispose();
+        badgeFont?.Dispose();
       }
       base.Dispose(disposing);
     }

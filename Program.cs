@@ -69,6 +69,10 @@ namespace OpenHardwareMonitor {
         }
         LogStart();
 
+        // A backup chosen under Settings › Data and privacy › Restore is put
+        // in place now, before anything reads the settings or the data files.
+        ApplyPendingRestore();
+
         // A new version that keeps failing to start is replaced by the
         // previous one, which then starts instead.
         if (RollBackFailedUpdate())
@@ -94,6 +98,23 @@ namespace OpenHardwareMonitor {
         }
 
         GC.KeepAlive(mutex);
+      }
+    }
+
+    /// <summary>What a restore applied at this start did, for a notice in the window; null if none.</summary>
+    internal static DataRestoreResult RestoreResult { get; private set; }
+
+    /// <summary>Puts a staged backup in place; see <see cref="DataBackup"/>.</summary>
+    private static void ApplyPendingRestore() {
+      try {
+        RestoreResult = DataBackup.ApplyPending(AppDataPaths.Root, DateTime.Now);
+        if (RestoreResult != null)
+          ApplicationLog.Info("Restored " + RestoreResult.Restored + " files from a backup" +
+            (RestoreResult.SafetyFolder != null ? "; the replaced files are in " + RestoreResult.SafetyFolder : "") + ".");
+      } catch (Exception ex) {
+        // The staged files stay and the next start tries again; the
+        // application itself must start either way.
+        ApplicationLog.Error("Restoring a backup failed.", ex);
       }
     }
 

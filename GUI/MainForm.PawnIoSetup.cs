@@ -22,14 +22,17 @@ namespace OpenHardwareMonitor.GUI {
   /// </summary>
   partial class MainForm {
 
+    /// <summary>Reads the setup state; off-screen renders put a fixed state here.</summary>
+    internal static System.Func<PawnIoSetupStatus> PawnIoStatusSource = PawnIoSetupStatus.Capture;
+
     private void AddPawnIoSetupRow(SettingsSection access) {
       // The row refreshes its visibility and then its description; one
       // snapshot serves both.
       PawnIoSetupStatus? last = null;
       access.AddButton("Full sensor access", null, "Set up", ShowPawnIoSetup,
         ButtonKind.Primary,
-        () => !(last = PawnIoSetupStatus.Capture()).IsComplete,
-        () => PawnIoSetupDialog.Summarize(last ?? PawnIoSetupStatus.Capture()));
+        () => !(last = PawnIoStatusSource()).IsComplete,
+        () => PawnIoSetupDialog.Summarize(last ?? PawnIoStatusSource()));
     }
 
     private void ShowPawnIoSetup() {

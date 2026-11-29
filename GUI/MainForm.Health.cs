@@ -243,6 +243,7 @@ namespace OpenHardwareMonitor.GUI {
       section.AddToggle("Learn cooling health",
         "Records steady temperatures as daily statistics (about 2 MB a year).",
         () => service.Enabled, value => service.Enabled = value);
+      section.KeywordsForLastRow("dust thermal paste degradation");
       section.AddInfo("Status", DescribeCoolingHealth);
       section.AddButton("Health page", "Every part against its baseline, with weekly trends (Ctrl+4).",
         "Open", () => ShowHealthPage(null));
@@ -257,12 +258,16 @@ namespace OpenHardwareMonitor.GUI {
         });
       section.AddButton("Learned data",
         "Deletes everything learned so far, including the baseline. Learning starts over.",
-        "Reset", () => {
-          if (ModernMessage.Confirm(this, "Reset learned cooling data?",
-            "Everything learned about your PC's temperatures is deleted, including the baseline, and " +
-            "learning starts over. This cannot be undone.", "Reset"))
-            RunCoolingAction(service.ResetData);
-        });
+        "Reset", ResetCoolingData);
+    }
+
+    /// <summary>Asks, then deletes what cooling health learned (also under Settings › Data and privacy).</summary>
+    private void ResetCoolingData() {
+      CoolingHealthService? service = coolingHealth;
+      if (service != null && ModernMessage.Confirm(this, "Reset learned cooling data?",
+        "Everything learned about your PC's temperatures is deleted, including the baseline, and " +
+        "learning starts over. This cannot be undone.", "Reset"))
+        RunCoolingAction(service.ResetData);
     }
 
     private void RunCoolingAction(Action action) {

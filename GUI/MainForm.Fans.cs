@@ -83,6 +83,15 @@ namespace OpenHardwareMonitor.GUI {
         "detection stop, and every fan follows the motherboard and graphics driver. " +
         "Your settings are kept for when you turn it back on.",
         () => FanControlEnabled, value => FanControlEnabled = value);
+      fans.KeywordsForLastRow("fan control speed curve");
+      fans.AddInfo("Access", () => ((IFanControlHost)this).AccessNote ??
+        "Fan speeds can be changed on this PC.");
+      fans.AddButton("Fans page", "Fixed speeds, curves, profiles and calibration for each fan (Ctrl+3).", "Open",
+        () => {
+          int index = System.Array.IndexOf(pages, fansPage);
+          if (index >= 0)
+            ShowPage(index);
+        });
     }
 
     private ToolStripMenuItem CreateFanProfileMenu() {
