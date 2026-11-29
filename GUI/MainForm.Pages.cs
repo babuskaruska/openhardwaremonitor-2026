@@ -81,6 +81,7 @@ namespace OpenHardwareMonitor.GUI {
       BuildSettings(settingsPage);
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
+      InitializeIntroduction(); // MainForm.Welcome.cs
 
       SuspendLayout();
       Controls.Add(fansPage);
@@ -153,6 +154,8 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripMenuItem("Rescan hardware", null,
         delegate { resetClick(this, EventArgs.Empty); }));
       menu.Items.Add(CreateReportProblemMenuItem());
+      menu.Items.Add(new ToolStripMenuItem("Welcome", null, delegate { ShowWelcome(); }));
+      menu.Items.Add(new ToolStripMenuItem("What is new", null, delegate { ShowWhatsNew(); }));
       menu.Items.Add(new ToolStripMenuItem("About Open Hardware Monitor", null,
         delegate { aboutMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { Close(); }));

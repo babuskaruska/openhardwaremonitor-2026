@@ -1,0 +1,103 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+using OpenHardwareMonitor.Hardware.Maintenance;
+using Xunit;
+
+namespace OpenHardwareMonitor.Tests {
+
+  public class IntroductionTests {
+
+    [Fact]
+    public void FirstStartWelcomesAndAnnouncesNothing() {
+      FanTestSettings settings = new FanTestSettings();
+      Introduction state = Introduction.Evaluate(settings, "0.15.0", false, false);
+      Assert.True(state.ShowWelcome);
+      Assert.False(state.ShowWhatsNew);
+      Assert.Equal("0.15.0", settings.GetValue(Introduction.LastVersionKey, ""));
+
+      state.MarkWelcomeSeen();
+      Assert.Equal("1", settings.GetValue(Introduction.WelcomeKey, ""));
+      Assert.False(Introduction.Evaluate(settings, "0.15.0", true, false).ShowWelcome);
+    }
+
+    [Fact]
+    public void SkippedWelcomeIsNotShownAgain() {
+      FanTestSettings settings = new FanTestSettings();
+      Introduction.Evaluate(settings, "0.15.0", false, false).MarkWelcomeSeen();
+      // The window was never moved, so no position was saved.
+      Introduction again = Introduction.Evaluate(settings, "0.15.0", false, false);
+      Assert.False(again.ShowWelcome);
+      Assert.False(again.ShowWhatsNew);
+    }
+
+    [Fact]
+    public void UpgradeFromAVersionWithoutTheMechanismAnnounces() {
+      FanTestSettings settings = new FanTestSettings();
+      settings.SetValue("mainForm.Location.X", "100");
+      Introduction state = Introduction.Evaluate(settings, "0.15.0-dev+abc", true, false);
+      Assert.False(state.ShowWelcome);
+      Assert.True(state.ShowWhatsNew);
+      Assert.Equal("0.15.0", state.Running.ToString());
+      Assert.NotEmpty(state.Highlights);
+    }
+
+    [Fact]
+    public void AnnouncementStaysUntilAcknowledged() {
+      FanTestSettings settings = new FanTestSettings();
+      settings.SetValue(Introduction.LastVersionKey, "0.14.0");
+      Assert.True(Introduction.Evaluate(settings, "0.15.0", true, false).ShowWhatsNew);
+      // Restarted without opening or dismissing it.
+      Introduction restarted = Introduction.Evaluate(settings, "0.15.0", true, false);
+      Assert.True(restarted.ShowWhatsNew);
+      restarted.MarkWhatsNewSeen();
+      Assert.False(Introduction.Evaluate(settings, "0.15.0", true, false).ShowWhatsNew);
+    }
+
+    [Theory]
+    [InlineData("0.15.0", "0.15.0", false)]
+    [InlineData("0.15.0", "0.14.2", false)]
+    [InlineData("0.15.0", "0.15.1", true)]
+    [InlineData("0.9.6", "0.15.0", true)]
+    public void OnlyANewerVersionAnnounces(string previous, string running, bool expected) {
+      FanTestSettings settings = new FanTestSettings();
+      settings.SetValue(Introduction.LastVersionKey, previous);
+      Assert.Equal(expected, Introduction.Evaluate(settings, running, true, false).ShowWhatsNew);
+    }
+
+    [Fact]
+    public void AnInstalledUpdateAnnouncesEvenWithTheSameRecordedVersion() {
+      FanTestSettings settings = new FanTestSettings();
+      settings.SetValue(Introduction.LastVersionKey, "0.15.0");
+      Assert.True(Introduction.Evaluate(settings, "0.15.0", true, true).ShowWhatsNew);
+    }
+
+    [Fact]
+    public void AnOlderAnnouncementGivesWayToTheNewVersion() {
+      FanTestSettings settings = new FanTestSettings();
+      settings.SetValue(Introduction.LastVersionKey, "0.14.0");
+      Introduction.Evaluate(settings, "0.15.0", true, false);
+      // Updated again before acknowledging 0.15.
+      Introduction state = Introduction.Evaluate(settings, "0.16.0", true, false);
+      Assert.True(state.ShowWhatsNew);
+      Assert.Equal("0.16.0", settings.GetValue(Introduction.PendingKey, ""));
+    }
+
+    [Fact]
+    public void HighlightsAreShortAndPlain() {
+      foreach (ReleaseHighlight highlight in ReleaseHighlights.For(SemanticVersion.Parse("0.15.0"))) {
+        Assert.InRange(highlight.Title.Length, 1, 40);
+        Assert.InRange(highlight.Text.Length, 1, 200);
+        Assert.EndsWith(".", highlight.Text);
+      }
+      Assert.Empty(ReleaseHighlights.For(SemanticVersion.Parse("0.1.0")));
+    }
+  }
+}

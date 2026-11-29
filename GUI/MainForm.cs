@@ -275,17 +275,10 @@ namespace OpenHardwareMonitor.GUI {
       optionsMenuItem.DropDownItems.Insert(
         optionsMenuItem.DropDownItems.IndexOf(temperatureUnitsMenuItem),
         themeMenuItem);
+      // The colour mode is read before any window exists (Program.cs), so a
+      // new theme applies at the next start; Settings and the welcome say so
+      // next to the choice instead of in a message box.
       theme = new UserRadioGroup("theme", 0, themeItems, settings);
-      bool themeInitialized = false;
-      theme.Changed += delegate(object sender, EventArgs e) {
-        // Changed fires once on subscription; only react to real changes.
-        if (!themeInitialized)
-          return;
-        MessageBox.Show(this, "The new theme will be applied the next time " +
-          "Open Hardware Monitor starts.", "Theme", MessageBoxButtons.OK,
-          MessageBoxIcon.Information);
-      };
-      themeInitialized = true;
 
       server = new HttpServer(root, computer, this, settings);
       server.HardwareLock = poller.Sync;

@@ -98,8 +98,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       host = new BufferedPanel { Dock = DockStyle.Fill, AutoScroll = true };
       host.Resize += delegate { LayoutCards(false); };
 
-      // Docking resolves from the last-added control, so the header goes last.
+      // Docking resolves from the last-added control, so the header goes
+      // last and the notice (OverviewPanel.Notice.cs) sits right under it.
+      InitializeNotice();
       Controls.Add(host);
+      Controls.Add(notice);
       Controls.Add(header);
 
       computer.HardwareAdded += OnHardwareChanged;
@@ -158,6 +161,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       BackColor = theme.Background;
       host.BackColor = theme.Background;
       header.Theme = theme;
+      notice.Theme = theme;
       foreach (CardSlot slot in slots)
         slot.Card.Theme = theme;
       Invalidate(true);

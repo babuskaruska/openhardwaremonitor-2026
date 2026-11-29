@@ -110,11 +110,11 @@ namespace OpenHardwareMonitor.GUI {
           ConfirmUpdateLater(executable);
         if (updated) {
           ApplicationLog.Info("Updated to " + Application.ProductVersion + ".");
-          string notes = ReleaseNotesUrl();
+          // The click opens the highlights in the window (MainForm.Welcome.cs).
           SynchronizationContext.Current?.Post(_ => systemTray.ShowNotification(
             "Open Hardware Monitor was updated",
             "You now have version " + updateChecker.RunningVersion + ". Click for what is new.",
-            ToolTipIcon.Info, () => ShellLauncher.OpenUrl(notes)), null);
+            ToolTipIcon.Info, ShowWhatsNew), null);
         }
       }
       InitializeAutoUpdate();
