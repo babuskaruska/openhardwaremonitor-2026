@@ -55,6 +55,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       set {
         message = value ?? "";
         AccessibleName = "Safe mode: " + message;
+        UpdateHeight();
+        PerformLayout();
         Invalidate();
       }
     }
@@ -91,10 +93,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
       UpdateHeight();
     }
 
+    private float stripHeight = 60;
+
+    // The strip grows with the message, so nothing is cut off in a narrow window.
     private void UpdateHeight() {
-      int height = (int)Math.Round(S(8) + S(60) + S(4));
+      EnsureFonts();
+      float textWidth = TextWidth();
+      float needed = 60;
+      if (textWidth > 20 && message.Length > 0) {
+        Size size = TextRenderer.MeasureText(message, textFont!, new Size((int)textWidth, int.MaxValue),
+          TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
+        needed = Math.Max(60, size.Height / (DeviceDpi / 96f) + 22);
+      }
+      stripHeight = needed;
+      int height = (int)Math.Round(S(8) + S(stripHeight) + S(4));
       if (Height != height)
         Height = height;
+    }
+
+    private float TextWidth() {
+      float margin = S(Theme.PageMargin);
+      float left = margin + S(Theme.ModulePadding) + Lamp.Measure("Safe mode", captionFont!, S(1)).Width + S(12);
+      float buttons = S(12) + primary.GetPreferredSize(Size.Empty).Width + S(8) +
+        secondary.GetPreferredSize(Size.Empty).Width + S(12);
+      return Width - margin - buttons - left;
     }
 
     protected override void OnDpiChangedAfterParent(EventArgs e) {
@@ -107,13 +129,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private RectangleF Strip {
       get {
         float margin = S(Theme.PageMargin);
-        return new RectangleF(margin, S(8), Math.Max(10, Width - 2 * margin), S(60));
+        return new RectangleF(margin, S(8), Math.Max(10, Width - 2 * margin), S(stripHeight));
       }
+    }
+
+    protected override void OnResize(EventArgs e) {
+      base.OnResize(e);
+      UpdateHeight();
     }
 
     protected override void OnLayout(LayoutEventArgs levent) {
       base.OnLayout(levent);
-      UpdateHeight();
       RectangleF strip = Strip;
       float x = strip.Right - S(12);
       foreach (ModernButton button in new[] { secondary, primary }) {

@@ -465,7 +465,7 @@ namespace OpenHardwareMonitor.Tests {
       SafeMode.Activate(SafeModeReason.RepeatedProblems, check.RecentUncleanStarts, check.GroupsOpenAtCrash);
       Assert.True(SafeMode.IsGroupSkipped("motherboard"));
       Assert.False(SafeMode.IsGroupSkipped("Processor"));
-      Assert.Contains("reading motherboard", SafeMode.DescribeOff());
+      Assert.Contains("reading the motherboard", SafeMode.DescribeOff());
     }
 
     [Fact]

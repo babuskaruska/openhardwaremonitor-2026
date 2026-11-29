@@ -80,7 +80,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// Backs up and restores the settings and everything the application has
   /// learned: OpenHardwareMonitor.config (fan curves and tuning, alert rules
   /// and lighting profiles live in it), the history files (cooling, energy,
-  /// prices, drive wear, network usage, throttling, benchmarks) and the
+  /// prices, drive wear, network usage, throttling, stability test runs,
+  /// benchmarks) and the
   /// stress test certificates. Logs, crash and problem reports, PawnIO
   /// modules, update downloads and the files the stores move aside are left
   /// out.

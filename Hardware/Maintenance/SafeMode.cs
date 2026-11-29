@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace OpenHardwareMonitor.Hardware.Maintenance {
@@ -111,8 +112,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         "fan control", "lighting", "integrations (MQTT, overlay, web server)", "stress tests"
       };
       if (skippedGroups.Length > 0)
-        parts.Add("reading " + string.Join(", ", skippedGroups).ToLowerInvariant());
-      return string.Join(", ", parts);
+        parts.Add("reading the " + string.Join(", ", skippedGroups).ToLowerInvariant());
+      return string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
     }
 
     /// <summary>Why, in words, for the banner.</summary>

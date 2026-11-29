@@ -77,7 +77,8 @@ namespace OpenHardwareMonitor.GUI {
       folder.KeywordsForLastRow("appdata location files portable usb");
       folder.AddButton("Portable mode", "Keeps settings and data in a Data folder next to OpenHardwareMonitor.exe, " +
         "for example on a USB stick. Your data is copied there; the current folder is left as it is.",
-        "Make portable…", MakePortable, visible: () => AppDataPaths.Mode == DataFolderMode.Standard);
+        "Make portable…", MakePortable);
+      folder.ShowLastRowWhen(() => AppDataPaths.Mode == DataFolderMode.Standard);
       folder.KeywordsForLastRow("portable usb stick copy move data folder");
       folder.AddButton("Crash reports", "Written when something goes wrong. They stay here until you attach one " +
         "to a report yourself.", "Open folder", () => OpenFolder(CrashReport.DefaultDirectory));
@@ -89,8 +90,8 @@ namespace OpenHardwareMonitor.GUI {
     internal static string DescribeDataFolder() {
       switch (AppDataPaths.Mode) {
         case DataFolderMode.Portable:
-          return "Portable: " + AppDataPaths.Root + ". Delete portable.ini next to the program to go back to " +
-            @"%LOCALAPPDATA%\OpenHardwareMonitor.";
+          return "Portable: " + AppDataPaths.Root + ". To go back to " + @"%LOCALAPPDATA%\OpenHardwareMonitor, " +
+            "exit, then delete portable.ini and move the Data folder away from the program.";
         case DataFolderMode.Overridden:
           return "Chosen by " + AppDataPaths.OverrideVariable + ": " + AppDataPaths.Root;
         default:
