@@ -143,6 +143,9 @@ namespace OpenHardwareMonitor.GUI {
           return "The motherboard coin cell below " + AlertValueFormat.Format(
             DiagnosticThresholds.CmosBatteryLow, SensorType.Voltage, unit) +
             " for " + duration + ".";
+        case DiagnosticRules.CoolingWorse:
+          return "Cooling health finds a part clearly warmer than its learned baseline (dust, paste, a fan). " +
+            "At most once a week per part.";
         default:
           return "";
       }

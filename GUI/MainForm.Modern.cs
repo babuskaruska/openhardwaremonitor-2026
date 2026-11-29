@@ -143,6 +143,7 @@ namespace OpenHardwareMonitor.GUI {
       try { fanCurves.Update(); } catch (Exception ex) { NonFatalErrors.Report("Fan curves", ex); }
       try { alerts.Update(); } catch (Exception ex) { NonFatalErrors.Report("Alerts", ex); }
       try { recorder?.Tick(); } catch (Exception ex) { NonFatalErrors.Report("Recording", ex); }
+      try { coolingHealth?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Cooling health", ex); }
       try { lighting?.OnSensorThread(); } catch (Exception ex) { NonFatalErrors.Report("Lighting", ex); }
       try { integrations?.OnSensorThread(); } catch (Exception ex) { NonFatalErrors.Report("Integrations", ex); }
       try {

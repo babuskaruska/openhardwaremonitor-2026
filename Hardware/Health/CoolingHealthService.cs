@@ -58,6 +58,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     private volatile bool fahrenheit;
     private volatile CoolingReport? latest;
     private volatile string? loadProblem;
+    private volatile bool loading;
     private bool dirty;
     private DateTime lastSaveUtc;
 
@@ -306,6 +307,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
     /// Returns false when it could not be written; the data stays in memory.
     /// </summary>
     public bool Save() {
+      // Saving while the file is being read would replace it with the empty
+      // history that exists until loading finishes.
+      if (loading)
+        return false;
       CoolingHistory copy;
       Dictionary<ComponentRecord, DayRecord> partial = new Dictionary<ComponentRecord, DayRecord>();
       DateTime now;
@@ -360,6 +365,16 @@ namespace OpenHardwareMonitor.Hardware.Health {
     /// aside too, never overwritten. <see cref="LoadProblem"/> says what happened.
     /// </summary>
     public void Load() {
+      loading = true;
+      try {
+        LoadFile();
+      } finally {
+        loading = false;
+      }
+      RaiseChanged();
+    }
+
+    private void LoadFile() {
       CoolingHistory? loaded = null;
       string? problem = null;
       lock (fileSync) {
@@ -382,7 +397,6 @@ namespace OpenHardwareMonitor.Hardware.Health {
         Prune(Today(now));
         dirty = problem != null;
       }
-      RaiseChanged();
     }
 
     private static CoolingHistory? TryRead(string path, out string? problem) {

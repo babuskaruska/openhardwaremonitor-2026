@@ -34,6 +34,19 @@ namespace OpenHardwareMonitor.GUI {
 
     private const string Caption = "Export for AI";
 
+    /// <summary>Supplies the cooling-health report to include; set by the application.</summary>
+    internal static Func<Hardware.Health.CoolingReport?>? CoolingReport;
+
+    private static Hardware.Health.CoolingReport? TryGetCoolingReport() {
+      try {
+        return CoolingReport?.Invoke();
+      } catch (Exception ex) {
+        // A missing section is better than no export.
+        Hardware.Maintenance.NonFatalErrors.Report("Cooling health", ex);
+        return null;
+      }
+    }
+
     // A message box pumps messages, so a second click (for example from the
     // tray) could otherwise start another export while one is being reported.
     private static bool running;
@@ -74,12 +87,15 @@ namespace OpenHardwareMonitor.GUI {
       object? hardwareLock, IReadOnlyList<AlertRecord>? recentAlerts) {
       try {
         Cursor.Current = Cursors.WaitCursor;
+        // Cooling health keeps its own copy of its data; read it outside the hardware lock.
+        Hardware.Health.CoolingReport? cooling = TryGetCoolingReport();
         DiagnosticSnapshot snapshot;
         lock (hardwareLock ?? new object())
           snapshot = DiagnosticSnapshot.Capture(computer,
           new DiagnosticCaptureOptions {
             ApplicationName = "Open Hardware Monitor",
-            RecentAlerts = recentAlerts
+            RecentAlerts = recentAlerts,
+            Cooling = cooling
           });
         return DiagnosticExporter.WriteFiles(snapshot,
           DiagnosticExporter.DefaultDirectory);

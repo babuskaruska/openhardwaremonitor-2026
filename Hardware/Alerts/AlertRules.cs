@@ -102,7 +102,10 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
       new AlertRuleInfo(DiagnosticRules.VoltageOutOfRange,
         "Supply voltage out of range", TimeSpan.FromSeconds(10)),
       new AlertRuleInfo(DiagnosticRules.CmosBatteryLow,
-        "CMOS battery low", TimeSpan.FromSeconds(60))
+        "CMOS battery low", TimeSpan.FromSeconds(60)),
+      // Raised from cooling health (weeks of history), at most weekly per component.
+      new AlertRuleInfo(DiagnosticRules.CoolingWorse,
+        "Cooling got worse", TimeSpan.Zero)
     });
 
     public static TimeSpan Duration(string ruleId) {

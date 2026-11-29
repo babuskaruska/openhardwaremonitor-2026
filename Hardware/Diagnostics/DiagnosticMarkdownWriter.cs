@@ -38,6 +38,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       WriteSummary(md, snapshot);
       WriteFindings(md, snapshot);
       WriteRecentAlerts(md, snapshot);
+      if (snapshot.Cooling != null)
+        md.Append(Health.CoolingFormat.ToMarkdown(snapshot.Cooling));
       WriteHardware(md, snapshot);
       WriteAppendix(md, snapshot);
       return md.ToString();

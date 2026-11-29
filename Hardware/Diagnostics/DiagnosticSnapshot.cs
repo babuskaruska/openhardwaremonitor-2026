@@ -39,6 +39,12 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     /// </summary>
     public IReadOnlyList<AlertRecord>? RecentAlerts { get; set; }
 
+    /// <summary>
+    /// The cooling-health report to include (its findings join the analyzer's).
+    /// Null leaves the section out.
+    /// </summary>
+    public Health.CoolingReport? Cooling { get; set; }
+
     // Test seams: fixed clock and environment instead of the live machine.
     internal DateTimeOffset? Now { get; set; }
     internal DiagnosticSystemInfo? SystemInfo { get; set; }
@@ -87,6 +93,9 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     /// <summary>Alerts raised while the application ran, newest first, or null when not provided.</summary>
     public IReadOnlyList<AlertRecord>? RecentAlerts { get; internal set; }
+
+    /// <summary>Long-term cooling health, when the capture included it.</summary>
+    public Health.CoolingReport? Cooling { get; internal set; }
 
     /// <summary>Problems reading individual nodes; the rest was still captured.</summary>
     public IReadOnlyList<string> CaptureErrors { get; internal set; } =
@@ -164,6 +173,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       snapshot.CaptureErrors = errors;
       snapshot.RecentAlerts = options.RecentAlerts == null
         ? null : new List<AlertRecord>(options.RecentAlerts);
+      snapshot.Cooling = options.Cooling;
       snapshot.Findings = DiagnosticAnalyzer.Analyze(snapshot);
       return snapshot;
     }

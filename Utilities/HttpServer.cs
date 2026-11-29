@@ -26,6 +26,7 @@ using System.Threading;
 using OpenHardwareMonitor.GUI;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Hardware.Health;
 using OpenHardwareMonitor.Hardware.Integrations;
 using OpenHardwareMonitor.Hardware.Maintenance;
 
@@ -89,6 +90,12 @@ namespace OpenHardwareMonitor.Utilities {
     /// application sets it to the sensor thread's lock.
     /// </summary>
     public object? HardwareLock { get; set; }
+
+    /// <summary>
+    /// Cooling health for GET /api/v1/cooling and the diagnostics; null
+    /// answers that endpoint with 404. Set by the application.
+    /// </summary>
+    public CoolingHealthService? CoolingHealth { get; set; }
     private readonly PersistentSettings settings;
     private readonly Dictionary<string, string> resources;
     private readonly string accessToken;
@@ -341,6 +348,9 @@ namespace OpenHardwareMonitor.Utilities {
           return;
         case "data.json":
           SendJson(response, BuildLegacyDocument, headOnly);
+          return;
+        case "api/v1/cooling":
+          SendCooling(response, headOnly);
           return;
         case "api/v1/diagnostics":
           SendDiagnostics(response, false, headOnly);
@@ -729,7 +739,8 @@ namespace OpenHardwareMonitor.Utilities {
       bool headOnly) {
       DiagnosticSnapshot? snapshot = OnUiThread(
         () => CaptureLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
-          ApplicationName = "Open Hardware Monitor"
+          ApplicationName = "Open Hardware Monitor",
+          Cooling = CoolingHealth?.LatestReport
         })), DiagnosticsTimeout);
       if (snapshot == null) {
         SendText(response, 503, "Sensor data is temporarily unavailable.",
@@ -752,6 +763,32 @@ namespace OpenHardwareMonitor.Utilities {
       Send(response, 200, markdown
         ? "text/markdown; charset=utf-8"
         : "application/json; charset=utf-8", body, headOnly);
+    }
+
+    /// <summary>
+    /// /api/v1/cooling: what cooling health learned, with verdicts, findings
+    /// and weekly trends. It reads only the engine's own copy of its data,
+    /// so it runs on this thread; a report less than a minute old is reused,
+    /// so a client polling fast costs nothing.
+    /// </summary>
+    private void SendCooling(HttpListenerResponse response, bool headOnly) {
+      CoolingHealthService? health = CoolingHealth;
+      if (health == null) {
+        SendText(response, 404, "Cooling health is not available.", headOnly);
+        return;
+      }
+      byte[] body;
+      try {
+        CoolingReport? report = health.LatestReport;
+        if (report == null || (DateTime.UtcNow - report.GeneratedUtc).Duration() > TimeSpan.FromMinutes(1))
+          report = health.Evaluate();
+        body = CoolingFormat.ToUtf8Bytes(report);
+      } catch (Exception) {
+        SendText(response, 500, "The cooling report could not be generated.", headOnly);
+        return;
+      }
+      response.AddHeader("Cache-Control", "no-store");
+      Send(response, 200, "application/json; charset=utf-8", body, headOnly);
     }
 
     /// <summary>
