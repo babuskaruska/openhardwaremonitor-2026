@@ -1,0 +1,52 @@
+{
+  "format": "ohm-benchmarks",
+  "version": 1,
+  "benchmarks": [
+    {
+      "time": "2026-11-28T17:00:00Z",
+      "appVersion": "1.0.0-dev",
+      "cpu": "Intel Core i7-14700KF",
+      "threads": 28,
+      "cpuSingle": 1012.4,
+      "cpuMulti": 15520.1,
+      "memoryRead": 41.25,
+      "memoryWrite": 38.1,
+      "memoryCopy": 36.4,
+      "memoryLatency": 78.3,
+      "gpuGflops": 19870,
+      "gpu": "NVIDIA GeForce RTX 3070"
+    },
+    {
+      "time": "2026-11-29T08:00:00Z",
+      "appVersion": "1.0.0-dev",
+      "cpu": "Intel Core i7-14700KF",
+      "threads": 28,
+      "cpuSingle": 1001,
+      "cpuMulti": null,
+      "memoryRead": 40.9,
+      "memoryWrite": 37.9,
+      "memoryCopy": 36,
+      "memoryLatency": 79
+    }
+  ],
+  "drives": [
+    {
+      "time": "2026-11-28T17:10:00Z",
+      "drive": "Samsung SSD 990 PRO 2TB",
+      "volume": "C:",
+      "fileBytes": 1073741824,
+      "seqRead": 7012.5,
+      "seqWrite": 6420.1,
+      "q32Read": 3100.25,
+      "q32Write": 2800.5,
+      "q1Read": 85.12,
+      "q1Write": 240.33,
+      "q32ReadIops": 756900,
+      "q32WriteIops": 683700,
+      "q1ReadIops": 20781,
+      "q1WriteIops": 58674,
+      "q1ReadLatency": 47.1,
+      "q1WriteLatency": 16.9
+    }
+  ]
+}

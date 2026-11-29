@@ -108,6 +108,7 @@ namespace OpenHardwareMonitor.GUI {
           settings.Save(GetConfigurationPath());
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         }
+        DataBackup.CreateSafetyBackup(AppDataPaths.Root, Application.ProductVersion, DateTimeOffset.Now);
         updater.Install(staged);
       } catch (UpdateInstallException ex) {
         ApplicationLog.Warning("Automatic update on exit failed: " + ex.Message);
@@ -157,6 +158,7 @@ namespace OpenHardwareMonitor.GUI {
         if (staged == null)
           return false;
         settings.Save(configuration);
+        DataBackup.CreateSafetyBackup(AppDataPaths.Root, Application.ProductVersion, DateTimeOffset.Now);
         updater.Install(staged);
         Process.Start(new ProcessStartInfo(executable,
           AutoUpdater.RestartArguments(Environment.ProcessId)) {

@@ -104,6 +104,7 @@ namespace OpenHardwareMonitor.GUI {
       // The last child docks first, so the bar sits above every page.
       Controls.Add(navigation);
       Controls.SetChildIndex(navigation, Controls.Count - 1);
+      InitializeSafeModeBanner(); // MainForm.SafeMode.cs
       mainMenu.Visible = false;
       ResumeLayout(true);
 

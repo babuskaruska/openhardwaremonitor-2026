@@ -1,0 +1,1 @@
+{"format":"ohm-throttle-log","version":1,"saved":"2026-11-25T20:00:00Z","created":"2026-11-01T08:00:00Z","episodes":[{"t":"2026-11-10T19:01:02Z","s":42.5,"d":"cpu","h":"Intel Core i7-14700KF","r":"power","x":"PL1","pt":88.1,"pp":253.2,"a":"game.exe"},{"t":"2026-11-11T20:00:00Z","s":3,"d":"gpu","h":"NVIDIA GeForce RTX 3070","r":"thermal"}]}

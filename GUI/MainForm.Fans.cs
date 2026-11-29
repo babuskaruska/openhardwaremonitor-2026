@@ -10,7 +10,9 @@
 
 #nullable enable
 
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Windows.Forms;
 using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
@@ -44,6 +46,21 @@ namespace OpenHardwareMonitor.GUI {
           fansPage.UpdateValues();
       };
       systemTray.AddMenuItem(CreateFanProfileMenu());
+      // A curve whose temperature ran away sent its fan to full speed
+      // (FanCurveController); raised on the sensor thread.
+      fanCurves.Overheated += (sender, e) => BeginInvokeIfAlive(() => systemTray.ShowNotification(
+        "Fan at full speed", e.SensorName + " reached " + e.Temperature.ToString("0", CultureInfo.CurrentCulture) +
+        " °C, so its fan was set to full speed. The fan curve takes over again once it has cooled down.",
+        ToolTipIcon.Warning, () => ShowPage(2)));
+    }
+
+    private void BeginInvokeIfAlive(Action action) {
+      try {
+        if (!IsDisposed && IsHandleCreated)
+          BeginInvoke(action);
+      } catch (InvalidOperationException) {
+        // Closing.
+      }
     }
 
     /// <summary>

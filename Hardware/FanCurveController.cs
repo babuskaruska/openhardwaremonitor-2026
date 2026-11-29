@@ -12,6 +12,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace OpenHardwareMonitor.Hardware {
 
@@ -29,7 +30,15 @@ namespace OpenHardwareMonitor.Hardware {
   ///  2. If the source sensor stops reporting for <see cref="LostSourceTicks"/>
   ///     consecutive updates, control is handed back to the hardware rather than
   ///     holding whatever duty the last reading produced.
-  ///  3. <see cref="Release"/> stops a running detection and hands every fan
+  ///  3. If the temperature a curve follows runs away - a processor within
+  ///     <see cref="CpuRunawayMargin"/> °C of its TjMax, a graphics card at
+  ///     <see cref="GpuRunawayCelsius"/> °C (hot spot and memory
+  ///     <see cref="GpuHotSpotRunawayCelsius"/> °C) - for
+  ///     <see cref="RunawaySeconds"/> seconds while the fan is below full
+  ///     speed, the fan goes to full speed until the temperature has fallen
+  ///     <see cref="RunawayRecoveryMargin"/> °C below that limit; then the
+  ///     curve takes over again. <see cref="Overheated"/> tells the window.
+  ///  4. <see cref="Release"/> stops a running detection and hands every fan
   ///     this instance drove back to the hardware. The application calls it on
   ///     close and on process exit, so a crash does not leave a fan pinned at a
   ///     fixed speed.
@@ -42,6 +51,30 @@ namespace OpenHardwareMonitor.Hardware {
   public sealed class FanCurveController {
 
     public const int LostSourceTicks = 5;
+
+    /// <summary>Degrees below TjMax at which a processor temperature counts as running away.</summary>
+    public const float CpuRunawayMargin = 3;
+
+    /// <summary>A graphics card core temperature that counts as running away.</summary>
+    public const float GpuRunawayCelsius = 90;
+
+    /// <summary>The same for a graphics card hot spot (junction) or memory temperature.</summary>
+    public const float GpuHotSpotRunawayCelsius = 105;
+
+    /// <summary>How long the temperature must stay at the limit before the fan goes to full speed.</summary>
+    public const double RunawaySeconds = 10;
+
+    /// <summary>Degrees below the limit the temperature must fall before the curve takes over again.</summary>
+    public const float RunawayRecoveryMargin = 10;
+
+    /// <summary>
+    /// Raised on the sensor thread when a fan was sent to full speed because
+    /// the temperature its curve follows ran away (see the class summary).
+    /// </summary>
+    public event EventHandler<FanRunawayEventArgs>? Overheated;
+
+    /// <summary>The clock for <see cref="RunawaySeconds"/>; tests replace it.</summary>
+    internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
 
     private readonly IComputer computer;
     private readonly ISettings settings;
@@ -63,6 +96,8 @@ namespace OpenHardwareMonitor.Hardware {
       public int MissingTicks;
       public bool FailedSafe;
       public IControl? DrivenControl;
+      public DateTime? HotSinceUtc;
+      public bool Overheated;
     }
 
     public FanCurveController(IComputer computer, ISettings settings) {
@@ -227,6 +262,9 @@ namespace OpenHardwareMonitor.Hardware {
           entry.MissingTicks = 0;
           entry.FailedSafe = false;
 
+          if (GuardRunaway(pair.Key, entry, control, source!, temperature.Value))
+            continue;
+
           float duty = entry.State.Next(entry.Curve, temperature.Value);
           FanCalibration? calibration = Store.GetCalibration(pair.Key);
           // Turning under this curve since the last update: the running minimum
@@ -248,6 +286,103 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     /// <summary>
+    /// The temperature at which <paramref name="source"/> counts as running
+    /// away, or null when the rule does not apply (not a processor or
+    /// graphics card temperature).
+    /// </summary>
+    internal static float? RunawayLimit(ISensor source) {
+      if (source.SensorType != SensorType.Temperature)
+        return null;
+      HardwareType? type = null;
+      try {
+        type = source.Hardware?.HardwareType;
+      } catch (Exception) {
+      }
+      string root = source.Identifier.ToString().TrimStart('/');
+      int slash = root.IndexOf('/');
+      if (slash >= 0)
+        root = root.Substring(0, slash);
+      bool cpu = type == HardwareType.CPU ||
+        (type == null && root.EndsWith("cpu", StringComparison.OrdinalIgnoreCase));
+      bool gpu = type == HardwareType.GpuNvidia || type == HardwareType.GpuAti || type == HardwareType.GpuIntel ||
+        (type == null && root.EndsWith("gpu", StringComparison.OrdinalIgnoreCase));
+      if (cpu) {
+        float tjMax = Diagnostics.DiagnosticThresholds.CpuDefaultTjMax;
+        try {
+          if (source.Parameters != null)
+            tjMax = Diagnostics.DiagnosticAnalyzer.GetTjMax(source);
+        } catch (Exception) {
+        }
+        return tjMax - CpuRunawayMargin;
+      }
+      if (gpu) {
+        string name = source.Name ?? "";
+        return name.IndexOf("hot spot", StringComparison.OrdinalIgnoreCase) >= 0 ||
+          name.IndexOf("hotspot", StringComparison.OrdinalIgnoreCase) >= 0 ||
+          name.IndexOf("junction", StringComparison.OrdinalIgnoreCase) >= 0 ||
+          name.IndexOf("memory", StringComparison.OrdinalIgnoreCase) >= 0
+          ? GpuHotSpotRunawayCelsius : GpuRunawayCelsius;
+      }
+      return null;
+    }
+
+    /// <summary>
+    /// The run-away rule (see the class summary). True while the fan is held
+    /// at full speed, so the curve must not drive it. Under the lock.
+    /// </summary>
+    private bool GuardRunaway(string id, Entry entry, IControl control, ISensor source, float temperature) {
+      float? limit = RunawayLimit(source);
+      if (!limit.HasValue) {
+        entry.HotSinceUtc = null;
+        entry.Overheated = false;
+        return false;
+      }
+      DateTime now = Clock();
+      if (entry.Overheated) {
+        if (temperature <= limit.Value - RunawayRecoveryMargin) {
+          entry.Overheated = false;
+          entry.HotSinceUtc = null;
+          entry.State.Reset();
+          Maintenance.ApplicationLog.Info("Fan curve resumed: " + id + " follows its curve again; " +
+            source.Identifier + " is down to " + temperature.ToString("0", CultureInfo.InvariantCulture) + " °C.");
+          return false;
+        }
+        // Keep it at full speed (written again only if something changed it).
+        if (control.ControlMode != ControlMode.Software || control.SoftwareValue < control.MaxSoftwareValue - 0.5f)
+          control.SetSoftware(control.MaxSoftwareValue);
+        entry.DrivenControl = control;
+        return true;
+      }
+      bool belowFull = control.ControlMode != ControlMode.Software ||
+        control.SoftwareValue < control.MaxSoftwareValue - 0.5f;
+      if (temperature < limit.Value || !belowFull) {
+        entry.HotSinceUtc = null;
+        return false;
+      }
+      entry.HotSinceUtc ??= now;
+      if ((now - entry.HotSinceUtc.Value).TotalSeconds < RunawaySeconds)
+        return false;
+
+      entry.Overheated = true;
+      control.SetSoftware(control.MaxSoftwareValue);
+      entry.DrivenControl = control;
+      entry.State.Reset();
+      Maintenance.ApplicationLog.Warning("Fan curve safety: " + id + " went to full speed because " +
+        source.Identifier + " (" + (source.Name ?? "") + ") stayed at " +
+        temperature.ToString("0", CultureInfo.InvariantCulture) + " °C, at or above " +
+        limit.Value.ToString("0", CultureInfo.InvariantCulture) + " °C, for " +
+        RunawaySeconds.ToString("0", CultureInfo.InvariantCulture) + " seconds. The curve takes over again below " +
+        (limit.Value - RunawayRecoveryMargin).ToString("0", CultureInfo.InvariantCulture) + " °C.");
+      try {
+        Overheated?.Invoke(this, new FanRunawayEventArgs(id, source.Name ?? source.Identifier.ToString(),
+          temperature, limit.Value));
+      } catch (Exception ex) {
+        Maintenance.ApplicationLog.Warning("A fan safety notice failed: " + ex.Message);
+      }
+      return true;
+    }
+
+    /// <summary>
     /// Stops a running detection and hands every fan this instance has driven
     /// back to the hardware. Safe to call more than once and from any thread.
     /// </summary>
@@ -266,6 +401,8 @@ namespace OpenHardwareMonitor.Hardware {
           IControl? control = entry.DrivenControl;
           entry.DrivenControl = null;
           entry.State.Reset();
+          entry.HotSinceUtc = null;
+          entry.Overheated = false;
           if (control == null)
             continue;
           try {
@@ -276,5 +413,20 @@ namespace OpenHardwareMonitor.Hardware {
         }
       }
     }
+  }
+
+  /// <summary>A fan sent to full speed by the run-away rule of <see cref="FanCurveController"/>.</summary>
+  public sealed class FanRunawayEventArgs : EventArgs {
+    public FanRunawayEventArgs(string controlIdentifier, string sensorName, float temperature, float limit) {
+      ControlIdentifier = controlIdentifier;
+      SensorName = sensorName;
+      Temperature = temperature;
+      Limit = limit;
+    }
+
+    public string ControlIdentifier { get; }
+    public string SensorName { get; }
+    public float Temperature { get; }
+    public float Limit { get; }
   }
 }

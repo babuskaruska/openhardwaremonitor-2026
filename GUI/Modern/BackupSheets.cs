@@ -32,6 +32,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "network-usage.json": return "Network data usage";
         case "throttle-log.json": return "Throttling log";
         case "benchmarks.json": return "Benchmark results";
+        case "stress-history.json": return "Stability test history";
       }
       return name.StartsWith(DataBackup.CertificatesFolder + "/", StringComparison.OrdinalIgnoreCase)
         ? "Test certificates" : name;
@@ -47,6 +48,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "Network data usage": return "Downloads and uploads per day.";
         case "Throttling log": return "When the processor or graphics card was held back.";
         case "Benchmark results": return "Your quick benchmark scores.";
+        case "Stability test history": return "Every stability test run, with its result and any hardware errors.";
         case "Test certificates": return "Certificates of passed stability tests.";
       }
       return "";

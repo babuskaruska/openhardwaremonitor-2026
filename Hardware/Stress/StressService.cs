@@ -176,6 +176,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         throw new ArgumentNullException(nameof(options));
       if (options.Duration <= TimeSpan.Zero)
         throw new ArgumentOutOfRangeException(nameof(options), "The duration must be positive.");
+      if (Maintenance.SafeMode.IsActive)
+        throw new InvalidOperationException(Maintenance.SafeMode.StressBlocked);
       lock (sync) {
         if (current != null)
           throw new InvalidOperationException("A stability test is already running.");
@@ -761,6 +763,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     /// <summary>A quick benchmark of about a minute: CPU single/multi, memory bandwidth and latency, and the graphics card's FP32 throughput when there is one.</summary>
     public Task<BenchmarkResult> RunBenchmarkAsync(IProgress<string>? progress, CancellationToken cancellation) {
+      if (Maintenance.SafeMode.IsActive)
+        return Task.FromException<BenchmarkResult>(new InvalidOperationException(Maintenance.SafeMode.StressBlocked));
       lock (sync) {
         if (current != null)
           return Task.FromException<BenchmarkResult>(new InvalidOperationException("A stability test is running."));
@@ -803,6 +807,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       IProgress<string>? progress, CancellationToken cancellation) {
       if (string.IsNullOrWhiteSpace(volume))
         return Task.FromException<DriveBenchmarkResult>(new ArgumentException("A volume is required.", nameof(volume)));
+      if (Maintenance.SafeMode.IsActive)
+        return Task.FromException<DriveBenchmarkResult>(new InvalidOperationException(Maintenance.SafeMode.StressBlocked));
       long size = DriveMath.ClampFileSize(testFileBytes);
       return Task.Run(async () => {
         string? model = null;

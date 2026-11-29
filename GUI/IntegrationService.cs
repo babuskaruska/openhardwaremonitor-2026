@@ -75,7 +75,8 @@ namespace OpenHardwareMonitor.GUI {
       settings = new IntegrationSettings(store);
       index = new SensorIndex(computer);
       version = GetVersion();
-      rtssEnabled = settings.RtssEnabled;
+      // Safe mode starts no integration this session; the settings are kept.
+      rtssEnabled = settings.RtssEnabled && !SafeMode.IsActive;
       rtssSingleLine = settings.RtssLayout == 1;
       mqttIntervalMs = settings.MqttIntervalSeconds * 1000;
 
@@ -84,7 +85,7 @@ namespace OpenHardwareMonitor.GUI {
       Application.ApplicationExit += delegate { Shutdown(); };
       AppDomain.CurrentDomain.ProcessExit += delegate { Shutdown(); };
 
-      if (settings.MqttEnabled && settings.MqttHost.Length > 0)
+      if (settings.MqttEnabled && settings.MqttHost.Length > 0 && !SafeMode.IsActive)
         StartPublisher();
       if (rtssEnabled)
         ApplicationLog.Info("In-game overlay (RTSS) is on.");

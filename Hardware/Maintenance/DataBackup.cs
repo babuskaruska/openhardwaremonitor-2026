@@ -80,7 +80,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// Backs up and restores the settings and everything the application has
   /// learned: OpenHardwareMonitor.config (fan curves and tuning, alert rules
   /// and lighting profiles live in it), the history files (cooling, energy,
-  /// prices, drive wear, network usage, throttling, benchmarks) and the
+  /// prices, drive wear, network usage, throttling, stability test runs,
+  /// benchmarks) and the
   /// stress test certificates. Logs, crash and problem reports, PawnIO
   /// modules, update downloads and the files the stores move aside are left
   /// out.
@@ -474,6 +475,55 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       }
       DeleteFolder(pending);
       return new DataRestoreResult(restored, safetyUsed ? safety : null);
+    }
+
+    // ---- safety backups before an update ------------------------------------------
+
+    /// <summary>Safety backups taken before an update, in Backups, named before-update-&lt;time&gt;.zip.</summary>
+    public const string SafetyBackupPrefix = "before-update-";
+
+    /// <summary>How many safety backups are kept; older ones are removed.</summary>
+    public const int SafetyBackupsKept = 3;
+
+    /// <summary>
+    /// Backs up the data folder into Backupsefore-update-&lt;time&gt;.zip before
+    /// an update installs, and keeps only the newest <see cref="SafetyBackupsKept"/>.
+    /// Never throws: an update must not fail because of it. Returns the
+    /// backup, or null when there was nothing to back up or it failed.
+    /// </summary>
+    public static string? CreateSafetyBackup(string dataDirectory, string appVersion, DateTimeOffset now) {
+      try {
+        if (CollectFiles(dataDirectory).Count == 0)
+          return null;
+        string folder = Path.Combine(dataDirectory, SafetyRoot);
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, SafetyBackupPrefix +
+          now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".zip");
+        Create(dataDirectory, path, appVersion, now);
+        PruneSafetyBackups(folder, SafetyBackupsKept);
+        ApplicationLog.Info("Backed up the settings and learned data before the update: " + path);
+        return path;
+      } catch (Exception ex) {
+        ApplicationLog.Warning("The backup before the update could not be written: " + ex.Message);
+        return null;
+      }
+    }
+
+    /// <summary>The safety backups in <paramref name="backupsFolder"/>, newest first.</summary>
+    public static List<string> SafetyBackups(string backupsFolder) {
+      List<string> list = new List<string>();
+      if (Directory.Exists(backupsFolder))
+        foreach (string path in Directory.GetFiles(backupsFolder, SafetyBackupPrefix + "*.zip"))
+          list.Add(path);
+      // The time in the name sorts like the time itself.
+      list.Sort((a, b) => string.CompareOrdinal(Path.GetFileName(b), Path.GetFileName(a)));
+      return list;
+    }
+
+    private static void PruneSafetyBackups(string folder, int keep) {
+      List<string> backups = SafetyBackups(folder);
+      for (int i = keep; i < backups.Count; i++)
+        TryDelete(backups[i]);
     }
 
     private static void DeleteFolder(string path) {

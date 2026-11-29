@@ -27,7 +27,6 @@ namespace OpenHardwareMonitor.GUI {
   /// </summary>
   partial class MainForm {
 
-    private static readonly string[] PageNames = { "Overview", "All sensors", "Fans", "Health", "Energy", "Test", "Lighting", "Settings" };
 
     /// <summary>Called from InitializeMaintenance.</summary>
     private void InitializeCrashContext() {
@@ -43,8 +42,10 @@ namespace OpenHardwareMonitor.GUI {
       StringBuilder s = new StringBuilder();
       CultureInfo c = CultureInfo.InvariantCulture;
       int page = currentPage;
-      s.Append("Page:           ").AppendLine(page >= 0 && page < PageNames.Length
-        ? PageNames[page] : page.ToString(c));
+      // The names come from the navigation bar, so a new page (Test) is named right.
+      string[] names = navigation?.Tabs ?? Array.Empty<string>();
+      s.Append("Page:           ").AppendLine(page >= 0 && page < names.Length
+        ? names[page] : page.ToString(c));
       s.Append("Window:         ").AppendLine(IsDisposed ? "closed" : !Visible ? "hidden"
         : WindowState == FormWindowState.Minimized ? "minimised" : "shown");
       SensorPoller? sensors = poller;

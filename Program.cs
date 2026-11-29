@@ -82,6 +82,10 @@ namespace OpenHardwareMonitor {
         if (AutomaticUpdates.InstallStagedAndRestart())
           return;
 
+        // Crash-loop detection and safe mode (--safe, Shift held, or
+        // repeated problems), before any hardware or integration starts.
+        SessionMarker session = BeginSession(args);
+
         // Both of these must precede creating any window. DPI awareness is
         // declared here rather than in the manifest so the WinForms runtime
         // can scale correctly per monitor.
@@ -97,8 +101,52 @@ namespace OpenHardwareMonitor {
           Application.Run();
         }
 
+        // A clean exit: the next start is not counted as a problem.
+        if (!crashed)
+          session.EndClean();
         GC.KeepAlive(mutex);
       }
+    }
+
+    // Set when the application ends because of an error, so the exit is not
+    // counted as clean.
+    private static volatile bool crashed;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int virtualKey);
+
+    private static bool ShiftHeld() {
+      try {
+        return (GetAsyncKeyState(0x10) & 0x8000) != 0;
+      } catch (Exception) {
+        return false;
+      }
+    }
+
+    /// <summary>
+    /// Writes this session's marker and decides on safe mode: asked for with
+    /// --safe or by holding Shift, or after repeated unclean starts.
+    /// </summary>
+    private static SessionMarker BeginSession(string[] args) {
+      SessionMarker session = new SessionMarker(AppDataPaths.Root);
+      SessionCheck check = session.Begin();
+      SafeModeReason reason = SafeModeReason.None;
+      if (Array.Exists(args, a => string.Equals(a, SafeMode.CommandLineFlag, StringComparison.OrdinalIgnoreCase)))
+        reason = SafeModeReason.CommandLine;
+      else if (ShiftHeld())
+        reason = SafeModeReason.ShiftKey;
+      else if (check.ShouldStartSafe)
+        reason = SafeModeReason.RepeatedProblems;
+      if (reason != SafeModeReason.None) {
+        SafeMode.Activate(reason, check.RecentUncleanStarts, check.GroupsOpenAtCrash);
+        ApplicationLog.Warning("Safe mode: " + SafeMode.DescribeReason() + "; " + SafeMode.DescribeOff() +
+          " are off for this session (" + check.RecentUncleanStarts + " unclean starts in the last " +
+          (int)SessionMarker.Window.TotalMinutes + " minutes).");
+      } else if (check.PreviousUnclean) {
+        ApplicationLog.Warning("The previous session did not close properly.");
+      }
+      SafeMode.GroupOpening = session.GroupOpening;
+      return session;
     }
 
     /// <summary>What a restore applied at this start did, for a notice in the window; null if none.</summary>
@@ -233,8 +281,10 @@ namespace OpenHardwareMonitor {
         keepRunning = CrashReporter.Report(e.Exception, true);
       } catch {
       } finally {
-        if (!keepRunning)
+        if (!keepRunning) {
+          crashed = true;
           Application.Exit();
+        }
       }
     }
 
@@ -250,6 +300,7 @@ namespace OpenHardwareMonitor {
     public static void CurrentDomain_UnhandledException(object sender,
       UnhandledExceptionEventArgs args)
     {
+      crashed = true;
       try {
         Exception e = args.ExceptionObject as Exception;
         if (e != null)

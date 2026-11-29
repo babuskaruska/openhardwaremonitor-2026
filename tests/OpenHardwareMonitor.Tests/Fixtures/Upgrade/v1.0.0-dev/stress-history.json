@@ -1,0 +1,41 @@
+{
+  "format": "ohm-stress-history",
+  "version": 1,
+  "runs": [
+    {
+      "started": "2026-11-28T18:00:00Z",
+      "kind": "Cpu",
+      "intensity": "Medium",
+      "plannedSeconds": 1800,
+      "actualSeconds": 1800,
+      "outcome": "Passed",
+      "errors": 0,
+      "whea": 0,
+      "wheaDetails": [],
+      "failedCores": [],
+      "cpuTempMax": 84.2,
+      "cpuPowerMax": 210.5,
+      "appVersion": "1.0.0-dev",
+      "cpu": "Intel Core i7-14700KF",
+      "bios": "F12",
+      "memorySpeed": "3200 MT/s",
+      "certificate": "OHM-20261128-1800-ABCD"
+    },
+    {
+      "started": "2026-11-29T09:30:00Z",
+      "kind": "Memory",
+      "intensity": "Extreme",
+      "plannedSeconds": 3600,
+      "actualSeconds": 412,
+      "outcome": "Failed",
+      "message": "A memory error was found.",
+      "errors": 1,
+      "whea": 1,
+      "wheaDetails": ["Corrected memory error"],
+      "failedCores": ["P-core 3"],
+      "firstMemoryError": "Block 12 at offset 0x1F40",
+      "appVersion": "1.0.0-dev",
+      "cpu": "Intel Core i7-14700KF"
+    }
+  ]
+}

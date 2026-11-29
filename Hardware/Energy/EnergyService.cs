@@ -1075,8 +1075,11 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       problem = null;
       byte[] data;
       try {
-        data = File.ReadAllBytes(path);
+        data = Maintenance.SafeFile.ReadAllBytes(path);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        // Never overwrite a file that exists but could not be read (see SafeFile).
+        if (!path.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+          Maintenance.SafeFile.MarkUnread(path);
         problem = "The energy history could not be read: " + ex.Message;
         return null;
       }
@@ -1092,15 +1095,10 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       return null;
     }
 
+    // A free name: an earlier copy set aside (from a newer version, or the
+    // previous save's backup) is never replaced.
     private static string MoveAside(string path, string suffix) {
-      string directory = Path.GetDirectoryName(path) ?? "";
-      string target = Path.Combine(directory, Path.GetFileNameWithoutExtension(FileName) + suffix + ".json");
-      try {
-        File.Move(path, target, true);
-        return Path.GetFileName(target);
-      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-        return Path.GetFileName(path);
-      }
+      return Maintenance.SafeFile.MoveAside(path, suffix) ?? Path.GetFileName(path);
     }
 
     /// <summary>

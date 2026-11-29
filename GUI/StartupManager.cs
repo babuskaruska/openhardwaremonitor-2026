@@ -80,6 +80,10 @@ namespace OpenHardwareMonitor.GUI {
         // Windows startup away from the copy the user installed.
         if (Hardware.Maintenance.AppDataPaths.IsOverridden)
           return false;
+        // Nor may a portable copy (on a USB stick, say): it starts with
+        // Windows only when it is turned on in that copy itself.
+        if (Hardware.Maintenance.AppDataPaths.IsPortable)
+          return false;
         if (string.IsNullOrEmpty(otherPath) || PathsEqual(otherPath, ExecutablePath))
           return false;
         if (!string.Equals(Path.GetFileName(ExecutablePath), "OpenHardwareMonitor.exe",

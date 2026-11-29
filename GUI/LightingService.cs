@@ -84,7 +84,8 @@ namespace OpenHardwareMonitor.GUI {
       Application.ApplicationExit += delegate { Shutdown(); };
       AppDomain.CurrentDomain.ProcessExit += delegate { Shutdown(); };
 
-      if (settings.ControlEnabled) {
+      // Safe mode sends nothing to lighting devices this session.
+      if (settings.ControlEnabled && !SafeMode.IsActive) {
         Engine.ControlEnabled = true;
         ApplicationLog.Info("Lighting control is on.");
       }
