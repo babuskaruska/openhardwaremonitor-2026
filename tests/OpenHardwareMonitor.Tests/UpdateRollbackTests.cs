@@ -94,6 +94,46 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public async System.Threading.Tasks.Task ADownloadHeldBrieflyByAVirusScannerIsStillInstalled() {
+      File.WriteAllText(current, "old");
+      string downloaded = current + UpdateInstaller.DownloadSuffix;
+      File.WriteAllText(downloaded, "new");
+      // A scanner opens the new file without sharing deletion, which makes
+      // a rename fail with a sharing violation until it lets go.
+      FileStream scanner = new FileStream(downloaded, FileMode.Open, FileAccess.Read, FileShare.Read);
+      System.Threading.Tasks.Task release = System.Threading.Tasks.Task.Run(() => {
+        System.Threading.Thread.Sleep(250);
+        scanner.Dispose();
+      });
+      UpdateInstaller.Replace(downloaded, current);
+      await release;
+      Assert.Equal("new", File.ReadAllText(current));
+      Assert.Equal("old", File.ReadAllText(current + ".old"));
+    }
+
+    [Fact]
+    public void ADownloadThatStaysLockedLeavesTheRunningVersionInPlace() {
+      File.WriteAllText(current, "old");
+      string downloaded = current + UpdateInstaller.DownloadSuffix;
+      File.WriteAllText(downloaded, "new");
+      using (new FileStream(downloaded, FileMode.Open, FileAccess.Read, FileShare.Read))
+        Assert.Throws<UpdateInstallException>(() => UpdateInstaller.Replace(downloaded, current));
+      Assert.Equal("old", File.ReadAllText(current));
+      Assert.False(File.Exists(current + ".old"));
+      Assert.False(File.Exists(current + UpdateInstaller.PendingSuffix));
+    }
+
+    [Fact]
+    public void CleanUpRemovesUnfinishedDownloads() {
+      File.WriteAllText(current, "version");
+      File.WriteAllText(current + UpdateInstaller.DownloadSuffix, "partial");
+      File.WriteAllText(current + UpdateInstaller.StagingDownloadSuffix, "partial");
+      UpdateInstaller.CleanUp(current);
+      Assert.False(File.Exists(current + UpdateInstaller.DownloadSuffix));
+      Assert.False(File.Exists(current + UpdateInstaller.StagingDownloadSuffix));
+    }
+
+    [Fact]
     public void ARolledBackVersionIsNotOfferedAgain() {
       TestSettings settings = new TestSettings();
       UpdateInstaller.RememberFailedVersion(settings, "0.14.0+abc123");

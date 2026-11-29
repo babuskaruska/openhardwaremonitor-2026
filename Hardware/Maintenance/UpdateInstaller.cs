@@ -61,6 +61,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public const string FailedSuffix = ".failed";
     /// <summary>Starts a new version gets before the previous one is restored.</summary>
     public const int MaxUnconfirmedStarts = 3;
+    /// <summary>A download started from Settings › Updates, while it is incomplete.</summary>
+    public const string DownloadSuffix = ".download";
+    /// <summary>A background download for automatic installation, while it is incomplete.</summary>
+    public const string StagingDownloadSuffix = ".staging";
     public const string ChecksumsName = "SHA256SUMS.txt";
     private const string ReleaseByTagApiUrl =
       "https://api.github.com/repos/" + UpdateChecker.Repository + "/releases/tags/";
@@ -96,13 +100,17 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// <paramref name="currentExecutable"/>. Returns the verified file, named
     /// "OpenHardwareMonitor.exe.download". Progress is reported from 0 to 1.
     /// </summary>
+    /// <param name="downloadSuffix">Appended to the executable's name for the
+    /// download. The background download of automatic updates uses its own
+    /// name, so an Install clicked meanwhile cannot write into the same file.</param>
     public async Task<string> DownloadAsync(ReleaseInfo release, string currentExecutable,
-      IProgress<double>? progress, CancellationToken cancellationToken) {
+      IProgress<double>? progress, CancellationToken cancellationToken,
+      string downloadSuffix = DownloadSuffix) {
       if (release == null)
         throw new ArgumentNullException(nameof(release));
       string directory = Path.GetDirectoryName(Path.GetFullPath(currentExecutable)) ??
         throw new UpdateInstallException("The program folder could not be found.");
-      string target = Path.Combine(directory, ExecutableName + ".download");
+      string target = Path.Combine(directory, ExecutableName + downloadSuffix);
 
       using (CancellationTokenSource timeout =
         CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)) {
@@ -326,16 +334,17 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       string old = current + ".old";
       TryDelete(old);
       try {
-        File.Move(current, old);
+        Move(current, old);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         throw new UpdateInstallException("The running version could not be moved aside: " +
           ex.Message, ex);
       }
       try {
-        File.Move(downloaded, current);
+        Move(downloaded, current);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         try {
-          File.Move(old, current);
+          // Without this the program would be gone: nothing could start it again.
+          Move(old, current);
         } catch (Exception) {
           // Nothing more can be done; the message below says what happened.
         }
@@ -370,11 +379,11 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         if (starts >= maxStarts && File.Exists(old)) {
           string failed = current + FailedSuffix;
           TryDelete(failed);
-          File.Move(current, failed);
+          Move(current, failed);
           try {
-            File.Move(old, current);
+            Move(old, current);
           } catch (Exception) {
-            File.Move(failed, current);
+            Move(failed, current);
             throw;
           }
           TryDelete(pending);
@@ -415,8 +424,29 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       string current = Path.GetFullPath(currentExecutable);
       if (!File.Exists(current + PendingSuffix))
         TryDelete(current + ".old");
-      TryDelete(current + ".download");
+      TryDelete(current + DownloadSuffix);
+      TryDelete(current + StagingDownloadSuffix);
       TryDelete(current + FailedSuffix);
+    }
+
+    // A virus scanner opens a new executable the moment it is written and
+    // holds it for a few hundred milliseconds; a rename in that window fails
+    // with a sharing violation. Waiting a little is enough.
+    private static readonly int[] MoveRetryDelaysMilliseconds = { 100, 200, 400, 800 };
+
+    /// <summary>File.Move, tried again a few times while the file is in use.</summary>
+    internal static void Move(string source, string destination) {
+      for (int attempt = 0; ; attempt++) {
+        try {
+          File.Move(source, destination);
+          return;
+        } catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) &&
+          !(ex is FileNotFoundException) && !(ex is DirectoryNotFoundException) &&
+          attempt < MoveRetryDelaysMilliseconds.Length && File.Exists(source) &&
+          !File.Exists(destination)) {
+          Thread.Sleep(MoveRetryDelaysMilliseconds[attempt]);
+        }
+      }
     }
 
     private static void TryDelete(string path) {
