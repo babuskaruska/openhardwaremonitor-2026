@@ -52,6 +52,20 @@ namespace OpenHardwareMonitor.Hardware {
     /// <summary>Degrees below TjMax at which throttling starts (TCC offset).</summary>
     public int? TccOffset { get; internal set; }
 
+    /// <summary>AMD: the package power tracking (PPT) limit.</summary>
+    public float? PptWatts { get; internal set; }
+
+    /// <summary>AMD: the thermal design current (TDC), the sustained VRM current limit.</summary>
+    public float? TdcAmps { get; internal set; }
+
+    /// <summary>AMD: the electrical design current (EDC), the peak VRM current limit.</summary>
+    public float? EdcAmps { get; internal set; }
+
+    /// <summary>True when the limits are AMD's PPT/TDC/EDC rather than Intel's PL1/PL2.</summary>
+    public bool IsAmd {
+      get { return PptWatts.HasValue || TdcAmps.HasValue || EdcAmps.HasValue; }
+    }
+
     internal CpuPowerLimits Clone() {
       return (CpuPowerLimits)MemberwiseClone();
     }
@@ -77,6 +91,13 @@ namespace OpenHardwareMonitor.Hardware {
     public string Describe() {
       CultureInfo c = CultureInfo.InvariantCulture;
       string Watts(float? w) => w.HasValue ? w.Value.ToString("0.#", c) + " W" : "unknown";
+      string Amps(float? a) => a.HasValue ? a.Value.ToString("0.#", c) + " A" : "unknown";
+      if (IsAmd && !Pl1Watts.HasValue) {
+        string amd = "PPT " + Watts(PptWatts) + "; TDC " + Amps(TdcAmps) + "; EDC " + Amps(EdcAmps);
+        if (TjMax.HasValue)
+          amd += "; thermal limit " + TjMax.Value.ToString("0", c) + " °C";
+        return amd;
+      }
       string text = "PL1 " + Watts(Pl1Watts) + (Pl1Enabled ? "" : " (disabled)");
       if (Pl1TimeWindowSeconds.HasValue)
         text += ", tau " + Pl1TimeWindowSeconds.Value.ToString("0.##", c) + " s";

@@ -36,6 +36,7 @@ namespace OpenHardwareMonitor.Hardware {
     private static ILowLevelBackend backend = new NullBackend();
     private static Mutex? isaBusMutex;
     private static Mutex? pciBusMutex;
+    private static Mutex? smBusMutex;
     private static readonly StringBuilder report = new StringBuilder();
 
     /// <summary>
@@ -101,6 +102,37 @@ namespace OpenHardwareMonitor.Hardware {
     private static void OpenBusMutexes() {
       isaBusMutex ??= TryCreateBusMutex("Global\\Access_ISABUS.HTP.Method");
       pciBusMutex ??= TryCreateBusMutex("Global\\Access_PCI");
+      smBusMutex ??= TryCreateBusMutex("Global\\Access_SMBUS.HTP.Method");
+    }
+
+    /// <summary>
+    /// The PawnIO module serving the processor (IntelMSR or the AMD family
+    /// module), for registers beyond plain MSR reads such as AMD SMN. Null
+    /// without PawnIO. Ring0 keeps ownership; do not dispose it.
+    /// </summary>
+    internal static IPawnIoModule? CpuModule {
+      get { return (backend as PawnIoBackend)?.CpuModule; }
+    }
+
+    /// <summary>
+    /// Opens a further PawnIO module (RyzenSMU, an SMBus host) in its own
+    /// handle. The caller owns and disposes the result. Null when PawnIO is
+    /// not the active backend, the module is not installed, or the module
+    /// refused to load, which is how modules say their hardware is absent.
+    /// </summary>
+    internal static IPawnIoModule? TryOpenModule(string moduleName,
+      out string? errorMessage) {
+      if (backend is PawnIoBackend pawnIo) {
+        IPawnIoModule? module = pawnIo.TryOpenAdditionalModule(moduleName,
+          out errorMessage);
+        lock (report) {
+          report.AppendLine(module != null ? "Module " + moduleName + ": loaded" :
+            "Module " + moduleName + ": " + errorMessage);
+        }
+        return module;
+      }
+      errorMessage = "PawnIO is not active.";
+      return null;
     }
 
     private static Mutex? TryCreateBusMutex(string name) {
@@ -155,6 +187,8 @@ namespace OpenHardwareMonitor.Hardware {
       isaBusMutex = null;
       pciBusMutex?.Close();
       pciBusMutex = null;
+      smBusMutex?.Close();
+      smBusMutex = null;
 
       report.Length = 0;
     }
@@ -190,6 +224,15 @@ namespace OpenHardwareMonitor.Hardware {
 
     public static void ReleasePciBusMutex() {
       Release(pciBusMutex);
+    }
+
+    /// <summary>The SMBus lock shared with other tools (SPD readers, RGB).</summary>
+    public static bool WaitSmBusMutex(int millisecondsTimeout) {
+      return Wait(smBusMutex, millisecondsTimeout);
+    }
+
+    public static void ReleaseSmBusMutex() {
+      Release(smBusMutex);
     }
 
     private static bool Wait(Mutex? mutex, int millisecondsTimeout) {

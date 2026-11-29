@@ -15,7 +15,7 @@ using System.Text;
 namespace OpenHardwareMonitor.Hardware.CPU {
   internal sealed class IntelCPU : GenericCPU {
 
-    private enum Microarchitecture {
+    internal enum Microarchitecture {
       Unknown,
       NetBurst,
       Core,
@@ -82,6 +82,17 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     private const uint MSR_VR_CURRENT_CONFIG = 0x601;
     private const uint MSR_PKG_POWER_LIMIT = 0x610;
     private const uint MSR_PKG_POWER_INFO = 0x614;
+    private const uint MSR_PLATFORM_ENERGY_STATUS = 0x64D;
+
+    // PSys, the whole platform's power as the processor's power delivery
+    // sees it (from LibreHardwareMonitor). Many desktop boards leave it at 0,
+    // so the sensor only appears once the counter moves.
+    private readonly Sensor platformPower;
+    private uint lastPlatformEnergy;
+    private DateTime lastPlatformTime;
+
+    private readonly Sensor coreMaxTemperature;
+    private readonly Sensor coreAverageTemperature;
 
     // Status bits shared by IA32_THERM_STATUS and IA32_PACKAGE_THERM_STATUS.
     // MSR_CORE_PERF_LIMIT_REASONS would name the exact limit, but the signed
@@ -136,7 +147,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     /// is family 19, the first Intel parts to leave family 6 since the
     /// Pentium 4.
     /// </summary>
-    private static Microarchitecture GetMicroarchitecture(uint family,
+    internal static Microarchitecture GetMicroarchitecture(uint family,
       uint model) {
 
       switch (family) {
@@ -173,12 +184,15 @@ namespace OpenHardwareMonitor.Hardware.CPU {
             case 0x97: case 0x9A: case 0xBE:
               return Microarchitecture.AlderLake;
             case 0xB7: case 0xBA: case 0xBF:
+            case 0xD7:                              // Bartlett Lake-S (Raptor Cove)
               return Microarchitecture.RaptorLake;
             case 0xAA: case 0xAC: return Microarchitecture.MeteorLake;
             case 0xB5: case 0xC5: case 0xC6:
               return Microarchitecture.ArrowLake;
             case 0xBD: return Microarchitecture.LunarLake;
-            case 0xCC: case 0xE5: return Microarchitecture.PantherLake;
+            case 0xCC: case 0xE5:
+            case 0xD5:                              // Wildcat Lake (Panther Lake cores)
+              return Microarchitecture.PantherLake;
             case 0x8F: return Microarchitecture.SapphireRapids;
             case 0xCF: return Microarchitecture.EmeraldRapids;
             case 0xAD: case 0xAE: return Microarchitecture.GraniteRapids;
@@ -341,6 +355,17 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         coreTemperatures = new Sensor[0];
       }
 
+      // The hottest and the average core, after LibreHardwareMonitor. The
+      // indices follow the package sensor so existing ones keep theirs.
+      if (coreTemperatures.Length > 1) {
+        coreMaxTemperature = new Sensor("CPU Core Max", coreTemperatures.Length + 1,
+          SensorType.Temperature, this, settings);
+        coreAverageTemperature = new Sensor("CPU Core Average",
+          coreTemperatures.Length + 2, SensorType.Temperature, this, settings);
+        ActivateSensor(coreMaxTemperature);
+        ActivateSensor(coreAverageTemperature);
+      }
+
       // check if processor supports a digital thermal sensor at package level
       if (Ring0.SupportsMsr &&
         cpuid[0][0].Data.GetLength(0) > 6 &&
@@ -393,6 +418,14 @@ namespace OpenHardwareMonitor.Hardware.CPU {
             powerSensors[i] = new Sensor(powerSensorLabels[i], i,
               SensorType.Power, this, settings);
             ActivateSensor(powerSensors[i]);
+          }
+
+          if (Ring0.Rdmsr(MSR_PLATFORM_ENERGY_STATUS, out eax, out edx)) {
+            // Index 7: 4 to 6 are the limit sensors below.
+            platformPower = new Sensor("CPU Platform", energyStatusMSRs.Length + 3,
+              SensorType.Power, this, settings);
+            lastPlatformEnergy = eax;
+            lastPlatformTime = DateTime.UtcNow;
           }
         }
 
@@ -464,7 +497,8 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         MSR_PP1_ENERY_STATUS,
         MSR_VR_CURRENT_CONFIG,
         MSR_PKG_POWER_LIMIT,
-        MSR_PKG_POWER_INFO
+        MSR_PKG_POWER_INFO,
+        MSR_PLATFORM_ENERGY_STATUS
       };
     }
 
@@ -632,6 +666,35 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         if (pinned)
           ThreadAffinity.Set(original);
         thread.Priority = priority;
+      }
+
+      if (coreMaxTemperature != null) {
+        float max = float.MinValue, sum = 0;
+        int count = 0;
+        foreach (Sensor sensor in coreTemperatures) {
+          if (!sensor.Value.HasValue)
+            continue;
+          max = Math.Max(max, sensor.Value.Value);
+          sum += sensor.Value.Value;
+          count++;
+        }
+        coreMaxTemperature.Value = count > 0 ? max : null;
+        coreAverageTemperature.Value = count > 0 ? sum / count : null;
+      }
+
+      if (platformPower != null &&
+        Ring0.Rdmsr(MSR_PLATFORM_ENERGY_STATUS, out uint platformEnergy, out _)) {
+        DateTime now = DateTime.UtcNow;
+        float seconds = (float)(now - lastPlatformTime).TotalSeconds;
+        if (seconds >= 0.01) {
+          uint delta = unchecked(platformEnergy - lastPlatformEnergy);
+          if (delta != 0 || platformPower.Value.HasValue) {
+            platformPower.Value = energyUnitMultiplier * delta / seconds;
+            ActivateSensor(platformPower);
+          }
+          lastPlatformEnergy = platformEnergy;
+          lastPlatformTime = now;
+        }
       }
 
       if (limitSensors != null) {
