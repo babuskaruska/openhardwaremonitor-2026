@@ -1,0 +1,494 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace OpenHardwareMonitor.Hardware.Maintenance {
+
+  /// <summary>Thrown for a backup that cannot be read or restored; the message is a sentence for the user.</summary>
+  public sealed class DataBackupException : Exception {
+    public DataBackupException(string message) : base(message) { }
+    public DataBackupException(string message, Exception inner) : base(message, inner) { }
+  }
+
+  /// <summary>One file in a backup.</summary>
+  public sealed class DataBackupFile {
+    public DataBackupFile(string name, long size, string sha256) {
+      Name = name;
+      Size = size;
+      Sha256 = sha256;
+    }
+
+    /// <summary>Relative to the data folder, with forward slashes.</summary>
+    public string Name { get; }
+    public long Size { get; }
+    public string Sha256 { get; }
+  }
+
+  /// <summary>What a backup holds, read from its manifest and checked against its files.</summary>
+  public sealed class DataBackupManifest {
+    public DataBackupManifest(string appVersion, DateTimeOffset created, IReadOnlyList<DataBackupFile> files) {
+      AppVersion = appVersion;
+      Created = created;
+      Files = files;
+    }
+
+    public string AppVersion { get; }
+    public DateTimeOffset Created { get; }
+    public IReadOnlyList<DataBackupFile> Files { get; }
+
+    public long TotalSize {
+      get {
+        long total = 0;
+        foreach (DataBackupFile file in Files)
+          total += file.Size;
+        return total;
+      }
+    }
+  }
+
+  /// <summary>The outcome of a restore applied at start-up.</summary>
+  public sealed class DataRestoreResult {
+    public DataRestoreResult(int restored, string? safetyFolder) {
+      Restored = restored;
+      SafetyFolder = safetyFolder;
+    }
+
+    public int Restored { get; }
+
+    /// <summary>Where the files that were replaced were kept, or null when nothing was replaced.</summary>
+    public string? SafetyFolder { get; }
+  }
+
+  /// <summary>
+  /// Backs up and restores the settings and everything the application has
+  /// learned: OpenHardwareMonitor.config (fan curves and tuning, alert rules
+  /// and lighting profiles live in it), the history files (cooling, energy,
+  /// prices, drive wear, network usage, throttling, benchmarks) and the
+  /// stress test certificates. Logs, crash and problem reports, PawnIO
+  /// modules, update downloads and the files the stores move aside are left
+  /// out.
+  ///
+  /// A restore never writes over files the running application still owns:
+  /// <see cref="Stage"/> unpacks a checked backup into a folder of its own,
+  /// the application restarts, and the new process calls
+  /// <see cref="ApplyPending"/> before it reads anything. The files it
+  /// replaces are moved into Backups\before-restore-&lt;time&gt; first.
+  /// </summary>
+  public static class DataBackup {
+
+    public const string Format = "ohm-backup";
+    public const int FormatVersion = 1;
+    public const string ManifestName = "manifest.json";
+    public const string ConfigurationName = "OpenHardwareMonitor.config";
+    public const string CertificatesFolder = "Certificates";
+
+    /// <summary>A checked backup waiting for the next start.</summary>
+    public const string PendingFolder = "restore-pending";
+
+    /// <summary>Written last when staging, so a half-written folder is never applied.</summary>
+    public const string ReadyMarker = ".ready";
+
+    /// <summary>Where replaced files are kept.</summary>
+    public const string SafetyRoot = "Backups";
+
+    /// <summary>The suggested file name for a new backup.</summary>
+    public static string SuggestedFileName(DateTime now) {
+      return "OpenHardwareMonitor-backup-" + now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".zip";
+    }
+
+    // Limits against damaged or hostile archives.
+    internal const long MaxFileSize = 128L * 1024 * 1024;
+    internal const long MaxTotalSize = 512L * 1024 * 1024;
+    internal const int MaxFiles = 2000;
+
+    // The history files have one dot: "cooling-history.json". The copies the
+    // stores move aside ("cooling-history.corrupt-2026….json", ".v3.json"),
+    // the ".bak" of the previous save and update markers (".staged.json")
+    // have more and are left out.
+    private static readonly Regex DataFileName = new Regex(@"^[A-Za-z0-9_-]+\.json$",
+      RegexOptions.CultureInvariant);
+
+    private static readonly Regex CertificateName = new Regex(@"^[A-Za-z0-9 _.()-]+$",
+      RegexOptions.CultureInvariant);
+
+    /// <summary>True for a relative name (forward slashes) a backup may hold.</summary>
+    public static bool IsIncluded(string name) {
+      if (string.IsNullOrEmpty(name) || name.Length > 200 ||
+        string.Equals(name, ManifestName, StringComparison.OrdinalIgnoreCase))
+        return false;
+      if (string.Equals(name, ConfigurationName, StringComparison.OrdinalIgnoreCase))
+        return true;
+      if (DataFileName.IsMatch(name))
+        return true;
+      const string prefix = CertificatesFolder + "/";
+      if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
+        string file = name.Substring(prefix.Length);
+        return file.Length > 0 && file != "." && file != ".." && !file.StartsWith(".", StringComparison.Ordinal) &&
+          CertificateName.IsMatch(file);
+      }
+      return false;
+    }
+
+    /// <summary>The files of <paramref name="dataDirectory"/> a backup takes, as relative names, sorted.</summary>
+    public static List<string> CollectFiles(string dataDirectory) {
+      List<string> names = new List<string>();
+      if (!Directory.Exists(dataDirectory))
+        return names;
+      foreach (string path in Directory.GetFiles(dataDirectory)) {
+        string name = Path.GetFileName(path);
+        if (IsIncluded(name))
+          names.Add(name);
+      }
+      string certificates = Path.Combine(dataDirectory, CertificatesFolder);
+      if (Directory.Exists(certificates))
+        foreach (string path in Directory.GetFiles(certificates)) {
+          string name = CertificatesFolder + "/" + Path.GetFileName(path);
+          if (IsIncluded(name))
+            names.Add(name);
+        }
+      names.Sort(StringComparer.OrdinalIgnoreCase);
+      return names;
+    }
+
+    // ---- create -----------------------------------------------------------------
+
+    /// <summary>
+    /// Writes a backup of <paramref name="dataDirectory"/> to
+    /// <paramref name="zipPath"/> (through a temporary file, so a failed
+    /// write never leaves a half backup). Files in use are read with
+    /// sharing, as the application keeps running.
+    /// </summary>
+    public static DataBackupManifest Create(string dataDirectory, string zipPath, string appVersion,
+      DateTimeOffset now) {
+      List<string> names = CollectFiles(dataDirectory);
+      if (names.Count == 0)
+        throw new DataBackupException("There is nothing to back up yet: the data folder has no settings or learned data.");
+      string temporary = zipPath + ".tmp";
+      List<DataBackupFile> files = new List<DataBackupFile>();
+      try {
+        using (FileStream output = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (ZipArchive archive = new ZipArchive(output, ZipArchiveMode.Create)) {
+          foreach (string name in names) {
+            byte[] data;
+            try {
+              data = ReadShared(Path.Combine(dataDirectory, name.Replace('/', Path.DirectorySeparatorChar)));
+            } catch (FileNotFoundException) {
+              continue; // Removed while backing up.
+            }
+            ZipArchiveEntry entry = archive.CreateEntry(name, CompressionLevel.Optimal);
+            entry.LastWriteTime = now;
+            using (Stream stream = entry.Open())
+              stream.Write(data, 0, data.Length);
+            files.Add(new DataBackupFile(name, data.LongLength, Hash(data)));
+          }
+          DataBackupManifest manifest = new DataBackupManifest(appVersion, now, files);
+          ZipArchiveEntry manifestEntry = archive.CreateEntry(ManifestName, CompressionLevel.Optimal);
+          manifestEntry.LastWriteTime = now;
+          using (Stream stream = manifestEntry.Open())
+            stream.Write(WriteManifest(manifest));
+        }
+        File.Move(temporary, zipPath, true);
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        TryDelete(temporary);
+        throw new DataBackupException("The backup could not be written: " + ex.Message, ex);
+      }
+      return new DataBackupManifest(appVersion, now, files);
+    }
+
+    private static byte[] ReadShared(string path) {
+      using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+        FileShare.ReadWrite | FileShare.Delete)) {
+        if (stream.Length > MaxFileSize)
+          throw new DataBackupException(Path.GetFileName(path) + " is too large to back up.");
+        byte[] data = new byte[stream.Length];
+        int read = 0;
+        while (read < data.Length) {
+          int n = stream.Read(data, read, data.Length - read);
+          if (n == 0)
+            break;
+          read += n;
+        }
+        if (read != data.Length)
+          Array.Resize(ref data, read);
+        return data;
+      }
+    }
+
+    private static string Hash(byte[] data) {
+      return Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+    }
+
+    private static byte[] WriteManifest(DataBackupManifest manifest) {
+      using (MemoryStream stream = new MemoryStream()) {
+        using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true })) {
+          writer.WriteStartObject();
+          writer.WriteString("format", Format);
+          writer.WriteNumber("version", FormatVersion);
+          writer.WriteString("app", manifest.AppVersion);
+          writer.WriteString("created", manifest.Created.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+          writer.WriteStartArray("files");
+          foreach (DataBackupFile file in manifest.Files) {
+            writer.WriteStartObject();
+            writer.WriteString("name", file.Name);
+            writer.WriteNumber("size", file.Size);
+            writer.WriteString("sha256", file.Sha256);
+            writer.WriteEndObject();
+          }
+          writer.WriteEndArray();
+          writer.WriteEndObject();
+        }
+        return stream.ToArray();
+      }
+    }
+
+    // ---- read and check -----------------------------------------------------------
+
+    /// <summary>Opens a backup and checks its manifest and every file against it.</summary>
+    public static DataBackupManifest Read(string zipPath) {
+      try {
+        using (FileStream input = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (ZipArchive archive = new ZipArchive(input, ZipArchiveMode.Read))
+          return Check(archive, null);
+      } catch (DataBackupException) {
+        throw;
+      } catch (InvalidDataException ex) {
+        throw new DataBackupException("This is not an Open Hardware Monitor backup, or the file is damaged.", ex);
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        throw new DataBackupException("The backup could not be read: " + ex.Message, ex);
+      }
+    }
+
+    /// <summary>
+    /// Checks the archive; with <paramref name="extractTo"/>, also writes each
+    /// checked file there.
+    /// </summary>
+    private static DataBackupManifest Check(ZipArchive archive, string? extractTo) {
+      ZipArchiveEntry? manifestEntry = archive.GetEntry(ManifestName);
+      if (manifestEntry == null)
+        throw new DataBackupException("This is not an Open Hardware Monitor backup: it has no manifest.");
+      if (manifestEntry.Length > 1024 * 1024)
+        throw new DataBackupException("The backup's manifest is damaged.");
+      DataBackupManifest manifest = ParseManifest(ReadEntry(manifestEntry, 1024 * 1024));
+
+      HashSet<string> listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      foreach (DataBackupFile file in manifest.Files)
+        listed.Add(file.Name);
+      foreach (ZipArchiveEntry entry in archive.Entries) {
+        if (entry.FullName == ManifestName)
+          continue;
+        if (!listed.Contains(entry.FullName))
+          throw new DataBackupException("The backup holds a file its manifest does not list (" + entry.FullName + ").");
+      }
+
+      long total = 0;
+      foreach (DataBackupFile file in manifest.Files) {
+        ZipArchiveEntry? entry = archive.GetEntry(file.Name);
+        if (entry == null)
+          throw new DataBackupException("The backup is incomplete: " + file.Name + " is missing.");
+        total += file.Size;
+        if (entry.Length != file.Size || total > MaxTotalSize)
+          throw new DataBackupException("The backup is damaged: " + file.Name + " has the wrong size.");
+        byte[] data = ReadEntry(entry, MaxFileSize);
+        if (data.LongLength != file.Size || !string.Equals(Hash(data), file.Sha256, StringComparison.OrdinalIgnoreCase))
+          throw new DataBackupException("The backup is damaged: " + file.Name + " does not match its checksum.");
+        if (extractTo != null) {
+          string target = Path.Combine(extractTo, file.Name.Replace('/', Path.DirectorySeparatorChar));
+          Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+          File.WriteAllBytes(target, data);
+        }
+      }
+      return manifest;
+    }
+
+    private static byte[] ReadEntry(ZipArchiveEntry entry, long limit) {
+      if (entry.Length > limit)
+        throw new DataBackupException("The backup is damaged: " + entry.FullName + " is too large.");
+      using (Stream stream = entry.Open())
+      using (MemoryStream memory = new MemoryStream((int)Math.Max(0, entry.Length))) {
+        byte[] buffer = new byte[81920];
+        int n;
+        while ((n = stream.Read(buffer, 0, buffer.Length)) > 0) {
+          memory.Write(buffer, 0, n);
+          if (memory.Length > limit)
+            throw new DataBackupException("The backup is damaged: " + entry.FullName + " is too large.");
+        }
+        return memory.ToArray();
+      }
+    }
+
+    internal static DataBackupManifest ParseManifest(byte[] data) {
+      try {
+        using (JsonDocument document = JsonDocument.Parse(data)) {
+          JsonElement root = document.RootElement;
+          if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("format", out JsonElement format) || format.ValueKind != JsonValueKind.String ||
+            format.GetString() != Format)
+            throw new DataBackupException("This is not an Open Hardware Monitor backup.");
+          if (!root.TryGetProperty("version", out JsonElement version) || !version.TryGetInt32(out int v) || v < 1)
+            throw new DataBackupException("The backup's manifest is damaged.");
+          if (v > FormatVersion)
+            throw new DataBackupException("The backup was made by a newer version of Open Hardware Monitor. " +
+              "Update first, then restore it.");
+          string app = root.TryGetProperty("app", out JsonElement appElement) &&
+            appElement.ValueKind == JsonValueKind.String ? appElement.GetString() ?? "" : "";
+          DateTimeOffset created = root.TryGetProperty("created", out JsonElement createdElement) &&
+            createdElement.ValueKind == JsonValueKind.String &&
+            DateTimeOffset.TryParse(createdElement.GetString(), CultureInfo.InvariantCulture,
+              DateTimeStyles.RoundtripKind, out DateTimeOffset time) ? time : DateTimeOffset.MinValue;
+          if (!root.TryGetProperty("files", out JsonElement filesElement) || filesElement.ValueKind != JsonValueKind.Array)
+            throw new DataBackupException("The backup's manifest is damaged.");
+          List<DataBackupFile> files = new List<DataBackupFile>();
+          HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+          foreach (JsonElement item in filesElement.EnumerateArray()) {
+            if (files.Count >= MaxFiles)
+              throw new DataBackupException("The backup holds too many files.");
+            string name = item.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String
+              ? n.GetString() ?? "" : "";
+            if (!IsIncluded(name))
+              throw new DataBackupException("The backup holds a file that is not settings or learned data (" +
+                (name.Length > 60 ? name.Substring(0, 60) + "…" : name) + ").");
+            if (!seen.Add(name))
+              throw new DataBackupException("The backup's manifest lists " + name + " twice.");
+            if (!item.TryGetProperty("size", out JsonElement s) || !s.TryGetInt64(out long size) ||
+              size < 0 || size > MaxFileSize)
+              throw new DataBackupException("The backup's manifest is damaged.");
+            string hash = item.TryGetProperty("sha256", out JsonElement h) && h.ValueKind == JsonValueKind.String
+              ? h.GetString() ?? "" : "";
+            if (hash.Length != 64)
+              throw new DataBackupException("The backup's manifest is damaged.");
+            files.Add(new DataBackupFile(name, size, hash));
+          }
+          if (files.Count == 0)
+            throw new DataBackupException("The backup is empty.");
+          return new DataBackupManifest(app, created, files);
+        }
+      } catch (JsonException ex) {
+        throw new DataBackupException("The backup's manifest is damaged.", ex);
+      }
+    }
+
+    // ---- restore --------------------------------------------------------------------
+
+    /// <summary>The files a restore of <paramref name="manifest"/> would replace in the data folder.</summary>
+    public static List<string> WouldReplace(DataBackupManifest manifest, string dataDirectory) {
+      List<string> replaced = new List<string>();
+      foreach (DataBackupFile file in manifest.Files)
+        if (File.Exists(Path.Combine(dataDirectory, file.Name.Replace('/', Path.DirectorySeparatorChar))))
+          replaced.Add(file.Name);
+      return replaced;
+    }
+
+    /// <summary>
+    /// Checks the backup again and unpacks it into the pending folder of
+    /// <paramref name="dataDirectory"/>; the next start applies it.
+    /// </summary>
+    public static DataBackupManifest Stage(string zipPath, string dataDirectory) {
+      string pending = Path.Combine(dataDirectory, PendingFolder);
+      try {
+        DeleteFolder(pending);
+        Directory.CreateDirectory(pending);
+        DataBackupManifest manifest;
+        using (FileStream input = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (ZipArchive archive = new ZipArchive(input, ZipArchiveMode.Read))
+          manifest = Check(archive, pending);
+        File.WriteAllText(Path.Combine(pending, ReadyMarker), manifest.AppVersion);
+        return manifest;
+      } catch (DataBackupException) {
+        DeleteFolder(pending);
+        throw;
+      } catch (InvalidDataException ex) {
+        DeleteFolder(pending);
+        throw new DataBackupException("This is not an Open Hardware Monitor backup, or the file is damaged.", ex);
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+        DeleteFolder(pending);
+        throw new DataBackupException("The backup could not be prepared: " + ex.Message, ex);
+      }
+    }
+
+    /// <summary>True when a staged restore waits for the next start.</summary>
+    public static bool HasPending(string dataDirectory) {
+      return File.Exists(Path.Combine(dataDirectory, PendingFolder, ReadyMarker));
+    }
+
+    /// <summary>Drops a staged restore that was not applied.</summary>
+    public static void CancelPending(string dataDirectory) {
+      DeleteFolder(Path.Combine(dataDirectory, PendingFolder));
+    }
+
+    /// <summary>
+    /// Applies a staged restore, if there is one: moves each file it replaces
+    /// (and that file's ".bak") into a new safety folder, then moves the
+    /// restored files into place. Call before anything reads the data
+    /// folder. Returns null when nothing was pending.
+    /// </summary>
+    public static DataRestoreResult? ApplyPending(string dataDirectory, DateTime now) {
+      string pending = Path.Combine(dataDirectory, PendingFolder);
+      if (!File.Exists(Path.Combine(pending, ReadyMarker))) {
+        // A half-written folder from an interrupted Stage.
+        if (Directory.Exists(pending))
+          DeleteFolder(pending);
+        return null;
+      }
+      List<string> names = new List<string>();
+      foreach (string path in Directory.GetFiles(pending, "*", SearchOption.AllDirectories)) {
+        string name = Path.GetRelativePath(pending, path).Replace(Path.DirectorySeparatorChar, '/');
+        if (IsIncluded(name))
+          names.Add(name);
+      }
+      string safety = Path.Combine(dataDirectory, SafetyRoot,
+        "before-restore-" + now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+      bool safetyUsed = false;
+      int restored = 0;
+      foreach (string name in names) {
+        string relative = name.Replace('/', Path.DirectorySeparatorChar);
+        string source = Path.Combine(pending, relative);
+        string target = Path.Combine(dataDirectory, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        foreach (string existing in new[] { target, target + ".bak" }) {
+          if (!File.Exists(existing))
+            continue;
+          string kept = Path.Combine(safety, Path.GetRelativePath(dataDirectory, existing));
+          Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+          File.Move(existing, kept, true);
+          safetyUsed = true;
+        }
+        File.Move(source, target, true);
+        restored++;
+      }
+      DeleteFolder(pending);
+      return new DataRestoreResult(restored, safetyUsed ? safety : null);
+    }
+
+    private static void DeleteFolder(string path) {
+      try {
+        if (Directory.Exists(path))
+          Directory.Delete(path, true);
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+      }
+    }
+
+    private static void TryDelete(string path) {
+      try {
+        File.Delete(path);
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+      }
+    }
+  }
+}

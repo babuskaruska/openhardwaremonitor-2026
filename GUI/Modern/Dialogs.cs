@@ -195,7 +195,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       connection.AddInfo("Link", () => url);
       connection.AddInfo("Who can connect", () => server.AllowRemoteConnections
         ? "Anyone on your network who has this link. The port must also be allowed through the firewall."
-        : "Only this computer. Allow connections from other devices in Settings › Web server to share it.");
+        : "Only this computer. Allow connections from other devices in Settings › Integrations › Web server to share it.");
       connection.AddButton("Use the link", null, "Copy", () => {
         try {
           Clipboard.SetText(url);

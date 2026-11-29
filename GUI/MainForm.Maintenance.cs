@@ -279,12 +279,7 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void ShowUpdateSettings() {
-      if (!Visible)
-        Visible = true;
-      if (WindowState == FormWindowState.Minimized)
-        WindowState = FormWindowState.Normal;
-      Activate();
-      ShowPage(SettingsPageIndex);
+      ShowSettings(SettingsCategories.Updates);
     }
 
     private SettingsSection? updatesSection;

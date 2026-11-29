@@ -272,6 +272,17 @@ namespace OpenHardwareMonitor.GUI {
         case Keys.Control | Keys.E:
           exportDiagnosticsMenuItem_Click(this, EventArgs.Empty);
           return true;
+        case Keys.Control | Keys.F:
+          // Searches the settings on the Settings page.
+          if (settingsPage != null && settingsPage.Visible) {
+            settingsPage.FocusSearch();
+            return true;
+          }
+          break;
+        case Keys.Control | Keys.Oemcomma:
+          // Ctrl+, opens Settings, as in many Windows programs.
+          ShowPage(SettingsPageIndex);
+          return true;
         case Keys.F10:
           // The ⋯ menu is drawn in the bar, not a focusable button, so the
           // key that opens a window's menu in Windows opens it.
