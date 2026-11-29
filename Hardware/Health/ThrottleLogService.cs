@@ -222,15 +222,15 @@ namespace OpenHardwareMonitor.Hardware.Health {
               limits.Add(s);
               break;
             case SensorType.Temperature:
-              if (temperature == null || Rank(s.Name) > Rank(temperature.Name))
+              if (temperature == null || Rank(s.DefaultName) > Rank(temperature.DefaultName))
                 temperature = s;
               break;
             case SensorType.Power:
-              if (s.Name == "CPU Power Limit PL1") pl1 = s;
-              else if (s.Name == "CPU Power Limit PL2") pl2 = s;
-              else if (s.Name.IndexOf("Limit", StringComparison.OrdinalIgnoreCase) < 0 &&
-                s.Name.IndexOf("TDP", StringComparison.Ordinal) < 0 &&
-                (power == null || s.Name == "CPU Package" || s.Name == "GPU Power" || s.Name == "Package"))
+              if (s.DefaultName == "CPU Power Limit PL1") pl1 = s;
+              else if (s.DefaultName == "CPU Power Limit PL2") pl2 = s;
+              else if (s.DefaultName.IndexOf("Limit", StringComparison.OrdinalIgnoreCase) < 0 &&
+                s.DefaultName.IndexOf("TDP", StringComparison.Ordinal) < 0 &&
+                (power == null || s.DefaultName == "CPU Package" || s.DefaultName == "GPU Power" || s.DefaultName == "Package"))
                 power = s;
               break;
           }

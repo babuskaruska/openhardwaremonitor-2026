@@ -136,22 +136,22 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       foreach (ISensor s in SensorsOf(cpu)) {
         switch (s.SensorType) {
           case SensorType.Temperature:
-            if (cpuTemperature == null || CpuTemperatureRank(s.Name) > CpuTemperatureRank(cpuTemperature.Name))
+            if (cpuTemperature == null || CpuTemperatureRank(s.DefaultName) > CpuTemperatureRank(cpuTemperature.DefaultName))
               cpuTemperature = s;
             break;
           case SensorType.Power:
-            if (IsLimitLike(s.Name))
+            if (IsLimitLike(s.DefaultName))
               break;
-            if (cpuPower == null || s.Name == "CPU Package")
+            if (cpuPower == null || s.DefaultName == "CPU Package")
               cpuPower = s;
             break;
           case SensorType.Clock:
-            if (s.Name == "Bus Speed")
+            if (s.DefaultName == "Bus Speed")
               break;
-            if (s.Name.IndexOf("Average Effective", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (s.DefaultName.IndexOf("Average Effective", StringComparison.OrdinalIgnoreCase) >= 0)
               cpuAverageClock = s;
-            else if (s.Name.IndexOf("Effective", StringComparison.OrdinalIgnoreCase) < 0 &&
-              s.Name.IndexOf("Average", StringComparison.OrdinalIgnoreCase) < 0)
+            else if (s.DefaultName.IndexOf("Effective", StringComparison.OrdinalIgnoreCase) < 0 &&
+              s.DefaultName.IndexOf("Average", StringComparison.OrdinalIgnoreCase) < 0)
               cpuClocks.Add(s);
             break;
           case SensorType.Limit:
@@ -165,19 +165,19 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       foreach (ISensor s in SensorsOf(gpu)) {
         switch (s.SensorType) {
           case SensorType.Temperature:
-            if (s.Name == "GPU Hot Spot" || s.Name.IndexOf("Hot Spot", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (s.DefaultName == "GPU Hot Spot" || s.DefaultName.IndexOf("Hot Spot", StringComparison.OrdinalIgnoreCase) >= 0)
               gpuHotSpot = s;
-            else if (s.Name == "GPU Core" || gpuTemperature == null && s.Name.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) < 0)
+            else if (s.DefaultName == "GPU Core" || gpuTemperature == null && s.DefaultName.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) < 0)
               gpuTemperature = s;
             break;
           case SensorType.Power:
-            if (IsLimitLike(s.Name))
+            if (IsLimitLike(s.DefaultName))
               break;
-            if (gpuPower == null || s.Name == "GPU Power" || s.Name == "GPU Package")
+            if (gpuPower == null || s.DefaultName == "GPU Power" || s.DefaultName == "GPU Package")
               gpuPower = s;
             break;
           case SensorType.Clock:
-            if (s.Name == "GPU Core")
+            if (s.DefaultName == "GPU Core")
               gpuClock = s;
             break;
           case SensorType.Limit:
@@ -196,13 +196,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           if (isGpu) {
             if (ReferenceEquals(root, gpu))
               safetyFans.Add((s, true));
-          } else if (root.HardwareType == HardwareType.Cooler || IsCpuCoolingFan(s.Name)) {
+          } else if (root.HardwareType == HardwareType.Cooler || IsCpuCoolingFan(s.DefaultName)) {
             safetyFans.Add((s, false));
           }
         } else if (s.SensorType == SensorType.Power && root.HardwareType == HardwareType.PowerMonitor &&
-          s.Name.IndexOf("wall", StringComparison.OrdinalIgnoreCase) >= 0) {
+          s.DefaultName.IndexOf("wall", StringComparison.OrdinalIgnoreCase) >= 0) {
           wall = s;
-        } else if (s.SensorType == SensorType.Data && root.HardwareType == HardwareType.RAM && s.Name == "Used Memory") {
+        } else if (s.SensorType == SensorType.Data && root.HardwareType == HardwareType.RAM && s.DefaultName == "Used Memory") {
           memoryUsed = s;
         }
       }

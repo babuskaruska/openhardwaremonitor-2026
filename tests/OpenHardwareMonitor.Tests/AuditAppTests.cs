@@ -89,6 +89,48 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(IntPtr.Zero, SystemLibraries.Resolve(name, typeof(SystemLibraries).Assembly, null));
     }
 
+    // ---- renamed sensors --------------------------------------------------------
+
+    private static void RenameAll(SimHardware hardware) {
+      foreach (ISensor s in hardware.Sensors)
+        ((SimSensor)s).Name = "My " + s.Name.ToLowerInvariant();
+    }
+
+    [Fact]
+    public void RenamingSensorsDoesNotBlindTheStressSafetyLimits() {
+      // The stress test's temperature and power limits chose their sensors by
+      // the displayed name; renamed, the package temperature was not watched.
+      SimComputer computer = new SimComputer();
+      SimHardware cpu = new SimHardware("Example CPU", HardwareType.CPU, "intelcpu", "0");
+      cpu.Add("CPU Core #1", SensorType.Temperature).Value = 50;
+      cpu.Add("CPU Package", SensorType.Temperature).Value = 91;
+      cpu.Add("CPU Package", SensorType.Power).Value = 150;
+      cpu.Add("CPU Power Limit PL1", SensorType.Power).Value = 125;
+      SimHardware gpu = new SimHardware("Example GeForce", HardwareType.GpuNvidia, "gpu-nvidia", "0");
+      gpu.Add("GPU Core", SensorType.Temperature).Value = 66;
+      gpu.Add("GPU Hot Spot", SensorType.Temperature).Value = 80;
+      gpu.Add("GPU Power", SensorType.Power).Value = 210;
+      RenameAll(cpu);
+      RenameAll(gpu);
+      computer.Add(cpu);
+      computer.Add(gpu);
+
+      Hardware.Stress.StressReading r = new Hardware.Stress.StressSensors(computer, "GeForce").Read();
+      Assert.Equal(91, r.CpuTemperature);
+      Assert.Equal(150, r.CpuPower);
+      Assert.Equal(66, r.GpuTemperature);
+      Assert.Equal(80, r.GpuHotSpot);
+      Assert.Equal(210, r.GpuPower);
+    }
+
+    [Fact]
+    public void RenamingSensorsKeepsThemInTheDefaultMqttSet() {
+      SimHardware gpu = new SimHardware("Example GeForce", HardwareType.GpuNvidia, "gpu-nvidia", "0");
+      SimSensor load = gpu.Add("GPU Core", SensorType.Load);
+      load.Name = "Graphics busy";
+      Assert.True(Hardware.Integrations.IntegrationDefaults.IsMqttDefault(load));
+    }
+
     // ---- exchange prices ------------------------------------------------------
 
     [Fact]

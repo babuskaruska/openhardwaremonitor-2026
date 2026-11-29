@@ -264,23 +264,23 @@ namespace OpenHardwareMonitor.Hardware.Health {
       foreach (ISensor s in hardware.Sensors) {
         switch (s.SensorType) {
           case SensorType.Data:
-            int rank = Array.IndexOf(WrittenNames, s.Name);
-            if (rank >= 0 && (b.Written == null || rank < Array.IndexOf(WrittenNames, b.Written.Name)))
+            int rank = Array.IndexOf(WrittenNames, s.DefaultName);
+            if (rank >= 0 && (b.Written == null || rank < Array.IndexOf(WrittenNames, b.Written.DefaultName)))
               b.Written = s;
             break;
           case SensorType.Level:
-            if (s.Name == "Remaining Life") b.Life = s;
-            else if (s.Name == "Available Spare") b.Spare = s;
-            else if (s.Name == "Available Spare Threshold") b.SpareThreshold = s;
+            if (s.DefaultName == "Remaining Life") b.Life = s;
+            else if (s.DefaultName == "Available Spare") b.Spare = s;
+            else if (s.DefaultName == "Available Spare Threshold") b.SpareThreshold = s;
             break;
           case SensorType.Factor:
-            if (s.Name == "Media Errors") b.MediaErrors = s;
-            else if (s.Name == "Unsafe Shutdowns") b.UnsafeShutdowns = s;
-            else if (s.Name == "Thermal Throttle Events") b.ThrottleEvents = s;
-            else if (s.Name == "Power On Hours") b.PowerOnHours = s;
+            if (s.DefaultName == "Media Errors") b.MediaErrors = s;
+            else if (s.DefaultName == "Unsafe Shutdowns") b.UnsafeShutdowns = s;
+            else if (s.DefaultName == "Thermal Throttle Events") b.ThrottleEvents = s;
+            else if (s.DefaultName == "Power On Hours") b.PowerOnHours = s;
             break;
           case SensorType.Temperature:
-            if (b.Temperature == null || s.Name == "Temperature")
+            if (b.Temperature == null || s.DefaultName == "Temperature")
               b.Temperature = s;
             break;
         }

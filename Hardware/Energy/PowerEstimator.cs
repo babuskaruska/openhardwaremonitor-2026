@@ -437,7 +437,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
             foreach (ISensor s in h.Sensors)
               if (s.SensorType == SensorType.Fan) {
                 fans.Add(s);
-                pumps.Add(s.Name.IndexOf("pump", StringComparison.OrdinalIgnoreCase) >= 0);
+                pumps.Add(s.DefaultName.IndexOf("pump", StringComparison.OrdinalIgnoreCase) >= 0);
               }
             break;
         }
@@ -499,9 +499,9 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     internal static double DriveWatts(IHardware drive) {
       bool spare = false, life = false;
       foreach (ISensor s in drive.Sensors) {
-        if (s.Name == "Available Spare")
+        if (s.DefaultName == "Available Spare")
           spare = true;
-        else if (s.Name == "Remaining Life")
+        else if (s.DefaultName == "Remaining Life")
           life = true;
       }
       string n = drive.Name.ToUpperInvariant();
@@ -533,7 +533,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     private static ISensor? Pick(IHardware hardware, SensorType type, params string[] names) {
       foreach (string name in names)
         foreach (ISensor sensor in hardware.Sensors)
-          if (sensor.SensorType == type && string.Equals(sensor.Name, name, StringComparison.OrdinalIgnoreCase))
+          if (sensor.SensorType == type && string.Equals(sensor.DefaultName, name, StringComparison.OrdinalIgnoreCase))
             return sensor;
       return null;
     }

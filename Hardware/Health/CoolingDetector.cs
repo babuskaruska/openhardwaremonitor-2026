@@ -290,7 +290,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
       if (best != null && owner != null)
         foreach (ISensor sensor in owner.Sensors)
           if (sensor.SensorType == SensorType.Control &&
-            string.Equals(sensor.Name, best.Name, StringComparison.OrdinalIgnoreCase)) {
+            string.Equals(sensor.DefaultName, best.DefaultName, StringComparison.OrdinalIgnoreCase)) {
             duty = sensor;
             break;
           }
@@ -306,7 +306,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     private static ISensor? Pick(IHardware hardware, SensorType type, params string[] names) {
       foreach (string name in names)
         foreach (ISensor sensor in hardware.Sensors)
-          if (sensor.SensorType == type && string.Equals(sensor.Name, name, StringComparison.OrdinalIgnoreCase))
+          if (sensor.SensorType == type && string.Equals(sensor.DefaultName, name, StringComparison.OrdinalIgnoreCase))
             return sensor;
       return null;
     }
@@ -315,8 +315,8 @@ namespace OpenHardwareMonitor.Hardware.Health {
       foreach (string name in names)
         foreach (ISensor sensor in hardware.Sensors)
           if (sensor.SensorType == SensorType.Power &&
-            string.Equals(sensor.Name, name, StringComparison.OrdinalIgnoreCase) &&
-            sensor.Name.IndexOf("Limit", StringComparison.OrdinalIgnoreCase) < 0)
+            string.Equals(sensor.DefaultName, name, StringComparison.OrdinalIgnoreCase) &&
+            sensor.DefaultName.IndexOf("Limit", StringComparison.OrdinalIgnoreCase) < 0)
             return sensor;
       return null;
     }
