@@ -18,3 +18,7 @@ packages/
 # OS
 Thumbs.db
 desktop.ini
+
+# Local test runs (machine paths and names)
+TestResults/
+*.trx
