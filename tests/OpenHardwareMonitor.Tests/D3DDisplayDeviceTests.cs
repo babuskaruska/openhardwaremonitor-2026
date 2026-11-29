@@ -106,11 +106,11 @@ namespace OpenHardwareMonitor.Tests {
     /// </summary>
     [Fact]
     public void EngineUpdateAllocatesNothing() {
-      IReadOnlyList<D3DAdapter> adapters = D3DDisplayDevice.GetAdapters();
-      if (adapters.Count == 0)
+      D3DAdapter? adapter = FirstRealGpu();
+      if (adapter == null)
         return;
       TestHardware hardware = new TestHardware();
-      D3DGpuEngines engines = new D3DGpuEngines(hardware, adapters[0],
+      D3DGpuEngines engines = new D3DGpuEngines(hardware, adapter,
         new TestSettings(), hardware.Activate, 0, 0, true, true);
       try {
         for (int i = 0; i < 12; i++)
@@ -128,6 +128,19 @@ namespace OpenHardwareMonitor.Tests {
       }
     }
 
+    /// <summary>
+    /// A GPU from NVIDIA, AMD or Intel, or null. Build agents are virtual
+    /// machines whose only adapter is a Hyper-V display device without
+    /// engines, so the tests that need a real GPU skip there.
+    /// </summary>
+    private static D3DAdapter? FirstRealGpu() {
+      foreach (D3DAdapter adapter in D3DDisplayDevice.GetAdapters())
+        if ((adapter.VendorId == 0x10DE || adapter.VendorId == 0x1002 ||
+          adapter.VendorId == 0x8086))
+          return adapter;
+      return null;
+    }
+
     [Theory]
     [InlineData("Intel(R) UHD Graphics 770", "Intel UHD Graphics 770")]
     [InlineData("Intel(R) Arc(TM) A770 Graphics", "Intel Arc A770 Graphics")]
@@ -141,10 +154,10 @@ namespace OpenHardwareMonitor.Tests {
     /// </summary>
     [Fact]
     public void D3DOnlyGpuShowsLoadAndMemory() {
-      IReadOnlyList<D3DAdapter> adapters = D3DDisplayDevice.GetAdapters();
-      if (adapters.Count == 0)
+      D3DAdapter? adapter = FirstRealGpu();
+      if (adapter == null)
         return;
-      IntelGpu gpu = new IntelGpu(adapters[0], 0, new TestSettings());
+      IntelGpu gpu = new IntelGpu(adapter, 0, new TestSettings());
       try {
         System.Threading.Thread.Sleep(50);
         gpu.Update();
