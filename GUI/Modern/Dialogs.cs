@@ -53,7 +53,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public AboutDialog(Theme theme)
       : base(theme, "About", "") {
-      ClientSize = new Size(Px(560), Px(620));
+      ClientSize = new Size(Px(560), Px(700));
       MinimumSize = new Size(Px(460), Px(440));
       Header.Visible = false;
 
@@ -236,8 +236,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<(IParameter, float)> values = new List<(IParameter, float)>();
       foreach ((IParameter parameter, ModernTextField field) in fields) {
         if (!float.TryParse(field.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out float value)) {
-          MessageBox.Show(this, "\"" + field.Text + "\" is not a number (" + parameter.Name + ").",
-            "Parameters", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+          ModernMessage.Show(this, "Parameters", "\u201c" + field.Text + "\u201d is not a number (" +
+            parameter.Name + ").", "Not saved", Severity.Warm);
           field.Focus();
           return false;
         }
@@ -284,8 +284,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         BorderStyle = BorderStyle.None,
         BackColor = theme.Surface,
         ForeColor = theme.Text,
-        Font = new Font(Theme.MonoFamily, 9f),
+        Font = Theme.CreateFont(Theme.MonoFamily, 9f, FontStyle.Regular, DeviceDpi),
         Text = report
+      };
+      DpiChanged += delegate {
+        text.Font = Theme.CreateFont(Theme.MonoFamily, 9f, FontStyle.Regular, DeviceDpi);
       };
       theme.ApplyScrollbars(text);
       well.Controls.Add(text);
@@ -365,8 +368,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AddButton("Save", ButtonKind.Primary, () => {
         Curve = useCurve ? editor.BuildCurve() : null;
         if (useCurve && Curve == null) {
-          MessageBox.Show(this, "The curve needs a temperature source and at least two points.",
-            "Fan curve", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+          ModernMessage.Show(this, "Fan curve",
+            "The curve needs a temperature source and at least two points.", "Not saved",
+            Severity.Warm);
           return;
         }
         DialogResult = DialogResult.OK;

@@ -110,11 +110,11 @@ namespace OpenHardwareMonitor.GUI {
           ConfirmUpdateLater(executable);
         if (updated) {
           ApplicationLog.Info("Updated to " + Application.ProductVersion + ".");
-          string notes = ReleaseNotesUrl();
+          // The click opens the highlights in the window (MainForm.Welcome.cs).
           SynchronizationContext.Current?.Post(_ => systemTray.ShowNotification(
             "Open Hardware Monitor was updated",
             "You now have version " + updateChecker.RunningVersion + ". Click for what is new.",
-            ToolTipIcon.Info, () => ShellLauncher.OpenUrl(notes)), null);
+            ToolTipIcon.Info, ShowWhatsNew), null);
         }
       }
       InitializeAutoUpdate();
@@ -244,8 +244,8 @@ namespace OpenHardwareMonitor.GUI {
       if (update == null)
         return;
       if (!ShellLauncher.OpenUrl(update.PageUrl))
-        MessageBox.Show(this, "The browser could not be opened. The new version is at:\n\n" +
-          update.PageUrl, "Updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        ModernMessage.Show(this, "Updates", "The browser could not be opened. The new version " +
+          "is at " + update.PageUrl);
     }
 
     private bool installingUpdate;
@@ -319,9 +319,9 @@ namespace OpenHardwareMonitor.GUI {
             WorkingDirectory = Path.GetDirectoryName(executable) ?? ""
           });
         } catch (Exception ex) {
-          MessageBox.Show(this, "Version " + version + " is installed, but it could not be " +
-            "started: " + ex.Message + "\n\nStart Open Hardware Monitor again yourself.",
-            "Install update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+          ModernMessage.Show(this, "Install update", "Version " + version + " is installed, but " +
+            "it could not be started: " + ex.Message + " Start Open Hardware Monitor again yourself.",
+            "Installed", Severity.Warm);
         }
         Close();
       } catch (UpdateInstallException ex) {
@@ -344,9 +344,9 @@ namespace OpenHardwareMonitor.GUI {
     private void OfferReleasePage(string problem) {
       if (IsDisposed)
         return;
-      if (MessageBox.Show(this, problem + "\n\nOpen the release page to download the new " +
-        "version yourself?", "Install update", MessageBoxButtons.YesNo,
-        MessageBoxIcon.Warning) == DialogResult.Yes)
+      if (ModernMessage.Confirm(this, "The update was not installed", problem +
+        "\n\nOpen the release page to download the new version yourself?", "Open release page",
+        "Not now"))
         OpenAvailableUpdate();
     }
 

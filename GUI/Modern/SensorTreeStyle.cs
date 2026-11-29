@@ -58,22 +58,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       tree.BackColor = theme.Background;
       tree.ForeColor = theme.Text;
-      tree.Font = new Font(Theme.TextFamily, 9.5f);
       tree.LineColor = theme.Border;
       tree.GridLineStyle = GridLineStyle.None;
       tree.ShowLines = false;
       tree.BorderStyle = BorderStyle.None;
       tree.FullRowSelect = true;
-      tree.RowHeight = tree.Font.Height + (int)Math.Round(14 * dpi / 96f);
       tree.SelectionColor = theme.Selection;
       tree.SelectionMarkColor = theme.Accent;
 
       TreeColumn.FlatHeaders = true;
       TreeColumn.CaptionHeaders = true;
-      TreeColumn.HeaderFont = Theme.CaptionFont(dpi, 7.5f);
       TreeColumn.HeaderBackground = theme.Background;
       TreeColumn.HeaderForeground = theme.Text;
-      tree.SetColumnHeaderHeight((int)Math.Round(30 * dpi / 96f));
+      style.ApplyMetrics();
+      // Also once the handle exists: a window that opens on a monitor with
+      // another scale than the primary one gets its DPI only then.
+      tree.DpiChangedAfterParent += delegate { style.ApplyMetrics(); };
+      tree.HandleCreated += delegate { style.ApplyMetrics(); };
 
       foreach (NodeTextBox control in valueControls) {
         control.TextAlign = HorizontalAlignment.Right;
@@ -90,16 +91,42 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return style;
     }
 
+    /// <summary>
+    /// The list font, row height and header for the list's DPI. Point-sized
+    /// fonts follow the system DPI only, so on a second monitor with another
+    /// scale the rows and the header disagreed; pixel fonts made for the
+    /// list's own DPI keep them together.
+    /// </summary>
+    private void ApplyMetrics() {
+      int dpi = tree.DeviceDpi;
+      if (dpi == metricsDpi)
+        return;
+      metricsDpi = dpi;
+      // The previous fonts are left to the collector: the tree's measuring
+      // context and node controls may still hold them until the next layout.
+      listFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, dpi);
+      tree.Font = listFont;
+      tree.RowHeight = listFont.Height + (int)Math.Round(14 * dpi / 96f);
+      TreeColumn.HeaderFont = Theme.CaptionFont(dpi, 7.5f);
+      tree.SetColumnHeaderHeight((int)Math.Round(30 * dpi / 96f));
+      fontDpi = 0;
+      tree.Invalidate();
+    }
+
+    private Font? listFont;
+    private int metricsDpi;
+
     private void EnsureFonts() {
       if (fontDpi == tree.DeviceDpi && hardwareFont != null)
         return;
       foreach (Font? font in new[] { hardwareFont, typeFont, valueFont, secondaryFont })
         font?.Dispose();
-      fontDpi = tree.DeviceDpi;
-      hardwareFont = new Font(Theme.SemiboldFamily, 10f);
-      typeFont = new Font(Theme.CaptionFamily, 7.5f);
-      valueFont = new Font(Theme.FigureFamily, 10f);
-      secondaryFont = new Font(Theme.FigureFamily, 9.5f);
+      int dpi = tree.DeviceDpi;
+      fontDpi = dpi;
+      hardwareFont = Theme.CreateFont(Theme.SemiboldFamily, 10f, FontStyle.Regular, dpi);
+      typeFont = Theme.CaptionFont(dpi, 7.5f);
+      valueFont = Theme.CreateFont(Theme.FigureFamily, 10f, FontStyle.Regular, dpi);
+      secondaryFont = Theme.CreateFont(Theme.FigureFamily, 9.5f, FontStyle.Regular, dpi);
     }
 
     /// <summary>

@@ -208,11 +208,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     // ---- actions --------------------------------------------------------------------
 
-    private DialogResult Ask(string text, string caption) {
-      Form? owner = FindForm();
-      return owner != null
-        ? MessageBox.Show(owner, text, caption, MessageBoxButtons.OKCancel, MessageBoxIcon.Information)
-        : MessageBox.Show(text, caption, MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+    private bool Ask(string text, string caption, string confirm) {
+      return ModernMessage.Confirm(FindForm(), caption, text, confirm);
     }
 
     private void StartTuning(IReadOnlyList<ISensor> controls) {
@@ -230,11 +227,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         "graphics temperature passes 80 °C, or anything unexpected happens, the fan goes " +
         "back to automatic control at once. You can cancel at any time." +
         "\n\nFor accurate results, close demanding programs first.";
-      if (Ask(text, "Detect and calibrate fans") != DialogResult.OK)
+      if (!Ask(text, "Detect and calibrate fans", "Start"))
         return;
       if (!host.StartTuning(controls))
-        MessageBox.Show(FindForm(), "Fan detection is already running.", "Detect and calibrate fans",
-          MessageBoxButtons.OK, MessageBoxIcon.Information);
+        ModernMessage.Show(FindForm(), "Detect and calibrate fans", "Fan detection is already running.");
       UpdateValues();
     }
 
@@ -249,8 +245,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void OnProfileSelected(object? sender, FanProfileKind profile) {
       if (host.TuningProgress?.IsRunning == true &&
-        Ask("Switching profiles stops fan detection. The fan being tested returns to automatic " +
-          "control first.", "Fan profile") != DialogResult.OK) {
+        !Ask("Switching profiles stops fan detection. The fan being tested returns to automatic " +
+          "control first.", "Fan profile", "Switch profile")) {
         UpdateValues();
         return;
       }
@@ -261,8 +257,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void OnFanControlSwitched(object? sender, bool enabled) {
       if (!enabled && host.TuningProgress?.IsRunning == true &&
-        Ask("Turning fan control off stops fan detection. The fan being tested returns to " +
-          "automatic control first.", "Fan control") != DialogResult.OK) {
+        !Ask("Turning fan control off stops fan detection. The fan being tested returns to " +
+          "automatic control first.", "Fan control", "Turn off")) {
         UpdateValues();
         return;
       }

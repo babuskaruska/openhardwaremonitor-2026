@@ -13,150 +13,134 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.Linq;
+using System.Text;
 using System.Windows.Forms;
 using OpenHardwareMonitor.Hardware.Alerts;
 using OpenHardwareMonitor.Hardware.Diagnostics;
 
 namespace OpenHardwareMonitor.GUI.Modern {
 
-  /// <summary>The recent-alert log, newest first.</summary>
+  /// <summary>
+  /// The recent-alert log, newest first, as one ruled sheet: a severity dot,
+  /// the title, the time as a caption and the message under it. Lamps above
+  /// the sheet count the alerts by severity; Copy puts the log on the
+  /// clipboard as plain text for a bug report or an AI assistant.
+  /// </summary>
   internal sealed class RecentAlertsDialog : ModernDialog {
 
     public RecentAlertsDialog(Theme theme, IReadOnlyList<AlertRecord> alerts)
       : base(theme, "Recent alerts",
         "The last " + AlertEngine.MaxRecentAlerts.ToString(CultureInfo.CurrentCulture) +
         " alerts since Open Hardware Monitor started, newest first.") {
-      if (alerts.Count == 0)
+      if (alerts.Count == 0) {
         Header.EmptyMessage = "Nothing yet. Alerts appear here when a reading needs attention.";
-      else
-        SetContent(new AlertListBox(theme, alerts));
+      } else {
+        Panel body = new BufferedScrollPanel { AutoScroll = true, BackColor = theme.Background };
+        int warnings = Count(alerts, DiagnosticSeverity.Warning);
+        SeverityLamps lamps = new SeverityLamps(theme, new[] {
+          (Count(alerts, DiagnosticSeverity.Critical), "Critical", theme.Hot),
+          (warnings, warnings == 1 ? "Warning" : "Warnings", theme.Warm),
+          (Count(alerts, DiagnosticSeverity.Info), "Information", theme.Signal)
+        });
+        FactList list = new FactList(theme, alerts.Select(alert => new FactList.Item(alert.Title,
+          alert.Message, Tint(theme, alert.Severity), AlertValueFormat.Time(alert.Time))));
+        body.Controls.Add(lamps);
+        body.Controls.Add(list);
+        body.Resize += delegate {
+          int margin = Px(24);
+          int width = Math.Max(Px(200), body.ClientSize.Width - 2 * margin);
+          Point scroll = body.AutoScrollPosition;
+          int lampHeight = lamps.MeasureHeight();
+          lamps.Bounds = new Rectangle(margin + scroll.X, Px(2) + scroll.Y, width, lampHeight);
+          list.Bounds = new Rectangle(margin + scroll.X, Px(2) + lampHeight + Px(12) + scroll.Y,
+            width, list.MeasureHeight(width));
+          body.AutoScrollMargin = new Size(0, Px(16));
+        };
+        SetContent(body);
+      }
       AddButton("Close", ButtonKind.Primary, Close);
+      if (alerts.Count > 0)
+        AddButton("Copy", ButtonKind.Secondary, () => DiagnosticsExport.TryCopyToClipboard(AsText(alerts)));
       ClientSize = new Size(Px(640), Px(620));
       MinimumSize = new Size(Px(420), Px(360));
     }
-  }
 
-  /// <summary>One card per alert: severity dot, title, time and message.</summary>
-  internal sealed class AlertListBox : ListBox {
-
-    private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
-
-    private readonly Theme theme;
-    private int fontDpi;
-    private Font? titleFont, bodyFont;
-    private int measuredWidth;
-
-    public AlertListBox(Theme theme, IReadOnlyList<AlertRecord> alerts) {
-      this.theme = theme;
-      DrawMode = DrawMode.OwnerDrawVariable;
-      BorderStyle = BorderStyle.None;
-      IntegralHeight = false;
-      SelectionMode = SelectionMode.None;
-      BackColor = theme.Background;
-      ForeColor = theme.Text;
-      foreach (AlertRecord alert in alerts)
-        Items.Add(alert);
+    private static int Count(IReadOnlyList<AlertRecord> alerts, DiagnosticSeverity severity) {
+      return alerts.Count(a => a.Severity == severity);
     }
 
-    private int Px(float logical) {
-      return (int)Math.Round(logical * DeviceDpi / 96f);
+    private static Color Tint(Theme theme, DiagnosticSeverity severity) {
+      return severity == DiagnosticSeverity.Critical ? theme.Hot
+        : severity == DiagnosticSeverity.Warning ? theme.Warm : theme.Signal;
     }
 
-    private void EnsureFonts() {
-      if (fontDpi == DeviceDpi && titleFont != null)
-        return;
-      titleFont?.Dispose();
-      bodyFont?.Dispose();
-      fontDpi = DeviceDpi;
-      titleFont = Theme.CreateFont(Theme.SemiboldFamily, 10f, FontStyle.Regular, DeviceDpi);
-      bodyFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, DeviceDpi);
-    }
-
-    // Measured as if a scroll bar were showing, so a scroll bar appearing
-    // never leaves a message taller than its row.
-    private int TextWidth {
-      get {
-        return Math.Max(Px(120), ClientSize.Width - SystemInformation.VerticalScrollBarWidth -
-          2 * Px(24) - 2 * Px(14) - Px(18));
+    /// <summary>The log as plain text, oldest last, as it is shown.</summary>
+    internal static string AsText(IReadOnlyList<AlertRecord> alerts) {
+      StringBuilder text = new StringBuilder();
+      foreach (AlertRecord alert in alerts) {
+        text.Append(alert.Time.LocalDateTime.ToString("g", CultureInfo.CurrentCulture))
+          .Append("  ").Append(alert.Severity).Append("  ").AppendLine(alert.Title);
+        text.Append("  ").AppendLine(alert.Message);
       }
+      return text.ToString();
     }
 
-    protected override void OnMeasureItem(MeasureItemEventArgs e) {
-      base.OnMeasureItem(e);
-      if (e.Index < 0 || e.Index >= Items.Count || !(Items[e.Index] is AlertRecord alert))
-        return;
-      EnsureFonts();
-      int message = TextRenderer.MeasureText(alert.Message, bodyFont!,
-        new Size(TextWidth, int.MaxValue), Flags | TextFormatFlags.WordBreak).Height;
-      // Variable list box rows cannot be taller than 255 pixels.
-      e.ItemHeight = Math.Min(255, Px(35) + titleFont!.Height + message);
-    }
+    /// <summary>A row of lamps counting alerts by severity; empty counts are left out.</summary>
+    private sealed class SeverityLamps : Control {
 
-    protected override void OnResize(EventArgs e) {
-      base.OnResize(e);
-      if (!IsHandleCreated || Items.Count == 0 ||
-        Math.Abs(ClientSize.Width - measuredWidth) <= SystemInformation.VerticalScrollBarWidth)
-        return;
-      measuredWidth = ClientSize.Width;
-      // Variable row heights are measured when items are added, so re-add them.
-      object[] items = new object[Items.Count];
-      Items.CopyTo(items, 0);
-      BeginUpdate();
-      Items.Clear();
-      Items.AddRange(items);
-      EndUpdate();
-    }
+      private readonly Theme theme;
+      private readonly (int Count, string Label, Color Tint)[] counts;
+      private int fontDpi;
+      private Font? font;
 
-    protected override void OnDrawItem(DrawItemEventArgs e) {
-      if (e.Index < 0 || e.Index >= Items.Count || !(Items[e.Index] is AlertRecord alert))
-        return;
-      EnsureFonts();
-      Graphics g = e.Graphics;
-      using (SolidBrush ground = new SolidBrush(theme.Background))
-        g.FillRectangle(ground, e.Bounds);
-      g.SmoothingMode = SmoothingMode.AntiAlias;
-
-      int margin = Px(24), pad = Px(14), dot = Px(8);
-      Rectangle card = new Rectangle(e.Bounds.X + margin, e.Bounds.Y + Px(4),
-        e.Bounds.Width - 2 * margin, e.Bounds.Height - Px(8));
-      using (GraphicsPath path = Theme.RoundedRect(card, Px(Theme.RadiusModule)))
-      using (SolidBrush surface = new SolidBrush(theme.Surface))
-      using (Pen border = new Pen(theme.Border, Math.Max(1f, DeviceDpi / 96f))) {
-        g.FillPath(surface, path);
-        g.DrawPath(border, path);
+      public SeverityLamps(Theme theme, (int Count, string Label, Color Tint)[] counts) {
+        this.theme = theme;
+        this.counts = counts;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+          ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        AccessibleRole = AccessibleRole.StaticText;
+        AccessibleName = string.Join(", ", counts.Where(c => c.Count > 0)
+          .Select(c => c.Count + " " + c.Label));
       }
 
-      Color tint = alert.Severity == DiagnosticSeverity.Critical ? theme.Hot
-        : alert.Severity == DiagnosticSeverity.Warning ? theme.Warm : theme.Good;
-      int y = card.Y + Px(12);
-      int textX = card.X + pad + Px(18);
-      int right = card.Right - pad;
-      using (SolidBrush brush = new SolidBrush(tint))
-        g.FillEllipse(brush, card.X + pad, y + (titleFont!.Height - dot) / 2, dot, dot);
-
-      string time = AlertValueFormat.Time(alert.Time);
-      Size timeSize = TextRenderer.MeasureText(time, bodyFont!, Size.Empty,
-        Flags | TextFormatFlags.SingleLine);
-      TextRenderer.DrawText(g, time, bodyFont!,
-        new Point(right - timeSize.Width, y + (titleFont.Height - timeSize.Height) / 2),
-        theme.TextTertiary, Flags | TextFormatFlags.SingleLine);
-      TextRenderer.DrawText(g, alert.Title, titleFont,
-        new Rectangle(textX, y, Math.Max(0, right - timeSize.Width - Px(12) - textX), titleFont.Height),
-        theme.Text, Flags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-      y += titleFont.Height + Px(3);
-      TextRenderer.DrawText(g, alert.Message, bodyFont!,
-        new Rectangle(textX, y, TextWidth, Math.Max(0, card.Bottom - y)),
-        theme.TextSecondary, Flags | TextFormatFlags.WordBreak);
-    }
-
-    protected override void Dispose(bool disposing) {
-      if (disposing) {
-        titleFont?.Dispose();
-        bodyFont?.Dispose();
+      private float S(float logical) {
+        return logical * DeviceDpi / 96f;
       }
-      base.Dispose(disposing);
+
+      private void EnsureFont() {
+        if (font != null && fontDpi == DeviceDpi)
+          return;
+        font?.Dispose();
+        fontDpi = DeviceDpi;
+        font = Theme.CaptionFont(fontDpi, 7.5f);
+      }
+
+      public int MeasureHeight() {
+        EnsureFont();
+        return (int)Math.Ceiling(Lamp.Measure("0", font!, S(1)).Height);
+      }
+
+      protected override void OnPaint(PaintEventArgs e) {
+        EnsureFont();
+        Graphics g = e.Graphics;
+        g.Clear(theme.Background);
+        float x = 0;
+        foreach ((int count, string label, Color tint) in counts) {
+          if (count == 0)
+            continue;
+          string text = count.ToString(CultureInfo.CurrentCulture) + "  " + label;
+          Lamp.Draw(g, theme, new PointF(x, 0), text, font!, tint, S(1), theme.Background);
+          x += Lamp.Measure(text, font!, S(1)).Width + S(8);
+        }
+      }
+
+      protected override void Dispose(bool disposing) {
+        if (disposing)
+          font?.Dispose();
+        base.Dispose(disposing);
+      }
     }
   }
 }

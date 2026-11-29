@@ -26,13 +26,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private readonly Panel footer;
     private readonly List<ModernButton> buttons = new List<ModernButton>();
-    private readonly Font dialogFont;
+    private Font dialogFont;
 
     public ModernDialog(Theme theme, string title, string subtitle) {
       UiTheme = theme;
       Text = title;
       AutoScaleMode = AutoScaleMode.None;
-      dialogFont = new Font(Theme.TextFamily, 9.5f);
+      // In pixels for this window's DPI, and remade when it moves to a
+      // monitor with another scale (OnDpiChanged).
+      dialogFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       Font = dialogFont;
       FormBorderStyle = FormBorderStyle.Sizable;
       MinimizeBox = false;
@@ -72,6 +74,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected PageHeader Header { get; }
 
+    protected bool HasButtons {
+      get { return buttons.Count > 0; }
+    }
+
     protected int Px(float logical) {
       return (int)Math.Round(logical * DeviceDpi / 96f);
     }
@@ -106,6 +112,55 @@ namespace OpenHardwareMonitor.GUI.Modern {
         button.Bounds = new Rectangle(x, (footer.ClientSize.Height - size.Height) / 2,
           size.Width, size.Height);
         x -= Px(10);
+      }
+    }
+
+    protected override void OnLoad(EventArgs e) {
+      base.OnLoad(e);
+      FitToScreen(this);
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e) {
+      base.OnDpiChanged(e);
+      // The previous font is left to the collector: child controls may
+      // still hold it until they have taken the new one.
+      dialogFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
+      Font = dialogFont;
+      footer.Height = Px(64);
+      LayoutFooter();
+    }
+
+    /// <summary>
+    /// Keeps a dialog inside the working area of its screen. Sizes are given
+    /// in logical pixels, and at 150 % a 1080p screen has only 720 of them,
+    /// so a tall dialog would otherwise reach under the taskbar. The content
+    /// of every dialog scrolls, so a shorter window loses nothing.
+    /// </summary>
+    internal static void FitToScreen(Form form) {
+      try {
+        Control anchor = (Control?)form.Owner ?? form;
+        Rectangle area = Screen.FromControl(anchor).WorkingArea;
+        int margin = (int)Math.Round(16 * form.DeviceDpi / 96f);
+        Size limit = new Size(area.Width - 2 * margin, area.Height - 2 * margin);
+        if (form.MinimumSize.Width > limit.Width || form.MinimumSize.Height > limit.Height)
+          form.MinimumSize = new Size(Math.Min(form.MinimumSize.Width, limit.Width),
+            Math.Min(form.MinimumSize.Height, limit.Height));
+        Size size = form.Size;
+        Size fitted = new Size(Math.Min(size.Width, limit.Width), Math.Min(size.Height, limit.Height));
+        if (fitted != size)
+          form.Size = fitted;
+        Rectangle bounds = form.Bounds;
+        if (form.StartPosition == FormStartPosition.CenterParent && form.Owner != null) {
+          Rectangle owner = form.Owner.Bounds;
+          bounds.Location = new Point(owner.Left + (owner.Width - bounds.Width) / 2,
+            owner.Top + (owner.Height - bounds.Height) / 2);
+        }
+        bounds.X = Math.Max(area.Left + margin, Math.Min(bounds.X, area.Right - margin - bounds.Width));
+        bounds.Y = Math.Max(area.Top + margin, Math.Min(bounds.Y, area.Bottom - margin - bounds.Height));
+        if (form.StartPosition != FormStartPosition.Manual && bounds.Location != form.Location)
+          form.Location = bounds.Location;
+      } catch (Exception) {
+        // Placement is cosmetic.
       }
     }
 

@@ -157,6 +157,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool hasModel;
     private Theme theme = Theme.Current;
     private bool expanded;
+    private bool compact;
 
     private readonly AnimatedValue hover;
     private readonly AnimatedValue press;
@@ -195,7 +196,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private int fontDpi;
     private Font? badgeFont, titleFont, captionFont, heroFont, unitFont, valueFont,
-      rowFont, rowValueFont, noteFont, specFont, specValueFont, monoFont;
+      rowFont, rowValueFont, noteFont, specFont, specValueFont, monoFont,
+      compactHeroFont, compactUnitFont;
     private Size detailsSize;
 
     // Reused per paint so a trend costs no allocations in the steady state.
@@ -271,6 +273,26 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Invalidate();
         ExpandedChanged?.Invoke(this, EventArgs.Empty);
       }
+    }
+
+    /// <summary>
+    /// Folds the module to a strip: the header and the headline reading with
+    /// its trend. The Details toggle unfolds the full module and its spec
+    /// sheet. Used for secondary modules when the overview is crowded.
+    /// </summary>
+    public bool Compact {
+      get { return compact; }
+      set {
+        if (compact == value)
+          return;
+        compact = value;
+        Invalidate();
+      }
+    }
+
+    /// <summary>Drawn as a strip right now: compact, closed, and with a reading to show.</summary>
+    private bool Folded {
+      get { return compact && !expanded && model.HasHero; }
     }
 
     public Theme Theme {
@@ -416,12 +438,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       specFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, dpi);
       specValueFont = Theme.FigureFont(dpi, 10f);
       monoFont = Theme.CreateFont(Theme.MonoFamily, 8.5f, FontStyle.Regular, dpi);
+      compactHeroFont = Theme.CreateFont(Theme.DisplayFamily, 21f, FontStyle.Regular, dpi);
+      compactUnitFont = Theme.CreateFont(Theme.FigureLightFamily, 11f, FontStyle.Regular, dpi);
       detailsSize = TextRenderer.MeasureText(DetailsText, captionFont, Size.Empty, Flags);
     }
 
     private void DisposeFonts() {
       foreach (Font? font in new[] { badgeFont, titleFont, captionFont, heroFont, unitFont,
-        valueFont, rowFont, rowValueFont, noteFont, specFont, specValueFont, monoFont })
+        valueFont, rowFont, rowValueFont, noteFont, specFont, specValueFont, monoFont,
+        compactHeroFont, compactUnitFont })
         font?.Dispose();
       badgeFont = null;
     }
@@ -591,6 +616,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
       }
       y += headerHeight;
+      if (Folded)
+        return RenderFolded(g, width, x, y, inner, hoverAmount) + pad;
       bool anything = false;
 
       // Hero reading with its trend and optional scale.
@@ -598,7 +625,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y += S(14);
         anything = true;
         float trendWidth = model.Trend != null && model.Trend.Length > 1
-          ? Math.Min(S(170), inner * 0.44f) : 0;
+          ? Math.Min(S(240), inner * 0.44f) : 0;
         float heroHeight = heroFont!.Height + captionFont.Height;
         RectangleF heroBlock = new RectangleF(x, y,
           inner - (trendWidth > 0 ? trendWidth + S(12) : 0), heroHeight);
@@ -674,8 +701,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y += anything ? S(14) : 0;
         anything = true;
         int count = model.Metrics.Count;
-        int columns = count % 3 == 0 && inner >= S(300) ? 3 : Math.Min(2, count);
         float columnGap = S(16);
+        int columns = count % 3 == 0 && inner >= S(300) &&
+          MetricsFit((inner - 2 * columnGap) / 3) ? 3 : Math.Min(2, count);
         float cellWidth = (inner - (columns - 1) * columnGap) / columns;
         bool bars = model.Metrics.Exists(m => m.Fraction.HasValue);
         float cellHeight = captionFont.Height + S(3) + valueFont!.Height + (bars ? S(10) : 0);
@@ -758,6 +786,99 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       return y + pad;
+    }
+
+    /// <summary>Whether every metric value fits a cell of the given width without an ellipsis.</summary>
+    private bool MetricsFit(float cellWidth) {
+      foreach (CardMetric metric in model.Metrics)
+        if (TextRenderer.MeasureText(metric.Value, valueFont!, Size.Empty, Flags).Width > cellWidth)
+          return false;
+      return true;
+    }
+
+    /// <summary>
+    /// The strip of a folded module: the headline reading in smaller figures,
+    /// its caption with the one other reading that matters most (a warm or
+    /// hot one first), and the trend. Returns the bottom of the content.
+    /// </summary>
+    private float RenderFolded(Graphics? g, int width, float x, float y, float inner,
+      float hoverAmount) {
+      bool drawing = g != null;
+      Font hero = compactHeroFont!;
+      Font caption = captionFont!;
+      float pad = S(Theme.ModulePadding);
+      y += S(12);
+      float trendWidth = model.Trend != null && model.Trend.Length > 1
+        ? Math.Min(S(150), inner * 0.36f) : 0;
+      float blockWidth = inner - (trendWidth > 0 ? trendWidth + S(12) : 0);
+      float height = hero.Height + caption.Height;
+      RectangleF area = trendWidth > 0
+        ? new RectangleF(width - pad - trendWidth, y + S(6), trendWidth, hero.Height - S(10))
+        : RectangleF.Empty;
+      RectangleF trendBox = trendWidth > 0
+        ? RectangleF.FromLTRB(area.Left - S(8), area.Top - S(8), area.Right + S(8), y + height + S(2))
+        : RectangleF.Empty;
+
+      if (drawing) {
+        heroRegion = ToControl(new RectangleF(x, y, blockWidth, hero.Height));
+        trendRegion = trendWidth > 0 ? ToControl(RectangleF.Inflate(area, S(10), S(10))) : RectangleF.Empty;
+        trendHitRegion = trendWidth > 0 ? ToControl(trendBox) : RectangleF.Empty;
+        scaleRegion = RectangleF.Empty;
+        metricBarRegions.Clear();
+        rowBarRegions.Clear();
+        allSensorsHitRegion = RectangleF.Empty;
+      }
+
+      float mix = severityMix.Value;
+      if (drawing && Dirty(new RectangleF(x, y, blockWidth, height))) {
+        Color heroColor = ColorMath.Lerp(HeroColor(previousSeverity),
+          HeroColor(model.HeroSeverity), mix);
+        Color behind = ColorMath.Lerp(theme.Surface, theme.SurfaceHover, hoverAmount);
+        odometer.Draw(g!, hero, new PointF(x - S(1), y), heroColor, behind);
+        float heroWidth = odometer.Measure(hero);
+        float baseline = y + Theme.Ascent(hero);
+        Write(g!, model.HeroUnit, compactUnitFont!, x + heroWidth + S(3),
+          baseline - Theme.Ascent(compactUnitFont!), theme.TextTertiary);
+
+        float captionY = y + hero.Height - S(2);
+        string label = Theme.Caption(model.HeroLabel);
+        Size labelSize = TextRenderer.MeasureText(label, caption, Size.Empty, Flags);
+        Write(g!, label, caption, new RectangleF(x, captionY, blockWidth, caption.Height),
+          theme.TextTertiary);
+        CardMetric? aside = FoldedAside();
+        float asideX = x + labelSize.Width + S(4);
+        if (aside != null && asideX < x + blockWidth - S(24)) {
+          Color color = aside.Severity == Severity.Normal ? theme.TextTertiary
+            : theme.ForSeverity(aside.Severity);
+          Write(g!, "·  " + Theme.Caption(aside.Label + " " + aside.Value), caption,
+            new RectangleF(asideX, captionY, x + blockWidth - asideX, caption.Height), color);
+        }
+      }
+
+      if (drawing && trendWidth > 0 && Dirty(trendBox)) {
+        Color trendColor = ColorMath.Lerp(theme.ForSeverity(previousSeverity),
+          theme.ForSeverity(model.HeroSeverity), mix);
+        DrawTrend(g!, area, model.Trend!, trendColor, MinimumTrendRange(), trendReveal.Value);
+        if (trendHover && TrendClickable)
+          Write(g!, OpenHistoryText + "  ›", caption,
+            new RectangleF(area.Left, y + hero.Height - S(2), area.Width, caption.Height),
+            theme.Text, TextFormatFlags.Right);
+      }
+      return y + height;
+    }
+
+    /// <summary>The reading a folded module mentions beside its headline: the worst warm or hot one, else the first.</summary>
+    private CardMetric? FoldedAside() {
+      CardMetric? first = null, worst = null;
+      foreach (List<CardMetric> list in new[] { model.Metrics, model.Rows })
+        foreach (CardMetric metric in list) {
+          if (metric.Value == "–")
+            continue;
+          first ??= metric;
+          if (metric.Severity != Severity.Normal && (worst == null || metric.Severity > worst.Severity))
+            worst = metric;
+        }
+      return worst ?? first;
     }
 
     private void DrawDetailsToggle(Graphics g, RectangleF toggle) {

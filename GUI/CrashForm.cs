@@ -13,6 +13,7 @@
 
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware.Maintenance;
@@ -24,16 +25,21 @@ namespace OpenHardwareMonitor.GUI {
   /// saved the report. The 2009 dialog asked for an email address and a
   /// comment to upload to a server that no longer exists; this one points to
   /// the saved file and to GitHub instead.
+  ///
+  /// It is laid out like the other dialogs (a state lamp, a heading, the
+  /// report in a ruled well, the actions on a strip under a hairline) but
+  /// with plain controls and no animation, since it runs after something
+  /// already went wrong.
   /// </summary>
   internal sealed class CrashForm : Form {
 
     private readonly string? reportPath;
     private readonly string issueUrl;
     private readonly Theme theme = Theme.Current;
-    private readonly Font titleFont;
-    private readonly Font bodyFont;
     private readonly Font reportFont;
     private readonly ModernButton closeButton;
+    private readonly ModernButton copyButton;
+    private readonly bool canContinue;
 
     private readonly string report;
 
@@ -46,16 +52,14 @@ namespace OpenHardwareMonitor.GUI {
       this.report = report ?? "";
       this.reportPath = reportPath;
       this.issueUrl = issueUrl;
+      this.canContinue = canContinue;
       int dpi = DeviceDpi;
-      titleFont = Theme.CreateFont(Theme.SemiboldFamily, 14f, FontStyle.Regular, dpi);
-      bodyFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, dpi);
-      reportFont = Theme.CreateFont("Consolas", 9f, FontStyle.Regular, dpi);
+      reportFont = Theme.CreateFont(Theme.MonoFamily, 9f, FontStyle.Regular, dpi);
 
       SuspendLayout();
       Text = "Open Hardware Monitor";
       // Sizes below are already in device pixels.
       AutoScaleMode = AutoScaleMode.None;
-      Font = bodyFont;
       BackColor = theme.Background;
       ForeColor = theme.Text;
       MinimizeBox = false;
@@ -65,56 +69,29 @@ namespace OpenHardwareMonitor.GUI {
       ShowInTaskbar = true;
       StartPosition = FormStartPosition.CenterScreen;
       KeyPreview = true;
-      ClientSize = new Size(S(680), S(540));
-      MinimumSize = new Size(S(520), S(420));
+      ClientSize = new Size(S(700), S(560));
+      MinimumSize = new Size(S(540), S(440));
 
-      TableLayoutPanel layout = new TableLayoutPanel {
-        Dock = DockStyle.Fill,
-        ColumnCount = 1,
-        RowCount = 5,
-        BackColor = theme.Background,
-        Padding = new Padding(S(24), S(20), S(24), S(20))
-      };
-      layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-      layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-      layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-      layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-      layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-      layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-      Label title = new Label {
-        AutoSize = true,
-        Font = titleFont,
-        ForeColor = theme.Text,
-        Text = canContinue ? "Something went wrong" : "Open Hardware Monitor stopped working",
-        Margin = new Padding(0, 0, 0, S(8))
-      };
-
-      Label message = new Label {
-        AutoSize = true,
-        Font = bodyFont,
-        ForeColor = theme.TextSecondary,
-        Margin = new Padding(0, 0, 0, S(14)),
-        Text = (canContinue ? "Monitoring and fan control are still running, so you can keep " +
+      LampHeading heading = new LampHeading(theme,
+        canContinue ? "Error" : "Stopped", canContinue ? theme.Warm : theme.Hot,
+        canContinue ? "Something went wrong" : "Open Hardware Monitor stopped working");
+      TextBlock message = new TextBlock(theme, TextBlock.Role.Lead,
+        (canContinue ? "Monitoring and fan control are still running, so you can keep " +
             "working; closing and starting again is the safest choice. " : "") +
           (reportPath != null
           ? "A crash report was saved. It lists the error and facts about the app " +
             "and Windows, and nothing personal. To help fix the problem, report it " +
             "on GitHub and attach the report."
           : "The crash report could not be saved. To help fix the problem, report " +
-            "it on GitHub and paste the text below.")
-      };
+            "it on GitHub and paste the text below."));
 
-      Panel border = new Panel {
-        Dock = DockStyle.Fill,
-        BackColor = theme.Border,
-        Padding = new Padding(Math.Max(1, S(1))),
-        Margin = new Padding(0)
-      };
-      Panel surface = new Panel {
-        Dock = DockStyle.Fill,
+      // The report in a ruled well, as in the technical report dialog.
+      Panel well = new Panel {
         BackColor = theme.Surface,
-        Padding = new Padding(S(10), S(8), S(2), S(2))
+        Padding = new Padding(S(14), S(10), S(2), S(2))
+      };
+      well.Paint += delegate(object? sender, PaintEventArgs e) {
+        e.Graphics.DrawRectangle(PaintCache.Pen(theme.Border, 1), 0, 0, well.Width - 1, well.Height - 1);
       };
       TextBox reportBox = new TextBox {
         Dock = DockStyle.Fill,
@@ -129,55 +106,78 @@ namespace OpenHardwareMonitor.GUI {
         TabStop = false,
         Text = (report ?? "").Replace("\r\n", "\n").Replace("\n", "\r\n")
       };
-      surface.Controls.Add(reportBox);
-      border.Controls.Add(surface);
+      theme.ApplyScrollbars(reportBox);
+      well.Controls.Add(reportBox);
 
-      Label location = new Label {
-        AutoSize = true,
-        Font = bodyFont,
-        ForeColor = theme.TextTertiary,
-        Margin = new Padding(0, S(10), 0, 0),
-        Text = reportPath != null ? "Saved as " + PrivacyFilter.Current.Scrub(reportPath) : ""
+      TextBlock location = new TextBlock(theme, TextBlock.Role.Body,
+        reportPath != null ? "Saved as " + PrivacyFilter.Current.Scrub(reportPath) : "") {
+        Color = theme.TextTertiary
       };
 
-      FlowLayoutPanel buttons = new FlowLayoutPanel {
-        Dock = DockStyle.Fill,
-        AutoSize = true,
-        AutoSizeMode = AutoSizeMode.GrowAndShrink,
-        FlowDirection = FlowDirection.RightToLeft,
-        WrapContents = false,
-        BackColor = theme.Background,
-        Margin = new Padding(0, S(16), 0, 0)
-      };
       closeButton = canContinue
         ? CreateButton("Keep running", ButtonKind.Primary, () => { KeepRunning = true; Close(); })
         : CreateButton("Close", ButtonKind.Primary, Close);
+      ModernButton? closeAppButton = canContinue
+        ? CreateButton("Close the app", ButtonKind.Secondary, Close) : null;
       ModernButton gitHubButton = CreateButton("Report on GitHub", ButtonKind.Secondary,
         ReportOnGitHub);
-      ModernButton openButton = CreateButton("Open report", ButtonKind.Secondary, OpenReport);
+      ModernButton openButton = CreateButton("Open report", ButtonKind.Subtle, OpenReport);
       openButton.Enabled = reportPath != null;
       // Works when the file could not be saved or the browser cannot open.
-      ModernButton copyButton = CreateButton("Copy report", ButtonKind.Secondary, CopyReport);
-      // Right to left: the primary button ends up on the right.
-      buttons.Controls.Add(closeButton);
-      if (canContinue)
-        buttons.Controls.Add(CreateButton("Close the app", ButtonKind.Secondary, Close));
-      buttons.Controls.Add(gitHubButton);
-      buttons.Controls.Add(openButton);
-      buttons.Controls.Add(copyButton);
+      copyButton = CreateButton("Copy report", ButtonKind.Subtle, CopyReport);
 
-      layout.Controls.Add(title, 0, 0);
-      layout.Controls.Add(message, 0, 1);
-      layout.Controls.Add(border, 0, 2);
-      layout.Controls.Add(location, 0, 3);
-      layout.Controls.Add(buttons, 0, 4);
-      // Wrap long lines to the dialog's width as it is resized.
-      layout.Resize += delegate {
-        int width = Math.Max(S(200), layout.ClientSize.Width - layout.Padding.Horizontal);
-        message.MaximumSize = new Size(width, 0);
-        location.MaximumSize = new Size(width, 0);
+      Controls.Add(heading);
+      Controls.Add(message);
+      Controls.Add(well);
+      Controls.Add(location);
+      Controls.Add(closeButton);
+      if (closeAppButton != null)
+        Controls.Add(closeAppButton);
+      Controls.Add(gitHubButton);
+      Controls.Add(openButton);
+      Controls.Add(copyButton);
+
+      int footerTop = 0;
+      void Arrange() {
+        int margin = S(24);
+        int width = ClientSize.Width - 2 * margin;
+        int y = S(22);
+        int h = heading.MeasureHeight(width);
+        heading.Bounds = new Rectangle(margin, y, width, h);
+        y += h + S(8);
+        h = message.MeasureHeight(width);
+        message.Bounds = new Rectangle(margin, y, width, h);
+        y += h + S(16);
+
+        footerTop = ClientSize.Height - S(64);
+        int locationHeight = location.MeasureHeight(width);
+        int wellBottom = footerTop - S(14) - locationHeight - S(8);
+        well.Bounds = new Rectangle(margin, y, width, Math.Max(S(60), wellBottom - y));
+        location.Bounds = new Rectangle(margin, well.Bottom + S(8), width, locationHeight);
+
+        // Primary on the right, the file actions on the left.
+        int x = ClientSize.Width - margin;
+        foreach (ModernButton? button in new[] { closeButton, closeAppButton, gitHubButton }) {
+          if (button == null)
+            continue;
+          Size size = button.GetPreferredSize(Size.Empty);
+          x -= size.Width;
+          button.Bounds = new Rectangle(x, footerTop + (S(64) - size.Height) / 2, size.Width, size.Height);
+          x -= S(8);
+        }
+        int left = margin - S(10);
+        foreach (ModernButton button in new[] { copyButton, openButton }) {
+          Size size = button.GetPreferredSize(Size.Empty);
+          button.Bounds = new Rectangle(left, footerTop + (S(64) - size.Height) / 2, size.Width, size.Height);
+          left += size.Width + S(4);
+        }
+        Invalidate();
+      }
+      Resize += delegate { Arrange(); };
+      Paint += delegate(object? sender, PaintEventArgs e) {
+        e.Graphics.DrawLine(PaintCache.Pen(theme.Border, 1), 0, footerTop, ClientSize.Width, footerTop);
       };
-      Controls.Add(layout);
+      Arrange();
       ResumeLayout(true);
 
       Shown += delegate { closeButton.Focus(); };
@@ -192,18 +192,27 @@ namespace OpenHardwareMonitor.GUI {
         Text = text,
         Kind = kind,
         Theme = theme,
-        SurfaceColor = theme.Background,
-        AutoSize = true,
-        Margin = new Padding(S(8), 0, 0, 0)
+        SurfaceColor = theme.Background
       };
       button.Click += delegate { action(); };
       return button;
     }
 
     private void CopyReport() {
-      if (!DiagnosticsExport.TryCopyToClipboard(report))
+      if (!DiagnosticsExport.TryCopyToClipboard(report)) {
         MessageBox.Show(this, "The clipboard is busy. Select the text above and copy it.", Text,
           MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+      // Confirms the copy in place for a moment; the clipboard is unchanged.
+      copyButton.Text = "Copied";
+      Timer reset = new Timer { Interval = 2000 };
+      reset.Tick += delegate {
+        reset.Dispose();
+        if (!copyButton.IsDisposed)
+          copyButton.Text = "Copy report";
+      };
+      reset.Start();
     }
 
     private void OpenReport() {
@@ -235,10 +244,68 @@ namespace OpenHardwareMonitor.GUI {
 
     protected override void Dispose(bool disposing) {
       base.Dispose(disposing);
-      if (disposing) {
-        titleFont.Dispose();
-        bodyFont.Dispose();
+      if (disposing)
         reportFont.Dispose();
+    }
+
+    /// <summary>A state lamp above the heading.</summary>
+    private sealed class LampHeading : Control {
+
+      private readonly Theme theme;
+      private readonly string lamp;
+      private readonly Color tint;
+      private int fontDpi;
+      private Font? captionFont, headingFont;
+
+      public LampHeading(Theme theme, string lamp, Color tint, string heading) {
+        this.theme = theme;
+        this.lamp = lamp;
+        this.tint = tint;
+        Text = heading;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+          ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        AccessibleRole = AccessibleRole.StaticText;
+        AccessibleName = lamp + ". " + heading;
+      }
+
+      private float Scale1 {
+        get { return DeviceDpi / 96f; }
+      }
+
+      private void EnsureFonts() {
+        if (captionFont != null && fontDpi == DeviceDpi)
+          return;
+        captionFont?.Dispose();
+        headingFont?.Dispose();
+        fontDpi = DeviceDpi;
+        captionFont = Theme.CaptionFont(fontDpi, 7.5f);
+        headingFont = Theme.CreateFont(Theme.HeadingFamily, 17f, FontStyle.Regular, fontDpi);
+      }
+
+      public int MeasureHeight(int width) {
+        EnsureFonts();
+        return (int)Math.Ceiling(Lamp.Measure(lamp, captionFont!, Scale1).Height + 10 * Scale1 +
+          headingFont!.Height);
+      }
+
+      protected override void OnPaint(PaintEventArgs e) {
+        EnsureFonts();
+        Graphics g = e.Graphics;
+        g.Clear(theme.Background);
+        SizeF lampSize = Lamp.Measure(lamp, captionFont!, Scale1);
+        Lamp.Draw(g, theme, PointF.Empty, lamp, captionFont!, tint, Scale1, theme.Background);
+        TextRenderer.DrawText(g, Text, headingFont!,
+          new Point(0, (int)(lampSize.Height + 10 * Scale1)), theme.Text,
+          TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
+          TextFormatFlags.EndEllipsis);
+      }
+
+      protected override void Dispose(bool disposing) {
+        if (disposing) {
+          captionFont?.Dispose();
+          headingFont?.Dispose();
+        }
+        base.Dispose(disposing);
       }
     }
   }

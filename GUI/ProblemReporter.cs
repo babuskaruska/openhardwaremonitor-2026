@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
+using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Diagnostics;
 using OpenHardwareMonitor.Hardware.Alerts;
@@ -97,13 +98,16 @@ namespace OpenHardwareMonitor.GUI {
       }
       bool copied = DiagnosticsExport.TryCopyToClipboard(text);
       bool opened = ShellLauncher.OpenUrl(OpenIssue(hardware));
-      MessageBox.Show(owner,
-        "The full diagnostics could not be exported (" + error.Message + ")." +
-        (opened ? "\n\nA new GitHub issue is opening in your browser." :
-          "\n\nReport the problem at " + IssueLink.NewIssueUrl + ".") +
-        (copied ? "\n\nA short report with the version, Windows, the application state and the " +
-          "latest log entries is on the clipboard. Paste it into the issue." : ""),
-        Caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+      using (MessageSheet sheet = new MessageSheet(Theme.Current, Caption,
+        opened ? "A new GitHub issue is opening in your browser."
+          : "Report the problem at " + IssueLink.NewIssueUrl + ".")) {
+        sheet.Lamp("Partial", Severity.Warm, "The full diagnostics could not be exported (" +
+          error.Message + ").");
+        if (copied)
+          sheet.Paragraph("A short report with the version, Windows, the application state and " +
+            "the latest log entries is on the clipboard. Paste it into the issue.");
+        sheet.Ask(owner);
+      }
     }
 
     private static void Present(IWin32Window? owner, DiagnosticExportResult result, string hardware) {
@@ -113,19 +117,21 @@ namespace OpenHardwareMonitor.GUI {
       ApplicationLog.Info("Report a problem: diagnostics exported as " +
         Path.GetFileName(result.MarkdownPath) + ".");
 
-      MessageBox.Show(owner,
-        (opened
-          ? "A new GitHub issue is opening in your browser, with the version, " +
-            "Windows version and hardware filled in."
-          : "The browser could not be opened. Report the problem at " +
-            IssueLink.NewIssueUrl + ".") +
-        "\n\nFile Explorer shows the diagnostics report. Drag the file into the issue" +
-        (copied ? ", or paste it into the diagnostics field. It is already on the clipboard."
-          : ".") +
-        "\n\nThe report lists your hardware and sensor readings. Nothing is sent until " +
-        "you submit the issue." +
-        "\n\nFile: " + result.MarkdownPath,
-        Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+      using (MessageSheet sheet = new MessageSheet(Theme.Current, Caption,
+        opened
+          ? "A new GitHub issue is opening in your browser, with the version, Windows version " +
+            "and hardware filled in."
+          : "The browser could not be opened. Report the problem at " + IssueLink.NewIssueUrl + ".")) {
+        if (copied)
+          sheet.Lamp("Copied", Severity.Normal, "The diagnostics report is on the clipboard. Paste " +
+            "it into the diagnostics field, or drag the file from File Explorer into the issue.");
+        else
+          sheet.Paragraph("File Explorer shows the diagnostics report. Drag the file into the issue.");
+        sheet.Paragraph("The report lists your hardware and sensor readings. Nothing is sent until " +
+          "you submit the issue.");
+        sheet.Files("File", ("Diagnostics report", result.MarkdownPath));
+        sheet.Ask(owner);
+      }
     }
   }
 }

@@ -1,0 +1,150 @@
+/*
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  Copyright (C) 2026 Open Hardware Monitor contributors
+
+*/
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+
+namespace OpenHardwareMonitor.Hardware.Maintenance {
+
+  /// <summary>One line of "what is new": a short title and one plain sentence.</summary>
+  public sealed class ReleaseHighlight {
+
+    public ReleaseHighlight(string title, string text) {
+      Title = title;
+      Text = text;
+    }
+
+    public string Title { get; }
+    public string Text { get; }
+  }
+
+  /// <summary>
+  /// The highlights of each minor version, shown in the application after an
+  /// update. Each version lists what a user notices, in plain words; the
+  /// release notes on GitHub keep the full list.
+  /// </summary>
+  public static class ReleaseHighlights {
+
+    private static readonly Dictionary<string, ReleaseHighlight[]> highlights =
+      new Dictionary<string, ReleaseHighlight[]>(StringComparer.Ordinal) {
+        ["0.15"] = new[] {
+          new ReleaseHighlight("A welcome for new users",
+            "A short tour explains the two levels of sensor access and the first settings. " +
+            "Open it again any time from ⋯ › Welcome."),
+          new ReleaseHighlight("An overview that scales",
+            "Up to four columns on wide screens, memory modules inside the memory module, and " +
+            "network, battery, power and cooling folded to a compact strip when there are many."),
+          new ReleaseHighlight("Results you can act on",
+            "Record, Export for AI and saved reports end on a short sheet with the findings and " +
+            "the files, instead of a message box."),
+          new ReleaseHighlight("Calmer dialogs",
+            "Alert rules, recent alerts, the PawnIO setup and the crash report now look and read " +
+            "like the rest of the application."),
+          new ReleaseHighlight("Better on scaled screens",
+            "Dialogs stay inside the screen at 125, 150 and 200 %, and the sensor list keeps its " +
+            "proportions when the window moves to a monitor with another scale.")
+        }
+      };
+
+    /// <summary>The highlights of a version's minor release; empty when none are written.</summary>
+    public static IReadOnlyList<ReleaseHighlight> For(SemanticVersion version) {
+      string key = version.Major + "." + version.Minor;
+      return highlights.TryGetValue(key, out ReleaseHighlight[]? list)
+        ? list : Array.Empty<ReleaseHighlight>();
+    }
+  }
+
+  /// <summary>
+  /// Decides, once per start, whether to welcome a new user or to mention
+  /// what is new after an update, and remembers what was seen in the
+  /// settings:
+  ///
+  /// * <c>onboarding.version</c>: the welcome version that was shown, so a
+  ///   later, reworked welcome can be offered to people who saw an older one.
+  /// * <c>app.lastVersion</c>: the version that ran last.
+  /// * <c>whatsNew.pending</c>: an update whose highlights the user has not
+  ///   opened or dismissed yet; it survives restarts until then.
+  /// </summary>
+  public sealed class Introduction {
+
+    /// <summary>Raise when the welcome changes enough to show it again.</summary>
+    public const int WelcomeVersion = 1;
+
+    public const string WelcomeKey = "onboarding.version";
+    public const string LastVersionKey = "app.lastVersion";
+    public const string PendingKey = "whatsNew.pending";
+
+    private readonly ISettings settings;
+
+    private Introduction(ISettings settings, SemanticVersion running) {
+      this.settings = settings;
+      Running = running;
+    }
+
+    /// <summary>The running version without pre-release or build parts.</summary>
+    public SemanticVersion Running { get; }
+
+    /// <summary>The version that ran before this start, if it is known.</summary>
+    public SemanticVersion? Previous { get; private set; }
+
+    /// <summary>A first start: show the welcome.</summary>
+    public bool ShowWelcome { get; private set; }
+
+    /// <summary>An update not yet acknowledged: offer what is new, unasked only as a banner.</summary>
+    public bool ShowWhatsNew {
+      get { return settings.GetValue(PendingKey, "") == Running.ToString(); }
+    }
+
+    public IReadOnlyList<ReleaseHighlight> Highlights {
+      get { return ReleaseHighlights.For(Running); }
+    }
+
+    /// <summary>
+    /// Reads the state for this start and records the running version.
+    /// </summary>
+    /// <param name="usedBefore">The settings show an earlier session (for
+    /// example a saved window position), so this is not a first start even
+    /// when a version from before this mechanism ran.</param>
+    /// <param name="installedUpdate">This start completes an update the
+    /// application installed itself.</param>
+    public static Introduction Evaluate(ISettings settings, string runningVersion,
+      bool usedBefore, bool installedUpdate) {
+      if (!SemanticVersion.TryParse(runningVersion, out SemanticVersion? parsed))
+        parsed = new SemanticVersion(0, 0, 0);
+      Introduction state = new Introduction(settings, parsed!.Core);
+      SemanticVersion.TryParse(settings.GetValue(LastVersionKey, ""), out SemanticVersion? previous);
+      state.Previous = previous;
+
+      bool seenWelcome = settings.Contains(WelcomeKey);
+      bool firstStart = !usedBefore && previous == null && !seenWelcome;
+      state.ShowWelcome = firstStart;
+
+      // An earlier session without a recorded version ran a version from
+      // before this mechanism, so it was older.
+      bool updated = installedUpdate ||
+        (previous != null ? state.Running > previous : usedBefore);
+      if (updated && !firstStart)
+        settings.SetValue(PendingKey, state.Running.ToString());
+      settings.SetValue(LastVersionKey, state.Running.ToString());
+      return state;
+    }
+
+    public void MarkWelcomeSeen() {
+      settings.SetValue(WelcomeKey, WelcomeVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
+      ShowWelcome = false;
+    }
+
+    public void MarkWhatsNewSeen() {
+      settings.Remove(PendingKey);
+    }
+  }
+}

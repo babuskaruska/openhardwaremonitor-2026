@@ -59,6 +59,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       /// <summary>The hardware whose facts and sensors fill the spec sheet.</summary>
       public Func<IEnumerable<IHardware>> SpecSources { get; }
       public bool Placed { get; set; }
+      /// <summary>Connections, power and cooling: folded to a strip when the rack is crowded.</summary>
+      public bool Secondary { get; set; }
     }
 
     private readonly struct CardMove {
@@ -96,8 +98,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       host = new BufferedPanel { Dock = DockStyle.Fill, AutoScroll = true };
       host.Resize += delegate { LayoutCards(false); };
 
-      // Docking resolves from the last-added control, so the header goes last.
+      // Docking resolves from the last-added control, so the header goes
+      // last and the notice (OverviewPanel.Notice.cs) sits right under it.
+      InitializeNotice();
       Controls.Add(host);
+      Controls.Add(notice);
       Controls.Add(header);
 
       computer.HardwareAdded += OnHardwareChanged;
@@ -156,6 +161,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       BackColor = theme.Background;
       host.BackColor = theme.Background;
       header.Theme = theme;
+      notice.Theme = theme;
       foreach (CardSlot slot in slots)
         slot.Card.Theme = theme;
       Invalidate(true);
@@ -279,41 +285,45 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       slots.Clear();
 
+      // The rack reads like a spec sheet: the parts that do the work first
+      // (processor, graphics, memory, board, storage), then connections,
+      // power and cooling. Modules after the core five fold to a compact
+      // strip once the rack is crowded (OverviewPanel.Layout.cs).
       IHardware[] all = computer.Hardware;
       foreach (IHardware cpu in all.Where(h => h.HardwareType == HardwareType.CPU))
         Add(cpu, () => BuildCpu(cpu), () => new[] { cpu });
-      foreach (IHardware gpu in all.Where(h => h.HardwareType == HardwareType.GpuNvidia ||
-        h.HardwareType == HardwareType.GpuAti || h.HardwareType == HardwareType.GpuIntel))
+      foreach (IHardware gpu in all.Where(h => GpuRank(h.HardwareType) >= 0)
+        .OrderBy(h => GpuRank(h.HardwareType)))
         Add(gpu, () => BuildGpu(gpu), () => new[] { gpu });
-      foreach (IHardware ram in all.Where(h => h.HardwareType == HardwareType.RAM))
-        Add(ram, () => BuildMemory(ram), () => new[] { ram });
+      AddMemory(all);
       foreach (IHardware board in all.Where(h => h.HardwareType == HardwareType.Mainboard))
         Add(board, () => BuildMainboard(board), () => new[] { board }.Concat(board.SubHardware));
       IHardware? firstDrive = all.FirstOrDefault(h => h.HardwareType == HardwareType.HDD);
       if (firstDrive != null)
         Add(firstDrive, BuildStorage,
           () => computer.Hardware.Where(h => h.HardwareType == HardwareType.HDD));
-      foreach (IHardware battery in all.Where(h => h.HardwareType == HardwareType.Battery))
-        Add(battery, () => BuildBattery(battery), () => new[] { battery });
       IHardware? firstAdapter = all.FirstOrDefault(h => h.HardwareType == HardwareType.Network);
       if (firstAdapter != null)
         Add(firstAdapter, BuildNetwork,
-          () => computer.Hardware.Where(h => h.HardwareType == HardwareType.Network));
-      foreach (IHardware psu in all.Where(h => h.HardwareType == HardwareType.Psu))
-        Add(psu, () => BuildPsu(psu), () => new[] { psu });
+          () => computer.Hardware.Where(h => h.HardwareType == HardwareType.Network), true);
+      foreach (IHardware battery in all.Where(h => h.HardwareType == HardwareType.Battery))
+        Add(battery, () => BuildBattery(battery), () => new[] { battery }, true);
       foreach (IHardware cooler in all.Where(h => h.HardwareType == HardwareType.Cooler))
-        Add(cooler, () => BuildCooler(cooler), () => new[] { cooler });
+        Add(cooler, () => BuildCooler(cooler), () => new[] { cooler }, true);
+      foreach (IHardware psu in all.Where(h => h.HardwareType == HardwareType.Psu))
+        Add(psu, () => BuildPsu(psu), () => new[] { psu }, true);
       foreach (IHardware other in all.Where(h => h.HardwareType == HardwareType.TBalancer ||
-        h.HardwareType == HardwareType.Heatmaster))
-        Add(other, () => BuildGeneric(other), () => new[] { other });
+        h.HardwareType == HardwareType.Heatmaster || h.HardwareType == HardwareType.PowerMonitor))
+        Add(other, () => BuildGeneric(other), () => new[] { other }, true);
+      ApplyCompactPolicy();
 
       host.ResumeLayout(false);
     }
 
     private void Add(IHardware? target, Func<CardModel> build,
-      Func<IEnumerable<IHardware>> specSources) {
+      Func<IEnumerable<IHardware>> specSources, bool secondary = false) {
       SensorCard card = new SensorCard { Theme = theme, TabIndex = slots.Count };
-      CardSlot slot = new CardSlot(card, build, target, specSources);
+      CardSlot slot = new CardSlot(card, build, target, specSources) { Secondary = secondary };
       card.ExpandedChanged += delegate {
         Refresh(slot);
         LayoutCards(true);
@@ -347,9 +357,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (!animate)
         moves.Clear();
 
-      int margin = S(Theme.PageMargin), gap = S(Theme.Gutter), minimumWidth = S(320);
-      int available = Math.Max(minimumWidth, host.ClientSize.Width - 2 * margin);
-      int columns = Math.Max(1, Math.Min(3, (available + gap) / (minimumWidth + gap)));
+      int margin = S(Theme.PageMargin), gap = S(Theme.Gutter);
+      int available = Math.Max(S(MinimumModuleWidth), host.ClientSize.Width - 2 * margin);
+      int columns = ColumnCount(available, gap); // OverviewPanel.Layout.cs
       int width = (available - (columns - 1) * gap) / columns;
 
       int[] columnHeights = new int[columns];
@@ -507,6 +517,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return megabytes.Value >= 1024
         ? (megabytes.Value / 1024).ToString("F1", CultureInfo.CurrentCulture) + " GB"
         : megabytes.Value.ToString("F0", CultureInfo.CurrentCulture) + " MB";
+    }
+
+    /// <summary>"3.1 of 16.0 GB": one unit for both, so the cell fits a narrow module.</summary>
+    private static string MegabytesOf(float? used, float total) {
+      if (!used.HasValue)
+        return "–";
+      if (total < 1024)
+        return used.Value.ToString("F0", CultureInfo.CurrentCulture) + " of " +
+          total.ToString("F0", CultureInfo.CurrentCulture) + " MB";
+      return (used.Value / 1024).ToString("F1", CultureInfo.CurrentCulture) + " of " +
+        (total / 1024).ToString("F1", CultureInfo.CurrentCulture) + " GB";
     }
 
     private static string Gigabytes(float? gigabytes) {
@@ -668,17 +689,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       model.Metrics.Add(new CardMetric("Load", Percent(load?.Value),
         fraction: load?.Value / 100));
-      model.Metrics.Add(new CardMetric("Power", Watts(power?.Value)));
-      model.Metrics.Add(new CardMetric("Fan", Rpm(fan?.Value)));
+      // Integrated graphics have no fan and often no power reading: leave
+      // the cell out rather than showing a dash that reads as a fault.
+      if (sensors.Exists(s => s.SensorType == SensorType.Power))
+        model.Metrics.Add(new CardMetric("Power", Watts(power?.Value)));
+      if (sensors.Exists(s => s.SensorType == SensorType.Fan))
+        model.Metrics.Add(new CardMetric("Fan", Rpm(fan?.Value)));
       if (HasValue(memoryUsed) && HasValue(memoryTotal) && memoryTotal!.Value > 0)
         model.Metrics.Add(new CardMetric("Video memory",
-          Megabytes(memoryUsed!.Value) + " of " + Megabytes(memoryTotal.Value),
+          MegabytesOf(memoryUsed!.Value, memoryTotal.Value!.Value),
           fraction: memoryUsed.Value / memoryTotal.Value));
       AddEngineRows(model, sensors); // OverviewPanel.Devices.cs
       return model;
     }
 
-    private CardModel BuildMemory(IHardware ram) {
+    private CardModel BuildMemory(IHardware ram, IReadOnlyList<IHardware> modules) {
       List<ISensor> sensors = AllSensors(ram).ToList();
       CardModel model = new CardModel { Badge = "RAM", Title = ram.Name };
 
@@ -690,11 +715,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       model.Subtitle = HasValue(used) && HasValue(available)
         ? "Memory  ·  " + Gigabytes(used!.Value + available!.Value) + " usable"
         : "Memory";
-      SetHeroPercent(model, load?.Value, "In use", AtLeast(load?.Value, 80, 90), load);
-      model.Metrics.Add(new CardMetric("Used", Gigabytes(used?.Value)));
-      model.Metrics.Add(new CardMetric("Available", Gigabytes(available?.Value)));
-      model.Metrics.Add(new CardMetric("Virtual memory", Percent(virtualLoad?.Value),
-        AtLeast(virtualLoad?.Value, 80, 90), virtualLoad?.Value / 100));
+      if (modules.Count > 0)
+        model.Subtitle += "  ·  " + (modules.Count == 1 ? "1 module"
+          : modules.Count.ToString(CultureInfo.CurrentCulture) + " modules");
+      if (load != null || modules.Count == 0) {
+        SetHeroPercent(model, load?.Value, "In use", AtLeast(load?.Value, 80, 90), load);
+        model.Metrics.Add(new CardMetric("Used", Gigabytes(used?.Value)));
+        model.Metrics.Add(new CardMetric("Available", Gigabytes(available?.Value)));
+        model.Metrics.Add(new CardMetric("Virtual memory", Percent(virtualLoad?.Value),
+          AtLeast(virtualLoad?.Value, 80, 90), virtualLoad?.Value / 100));
+      }
+      AddModuleRows(model, modules, load == null); // OverviewPanel.Layout.cs
       return model;
     }
 

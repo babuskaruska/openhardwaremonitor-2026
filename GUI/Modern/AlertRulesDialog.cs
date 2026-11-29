@@ -171,7 +171,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetContent(scroller);
 
       AddButton("Done", ButtonKind.Primary, Close);
-      ClientSize = new Size(Px(660), Px(720));
+      ClientSize = new Size(Px(660), Px(780));
       MinimumSize = new Size(Px(520), Px(480));
       RebuildList();
     }
@@ -212,8 +212,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string duration = rule.DurationSeconds == 0
         ? "Alerts right away"
         : "For " + AlertValueFormat.Duration(rule.DurationSeconds);
-      return (sensorsById.TryGetValue(rule.SensorIdentifier, out AlertSensorChoice? sensor)
-        ? sensor.HardwareName : rule.SensorIdentifier) + "  ·  " + duration;
+      if (!sensorsById.TryGetValue(rule.SensorIdentifier, out AlertSensorChoice? sensor))
+        return rule.SensorIdentifier + "  ·  " + duration;
+      string now = sensor.Value.HasValue
+        ? "  ·  Now " + AlertValueFormat.Format(sensor.Value.Value, sensor.Type, unitManager.TemperatureUnit)
+        : "";
+      return sensor.HardwareName + now + "  ·  " + duration;
     }
 
     private void LayoutContent() {
@@ -277,7 +281,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int lastSensorIndex = -1;
     private string? error;
     private Rectangle[] labelBounds = Array.Empty<Rectangle>();
-    private Rectangle valueFrame, errorBounds;
+    private Rectangle valueFrame, errorBounds, previewBounds;
 
     public AddAlertRuleCard(Theme theme, IReadOnlyList<AlertSensorChoice> sensors,
       UnitManager unitManager) {
@@ -315,6 +319,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         AccessibleName = "When"
       };
       directionBox.SelectedIndex = 0;
+      directionBox.SelectedIndexChanged += delegate { Invalidate(previewBounds); };
 
       valueBox = new TextBox {
         BorderStyle = BorderStyle.None,
@@ -322,7 +327,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ForeColor = theme.Text,
         AccessibleName = "Value"
       };
-      valueBox.TextChanged += delegate { SetError(null); };
+      valueBox.TextChanged += delegate {
+        SetError(null);
+        Invalidate(previewBounds);
+      };
+      // The well shows focus like the shared text field: an ink frame.
+      valueBox.GotFocus += delegate { Invalidate(); };
+      valueBox.LostFocus += delegate { Invalidate(); };
       valueBox.KeyDown += delegate(object? sender, KeyEventArgs e) {
         if (e.KeyCode == Keys.Enter) {
           e.SuppressKeyPress = true;
@@ -337,6 +348,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         AccessibleName = "For"
       };
       durationBox.SelectedIndex = 2;
+      durationBox.SelectedIndexChanged += delegate { Invalidate(previewBounds); };
 
       addButton = new ModernButton {
         Text = "Add rule",
@@ -461,6 +473,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public int MeasureHeight() {
       EnsureFonts();
       int height = Px(22) + titleFont!.Height + Px(12) + Labels.Length * Px(48);
+      height += Px(6) + labelFont!.Height + Px(4);
       if (error != null)
         height += labelFont!.Height + Px(8);
       return height + Px(10) + addButton.GetPreferredSize(Size.Empty).Height + Px(22);
@@ -498,6 +511,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         duration.Width, duration.Height);
 
       y += Labels.Length * row;
+      y += Px(6);
+      previewBounds = new Rectangle(x, y, Math.Max(0, right - x), labelFont!.Height);
+      y += labelFont.Height + Px(4);
       errorBounds = Rectangle.Empty;
       if (error != null) {
         errorBounds = new Rectangle(x, y, Math.Max(0, right - x), labelFont!.Height);
@@ -506,6 +522,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
       y += Px(10);
       Size add = addButton.GetPreferredSize(Size.Empty);
       addButton.Bounds = new Rectangle(x, y, add.Width, add.Height);
+    }
+
+    /// <summary>The rule as a sentence, so it can be checked before it is added.</summary>
+    private string Preview() {
+      if (!(sensorBox.SelectedItem is SensorItem item))
+        return "";
+      if (!float.TryParse(valueBox.Text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture,
+        out float value) || !float.IsFinite(value))
+        return "Enter the value to compare with.";
+      string unit = SelectedUnit;
+      string limit = AlertValueFormat.Number(value, item.Choice.Type) +
+        (unit.Length > 0 ? " " + unit : "");
+      string direction = directionBox.SelectedIndex == 1 ? "below " : "above ";
+      int seconds = DurationSeconds[Math.Max(0, durationBox.SelectedIndex)];
+      return seconds == 0
+        ? "Alerts as soon as " + item.Choice.Name + " is " + direction + limit + "."
+        : "Alerts when " + item.Choice.Name + " stays " + direction + limit + " for " +
+          AlertValueFormat.Duration(seconds) + ".";
     }
 
     private void DrawSensorItem(object? sender, DrawItemEventArgs e) {
@@ -571,15 +605,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Flags | TextFormatFlags.VerticalCenter);
 
       if (!valueFrame.IsEmpty) {
-        using (GraphicsPath path = Theme.RoundedRect(valueFrame, Px(Theme.RadiusControl)))
-        using (SolidBrush brush = new SolidBrush(theme.SurfaceSunken))
-          g.FillPath(brush, path);
+        RectangleF frame = new RectangleF(valueFrame.X + 0.5f, valueFrame.Y + 0.5f,
+          valueFrame.Width - 1, valueFrame.Height - 1);
+        using (GraphicsPath path = Theme.RoundedRect(frame, Px(Theme.RadiusControl))) {
+          g.FillPath(PaintCache.Brush(theme.SurfaceSunken), path);
+          g.DrawPath(PaintCache.Pen(valueBox.Focused ? theme.Accent : theme.BorderStrong,
+            Math.Max(1f, DeviceDpi / 96f * (valueBox.Focused ? 1.5f : 1f))), path);
+        }
         string unit = SelectedUnit;
         if (unit.Length > 0)
           TextRenderer.DrawText(g, unit, labelFont!,
             new Rectangle(valueFrame.Right + Px(10), valueFrame.Y, Px(80), valueFrame.Height),
             theme.TextSecondary, Flags | TextFormatFlags.VerticalCenter);
       }
+
+      if (!previewBounds.IsEmpty)
+        TextRenderer.DrawText(g, Preview(), labelFont!, previewBounds, theme.TextSecondary,
+          Flags | TextFormatFlags.EndEllipsis);
 
       if (error != null && !errorBounds.IsEmpty)
         TextRenderer.DrawText(g, error, labelFont!, errorBounds, theme.Hot,

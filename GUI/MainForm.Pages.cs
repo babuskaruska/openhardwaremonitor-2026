@@ -82,6 +82,7 @@ namespace OpenHardwareMonitor.GUI {
       BuildSettings(settingsPage);
       InitializeFanControl();
       InitializeRecording(); // MainForm.Recording.cs
+      InitializeIntroduction(); // MainForm.Welcome.cs
 
       SuspendLayout();
       Controls.Add(fansPage);
@@ -154,6 +155,8 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripMenuItem("Rescan hardware", null,
         delegate { resetClick(this, EventArgs.Empty); }));
       menu.Items.Add(CreateReportProblemMenuItem());
+      menu.Items.Add(new ToolStripMenuItem("Welcome", null, delegate { ShowWelcome(); }));
+      menu.Items.Add(new ToolStripMenuItem("What is new", null, delegate { ShowWhatsNew(); }));
       menu.Items.Add(new ToolStripMenuItem("About Open Hardware Monitor", null,
         delegate { aboutMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { Close(); }));
@@ -362,20 +365,19 @@ namespace OpenHardwareMonitor.GUI {
     private void SetAllowRemoteConnections(bool allow) {
       if (allow == server.AllowRemoteConnections)
         return;
-      if (allow && MessageBox.Show(this,
+      if (allow && !ModernMessage.Confirm(this, "Allow connections from other devices",
         "Other devices on your network will be able to read your sensors using a " +
         "link that contains an access token (Settings › Web server › Port and " +
-        "connection link).\n\nListening on the network requires running as administrator.",
-        "Allow connections from other devices", MessageBoxButtons.OKCancel,
-        MessageBoxIcon.Information) != DialogResult.OK)
+        "connection link). Listening on the network requires running as administrator.",
+        "Allow"))
         return;
       server.AllowRemoteConnections = allow;
       if (runWebServer.Value && !server.IsListening) {
         string? error = server.LastError;
         runWebServer.Value = false;
         if (error != null)
-          MessageBox.Show(this, "The web server could not be restarted:\n\n" + error,
-            "Web server", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+          ModernMessage.Show(this, "Web server", "The web server could not be restarted: " + error,
+            "Not started", Severity.Warm);
       }
     }
 
@@ -384,8 +386,8 @@ namespace OpenHardwareMonitor.GUI {
         Directory.CreateDirectory(path);
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
       } catch (Exception ex) {
-        MessageBox.Show(this, "The folder could not be opened:\n\n" + ex.Message,
-          "Open Hardware Monitor", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        ModernMessage.Show(this, "Folder not opened", "The folder could not be opened: " +
+          ex.Message, "Failed", Severity.Hot);
       }
     }
 

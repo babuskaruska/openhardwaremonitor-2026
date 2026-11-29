@@ -18,6 +18,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Alerts;
 using OpenHardwareMonitor.Hardware.Diagnostics;
@@ -87,27 +88,43 @@ namespace OpenHardwareMonitor.GUI {
       }
     }
 
+    /// <summary>
+    /// Whether the report is on the clipboard, what the automatic checks
+    /// found, and the two files with Open. Explorer no longer opens by
+    /// itself; the sheet's Show button opens the folder.
+    /// </summary>
     private static void ShowResult(IWin32Window? owner, DiagnosticExportResult result) {
       bool copied = TryCopyToClipboard(result.Markdown);
-      TryShowInExplorer(result.MarkdownPath);
 
       DiagnosticSnapshot s = result.Snapshot;
-      string findings = string.Format(CultureInfo.InvariantCulture,
-        "{0} critical, {1} warning, {2} info",
-        s.CountFindings(DiagnosticSeverity.Critical),
-        s.CountFindings(DiagnosticSeverity.Warning),
-        s.CountFindings(DiagnosticSeverity.Info));
+      int critical = s.CountFindings(DiagnosticSeverity.Critical);
+      int warnings = s.CountFindings(DiagnosticSeverity.Warning);
+      int notes = s.CountFindings(DiagnosticSeverity.Info);
+      CultureInfo c = CultureInfo.CurrentCulture;
+      Theme theme = Theme.Current;
+      string findings = critical + warnings + notes == 0 ? "Nothing stands out."
+        : critical.ToString(c) + " critical  ·  " + warnings.ToString(c) +
+          (warnings == 1 ? " warning" : " warnings") + "  ·  " + notes.ToString(c) + " for information";
 
-      MessageBox.Show(owner,
-        (copied
-          ? "The diagnostics report was copied to the clipboard. Paste it into " +
-            "your AI assistant and describe the problem you are seeing."
-          : "The diagnostics report was saved, but the clipboard was busy. Open " +
-            "the .md file and copy its contents into your AI assistant.") +
-        "\n\nFindings: " + findings +
-        "\n\nMarkdown: " + result.MarkdownPath +
-        "\nJSON: " + result.JsonPath,
-        Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+      using (MessageSheet sheet = new MessageSheet(theme, Caption,
+        "Every sensor with automatic findings, as text an AI assistant understands.")) {
+        sheet.Lamp(copied ? "Copied" : "Clipboard busy", copied ? Severity.Normal : Severity.Warm,
+          copied
+            ? "The report is on the clipboard. Paste it into your AI assistant and describe " +
+              "the problem you are seeing."
+            : "The report was saved, but the clipboard was busy. Open it and copy its contents " +
+              "into your AI assistant.");
+        sheet.Facts(new[] {
+          new FactList.Item("Findings", findings,
+            critical > 0 ? theme.Hot : warnings > 0 ? theme.Warm : theme.Signal)
+        });
+        sheet.Files("Files", ("Report for an AI assistant", result.MarkdownPath),
+          ("Structured data (JSON)", result.JsonPath));
+        sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+        sheet.Button("Copy again", ButtonKind.Secondary, DialogResult.None,
+          () => TryCopyToClipboard(result.Markdown));
+        sheet.Ask(owner);
+      }
     }
 
     internal static bool TryCopyToClipboard(string text) {
@@ -137,10 +154,9 @@ namespace OpenHardwareMonitor.GUI {
 
     private static void ShowError(IWin32Window? owner, Exception ex) {
       try {
-        MessageBox.Show(owner,
-          "The diagnostics could not be exported:\n\n" + ex.Message +
-          "\n\nFolder: " + DiagnosticExporter.DefaultDirectory,
-          Caption, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        ModernMessage.Show(owner, Caption, "The diagnostics could not be exported: " + ex.Message +
+          " Folder: " + MessageSheet.DisplayPath(DiagnosticExporter.DefaultDirectory) + ".",
+          "Not exported", Severity.Hot);
       } catch (Exception) {
         // Nothing more can be done without a working message box.
       }
