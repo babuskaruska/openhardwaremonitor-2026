@@ -32,10 +32,16 @@ and a throttling log; verified in-place updates with automatic roll-back.
   stability tests that check results, not only heat; Windows hardware error
   (WHEA) monitoring; safety limits; **certificates** for passed 30- and
   60-minute runs; quick benchmarks with history; storage speed test.
+- **Test history:** every stability run is kept, with its result and any
+  Windows hardware errors, so memory and processor stability can be followed
+  over time (for example after a BIOS update or a new memory setting).
 - **Sensor confidence:** every reading marked measured, estimated, calibrated
   or unsupported.
 - Sensor customisation: rename, hide, offsets, an average column, reset of
   minimum, maximum and average.
+- **Calibration wizard:** step by step, compare a reading with a physical
+  meter (a plug-in wall meter for power, a probe thermometer for a
+  temperature) and store the correction, marked as calibrated.
 - Alert actions: run a program, play a sound, sleep or shut down.
 - **Hardware report and PC health report:** full inventory (HTML, CSV, XML)
   and a health report with component health, sensor coverage, problems found
@@ -70,6 +76,13 @@ and a throttling log; verified in-place updates with automatic roll-back.
   next to the temperatures and power at that moment.
 - **Timeline:** benchmark results, temperatures, BIOS, driver and hardware
   changes on one line, so a slowdown can be traced to its cause.
+- **Compare with the past:** today's readings against the same load a week, a
+  month or a year ago, for any part, not only cooling.
+- **Power supply indicators:** drift of the +12 V, +5 V and +3.3 V rails and
+  power anomalies, only where the hardware reports them reliably, and marked
+  as approximate when read through the motherboard.
+- **Long-term reliability score:** one summary of the PC's health, always
+  shown with the data it rests on and what was not measured.
 - Fan wear (the same setting, falling speed), power anomalies, a weekly
   health summary.
 
@@ -80,6 +93,8 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - A customisable overview: drag, hide and resize modules.
 - Themes (for example Minimal, Professional, Ultra Dark) and accent colours,
   without making the application heavier.
+- **Display profiles:** ready-made layouts for gaming, troubleshooting,
+  everyday use and a small second screen.
 
 ## 📋 1.4 — Smart cooling
 
@@ -103,6 +118,9 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - **Community hardware lab:** an anonymous sensor report and an issue template,
   so AMD, Radeon, Intel Arc and more boards get verified on real hardware.
 - A per-device view of what is supported.
+- **Hardware support matrix:** a public list that separates hardware verified
+  on a real PC from hardware that is only recognised, kept up to date from
+  community reports.
 - Translations, starting with Estonian.
 
 ## Not planned, and why
