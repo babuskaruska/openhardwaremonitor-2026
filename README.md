@@ -965,7 +965,7 @@ was tested with no driver installed:
 | GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
 | Network adapters: speed and data transferred | ✅ verified |
 | No battery on a desktop: the battery group stays empty | ✅ verified |
-| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (1,049 tests in total); reports from real hardware are welcome |
+| AMD Ryzen through PawnIO, the Ryzen SMU power table, memory temperatures over SMBus, Super I/O chips and boards ported from LibreHardwareMonitor, ASUS and Framework embedded controllers, Radeon, Intel GPUs, laptop batteries, USB coolers and power supplies | ⚠️ unit tests only (1,059 tests in total); reports from real hardware are welcome |
 | Prometheus `/metrics` from the real web server and real sensors (404 while off, valid exposition when on); format and escaping | ✅ verified and unit tests |
 | MQTT: real sensors published to a local test broker with discovery, availability, last will and DISCONNECT on exit; client against an in-process broker (TLS, refusals, drops, reconnect with backoff) | ✅ verified and unit tests |
 | MQTT with a real Mosquitto broker and Home Assistant | ⚠️ not yet tested |

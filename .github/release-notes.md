@@ -37,6 +37,14 @@ If you use full sensor access and a reading that needs it is missing after the u
 - **Scaled screens**: dialogs stay inside the screen at 125, 150 and 200 %, and the sensor list keeps its proportions when the window moves to a monitor with another scale.
 - **One logo everywhere**: a processor with a live reading, for the window, taskbar, notification area, About and the web dashboard.
 - **Web dashboard** in the application's colours and type, with stronger contrast for small text, and calm: limit chips pulse three times, then stay still.
+- **Reliability, from a full audit of the code before this release:**
+  - updates: a virus scanner briefly locking the new file can no longer leave the folder without `OpenHardwareMonitor.exe`; nothing is installed while Windows shuts down; restarting as administrator no longer interferes with the roll-back; a normal close after ten seconds confirms a new version, so a few quick restarts cannot roll back a good one;
+  - AMD Radeon: a buffer handed to the driver at start was too small, so the driver could overwrite memory;
+  - Gigabyte boards with a second ITE chip: detection now only reads; the chipset is switched to the fan controller only when fan control uses it;
+  - the shared bus locks other tools also use (HWiNFO, AIDA64) are released on every path, and the ASUS embedded controller's bank is always restored;
+  - one device that fails to update or to be detected no longer stops the others, and fans are still handed back at exit;
+  - the web server limits queued requests, and CSV logging writes nothing until a sensor is chosen.
+- **Keyboard and contrast:** Tab moves through dialogs in reading order and skips text that cannot be used; F10 opens the ⋯ menu; the menu key or Shift+F10 opens a sensor's menu.
 - **Smaller fixes:**
   - installing an update reports its progress once per percent and keeps the window responsive;
   - memory timings with two decimals (0.94 ns, 13.75 ns);
