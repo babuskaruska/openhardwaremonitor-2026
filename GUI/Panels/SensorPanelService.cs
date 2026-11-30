@@ -291,6 +291,10 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) {
       if (window == null || window.IsDisposed || window.Windowed)
         return;
+      if (window.InvokeRequired) {
+        window.BeginInvoke((Action)(() => OnDisplaySettingsChanged(sender, e)));
+        return;
+      }
       Screen? screen = FindScreen(ScreenName, settings.GetValue(KeyScreenSize, null!));
       if (screen == null) {
         // The display went away: close; it opens again with the app or from Settings.

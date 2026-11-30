@@ -14,6 +14,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 
 namespace OpenHardwareMonitor.GUI.Panels {
 
@@ -29,6 +30,33 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private Bitmap? frame;
     private Graphics? graphics;
     private float scale = 1, offsetX, offsetY;
+    // The frame lives in a DIB section, so a repaint is one BitBlt from a
+    // memory DC: no GDI+ call and no managed allocation per paint.
+    private IntPtr dib, memoryDc, oldBitmap;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BITMAPINFOHEADER {
+      public int biSize, biWidth, biHeight;
+      public short biPlanes, biBitCount;
+      public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant;
+    }
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER info, uint usage, out IntPtr bits,
+      IntPtr section, uint offset);
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr SelectObject(IntPtr dc, IntPtr gdiObject);
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr gdiObject);
+    [DllImport("gdi32.dll")]
+    private static extern bool BitBlt(IntPtr target, int x, int y, int width, int height, IntPtr source, int sx, int sy,
+      uint rop);
+
+    private const uint SRCCOPY = 0x00CC0020;
 
     public PanelSurface(PanelRenderer renderer) {
       this.renderer = renderer;
@@ -50,10 +78,9 @@ namespace OpenHardwareMonitor.GUI.Panels {
         return;
       if (frame != null && pixels == Size)
         return;
-      graphics?.Dispose();
-      frame?.Dispose();
+      Release();
       Size = pixels;
-      frame = new Bitmap(pixels.Width, pixels.Height, PixelFormat.Format32bppPArgb);
+      frame = CreateFrame(pixels);
       graphics = Graphics.FromImage(frame);
       PanelRenderer.Prepare(graphics);
       float w = renderer.Document.Width, h = renderer.Document.Height;
@@ -64,6 +91,59 @@ namespace OpenHardwareMonitor.GUI.Panels {
       graphics.TranslateTransform(offsetX, offsetY);
       graphics.ScaleTransform(scale, scale);
       Redraw();
+    }
+
+    private Bitmap CreateFrame(Size pixels) {
+      BITMAPINFOHEADER info = new BITMAPINFOHEADER {
+        biSize = Marshal.SizeOf<BITMAPINFOHEADER>(), biWidth = pixels.Width, biHeight = -pixels.Height, // top-down
+        biPlanes = 1, biBitCount = 32
+      };
+      dib = CreateDIBSection(IntPtr.Zero, ref info, 0, out IntPtr bits, IntPtr.Zero, 0);
+      if (dib != IntPtr.Zero) {
+        memoryDc = CreateCompatibleDC(IntPtr.Zero);
+        if (memoryDc != IntPtr.Zero) {
+          oldBitmap = SelectObject(memoryDc, dib);
+          return new Bitmap(pixels.Width, pixels.Height, pixels.Width * 4, PixelFormat.Format32bppPArgb, bits);
+        }
+        DeleteObject(dib);
+        dib = IntPtr.Zero;
+      }
+      // Without a DIB (out of GDI resources) the frame is an ordinary bitmap.
+      return new Bitmap(pixels.Width, pixels.Height, PixelFormat.Format32bppPArgb);
+    }
+
+    /// <summary>True when the frame can be copied with <see cref="Blit"/>.</summary>
+    public bool HasDib {
+      get { return memoryDc != IntPtr.Zero && graphics != null; }
+    }
+
+    /// <summary>
+    /// Copies <paramref name="area"/> of the frame to a window DC (WM_PAINT);
+    /// false when there is no DIB and <see cref="Paint"/> must be used.
+    /// </summary>
+    public bool Blit(IntPtr targetDc, Rectangle area) {
+      if (memoryDc == IntPtr.Zero || graphics == null)
+        return false;
+      Rectangle clip = Rectangle.Intersect(area, new Rectangle(Point.Empty, Size));
+      if (clip.Width > 0 && clip.Height > 0)
+        BitBlt(targetDc, clip.X, clip.Y, clip.Width, clip.Height, memoryDc, clip.X, clip.Y, SRCCOPY);
+      return true;
+    }
+
+    private void Release() {
+      graphics?.Dispose();
+      graphics = null;
+      frame?.Dispose();
+      frame = null;
+      if (memoryDc != IntPtr.Zero) {
+        SelectObject(memoryDc, oldBitmap);
+        DeleteDC(memoryDc);
+        memoryDc = IntPtr.Zero;
+      }
+      if (dib != IntPtr.Zero) {
+        DeleteObject(dib);
+        dib = IntPtr.Zero;
+      }
     }
 
     /// <summary>Draws the whole canvas again.</summary>
@@ -95,6 +175,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
         invalidate?.Invoke(ToPixels(area));
       }
       graphics.ResetClip();
+      graphics.Flush(FlushIntention.Sync);
       renderer.ClearDirty();
       return dirty;
     }
@@ -127,10 +208,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
     }
 
     public void Dispose() {
-      graphics?.Dispose();
-      frame?.Dispose();
-      graphics = null;
-      frame = null;
+      Release();
     }
   }
 }

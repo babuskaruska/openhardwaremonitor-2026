@@ -67,12 +67,14 @@ namespace OpenHardwareMonitor.GUI.Panels {
     public void Rebuild() {
       SuspendLayout();
       int scroll = VerticalScroll.Value;
-      foreach (Control c in rows) {
+      // Cleared first: disposing a focused field commits it, which refreshes these.
+      xField = yField = wField = hField = null;
+      List<Control> old = new List<Control>(rows);
+      rows.Clear();
+      foreach (Control c in old) {
         Controls.Remove(c);
         c.Dispose();
       }
-      rows.Clear();
-      xField = yField = wField = hField = null;
       AutoScrollPosition = Point.Empty;
       captionFont ??= Theme.CaptionFont(DeviceDpi, 7.5f);
       titleFont ??= Theme.CreateFont(Theme.SemiboldFamily, 10.5f, FontStyle.Regular, DeviceDpi);

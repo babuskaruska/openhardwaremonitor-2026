@@ -47,7 +47,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
 
     public SensorPanelWindow(bool windowed, Rectangle bounds, bool topMost) {
       this.windowed = windowed;
-      invalidate = Invalidate;
+      invalidate = InvalidateArea;
       Text = "Sensor panel";
       ShowIcon = false;
       StartPosition = FormStartPosition.Manual;
@@ -83,6 +83,43 @@ namespace OpenHardwareMonitor.GUI.Panels {
         surface?.SetSize(ClientSize);
         Invalidate();
       }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT {
+      public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PAINTSTRUCT {
+      public IntPtr hdc;
+      public int fErase;
+      public RECT rcPaint;
+      public int fRestore, fIncUpdate;
+      public long reserved0, reserved1, reserved2, reserved3;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr BeginPaint(IntPtr window, out PAINTSTRUCT paint);
+    [DllImport("user32.dll")]
+    private static extern bool EndPaint(IntPtr window, ref PAINTSTRUCT paint);
+
+    private const int WM_PAINT = 0x000F;
+    private const int WM_ERASEBKGND = 0x0014;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InvalidateRect(IntPtr window, ref RECT area, [MarshalAs(UnmanagedType.Bool)] bool erase);
+
+    /// <summary>
+    /// Marks an area for repainting straight through Windows: Control.Invalidate
+    /// allocates event arguments on every call, once per changed element per tick.
+    /// </summary>
+    private void InvalidateArea(Rectangle area) {
+      if (!IsHandleCreated)
+        return;
+      RECT rc = new RECT { Left = area.Left, Top = area.Top, Right = area.Right, Bottom = area.Bottom };
+      InvalidateRect(Handle, ref rc, false);
     }
 
     /// <summary>Moves a full-screen panel to another monitor rectangle.</summary>
@@ -149,6 +186,20 @@ namespace OpenHardwareMonitor.GUI.Panels {
     }
 
     protected override void WndProc(ref Message m) {
+      // Painted straight from the frame's memory DC: one BitBlt of the changed
+      // area, without the graphics objects and event arguments of OnPaint.
+      if (m.Msg == WM_ERASEBKGND && surface != null) {
+        m.Result = (IntPtr)1;
+        return;
+      }
+      if (m.Msg == WM_PAINT && surface != null && surface.HasDib) {
+        IntPtr dc = BeginPaint(m.HWnd, out PAINTSTRUCT ps);
+        if (dc != IntPtr.Zero)
+          surface.Blit(dc, Rectangle.FromLTRB(ps.rcPaint.Left, ps.rcPaint.Top, ps.rcPaint.Right, ps.rcPaint.Bottom));
+        EndPaint(m.HWnd, ref ps);
+        m.Result = IntPtr.Zero;
+        return;
+      }
       if (!windowed) {
         switch (m.Msg) {
           case WM_MOUSEACTIVATE:
