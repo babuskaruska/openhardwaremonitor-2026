@@ -1,9 +1,10 @@
-<p align="center"><img src="docs/images/logo.png" alt="Open Hardware Monitor logo: a processor with a live sensor reading" width="96" height="96"></p>
+<p align="center"><img src="docs/images/logo.png" alt="OHM Bench logo: a processor with a live sensor reading" width="96" height="96"></p>
 
-<h1 align="center">Open Hardware Monitor 2026</h1>
+<h1 align="center">OHM Bench</h1>
 
 <p align="center">
-  <b>A free, open-source hardware monitor for Windows 11 and 10.</b><br>
+  <b>OHM Bench (formerly Open Hardware Monitor 2026): free open-source hardware monitor, stress test and energy cost tool for Windows.</b><br>
+  For Windows 11 and 10.
   It shows Intel and AMD Ryzen CPU temperatures, power and limits (PL1/PL2, PPT/TDC/EDC),
   NVIDIA, AMD Radeon and Intel GPUs, fan speeds and voltages on 400+ motherboards, memory
   and NVMe drive health, network and battery. It runs CPU, memory, GPU and power
@@ -32,10 +33,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/overview-dark.png" alt="Open Hardware Monitor 2026 overview: CPU temperature, load and power, GPU temperature and power, memory use, NVMe drive temperatures, network and motherboard fans on Windows 11" width="900">
+  <img src="docs/images/overview-dark.png" alt="OHM Bench overview: CPU temperature, load and power, GPU temperature and power, memory use, NVMe drive temperatures, network and motherboard fans on Windows 11" width="900">
 </p>
 
-This is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor.org)
+OHM Bench was called Open Hardware Monitor 2026 until version 1.0.1; the
+program file is still `OpenHardwareMonitor.exe`, and settings and data carry
+over unchanged (see [docs/naming.md](docs/naming.md)).
+
+It is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor.org)
 0.9.6, which was last released in December 2020. Compared with the original, it:
 
 - **ships no kernel driver and generates no machine code at runtime**, which
@@ -233,7 +238,7 @@ computer is called GAMING-PC); they are not measurements of a real PC.
 
 ## Frequently asked questions
 
-**Is Open Hardware Monitor safe? Why did antivirus flag it?**
+**Is OHM Bench safe? Why did antivirus flag it?**
 The original 0.9.6 installed the WinRing0 driver
 ([CVE-2020-14979](https://nvd.nist.gov/vuln/detail/CVE-2020-14979)), which
 Microsoft Defender reports as `VulnerableDriver:WinNT/Winring0`, and it ran
@@ -283,7 +288,7 @@ Mozilla Public License). This edition focuses on:
 - reports for AI assistants.
 
 **How do I know if my PC needs cleaning or new thermal paste?**
-Open the **Health** page (Ctrl+4). Open Hardware Monitor learns, in the
+Open the **Health** page (Ctrl+4). OHM Bench learns, in the
 background and on this PC only, how warm each part runs above room
 temperature at idle and under load in its first week. When the same work
 later runs clearly warmer, the part turns **Watch** or **Worse**, with a
@@ -304,7 +309,7 @@ lighting on, and to your MQTT broker once you turn MQTT on.
 
 The detections were **not false positives**.
 
-1. **WinRing0.** Open Hardware Monitor extracted `WinRing0.sys` / `WinRing0x64.sys`
+1. **WinRing0.** The original Open Hardware Monitor extracted `WinRing0.sys` / `WinRing0x64.sys`
    to disk and installed it as a kernel service. WinRing0 lets *any* program
    on the machine read and write CPU MSRs, I/O ports and physical memory
    ([CVE-2020-14979](https://nvd.nist.gov/vuln/detail/CVE-2020-14979)). It is on
@@ -340,7 +345,7 @@ running without administrator rights.
 
 The quickest way to enable Deep tier is **Settings › Hardware access › Full
 sensor access › Set up**. It installs PawnIO with winget, downloads the signed
-modules and restarts Open Hardware Monitor as administrator; Windows asks for
+modules and restarts OHM Bench as administrator; Windows asks for
 permission along the way.
 
 To enable Deep tier by hand:
@@ -357,7 +362,7 @@ To enable Deep tier by hand:
    (`release_x_y_z.zip`) and copy the `.bin` files into
    `%LOCALAPPDATA%\OpenHardwareMonitor\PawnIOModules`. Intel CPU sensors
    need `IntelMSR.bin`; motherboard sensors need `LpcIO.bin`. The driver checks each module's signature before loading it.
-3. Start Open Hardware Monitor as administrator. By default PawnIO refuses
+3. Start OHM Bench as administrator. By default PawnIO refuses
    programs without administrator rights.
 
 If Deep tier is still unavailable, `tools/SensorDump` prints the exact reason
@@ -567,7 +572,7 @@ automatic control at once, and saved fixed speeds, curves, profiles and
 detection are not applied, even after a restart. Your settings are kept;
 turning the switch on applies the active profile again.
 
-**Detect and calibrate.** Open Hardware Monitor can find out which speed
+**Detect and calibrate.** OHM Bench can find out which speed
 sensor belongs to which fan output and how slowly each motherboard fan can
 turn. It asks first, because fan speeds change for a short time:
 - **Detect speed sensor** drives the output to a clearly different speed and
@@ -611,7 +616,7 @@ How curves behave:
   handed back to automatic control.
 - Choosing **Automatic** or **Fixed speed** for the fan removes the curve.
 
-For NVIDIA GPUs, Open Hardware Monitor returns the fans to automatic control on
+For NVIDIA GPUs, OHM Bench returns the fans to automatic control on
 exit only if it changed them during that session. That way it does not
 override another utility, such as MSI Afterburner, that is managing the fans.
 
@@ -620,7 +625,7 @@ override another utility, such as MSI Afterburner, that is managing the fans.
 The **Lighting** page sets the RGB lighting of motherboards, memory, graphics
 cards, fans, LED strips, keyboards, mice and other peripherals. It talks to
 [OpenRGB](https://openrgb.org), which supports most RGB hardware, through
-OpenRGB's SDK server, so Open Hardware Monitor itself adds no driver.
+OpenRGB's SDK server, so OHM Bench itself adds no driver.
 
 Setting up:
 1. Install OpenRGB (free and open source) and start it.
@@ -646,7 +651,7 @@ Using it:
   hand each device back to the effect it ran before.
 
 Windows Dynamic Lighting devices are set up in Windows Settings; Settings ›
-Lighting has a shortcut there. Open Hardware Monitor does not control them
+Lighting has a shortcut there. OHM Bench does not control them
 yet, because Windows lets only packaged apps drive them in the background.
 
 ## Export for AI
@@ -659,7 +664,7 @@ clipboard, ready to paste into an AI assistant, and Explorer opens with the
 file selected.
 
 The snapshot contains:
-- Windows version, uptime, how long Open Hardware Monitor has been running,
+- Windows version, uptime, how long OHM Bench has been running,
   and the sensor access tier.
 - Every sensor with its current value, its minimum and maximum since the app
   started, and statistics from its history.
@@ -753,7 +758,7 @@ Electricity prices (Settings › Energy):
 
 Each hour remembers the price it was used at, so changing the price later does
 not rewrite past costs; energy counted before any price was set is priced once
-one is. Energy is counted while Open Hardware Monitor runs, in
+one is. Energy is counted while OHM Bench runs, in
 `energy-history.json` in the data folder (hours for 400 days, then days; under
 1 MB a year). Only the exchange price mode uses the network, to download the
 public price list once or twice a day; nothing about the PC is sent.
@@ -772,7 +777,7 @@ they can be added to the **Energy dashboard**. The full report is at
 
 *The Health page with simulated months of data: a graphics card whose thermal paste is drying out.*
 
-Open Hardware Monitor usually runs all day, so it can remember how warm your
+OHM Bench usually runs all day, so it can remember how warm your
 PC runs and notice when that changes. The **Health** page (between Fans and
 Energy, Ctrl+4) shows one module per part: the processor, the graphics card
 (core and hot spot), each drive, the motherboard's power stage (VRM) and
@@ -915,7 +920,7 @@ trend line on an overview card, by double-clicking a sensor on the Sensors page
 The history page shows 10 minutes, 1 hour, 6 hours or 24 hours: the range of
 readings, the average, the lowest and highest values with the times they
 happened, and the exact value under the pointer. **Compare** overlays a second
-sensor of the same kind. Gaps mark times when Open Hardware Monitor was not
+sensor of the same kind. Gaps mark times when OHM Bench was not
 running.
 
 History is saved every 10 minutes as well as on exit, so a crash during a long
@@ -924,12 +929,16 @@ about 6 MB in the settings file.
 
 ## Long runs and problem reports
 
-- **Updates:** once a day, Open Hardware Monitor checks GitHub for a newer
+- **Updates:** once a day, OHM Bench checks GitHub for a newer
   release and shows a notification. Unless you turn on automatic updates,
   nothing is installed until you choose **Install** under Settings ›
   Updates. Install then:
-  1. downloads the new `OpenHardwareMonitor.exe` from the GitHub release;
-  2. checks it against the release's `SHA256SUMS.txt`;
+  1. downloads the release's `SHA256SUMS.txt` and checks its signature
+     (`SHA256SUMS.txt.sig`) against the OHM Bench key built into the
+     application; a release after 1.0.1 without a valid signature is not
+     installed;
+  2. downloads the new `OpenHardwareMonitor.exe` and checks it against
+     `SHA256SUMS.txt`;
   3. replaces the running copy in the same place, and restarts.
 
   Shortcuts and Start with Windows therefore keep starting the new version.
@@ -938,11 +947,11 @@ about 6 MB in the settings file.
   and **Skip this version**.
 - **Automatic updates** (Settings › Updates › Install updates automatically,
   off by default): a new release is downloaded and checked in the
-  background, then installed at a quiet moment, when Open Hardware Monitor
+  background, then installed at a quiet moment, when OHM Bench
   exits or at the next start before any window opens. A recording or fan
   detection in progress is never interrupted. It is off by default because
-  the checksum proves the download is intact, not who published it, and
-  replacing a program that runs as administrator should be your choice.
+  replacing a program that runs as administrator should be your choice; the
+  same signature check applies.
 - **Crash reports:** an unexpected error is written to
   `%LOCALAPPDATA%\OpenHardwareMonitor\Crashes` before anything is shown. The
   report says what the application was doing (page, last sensor update,
@@ -1088,7 +1097,7 @@ graphs it, converts °C to °F and keeps long-term statistics.
   ID (default: the computer's name) and the discovery prefix (empty turns
   discovery off) can be changed under Topics.
 - **Availability**: `<prefix>/<computer>/availability` is `online` while
-  publishing and `offline` when Open Hardware Monitor exits; the broker sets it
+  publishing and `offline` when OHM Bench exits; the broker sets it
   to `offline` by itself (last will) if the computer crashes or loses the
   network. A sensor that stops updating shows as unavailable after a minute
   (or three intervals, whichever is longer).
@@ -1138,7 +1147,7 @@ It needs [RivaTuner Statistics Server](https://www.guru3d.com/download/rtss-riva
 (RTSS, free, also installed with MSI Afterburner) running. Open Hardware
 Monitor hands RTSS the text through its documented shared memory, the same
 way HWiNFO and Afterburner do; RTSS draws it, and nothing is injected into
-games by Open Hardware Monitor. It takes its own overlay slot, so it works
+games by OHM Bench. It takes its own overlay slot, so it works
 next to Afterburner's, and gives the slot back when you turn it off or exit.
 
 - **Sensors**: by default the processor's and the first graphics card's
@@ -1320,8 +1329,8 @@ Reports from other hardware are welcome. Please include the output of
 ## License
 
 Mozilla Public License 2.0; see [LICENSE](LICENSE), and [NOTICE.md](NOTICE.md)
-for the bundled components and their licences. Open Hardware Monitor is
-copyright © 2009–2020 Michael Möller and contributors. Much of the hardware
+for the bundled components and their licences. The original Open Hardware
+Monitor is copyright © 2009–2020 Michael Möller and contributors. Much of the hardware
 support since 0.14 comes from
 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
 (MPL 2.0), copyright LibreHardwareMonitor and contributors. USB devices use

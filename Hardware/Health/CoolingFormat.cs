@@ -243,7 +243,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
       Line("## Cooling health (learned over time)");
       Line();
-      Line("Open Hardware Monitor learns, in the background, how warm each component runs in steady " +
+      Line("OHM Bench learns, in the background, how warm each component runs in steady " +
         "state at each load level (idle < 5 %, light 5-30 %, medium 30-70 %, heavy >= 70 %), as daily " +
         "statistics. It compares the last 7 qualifying days with a baseline (the first 7 qualifying " +
         "days, or the days after the user reset it, for example after cleaning). Temperatures are " +

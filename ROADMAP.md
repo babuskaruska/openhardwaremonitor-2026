@@ -1,6 +1,6 @@
 # Roadmap
 
-Open Hardware Monitor 2026 aims to be one trustworthy application for what
+OHM Bench aims to be one trustworthy application for what
 today takes several: a sensor monitor, fan control, drive health, stability
 testing and energy cost, and to explain what the numbers mean.
 
@@ -77,11 +77,15 @@ something goes badly wrong, and real hardware verified by the community.
 - **Signed updates:** every release's checksum list is signed with a key only
   the release workflow holds; the application checks the signature with the
   public key built into it and installs nothing unsigned.
+- **A new name:** Open Hardware Monitor 2026 becomes OHM Bench; the program
+  file, data, settings and integrations stay as they are
+  ([docs/naming.md](docs/naming.md)), and the repository moves to
+  babuskaruska/ohm-bench after the release.
 - **Hardened release pipeline:** GitHub Actions pinned to exact commits and
   kept current by Dependabot; build provenance attestations on every file;
   code signing through the SignPath Foundation programme once approved.
 - **Fan safety when things go wrong:** a small watchdog hands the fans back to
-  the hardware's own control when Open Hardware Monitor is killed or stops
+  the hardware's own control when OHM Bench is killed or stops
   responding; a fan that loses its temperature sensor goes to a safe speed; at
   start, fans left in manual mode by a crash are reset first. Tested by
   killing and freezing the application and removing sensors on purpose.

@@ -78,8 +78,8 @@ namespace OpenHardwareMonitor.GUI {
           return;
         announcedStaged = staged.Version;
         string page = staged.PageUrl;
-        systemTray.ShowNotification("Open Hardware Monitor " + staged.Tag + " is ready",
-          "It installs when you exit or restart Open Hardware Monitor. Click for what is new.",
+        systemTray.ShowNotification("OHM Bench " + staged.Tag + " is ready",
+          "It installs when you exit or restart OHM Bench. Click for what is new.",
           ToolTipIcon.Info, () => ShellLauncher.OpenUrl(page));
       } catch (Exception ex) {
         // An update must never take the application down.
@@ -127,7 +127,7 @@ namespace OpenHardwareMonitor.GUI {
       StagedUpdate? staged = updater.Staged;
       if (staged != null)
         return "Version " + staged.Version + " is downloaded and verified. It installs when you " +
-          "exit or restart Open Hardware Monitor.";
+          "exit or restart OHM Bench.";
       return updater.LastProblem;
     }
   }

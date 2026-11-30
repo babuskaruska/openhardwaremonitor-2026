@@ -90,8 +90,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           "Signed modules from the PawnIO.Modules project on GitHub, saved in your " +
           "user folder. PawnIO checks each module's signature before using it."),
         new SetupStepView(theme, 3, "Restart as administrator",
-          "PawnIO only works for apps running as administrator. Open Hardware " +
-          "Monitor restarts, and Windows asks for your permission.")
+          "PawnIO only works for apps running as administrator. OHM Bench " +
+          "restarts, and Windows asks for your permission.")
       };
       // The steps share one ruled sheet, like the rows of a spec sheet,
       // rather than floating as separate cards.
@@ -194,7 +194,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       spinner.Enabled = busy;
 
       if (busy) {
-        note.Text = "You can keep using Open Hardware Monitor while this runs.";
+        note.Text = "You can keep using OHM Bench while this runs.";
         note.Warning = false;
         actionButton.Text = "Working…";
         actionButton.Enabled = false;
@@ -250,7 +250,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           // installed during this session or PawnIO refused something.
           return HardwareAccess.Tier == AccessTier.Deep && HardwareAccess.UnavailableReason != null
             ? HardwareAccess.UnavailableReason
-            : "Restart once so Open Hardware Monitor can load PawnIO.";
+            : "Restart once so OHM Bench can load PawnIO.";
         default:
           return null;
       }

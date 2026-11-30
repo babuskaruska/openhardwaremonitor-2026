@@ -1,6 +1,6 @@
-# Bench — the design language of Open Hardware Monitor 2026
+# Bench — the design language of OHM Bench
 
-Open Hardware Monitor is a measuring instrument. The interface should feel like
+OHM Bench is a measuring instrument. The interface should feel like
 a good piece of lab equipment or an instrument cluster: it is quiet until
 something matters, every number is easy to read at a glance, and the detail is
 there when you lean in. We call the language **Bench**, after the workbench

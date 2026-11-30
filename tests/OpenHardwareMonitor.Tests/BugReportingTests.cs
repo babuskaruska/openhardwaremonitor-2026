@@ -56,7 +56,7 @@ namespace OpenHardwareMonitor.Tests {
       Assert.StartsWith(IssueLink.NewIssueUrl + "?template=bug_report.yml", url);
       Assert.Contains("title=Crash: InvalidOperationException in BugReportingTests.FailDeep", decoded);
       Assert.Contains("&version=0.12.0+04e4d78&", decoded);
-      Assert.Contains("&what-happened=Open Hardware Monitor stopped working.", decoded);
+      Assert.Contains("&what-happened=OHM Bench stopped working.", decoded);
       Assert.Contains("System.InvalidOperationException: Could not open %USERPROFILE%\\AppData", decoded);
       Assert.Contains("at OpenHardwareMonitor.Tests.BugReportingTests.FailDeep", decoded);
       Assert.DoesNotContain("Jane", decoded);

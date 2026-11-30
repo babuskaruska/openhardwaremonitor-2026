@@ -211,6 +211,22 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public async Task AnUnsignedReleaseAfter101IsNotInstalledAutomatically() {
+      FakeGitHub github = new FakeGitHub();
+      // Publish() makes no SHA256SUMS.txt.sig, so 1.0.2 has no signature.
+      github.Publish("v1.0.2", Encoding.ASCII.GetBytes("unsigned 1.0.2"));
+      ReleaseInfo release = await CheckAsync("1.0.1", github);
+      AutoUpdater updater = Updater("1.0.1", github);
+      updater.Enabled = true;
+
+      Assert.Null(await updater.StageAsync(release, CancellationToken.None));
+      Assert.Equal("The update is not signed by OHM Bench. It was not installed.", updater.LastProblem);
+      Assert.False(File.Exists(updater.StagedPath));
+      Assert.Null(updater.TakeForInstall());
+      Assert.Equal("old executable", File.ReadAllText(current));
+    }
+
+    [Fact]
     public async Task AFailedDownloadWaitsForTheNextCheckInterval() {
       FakeGitHub github = new FakeGitHub();
       github.Publish("v0.13.0", Encoding.ASCII.GetBytes("tampered"), goodChecksum: false);

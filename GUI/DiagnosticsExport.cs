@@ -131,7 +131,7 @@ namespace OpenHardwareMonitor.GUI {
         lock (hardwareLock ?? new object())
           snapshot = DiagnosticSnapshot.Capture(computer,
           new DiagnosticCaptureOptions {
-            ApplicationName = "Open Hardware Monitor",
+            ApplicationName = "OHM Bench",
             RecentAlerts = recentAlerts,
             Cooling = cooling,
             Energy = energy,

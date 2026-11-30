@@ -364,7 +364,7 @@ namespace OpenHardwareMonitor.GUI {
       }
       int index = Array.IndexOf(pages, testPage);
       navigation.SetTabMark(index, status.Errors > 0 || status.WheaErrors > 0 ? Severity.Hot : Severity.Normal);
-      systemTray.MainIconText = "Open Hardware Monitor · Testing… " + TestText.Clock(status.Elapsed);
+      systemTray.MainIconText = "OHM Bench · Testing… " + TestText.Clock(status.Elapsed);
       // The page is filled only while it can be seen (and once at the start, and when it opens).
       if (force || !stressShownRunning || Animator.IsOnScreen(testPage)) {
         stressShownRunning = true;
@@ -391,7 +391,7 @@ namespace OpenHardwareMonitor.GUI {
         return;
       stressTimer?.Stop();
       StressStatus? status = stress.Status;
-      systemTray.MainIconText = "Open Hardware Monitor";
+      systemTray.MainIconText = "OHM Bench";
       stressStopping = false;
       if (status == null)
         return;
@@ -440,7 +440,7 @@ namespace OpenHardwareMonitor.GUI {
         string what = status != null ? "the " + TestText.KindTitle(status.Options.Kind).ToLowerInvariant() + " test at " +
           TestText.Clock(status.Elapsed) + " of " + TestText.Clock(status.Options.Duration) : "the running test";
         if (!ModernMessage.Confirm(this, "A test is running",
-          "Closing Open Hardware Monitor stops " + what + ". A stopped run gives no result and no certificate.",
+          "Closing OHM Bench stops " + what + ". A stopped run gives no result and no certificate.",
           "Stop and close", "Keep testing")) {
           e.Cancel = true;
           return;

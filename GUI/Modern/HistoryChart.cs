@@ -571,7 +571,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
         if (!hasData) {
           string title = ActiveCount == 0 ? "Choose a sensor" : "No readings in this time range";
-          const string detail = "Readings are kept for 24 hours while Open Hardware Monitor is running.";
+          const string detail = "Readings are kept for 24 hours while OHM Bench is running.";
           int middleY = plot.Top + plot.Height / 2;
           AddText(title, nameFont!,
             new Rectangle(plot.Left, middleY - nameFont!.Height, plot.Width, nameFont.Height),

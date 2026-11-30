@@ -619,7 +619,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       SensorRecording r = a.Recording;
       StringBuilder md = new StringBuilder();
       DateTime start = r.StartUtc.ToLocalTime();
-      md.AppendLine("# Open Hardware Monitor recording");
+      md.AppendLine("# OHM Bench recording");
       md.AppendLine();
       md.AppendLine("Every sensor was recorded while the computer ran a workload such as a benchmark. " +
         "\"Under load\" means CPU load at or above " + Number(LoadThreshold, 0) + " %; a graphics card " +
@@ -660,7 +660,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       if (bios != null)
         Row(md, "BIOS", bios);
       Row(md, "Windows", windows);
-      Row(md, "Open Hardware Monitor", applicationVersion);
+      Row(md, "OHM Bench", applicationVersion);
       Row(md, "Sensor access", accessTier);
       md.AppendLine();
 

@@ -1,5 +1,5 @@
 name: Hardware report
-description: Tell us how Open Hardware Monitor reads your hardware, so it can be listed as verified.
+description: Tell us how OHM Bench reads your hardware, so it can be listed as verified.
 title: "[Hardware report]: "
 labels: ["hardware", "verification"]
 body:
@@ -8,7 +8,7 @@ body:
       value: |
         Thank you! Reports like this move hardware from "recognised" to "verified on real hardware" in [docs/HARDWARE.md](https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/HARDWARE.md). A report where everything looks right is just as useful as one where something is wrong.
 
-        The easiest way: in Open Hardware Monitor open **⋯ › Hardware report…**, choose **Save…** and attach the HTML or CSV file. It holds no user name, computer name or serial numbers (leave "Include serial numbers" off).
+        The easiest way: in OHM Bench open **⋯ › Hardware report…**, choose **Save…** and attach the HTML or CSV file. It holds no user name, computer name or serial numbers (leave "Include serial numbers" off).
 
         If you can, also attach **SensorDump** output, which lists every sensor and its reading. With the [.NET 10 SDK](https://dotnet.microsoft.com/download) installed, run from a copy of the repository, in a terminal opened as administrator if you use PawnIO:
 
@@ -21,7 +21,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Open Hardware Monitor version
+      label: OHM Bench version
       description: Settings › About › Version.
       placeholder: "1.0.0"
     validations:

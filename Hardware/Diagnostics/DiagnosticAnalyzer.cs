@@ -992,7 +992,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
           RuleId = DiagnosticRules.AccessTierLimited,
           Title = "Low-level sensor access unavailable (Base tier)",
           Explanation =
-            "Open Hardware Monitor is running without its low-level hardware access " +
+            "OHM Bench is running without its low-level hardware access " +
             "driver, so processor core temperatures, CPU package power, and " +
             "motherboard (Super I/O) fan speeds, fan controls and voltages cannot be " +
             "read and are absent from this snapshot. Their absence is expected and is " +

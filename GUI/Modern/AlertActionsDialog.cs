@@ -77,7 +77,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Text = rule.Actions.ProgramArguments ?? "" };
       SettingsSection run = sheet.AddSection("Run a program",
         "Starts a program you choose, for example a script that logs the event or messages you. It runs with " +
-        "the same rights as Open Hardware Monitor. Leave empty for none.");
+        "the same rights as OHM Bench. Leave empty for none.");
       run.AddEditor("Program", "The full path of the program or script.", program);
       run.AddButton("Choose the program", null, "Browse…", Browse);
       run.AddEditor("Arguments", "Optional.", arguments);
@@ -106,8 +106,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Asks before a new program is stored; replaceable for renders.</summary>
     internal Func<IWin32Window, string, bool> ConfirmProgram { get; set; } = (owner, command) =>
       ModernMessage.Confirm(owner, "Run this program when the alert fires?",
-        "Open Hardware Monitor will start\n\n" + command + "\n\neach time this alert starts. It runs with the same " +
-        "rights as Open Hardware Monitor, which may be administrator rights. Only choose a program you trust.",
+        "OHM Bench will start\n\n" + command + "\n\neach time this alert starts. It runs with the same " +
+        "rights as OHM Bench, which may be administrator rights. Only choose a program you trust.",
         "Run it");
 
     private void Browse() {

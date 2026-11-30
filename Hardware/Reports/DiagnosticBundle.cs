@@ -111,9 +111,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     public static string Readme(IReadOnlyList<BundleFile> files, string appVersion, DateTime nowUtc) {
       StringBuilder sb = new StringBuilder();
-      sb.Append("Open Hardware Monitor diagnostic bundle\r\n");
+      sb.Append("OHM Bench diagnostic bundle\r\n");
       sb.Append("Made ").Append(nowUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture))
-        .Append(" by Open Hardware Monitor ").Append(appVersion).Append(".\r\n\r\n");
+        .Append(" by OHM Bench ").Append(appVersion).Append(".\r\n\r\n");
       sb.Append("It holds only the parts that were ticked when it was made:\r\n\r\n");
       foreach (BundleFile f in files)
         sb.Append("  ").Append(f.Name).Append("  (").Append(Size(f.Data.Length)).Append(")  ").Append(Describe(f.Name)).Append("\r\n");

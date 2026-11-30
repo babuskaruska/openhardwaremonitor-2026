@@ -99,7 +99,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         }
         list.Add(new TrustLine("PawnIO driver", p.DriverInstalled, p.DriverInstalled ? "Installed" : "Not installed",
           p.DriverInstalled
-            ? "Version " + (p.DriverVersion ?? "unknown") + ". An open-source driver by its own authors; Open Hardware Monitor " +
+            ? "Version " + (p.DriverVersion ?? "unknown") + ". An open-source driver by its own authors; OHM Bench " +
               "ships no driver of its own and only runs PawnIO's signed modules." + signature
             : "Not installed: no driver is used. Settings › Hardware access can set it up when you want full access."));
       }
@@ -112,7 +112,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public static List<TrustLine> HardwareWrites(TrustState s) {
       List<TrustLine> list = new List<TrustLine>();
       list.Add(new TrustLine("Fan speeds", s.FanControlOn && s.FansControlled > 0, s.FanControlOn ? "Allowed" : "Off",
-        !s.FanControlOn ? "Open Hardware Monitor does not change any fan. Turn fan control on under Settings › Fans."
+        !s.FanControlOn ? "OHM Bench does not change any fan. Turn fan control on under Settings › Fans."
           : s.FansControlled == 0 ? "Every fan is on automatic, as the board or graphics card set it."
           : s.FansControlled.ToString(C) + (s.FansControlled == 1 ? " fan follows" : " fans follow") +
             " your curve or fixed speed. The rest stay automatic; closing the program returns them to automatic."));
@@ -152,9 +152,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     }
 
     public static string UpdateVerification() {
-      return "Updates come only from the releases at " + ReleasesSource + ". Before an update is installed, its SHA-256 " +
-        "checksum is compared with the release's SHA256SUMS.txt; a mismatch is refused, and the previous version comes " +
-        "back if the new one does not start.";
+      return "Updates are signed and checked against the OHM Bench key. They come only from the releases at " +
+        ReleasesSource + ". Before an update is installed, the signature of the release's SHA256SUMS.txt is checked " +
+        "and the download's SHA-256 checksum is compared with it; an unsigned or mismatching update is refused, and " +
+        "the previous version comes back if the new one does not start.";
     }
 
     public static string CodeSigning((bool Signed, bool Valid, string? Signer) signature) {

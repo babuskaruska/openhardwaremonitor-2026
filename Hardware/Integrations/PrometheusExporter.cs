@@ -125,7 +125,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations {
 
       StringBuilder text = new StringBuilder(4096);
       if (version != null) {
-        text.Append("# HELP ohm_build_info Open Hardware Monitor version.\n");
+        text.Append("# HELP ohm_build_info OHM Bench version.\n");
         text.Append("# TYPE ohm_build_info gauge\n");
         text.Append("ohm_build_info{version=\"");
         AppendLabelValue(text, version);

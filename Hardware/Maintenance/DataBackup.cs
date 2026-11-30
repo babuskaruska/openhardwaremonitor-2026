@@ -270,7 +270,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       } catch (DataBackupException) {
         throw;
       } catch (InvalidDataException ex) {
-        throw new DataBackupException("This is not an Open Hardware Monitor backup, or the file is damaged.", ex);
+        throw new DataBackupException("This is not an OHM Bench backup, or the file is damaged.", ex);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         throw new DataBackupException("The backup could not be read: " + ex.Message, ex);
       }
@@ -283,7 +283,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     private static DataBackupManifest Check(ZipArchive archive, string? extractTo) {
       ZipArchiveEntry? manifestEntry = archive.GetEntry(ManifestName);
       if (manifestEntry == null)
-        throw new DataBackupException("This is not an Open Hardware Monitor backup: it has no manifest.");
+        throw new DataBackupException("This is not an OHM Bench backup: it has no manifest.");
       if (manifestEntry.Length > 1024 * 1024)
         throw new DataBackupException("The backup's manifest is damaged.");
       DataBackupManifest manifest = ParseManifest(ReadEntry(manifestEntry, 1024 * 1024));
@@ -341,11 +341,11 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("format", out JsonElement format) || format.ValueKind != JsonValueKind.String ||
             format.GetString() != Format)
-            throw new DataBackupException("This is not an Open Hardware Monitor backup.");
+            throw new DataBackupException("This is not an OHM Bench backup.");
           if (!root.TryGetProperty("version", out JsonElement version) || !version.TryGetInt32(out int v) || v < 1)
             throw new DataBackupException("The backup's manifest is damaged.");
           if (v > FormatVersion)
-            throw new DataBackupException("The backup was made by a newer version of Open Hardware Monitor. " +
+            throw new DataBackupException("The backup was made by a newer version of OHM Bench. " +
               "Update first, then restore it.");
           string app = root.TryGetProperty("app", out JsonElement appElement) &&
             appElement.ValueKind == JsonValueKind.String ? appElement.GetString() ?? "" : "";
@@ -416,7 +416,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         throw;
       } catch (InvalidDataException ex) {
         DeleteFolder(pending);
-        throw new DataBackupException("This is not an Open Hardware Monitor backup, or the file is damaged.", ex);
+        throw new DataBackupException("This is not an OHM Bench backup, or the file is damaged.", ex);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         DeleteFolder(pending);
         throw new DataBackupException("The backup could not be prepared: " + ex.Message, ex);

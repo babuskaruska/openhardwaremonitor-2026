@@ -560,9 +560,9 @@
     lastData = data;
     const now = Date.now();
     for (const hw of data.hardware) for (const s of hw.sensors) record(s, now);
-    ui.machine.textContent = data.machine || 'Open Hardware Monitor';
-    document.title = (data.machine ? data.machine + ' · ' : '') + 'Open Hardware Monitor';
-    ui.version.textContent = 'Open Hardware Monitor ' + (data.version || '').split('+')[0];
+    ui.machine.textContent = data.machine || 'OHM Bench';
+    document.title = (data.machine ? data.machine + ' · ' : '') + 'OHM Bench';
+    ui.version.textContent = 'OHM Bench ' + (data.version || '').split('+')[0];
     const deep = data.accessTier === 'Deep';
     ui.tier.hidden = deep || !data.accessNote;
     if (!ui.tier.hidden) ui.tier.textContent = data.accessNote;

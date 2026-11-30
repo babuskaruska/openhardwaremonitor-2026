@@ -1,6 +1,6 @@
 # Notice
 
-**Open Hardware Monitor 2026** is maintained by
+**OHM Bench** (called Open Hardware Monitor 2026 until version 1.0.1) is maintained by
 [babuskaruska](https://github.com/babuskaruska) and contributors at
 <https://github.com/babuskaruska/openhardwaremonitor-2026>.
 
@@ -16,7 +16,7 @@ the source files.
 | Hardware support ported from [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) since 0.14 (AMD Zen, Super I/O boards, embedded controllers, GPUs, network, battery, USB devices) | © LibreHardwareMonitor and contributors | MPL 2.0 |
 | [HidSharp](https://www.zer7.com/software/hidsharp) (USB HID access) | © James F. Bellinger | Apache 2.0, [Licenses/HidSharp.txt](Licenses/HidSharp.txt) |
 | Aga.Controls (TreeViewAdv) | © Andrey Gliznetsov | BSD, [External/Aga.Controls/license.txt](External/Aga.Controls/license.txt) |
-| Everything new in Open Hardware Monitor 2026 (the interface, fan control, lighting, cooling health, energy, stability tests, reports and more) | © 2026 Open Hardware Monitor contributors | MPL 2.0 |
+| Everything new in OHM Bench, formerly Open Hardware Monitor 2026 (the interface, fan control, lighting, cooling health, energy, stability tests, reports and more) | © 2026 OHM Bench contributors | MPL 2.0 |
 
 Low-level hardware access uses the separately installed, signed
 [PawnIO](https://pawnio.eu) driver and its modules, which are not part of this
@@ -34,7 +34,8 @@ You are welcome to fork, modify and redistribute this project under the MPL
   of every MPL-covered file you changed must be available under the MPL 2.0.
   Your own new files can use another licence.
 - **Say where it comes from.** We kindly ask forks to state in their README
-  and About box that they are based on Open Hardware Monitor 2026, with a link
+  and About box that they are based on OHM Bench (formerly Open Hardware
+  Monitor 2026), with a link
   to <https://github.com/babuskaruska/openhardwaremonitor-2026>.
 - **Use your own name and icon** for a fork that is distributed separately, so
   users can tell the projects apart and know whom to ask for support. The MPL

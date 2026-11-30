@@ -30,12 +30,25 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// <summary>
   /// The highlights of each minor version, shown in the application after an
   /// update. Each version lists what a user notices, in plain words; the
-  /// release notes on GitHub keep the full list.
+  /// release notes on GitHub keep the full list. A patch release with news of
+  /// its own ("1.0.1") has its own list; other patch releases show their
+  /// minor version's.
   /// </summary>
   public static class ReleaseHighlights {
 
     private static readonly Dictionary<string, ReleaseHighlight[]> highlights =
       new Dictionary<string, ReleaseHighlight[]>(StringComparer.Ordinal) {
+        ["1.0.1"] = new[] {
+          new ReleaseHighlight("Now called OHM Bench",
+            "Open Hardware Monitor 2026 is now OHM Bench. Your settings, data, fan curves and Start with " +
+            "Windows stay exactly as they were."),
+          new ReleaseHighlight("Updates that cannot be faked",
+            "Every update is checked against the OHM Bench signing key before it is installed. An update " +
+            "without a valid signature is refused."),
+          new ReleaseHighlight("A hardened release pipeline",
+            "Releases are built by GitHub Actions pinned to exact versions, with build provenance for " +
+            "every file.")
+        },
         ["1.0"] = new[] {
           new ReleaseHighlight("A Test page for stability",
             "Processor, core-by-core, memory, graphics card and power tests that check every result, not only " +
@@ -146,8 +159,14 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         }
       };
 
-    /// <summary>The highlights of a version's minor release; empty when none are written.</summary>
+    /// <summary>
+    /// The highlights of a version's own patch release when it has a list,
+    /// else of its minor release; empty when none are written.
+    /// </summary>
     public static IReadOnlyList<ReleaseHighlight> For(SemanticVersion version) {
+      if (highlights.TryGetValue(version.Major + "." + version.Minor + "." + version.Patch,
+        out ReleaseHighlight[]? patch))
+        return patch;
       string key = version.Major + "." + version.Minor;
       return highlights.TryGetValue(key, out ReleaseHighlight[]? list)
         ? list : Array.Empty<ReleaseHighlight>();

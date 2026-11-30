@@ -22,9 +22,11 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
 
     steps:
-      - uses: actions/checkout@v4
+      # Every action is pinned to a full commit, so a moved tag cannot change
+      # what runs; Dependabot (github-actions) proposes new versions.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
@@ -78,6 +80,8 @@ jobs:
           }
           Write-Output "No driver payload in the published output."
 
+      # Authenticode signing through the SignPath Foundation goes here once
+      # approved (it must come before the checksums): see docs/code-signing.md.
       - name: Package
         shell: pwsh
         run: |
@@ -90,12 +94,63 @@ jobs:
             (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + "  " + $_.Name
           } | Set-Content dist/SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@v4
+      # Signed updates (see docs/code-signing.md): the exact bytes of
+      # SHA256SUMS.txt are signed with ECDSA P-256 over SHA-256; the DER
+      # signature (RFC 3279), base64, goes to SHA256SUMS.txt.sig. The
+      # application checks it against the public keys in
+      # Hardware/Maintenance/UpdateSignature.cs and installs no release after
+      # 1.0.1 without it. Only a v* tag signs, and a tag without the secret
+      # fails here rather than publishing an unsigned release.
+      - name: Sign checksums
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:UPDATE_SIGNING_KEY)) {
+            Write-Error "The UPDATE_SIGNING_KEY secret is missing; a release must be signed."
+            exit 1
+          }
+          $sums = [System.IO.File]::ReadAllBytes("dist/SHA256SUMS.txt")
+          $key = [Convert]::FromBase64String($env:UPDATE_SIGNING_KEY.Trim())
+          $ecdsa = [System.Security.Cryptography.ECDsa]::Create()
+          try {
+            $read = 0
+            $ecdsa.ImportPkcs8PrivateKey($key, [ref]$read)
+            if ($ecdsa.KeySize -ne 256) { Write-Error "The signing key is not ECDSA P-256."; exit 1 }
+            $signature = $ecdsa.SignData($sums,
+              [System.Security.Cryptography.HashAlgorithmName]::SHA256,
+              [System.Security.Cryptography.DSASignatureFormat]::Rfc3279DerSequence)
+            $public = [Convert]::ToBase64String($ecdsa.ExportSubjectPublicKeyInfo())
+          } finally {
+            [Array]::Clear($key, 0, $key.Length)
+            $ecdsa.Dispose()
+          }
+          # The key must be one the application trusts, or every client
+          # would refuse this release.
+          $trusted = Select-String -Path Hardware/Maintenance/UpdateSignature.cs -Pattern '"(MFkw[A-Za-z0-9+/=]+)"' -AllMatches |
+            ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value }
+          if ($trusted -notcontains $public) {
+            Write-Error "The signing key's public key is not in UpdateSignature.TrustedPublicKeys."
+            exit 1
+          }
+          $verifier = [System.Security.Cryptography.ECDsa]::Create()
+          $verifier.ImportSubjectPublicKeyInfo([Convert]::FromBase64String($public), [ref]$read)
+          if (-not $verifier.VerifyData($sums, $signature,
+            [System.Security.Cryptography.HashAlgorithmName]::SHA256,
+            [System.Security.Cryptography.DSASignatureFormat]::Rfc3279DerSequence)) {
+            Write-Error "The new signature does not verify."
+            exit 1
+          }
+          [System.IO.File]::WriteAllText("dist/SHA256SUMS.txt.sig", [Convert]::ToBase64String($signature) + "`n")
+          Write-Output "Signed SHA256SUMS.txt with the key $($public.Substring($public.Length - 12))."
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: OpenHardwareMonitor
           path: dist/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: test-results
@@ -112,25 +167,32 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/release-notes.md
           sparse-checkout-cone-mode: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: OpenHardwareMonitor
           path: dist
 
-      - uses: actions/attest-build-provenance@v2
+      # A release must carry its signature (made in the build job).
+      - name: Check the signature is there
+        shell: bash
+        run: test -s dist/SHA256SUMS.txt.sig
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/*.exe
             dist/*.zip
 
-      - uses: softprops/action-gh-release@v2
+      # The asset names stay OpenHardwareMonitor.exe and so on: 1.0.0 looks
+      # for exactly that name when it updates itself.
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          name: Open Hardware Monitor 2026 ${{ github.ref_name }}
+          name: OHM Bench ${{ github.ref_name }}
           body_path: .github/release-notes.md
           files: dist/*
           fail_on_unmatched_files: true

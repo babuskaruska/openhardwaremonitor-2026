@@ -123,7 +123,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         manifest.Created.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
       MessageSheet sheet = new MessageSheet(theme, "Restore this backup?",
         "A backup" + made + (manifest.AppVersion.Length > 0 ? ", made with version " + manifest.AppVersion : "") +
-        ". Open Hardware Monitor restarts to put it in place.");
+        ". OHM Bench restarts to put it in place.");
       Dictionary<string, long> sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
       List<string> names = new List<string>();
       foreach (DataBackupFile file in manifest.Files) {

@@ -84,7 +84,7 @@ namespace OpenHardwareMonitor.Utilities {
           new PointF(78, y + 13), new PointF(82, y + 31), new PointF(88, y + 31)
         });
       g.DrawString("Stability certificate", title, text, 112, y + 2);
-      g.DrawString("Open Hardware Monitor · " + c.Id, body, text2, 113, y + 36);
+      g.DrawString("OHM Bench · " + c.Id, body, text2, 113, y + 36);
       y += 90;
 
       // Verdict card.

@@ -76,7 +76,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       accessNotice = new HealthMessageCard {
         Visible = false,
         Title = "The processor's power is estimated from its load",
-        Body = "Windows only lets Open Hardware Monitor read the processor's power sensor through the PawnIO " +
+        Body = "Windows only lets OHM Bench read the processor's power sensor through the PawnIO " +
           "driver. Until it is set up, the processor's share is a rule of thumb, so the total can be off by " +
           "tens of watts. Graphics cards report their own power as usual.",
         ActionText = "Set up"
@@ -213,7 +213,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       PowerSource source = value.Now?.Source ?? PowerSource.Estimated;
       header.SetLamp(EnergyText.Source(source), source == PowerSource.Estimated ? HealthLamp.Neutral : HealthLamp.Good);
       header.Note = value.TrackingSinceUtc is DateTime since
-        ? "Counting since " + EnergyText.Date(since.ToLocalTime()) + ", while Open Hardware Monitor runs"
+        ? "Counting since " + EnergyText.Date(since.ToLocalTime()) + ", while OHM Bench runs"
         : null;
 
       hero.Bind(value);
@@ -571,8 +571,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string priced = report.PriceMode == PriceMode.None ? ""
         : "Costs use the price of each moment; energy recorded before a price was set is priced when one is. ";
       double covered = report.AllTime?.CoveredHours ?? 0;
-      string hours = covered <= 0 ? "Energy is counted while Open Hardware Monitor runs. "
-        : "Energy is counted while Open Hardware Monitor runs (" + (covered < 1
+      string hours = covered <= 0 ? "Energy is counted while OHM Bench runs. "
+        : "Energy is counted while OHM Bench runs (" + (covered < 1
           ? (Math.Round(covered * 60) <= 1 ? "a minute so far). "
             : Math.Round(covered * 60).ToString("0", CultureInfo.CurrentCulture) + " minutes so far). ")
           : covered.ToString(covered < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture) + " hours so far). ");

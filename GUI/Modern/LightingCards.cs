@@ -245,7 +245,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private const string Title = "Bring your RGB lighting here";
-    private const string Body = "Open Hardware Monitor controls lighting through OpenRGB, which supports " +
+    private const string Body = "OHM Bench controls lighting through OpenRGB, which supports " +
       "hundreds of motherboards, memory modules, graphics cards, coolers, fans, keyboards and mice.";
 
     public int MeasureHeight(int width) {

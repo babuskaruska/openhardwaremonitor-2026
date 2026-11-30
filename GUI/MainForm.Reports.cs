@@ -314,7 +314,7 @@ namespace OpenHardwareMonitor.GUI {
         new BundlePart(DiagnosticBundle.Certificates, "Certificates", "Stability certificates with their checksums.", true),
         new BundlePart(DiagnosticBundle.WindowsErrors, "Windows hardware errors",
           "WHEA records, unexpected restarts (Kernel-Power 41) and stop errors of the last 30 days.", true),
-        new BundlePart(DiagnosticBundle.ApplicationLog, "Application log", "What Open Hardware Monitor did and any errors, scrubbed.", true),
+        new BundlePart(DiagnosticBundle.ApplicationLog, "Application log", "What OHM Bench did and any errors, scrubbed.", true),
         new BundlePart(DiagnosticBundle.ExportForAi, "Export for AI", "Every sensor with automatic findings, as Markdown and JSON.", false)
       };
     }
@@ -352,7 +352,7 @@ namespace OpenHardwareMonitor.GUI {
             PrivacyFilter.Current);
         case DiagnosticBundle.ExportForAi: {
           DiagnosticSnapshot snapshot = poller.RunLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
-            ApplicationName = "Open Hardware Monitor",
+            ApplicationName = "OHM Bench",
             // The bundle has its own hardware report; the long text report adds nothing to it.
             IncludeReport = false,
             RecentAlerts = alerts.GetRecentAlerts(),

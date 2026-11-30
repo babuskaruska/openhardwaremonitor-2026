@@ -93,7 +93,7 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void HighlightsAreShortAndPlain() {
-      foreach (string version in new[] { "0.14.0", "0.15.0", "0.16.0", "0.17.0", "1.0.0" }) {
+      foreach (string version in new[] { "0.14.0", "0.15.0", "0.16.0", "0.17.0", "1.0.0", "1.0.1" }) {
         IReadOnlyList<ReleaseHighlight> list = ReleaseHighlights.For(SemanticVersion.Parse(version));
         Assert.InRange(list.Count, 1, 8); // the What is new dialog shows up to eight without scrolling
         foreach (ReleaseHighlight highlight in list) {
@@ -104,6 +104,17 @@ namespace OpenHardwareMonitor.Tests {
         }
       }
       Assert.Empty(ReleaseHighlights.For(SemanticVersion.Parse("0.1.0")));
+    }
+
+    [Fact]
+    public void Version101HasItsOwnHighlightsWithTheNewName() {
+      IReadOnlyList<ReleaseHighlight> patch = ReleaseHighlights.For(SemanticVersion.Parse("1.0.1"));
+      Assert.Contains(patch, h => h.Title.Contains("OHM Bench") && h.Text.Contains("Open Hardware Monitor 2026"));
+      Assert.Contains(patch, h => h.Text.Contains("signing key"));
+      // 1.0.0 keeps the 1.0 list, and a later patch without a list of its own falls back to it.
+      IReadOnlyList<ReleaseHighlight> minor = ReleaseHighlights.For(SemanticVersion.Parse("1.0.0"));
+      Assert.DoesNotContain(minor, h => h.Title.Contains("OHM Bench"));
+      Assert.Same(minor, ReleaseHighlights.For(SemanticVersion.Parse("1.0.2")));
     }
   }
 }

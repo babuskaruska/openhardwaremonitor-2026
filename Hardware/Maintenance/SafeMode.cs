@@ -61,7 +61,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     /// <summary>The sentence a stress test or benchmark refuses with.</summary>
     public const string StressBlocked = "Stress tests and benchmarks are off in safe mode. " +
-      "Start Open Hardware Monitor normally to run them.";
+      "Start OHM Bench normally to run them.";
 
     public static void Activate(SafeModeReason reason, int uncleanStarts, IEnumerable<string>? groups) {
       List<string> list = new List<string>();

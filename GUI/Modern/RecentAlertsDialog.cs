@@ -33,7 +33,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public RecentAlertsDialog(Theme theme, IReadOnlyList<AlertRecord> alerts)
       : base(theme, "Recent alerts",
         "The last " + AlertEngine.MaxRecentAlerts.ToString(CultureInfo.CurrentCulture) +
-        " alerts since Open Hardware Monitor started, newest first.") {
+        " alerts since OHM Bench started, newest first.") {
       if (alerts.Count == 0) {
         Header.EmptyMessage = "Nothing yet. Alerts appear here when a reading needs attention.";
       } else {

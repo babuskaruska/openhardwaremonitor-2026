@@ -88,7 +88,7 @@ namespace OpenHardwareMonitor.GUI {
       // A newer release is announced once per session in the notification area;
       // clicking the notification opens Settings, where it can be installed.
       UpdateAvailable += (sender, update) => systemTray.ShowNotification(
-        "Open Hardware Monitor " + update.Tag + " is available",
+        "OHM Bench " + update.Tag + " is available",
         InstallableExecutable != null
           ? "Click to install it from Settings › Updates."
           : "Click to see it in Settings › Updates.",
@@ -114,7 +114,7 @@ namespace OpenHardwareMonitor.GUI {
           ApplicationLog.Info("Updated to " + Application.ProductVersion + ".");
           // The click opens the highlights in the window (MainForm.Welcome.cs).
           SynchronizationContext.Current?.Post(_ => systemTray.ShowNotification(
-            "Open Hardware Monitor was updated",
+            "OHM Bench was updated",
             "You now have version " + updateChecker.RunningVersion + ". Click for what is new.",
             ToolTipIcon.Info, ShowWhatsNew), null);
         }
@@ -187,13 +187,13 @@ namespace OpenHardwareMonitor.GUI {
 
     private void BuildUpdateSettings(SettingsPanel page) {
       SettingsSection updates = updatesSection = page.AddSection("New versions",
-        "Open Hardware Monitor checks for new versions. It installs one when you choose Install, " +
+        "OHM Bench checks for new versions. It installs one when you choose Install, " +
         "or by itself when automatic installation is on.");
       updates.AddToggle("Check for updates", "Looks for a new release on GitHub once a day.",
         () => updateChecker.AutomaticChecks, value => updateChecker.AutomaticChecks = value);
       updates.AddToggle("Install updates automatically",
-        "Downloads a new version in the background, checks it against the release's checksums " +
-        "and installs it when you exit or restart Open Hardware Monitor. Nothing restarts while " +
+        "Downloads a new version in the background, checks its signature and the release's checksums " +
+        "and installs it when you exit or restart OHM Bench. Nothing restarts while " +
         "you use it, and your settings stay as they are.",
         () => AutoInstallEnabled, SetAutoInstall,
         () => autoUpdater != null && updateChecker.AutomaticChecks);
@@ -201,7 +201,7 @@ namespace OpenHardwareMonitor.GUI {
       updates.AddButton("Check for a new version", null, "Check now",
         () => { _ = updateChecker.CheckNowAsync(updateCancellation.Token); });
       updates.AddButton("Install the new version",
-        "Downloads it from GitHub, checks it against the release's checksums, replaces " +
+        "Downloads it from GitHub, checks its signature and the release's checksums, replaces " +
         "this copy and restarts. Starting with Windows keeps working.",
         "Install", InstallAvailableUpdate, ButtonKind.Primary);
       updates.ShowLastRowWhen(() => AvailableUpdate != null && InstallableExecutable != null &&
@@ -224,6 +224,9 @@ namespace OpenHardwareMonitor.GUI {
 
       string running = checker.RunningVersion?.ToString() ?? Application.ProductVersion;
       ReleaseInfo? update = checker.AvailableUpdate;
+      if (update != null && unsignedUpdate != null && unsignedUpdate.Equals(update.Version))
+        return UpdateSignature.NotSignedMessage + " Version " + update.Version +
+          " is available, but it could not be verified. You have " + running + ".";
       ReleaseInfo? latest = checker.LatestRelease;
       DateTimeOffset? lastCheck = checker.LastCheck;
       string status;
@@ -267,6 +270,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private bool installingUpdate;
     private string? installStatus;
+    /// <summary>The version whose signature was missing or wrong in this session.</summary>
+    private SemanticVersion? unsignedUpdate;
 
     /// <summary>
     /// The executable an update can replace: the published single-file build.
@@ -345,10 +350,18 @@ namespace OpenHardwareMonitor.GUI {
           });
         } catch (Exception ex) {
           ModernMessage.Show(this, "Install update", "Version " + version + " is installed, but " +
-            "it could not be started: " + ex.Message + " Start Open Hardware Monitor again yourself.",
+            "it could not be started: " + ex.Message + " Start OHM Bench again yourself.",
             "Installed", Severity.Warm);
         }
         Close();
+      } catch (UpdateSignatureException ex) {
+        // Not offered for download either: a release without a valid
+        // signature may not be genuine.
+        unsignedUpdate = update.Version;
+        ApplicationLog.Warning("Update to " + version + " refused: " + ex.Message);
+        if (!IsDisposed)
+          ModernMessage.Show(this, "The update was not installed", ex.Message +
+            " This copy is unchanged.", "OK", Severity.Hot);
       } catch (UpdateInstallException ex) {
         ApplicationLog.Warning("Update to " + version + " failed: " + ex.Message);
         OfferReleasePage(ex.Message);

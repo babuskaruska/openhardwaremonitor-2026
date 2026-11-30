@@ -156,7 +156,7 @@ namespace OpenHardwareMonitor.GUI {
       TrustState initial = State();
 
       SettingsSection read = page.AddSection("What it can read",
-        "Open Hardware Monitor reads sensors. How deep it can read depends on PawnIO and administrator rights.");
+        "OHM Bench reads sensors. How deep it can read depends on PawnIO and administrator rights.");
       AddLines(read, State, TrustCenter.Access, TrustCenter.Access(initial).Count);
       read.AddButton("Hardware access", "Set up PawnIO or restart as administrator.", "Open",
         () => ShowSettings(SettingsCategories.Access));

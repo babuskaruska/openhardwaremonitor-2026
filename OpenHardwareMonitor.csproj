@@ -12,7 +12,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>OpenHardwareMonitor</AssemblyName>
     <RootNamespace>OpenHardwareMonitor</RootNamespace>
-    <AssemblyTitle>Open Hardware Monitor</AssemblyTitle>
+    <AssemblyTitle>OHM Bench</AssemblyTitle>
     <StartupObject>OpenHardwareMonitor.Program</StartupObject>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>

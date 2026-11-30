@@ -158,7 +158,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         Line("Battery", Join(d.Name, d.Find("Wear")));
       InventoryDevice? access = Find("access")?.Devices.Count > 0 ? Find("access")!.Devices[0] : null;
       Line("Sensor access", access?.Find("Access"));
-      sb.Append("Report: Open Hardware Monitor ").Append(AppVersion).Append(", ")
+      sb.Append("Report: OHM Bench ").Append(AppVersion).Append(", ")
         .Append(CreatedUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append("\r\n");
       return sb.ToString();
     }
@@ -270,7 +270,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public string ToHtml() {
       StringBuilder sb = new StringBuilder();
       ReportHtml.Begin(sb, "Hardware report", "Hardware report",
-        "Open Hardware Monitor " + AppVersion + " · " + ReportHtml.Date(CreatedUtc));
+        "OHM Bench " + AppVersion + " · " + ReportHtml.Date(CreatedUtc));
 
       // A table of contents as chips, so a long report is easy to move through.
       sb.Append("<nav class=\"card small\">");
@@ -315,7 +315,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       sb.Append("<footer><p>").Append(IncludesSerialNumbers
         ? "Serial numbers are included because they were asked for. Share this file only with people who need them."
         : "No user name, computer name or serial numbers are in this report.")
-        .Append(" Made on this PC by Open Hardware Monitor; nothing was sent anywhere.</p></footer>\n");
+        .Append(" Made on this PC by OHM Bench; nothing was sent anywhere.</p></footer>\n");
       ReportHtml.End(sb);
       return sb.ToString();
     }

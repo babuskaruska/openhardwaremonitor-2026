@@ -113,14 +113,14 @@ namespace OpenHardwareMonitor.GUI {
         "is closed. Sensor customizations are kept.";
 
       SettingsCategory access = page.AddCategory(SettingsCategories.Access, "Hardware access",
-        "How deep Open Hardware Monitor can read, and which hardware it reads at all.", SettingsGlyph.Access,
+        "How deep OHM Bench can read, and which hardware it reads at all.", SettingsGlyph.Access,
         BuildAccessSettings);
       access.Keywords = "sensors pawnio administrator";
       access.Reset = ResetHardwareSettings;
       access.ResetSummary = "Every kind of hardware is read again. PawnIO and administrator rights are not changed.";
 
       page.AddCategory(SettingsCategories.Fans, "Fans",
-        "Whether Open Hardware Monitor may change fan speeds. Curves, profiles and calibration are on the Fans page.",
+        "Whether OHM Bench may change fan speeds. Curves, profiles and calibration are on the Fans page.",
         SettingsGlyph.Fans, BuildFanSettings);
 
       page.AddCategory(SettingsCategories.Lighting, "Lighting",
@@ -128,7 +128,7 @@ namespace OpenHardwareMonitor.GUI {
         SettingsGlyph.Lighting, BuildLightingSettings);
 
       SettingsCategory alertsCategory = page.AddCategory(SettingsCategories.Alerts, "Alerts",
-        "Which problems Open Hardware Monitor watches for, and how it tells you.", SettingsGlyph.Alerts,
+        "Which problems OHM Bench watches for, and how it tells you.", SettingsGlyph.Alerts,
         BuildAlertSettings);
       alertsCategory.Keywords = "notifications";
       alertsCategory.Reset = ResetAlertSettings;
@@ -173,7 +173,7 @@ namespace OpenHardwareMonitor.GUI {
         });
 
       SettingsCategory updates = page.AddCategory(SettingsCategories.Updates, "Updates",
-        "New versions of Open Hardware Monitor, checked on GitHub.", SettingsGlyph.Updates,
+        "New versions of OHM Bench, checked on GitHub.", SettingsGlyph.Updates,
         BuildUpdateSettings); // MainForm.Maintenance.cs
       updates.Keywords = "version";
       updates.Reset = ResetUpdateSettings;
@@ -185,7 +185,7 @@ namespace OpenHardwareMonitor.GUI {
       data.Keywords = "backup restore folder delete";
 
       SettingsCategory trust = page.AddCategory(SettingsCategories.Trust, "Trust and privacy",
-        "What Open Hardware Monitor can read, what it changes, what it keeps and what uses the network.",
+        "What OHM Bench can read, what it changes, what it keeps and what uses the network.",
         SettingsGlyph.Trust, BuildTrustSettings); // MainForm.Trust.cs
       trust.Keywords = "trust center security network signing checksum pawnio driver";
 
@@ -198,7 +198,7 @@ namespace OpenHardwareMonitor.GUI {
     private void BuildGeneralSettings(SettingsPanel page) {
       SettingsSection start = page.AddSection("Start and close");
       if (startupManager.IsAvailable) {
-        start.AddToggle("Start with Windows", "Open Hardware Monitor starts when you sign in.",
+        start.AddToggle("Start with Windows", "OHM Bench starts when you sign in.",
           () => autoStart.Value, value => autoStart.Value = value);
         start.KeywordsForLastRow("startup autostart boot sign in");
       }
@@ -279,7 +279,7 @@ namespace OpenHardwareMonitor.GUI {
 
     private void BuildAppearanceSettings(SettingsPanel page) {
       SettingsSection look = page.AddSection("Look");
-      look.AddChoice("Theme", "Light paper or dark graphite. Takes effect the next time Open Hardware Monitor starts.",
+      look.AddChoice("Theme", "Light paper or dark graphite. Takes effect the next time OHM Bench starts.",
         new[] { "Follow Windows", "Light", "Dark" },
         () => theme.Value, index => {
           theme.Value = index;
@@ -493,7 +493,7 @@ namespace OpenHardwareMonitor.GUI {
     // ---- About ----------------------------------------------------------------------
 
     private void BuildAboutSettings(SettingsPanel page) {
-      SettingsSection about = page.AddSection("Open Hardware Monitor");
+      SettingsSection about = page.AddSection("OHM Bench");
       about.AddButton("Version", Application.ProductVersion + ". Free and open source under the Mozilla Public " +
         "License 2.0.", "About", () => aboutMenuItem_Click(this, EventArgs.Empty));
       about.AddButton("What is new", "The highlights of this version.", "Show", ShowWhatsNew);
@@ -566,7 +566,7 @@ namespace OpenHardwareMonitor.GUI {
         // The administrator prompt was declined.
         return false;
       } catch (Exception ex) when (ex is InvalidOperationException || ex is IOException) {
-        ModernMessage.Show(this, "Restart", "Open Hardware Monitor could not be started again: " + ex.Message,
+        ModernMessage.Show(this, "Restart", "OHM Bench could not be started again: " + ex.Message,
           "Not restarted", Severity.Warm);
         return false;
       }

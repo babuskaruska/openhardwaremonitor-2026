@@ -259,11 +259,11 @@ namespace OpenHardwareMonitor {
     /// <summary>Sensor access is logged once the hardware is open (see SensorPoller).</summary>
     private static void LogStart() {
       EnvironmentFacts facts = EnvironmentFacts.Capture();
-      ApplicationLog.Info("Open Hardware Monitor " + facts.ApplicationVersion + " started on " +
+      ApplicationLog.Info("OHM Bench " + facts.ApplicationVersion + " started on " +
         facts.Windows + ", " + facts.Architecture + ", " +
         (facts.IsElevated == true ? "as administrator." : "not as administrator."));
       Application.ApplicationExit += delegate {
-        ApplicationLog.Info("Open Hardware Monitor stopped after " +
+        ApplicationLog.Info("OHM Bench stopped after " +
           EnvironmentFacts.FormatDuration(ProcessUptime()) + ".");
       };
     }

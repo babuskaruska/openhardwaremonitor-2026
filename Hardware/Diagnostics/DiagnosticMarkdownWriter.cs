@@ -65,10 +65,10 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         : "an unknown time";
       string offset = snapshot.ExportTime.ToString("zzz", CultureInfo.InvariantCulture);
 
-      Line(md, "# Open Hardware Monitor diagnostics snapshot");
+      Line(md, "# OHM Bench diagnostics snapshot");
       Line(md);
       Line(md, "> **For the AI assistant reading this:** the user exported this " +
-        "report from Open Hardware Monitor, a Windows hardware monitoring tool, so " +
+        "report from OHM Bench, a Windows hardware monitoring tool, so " +
         "you can help diagnose a PC problem such as crashes, throttling, noise or " +
         "instability. It is a single point-in-time snapshot, not a live feed.");
       Line(md, ">");
@@ -370,7 +370,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     }
 
     private static void WriteAppendix(StringBuilder md, DiagnosticSnapshot snapshot) {
-      Line(md, "## Appendix: full Open Hardware Monitor report");
+      Line(md, "## Appendix: full OHM Bench report");
       Line(md);
       if (string.IsNullOrEmpty(snapshot.Report)) {
         Line(md, "Not included.");

@@ -104,7 +104,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         .Add("Architecture", system.OsArchitecture)
         .Add("Running for", Uptime(system.Uptime))
         .Add("Logical processors", system.LogicalProcessors.ToString(c));
-      os.Group("Open Hardware Monitor")
+      os.Group("OHM Bench")
         .Add("Version", report.AppVersion)
         .Add("Runtime", system.DotNetRuntime)
         .Add("Process", system.ProcessArchitecture);
@@ -244,7 +244,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           d.Group("Graphics card").Add("Video memory", Size(a.DedicatedMemoryBytes));
         d.Group("Graphics card").Add("Type", a.Integrated ? "Integrated" : "Separate card");
         AddAdapter(d, a);
-        d.Group("Sensors").Add("Sensors", "None read by Open Hardware Monitor");
+        d.Group("Sensors").Add("Sensors", "None read by OHM Bench");
         gpu.Devices.Add(d);
       }
       report.Sections.Add(gpu);
@@ -318,7 +318,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       // ---- access -------------------------------------------------------------------------
       DiagnosticAccessInfo access = options.Access ?? DiagnosticAccessInfo.Current();
       InventorySection accessSection = new InventorySection("access", "Sensor access");
-      InventoryDevice tier = new InventoryDevice("Open Hardware Monitor", "SYS");
+      InventoryDevice tier = new InventoryDevice("OHM Bench", "SYS");
       InventoryGroup now = tier.Group("Access");
       now.Add("Access", access.Tier == AccessTier.Deep
         ? "Full (processor, motherboard and memory sensors)" : "Basic (graphics cards, drives, USB devices and Windows counters)");

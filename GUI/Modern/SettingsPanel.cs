@@ -292,7 +292,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (category?.Reset == null)
         return;
       if (!ModernMessage.Confirm(FindForm(), "Reset " + category.Title + " to defaults?",
-        (category.ResetSummary ?? "The settings in this category go back to how they were when Open Hardware Monitor was new.") +
+        (category.ResetSummary ?? "The settings in this category go back to how they were when OHM Bench was new.") +
         " Settings in other categories and everything learned stay as they are.", "Reset"))
         return;
       category.Reset();

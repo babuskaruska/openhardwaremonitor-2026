@@ -66,7 +66,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       unavailableCard = new HealthMessageCard {
         Visible = false,
         Title = "Stability tests are not available in this build",
-        Body = "This copy of Open Hardware Monitor was built without the test engine, so stability tests, " +
+        Body = "This copy of OHM Bench was built without the test engine, so stability tests, " +
           "benchmarks and storage speed cannot run. Certificates issued earlier are still listed below."
       };
       chooser = new TestChooserCard { Visible = false };

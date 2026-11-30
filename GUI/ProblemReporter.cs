@@ -75,7 +75,7 @@ namespace OpenHardwareMonitor.GUI {
       try {
         EnvironmentFacts facts = EnvironmentFacts.Capture();
         System.Text.StringBuilder s = new System.Text.StringBuilder();
-        s.AppendLine("Open Hardware Monitor problem report (the diagnostics export failed: " +
+        s.AppendLine("OHM Bench problem report (the diagnostics export failed: " +
           error.GetType().Name + ": " + error.Message + ")");
         s.AppendLine();
         s.AppendLine("Version: " + facts.ApplicationVersion);
@@ -93,7 +93,7 @@ namespace OpenHardwareMonitor.GUI {
           s.AppendLine(line);
         text = PrivacyFilter.Current.Scrub(s.ToString());
       } catch (Exception ex) {
-        text = "Open Hardware Monitor problem report. The details could not be collected (" +
+        text = "OHM Bench problem report. The details could not be collected (" +
           ex.GetType().Name + ").";
       }
       bool copied = DiagnosticsExport.TryCopyToClipboard(text);

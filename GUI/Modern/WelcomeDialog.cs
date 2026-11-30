@@ -224,7 +224,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     // ---- step 1: what the overview shows ------------------------------------------------
 
     private void BuildWelcome(Panel host) {
-      Func<int, int> top = Heading(host, "Welcome to Open Hardware Monitor",
+      Func<int, int> top = Heading(host, "Welcome to OHM Bench",
         "It reads the sensors in your PC (temperatures, loads, clocks, fans and power) and " +
         "shows each part as a module on the Overview. This is how to read one.");
       FactList legend = new FactList(theme, new[] {
@@ -272,7 +272,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void BuildAccess(Panel host) {
       Func<int, int> top = Heading(host, "Two levels of sensor access",
-        "Open Hardware Monitor works without installing anything. A small driver adds the " +
+        "OHM Bench works without installing anything. A small driver adds the " +
         "sensors that Windows keeps to itself.");
       bool full = bindings.FullAccess();
       TierCard basic = new TierCard(theme, "Basic", "Works right away", !full, new[] {
@@ -351,7 +351,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         () => bindings.GetFahrenheit() ? 1 : 0, index => bindings.SetFahrenheit(index == 1));
       SettingsSection start = new SettingsSection("Starting and updates", null) { Theme = theme };
       if (bindings.GetAutoStart != null && bindings.SetAutoStart != null)
-        start.AddToggle("Start with Windows", "Open Hardware Monitor starts when you sign in.",
+        start.AddToggle("Start with Windows", "OHM Bench starts when you sign in.",
           bindings.GetAutoStart, bindings.SetAutoStart);
       start.AddToggle("Check for updates",
         "Looks for a new release on GitHub once a day and tells you when there is one.",

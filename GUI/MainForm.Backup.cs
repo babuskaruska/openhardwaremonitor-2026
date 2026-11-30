@@ -45,7 +45,7 @@ namespace OpenHardwareMonitor.GUI {
       backup.AddButton("Restore from a backup", "Replaces the files the backup holds and restarts. The files it " +
         "replaces are kept in Backups in the data folder.", "Restore…", RestoreData);
       backup.KeywordsForLastRow("import load zip");
-      backup.AddButton("Restore waiting", "A backup is put in place the next time Open Hardware Monitor starts.",
+      backup.AddButton("Restore waiting", "A backup is put in place the next time OHM Bench starts.",
         "Cancel", () => {
           DataBackup.CancelPending(AppDataPaths.Root);
           settingsPage?.RefreshValues();
@@ -82,7 +82,7 @@ namespace OpenHardwareMonitor.GUI {
       folder.KeywordsForLastRow("portable usb stick copy move data folder");
       folder.AddButton("Crash reports", "Written when something goes wrong. They stay here until you attach one " +
         "to a report yourself.", "Open folder", () => OpenFolder(CrashReport.DefaultDirectory));
-      folder.AddButton("Application log", "What Open Hardware Monitor did and when, for finding a problem.",
+      folder.AddButton("Application log", "What OHM Bench did and when, for finding a problem.",
         "Open folder", () => OpenFolder(ApplicationLog.DefaultDirectory));
     }
 
@@ -115,7 +115,7 @@ namespace OpenHardwareMonitor.GUI {
       }
       string target = AppDataPaths.PortableRoot(exeDirectory);
       if (!ModernMessage.Confirm(this, "Make portable",
-        "Your settings and learned data are copied to " + target + ", and Open Hardware Monitor restarts " +
+        "Your settings and learned data are copied to " + target + ", and OHM Bench restarts " +
         "and keeps everything there from now on. " + ShortPath(source) + " is left as it is, so nothing is lost." +
         (startupManager != null && startupManager.Startup
           ? " Starting with Windows keeps starting this program file." : ""),
@@ -130,7 +130,7 @@ namespace OpenHardwareMonitor.GUI {
         if (StartNewInstance(false))
           Close();
         else
-          ModernMessage.Show(this, "Portable mode", "The data was copied. Exit Open Hardware Monitor and start it " +
+          ModernMessage.Show(this, "Portable mode", "The data was copied. Exit OHM Bench and start it " +
             "again to use it.", "Copied", Severity.Normal);
       } catch (PortableModeException ex) {
         ModernMessage.Show(this, "Portable mode", ex.Message, "Not changed", Severity.Hot);
@@ -227,8 +227,8 @@ namespace OpenHardwareMonitor.GUI {
           Close();
         } else {
           settingsPage?.RefreshValues();
-          ModernMessage.Show(this, "Restore", "The backup is ready and is put in place the next time Open " +
-            "Hardware Monitor starts. Exit it and start it again.", "Waiting", Severity.Warm);
+          ModernMessage.Show(this, "Restore", "The backup is ready and is put in place the next time OHM " +
+            "Bench starts. Exit it and start it again.", "Waiting", Severity.Warm);
         }
       } catch (DataBackupException ex) {
         ModernMessage.Show(this, "Restore", ex.Message, "Not restored", Severity.Hot);

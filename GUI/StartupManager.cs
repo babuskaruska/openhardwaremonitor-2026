@@ -33,6 +33,9 @@ namespace OpenHardwareMonitor.GUI {
     private const string RegistryRun =
       @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RegistryValueName = "OpenHardwareMonitor";
+    // The task's folder and name are its identity: they stay as they were
+    // before the rename to OHM Bench, so Start with Windows keeps working
+    // (see docs/naming.md). Only the description shows the new name.
     private const string TaskFolderName = "Open Hardware Monitor";
     private const string TaskName = "Startup";
 
@@ -206,7 +209,7 @@ namespace OpenHardwareMonitor.GUI {
     private void CreateSchedulerTask() {
       ITaskDefinition definition = scheduler.NewTask(0);
       definition.RegistrationInfo.Description =
-        "Starts Open Hardware Monitor when you sign in.";
+        "Starts OHM Bench when you sign in.";
       definition.Principal.RunLevel =
         TASK_RUNLEVEL.TASK_RUNLEVEL_HIGHEST;
       definition.Settings.DisallowStartIfOnBatteries = false;

@@ -170,6 +170,8 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
         w.WriteEndObject();
 
         w.WriteStartObject("origin");
+        // Kept from before the rename to OHM Bench: Home Assistant derives new
+        // entity ids from the device name (see docs/naming.md).
         w.WriteString("name", "Open Hardware Monitor");
         w.WriteString("sw_version", softwareVersion);
         w.WriteString("support_url", ProjectUrl);

@@ -61,7 +61,7 @@ namespace OpenHardwareMonitor.GUI {
             ? "  ·  connected, protocol " + version.ToString(CultureInfo.InvariantCulture) : ""));
       LightingReleaseMode[] modes = { LightingReleaseMode.LeaveAsIs, LightingReleaseMode.TurnOff, LightingReleaseMode.Restore };
       section.AddChoice("When lighting control ends",
-        "Applies when you turn control off and when Open Hardware Monitor exits. " +
+        "Applies when you turn control off and when OHM Bench exits. " +
         "“Hand back” returns each device to the effect it ran before.",
         new[] { "Keep colours", "Turn off", "Hand back" },
         () => Array.IndexOf(modes, service.ReleaseMode),
@@ -69,7 +69,7 @@ namespace OpenHardwareMonitor.GUI {
       section.AddButton("Windows Dynamic Lighting",
         "Keyboards, mice and other devices with Dynamic Lighting are set up in Windows Settings.",
         "Open", () => ShellLauncher.OpenWindowsSettings("ms-settings:personalization-lighting"));
-      section.AddButton("Get OpenRGB", "openrgb.org: free and open source. Nothing is downloaded by Open Hardware Monitor.",
+      section.AddButton("Get OpenRGB", "openrgb.org: free and open source. Nothing is downloaded by OHM Bench.",
         "Open website", () => ShellLauncher.OpenUrl("https://openrgb.org"));
     }
 

@@ -45,6 +45,9 @@ These come from the [roadmap](ROADMAP.md) and are checked in review:
   lines and add yours to files you change substantially.
 - Two-space indentation, XML documentation on public members.
 - Interface text in plain words; see [docs/design-language.md](docs/design-language.md).
+- The application is called **OHM Bench** in everything a user sees; the
+  executable, namespaces, data folder and settings keys keep the technical
+  name `OpenHardwareMonitor` on purpose. See [docs/naming.md](docs/naming.md).
 
 ## Licence
 
