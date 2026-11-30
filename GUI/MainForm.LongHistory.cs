@@ -183,7 +183,7 @@ namespace OpenHardwareMonitor.GUI {
       historyPage.BackText = currentPage < navigation.Tabs.Length ? navigation.Tabs[currentPage] : "Back";
       historyPage.ShowTimeline(filter);
       if (!historyPage.Visible)
-        ViewTransition.Switch(pages[currentPage], historyPage, true);
+        ViewTransition.Switch(CurrentView, historyPage, true);
       historyPage.Focus();
       RefreshTimelineView();
     }

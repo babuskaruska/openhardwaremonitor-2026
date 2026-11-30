@@ -79,6 +79,10 @@ namespace OpenHardwareMonitor.GUI {
       service.SessionsChanged += OnGameLabSessionsChanged;
       overview.GameStatus = () => GameChip(service.Live);
       overview.GameRequested += delegate { ShowGameLab(); };
+      // The module of the same name: present while a game runs, placed by the layout
+      // (right after the graphics card in the Gaming profile).
+      overview.AddModule(ModuleKeys.GameLab, () => service.Live.Playing,
+        () => GameLabOverviewModule.Build(service.Live), ShowGameLab);
 
       // After the sensor thread has stopped (MainForm_FormClosed runs first).
       FormClosed += delegate {
@@ -125,8 +129,7 @@ namespace OpenHardwareMonitor.GUI {
       RefreshGameLabSessions(true);
       page.ShowLive(service.Live);
       if (!page.Visible) {
-        Control from = VisibleHistoryPage ?? pages[currentPage];
-        ViewTransition.Switch(from, page, true);
+        ViewTransition.Switch(CurrentView, page, true);
       }
       page.Focus();
     }
@@ -250,7 +253,7 @@ namespace OpenHardwareMonitor.GUI {
         : "Off (Settings › Fans), so the game profile switch does nothing.");
 
       SettingsSection data = page.AddSection("Recorded sessions", "In game-sessions.json, for two years.");
-      data.AddButton("Recorded sessions", "Deletes every recorded game session.", "Delete…", ResetGameLabData);
+      data.AddButton("Recorded sessions", "Deletes every recorded game session. Settings are kept.", "Delete…", ResetGameLabData);
     }
 
     private static string DescribeGameLab(GameLabService service) {

@@ -136,7 +136,7 @@ namespace OpenHardwareMonitor.GUI {
       pcsPage.Fahrenheit = unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit;
       RefreshPcsPage();
       if (!pcsPage.Visible)
-        ViewTransition.Switch(VisibleHistoryPage ?? pages[currentPage], pcsPage, true);
+        ViewTransition.Switch(CurrentView, pcsPage, true);
       pcsPage.Focus();
     }
 
