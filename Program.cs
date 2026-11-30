@@ -13,6 +13,7 @@ using System;
 using System.Threading;
 using System.Windows.Forms;
 using OpenHardwareMonitor.GUI;
+using OpenHardwareMonitor.Hardware.FanSafety;
 using OpenHardwareMonitor.Hardware.Maintenance;
 using OpenHardwareMonitor.Utilities;
 
@@ -32,6 +33,21 @@ namespace OpenHardwareMonitor {
     public static void Main(string[] args) {
       // Windows DLLs from System32 only, never from the application folder.
       Hardware.SystemLibraries.UseSystem32For(typeof(Program).Assembly);
+      // The fan watchdog (FanWatchdog): no window, no single-instance lock,
+      // no session marker; it only writes to the application log.
+      if (Array.IndexOf(args, FanWatchdog.LaunchFlag) >= 0) {
+        Environment.ExitCode = FanWatchdog.MainLaunch(args);
+        return;
+      }
+      if (Array.IndexOf(args, FanWatchdog.CommandLineFlag) >= 0) {
+        ApplicationLog.Open();
+        try {
+          Environment.ExitCode = FanWatchdog.Main(args);
+        } finally {
+          ApplicationLog.Close();
+        }
+        return;
+      }
       // Before anything else, so that a problem during start-up leaves a trace.
       ApplicationLog.Open();
       try {
@@ -70,6 +86,8 @@ namespace OpenHardwareMonitor {
           return;
         }
         LogStart();
+        // Test switches for the fan watchdog (--debug-freeze-...); off unless given.
+        FanSafetyDebug.Configure(FanSafetyDebug.Parse(args), DateTime.UtcNow);
 
         // A backup chosen under Settings › Data and backup › Restore is put
         // in place now, before anything reads the settings or the data files.
@@ -148,7 +166,20 @@ namespace OpenHardwareMonitor {
         ApplicationLog.Warning("The previous session did not close properly.");
       }
       SafeMode.GroupOpening = session.GroupOpening;
+      // Fans left under software control by a session that ended badly are
+      // handed back first, and saved fan settings wait (FanSafetyStartup).
+      FanStartup = FanSafetyStartup.Check(AppDataPaths.Root, check.PreviousUnclean, ReadApplySavedFanSettings);
       return session;
+    }
+
+    /// <summary>What the start decided about fans left under control by the last session.</summary>
+    internal static FanStartupDecision FanStartup { get; private set; } = FanStartupDecision.Nothing;
+
+    /// <summary>Settings › Fan control › "Use saved fan settings after a crash".</summary>
+    private static bool ReadApplySavedFanSettings() {
+      PersistentSettings settings = new PersistentSettings();
+      settings.Load(MainForm.GetConfigurationPath());
+      return settings.GetValue(FanSafetyStartup.ApplySavedKey, "false") == "true";
     }
 
     /// <summary>What a restore applied at this start did, for a notice in the window; null if none.</summary>

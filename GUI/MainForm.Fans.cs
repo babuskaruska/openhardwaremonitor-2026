@@ -16,6 +16,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
+using OpenHardwareMonitor.Hardware.FanSafety;
 using OpenHardwareMonitor.Hardware.Maintenance;
 
 namespace OpenHardwareMonitor.GUI {
@@ -76,6 +77,10 @@ namespace OpenHardwareMonitor.GUI {
           if (!value)
             fanCurves.Release();
           computer.FanControlEnabled = value;
+          // Turning it on also ends a pause after a crash or hang, and
+          // applies the fixed speeds that waited for it.
+          if (value && FanSafetyHold.IsActive)
+            FanSafetyHold.Resume(computer);
         });
         ApplicationLog.Info(value ? "Fan control turned on."
           : "Fan control turned off; every fan is on automatic control.");
@@ -101,6 +106,7 @@ namespace OpenHardwareMonitor.GUI {
         "Your settings are kept for when you turn it back on.",
         () => FanControlEnabled, value => FanControlEnabled = value);
       fans.KeywordsForLastRow("fan control speed curve");
+      BuildFanSafetySettings(fans); // MainForm.FanSafety.cs
       fans.AddInfo("Access", () => ((IFanControlHost)this).AccessNote ??
         "Fan speeds can be changed on this PC.");
       fans.AddButton("Fans page", "Fixed speeds, curves, profiles and calibration for each fan (Ctrl+3).", "Open",
