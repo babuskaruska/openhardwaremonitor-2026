@@ -26,7 +26,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
-    private const string BackText = "Overview";
+    private static string BackText => Tr("Overview");
 
     private Theme theme = Theme.Current;
     private readonly AnimatedValue backHover;
@@ -46,10 +46,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public event EventHandler? BackClicked;
 
-    public string Title { get; set; } = "All sensors";
+    public string Title { get; set; } = Tr("All sensors");
 
     public string Hint { get; set; } =
-      "Right-click a sensor for options  ·  Esc returns to the overview";
+      Tr("Right-click a sensor for options  ·  Esc returns to the overview");
 
     public Theme Theme {
       get { return theme; }

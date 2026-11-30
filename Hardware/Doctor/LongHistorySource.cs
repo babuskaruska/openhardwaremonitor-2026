@@ -37,7 +37,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
   /// </summary>
   public sealed class LongHistorySensorSource : ISensorHistorySource {
 
-    public const string HistoryName = "the long sensor history";
+    public static string HistoryName => Tr("the long sensor history");
 
     private readonly LongHistoryService history;
     private readonly ISensorHistorySource recent;

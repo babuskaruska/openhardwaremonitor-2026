@@ -144,9 +144,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     /// <summary>Laptop processors: the whole laptop is the cooler.</summary>
     public static readonly CoolingReferenceClass CpuLaptop = new CoolingReferenceClass(
-      "cpu-laptop", "laptop processor", "°C/W", 0.45, 0.70, 1.10, 1.60, 3.0,
-      new CoolingReferenceRow("thin laptop", 1.20, 2.50),
-      new CoolingReferenceRow("gaming laptop", 0.60, 1.30));
+      "cpu-laptop", Tr("laptop processor"), "°C/W", 0.45, 0.70, 1.10, 1.60, 3.0,
+      new CoolingReferenceRow(Tr("thin laptop"), 1.20, 2.50),
+      new CoolingReferenceRow(Tr("gaming laptop"), 0.60, 1.30));
 
     /// <summary>
     /// Desktop processors with one small chiplet (Ryzen 5 and 7 since the
@@ -154,65 +154,65 @@ namespace OpenHardwareMonitor.Hardware.Health {
     /// run warmer per watt with any cooler.
     /// </summary>
     public static readonly CoolingReferenceClass CpuDense = new CoolingReferenceClass(
-      "cpu-dense", "desktop processor with one compute chiplet", "°C/W", 0.32, 0.45, 0.62, 0.80, 1.4,
-      new CoolingReferenceRow("stock or low-profile cooler", 0.75, 1.10),
-      new CoolingReferenceRow("tower air cooler", 0.50, 0.75),
-      new CoolingReferenceRow("240 mm AIO", 0.42, 0.62),
-      new CoolingReferenceRow("360 mm AIO", 0.36, 0.55));
+      "cpu-dense", Tr("desktop processor with one compute chiplet"), "°C/W", 0.32, 0.45, 0.62, 0.80, 1.4,
+      new CoolingReferenceRow(Tr("stock or low-profile cooler"), 0.75, 1.10),
+      new CoolingReferenceRow(Tr("tower air cooler"), 0.50, 0.75),
+      new CoolingReferenceRow(Tr("240 mm AIO"), 0.42, 0.62),
+      new CoolingReferenceRow(Tr("360 mm AIO"), 0.36, 0.55));
 
     /// <summary>Desktop processors drawing up to 150 W under heavy load.</summary>
     public static readonly CoolingReferenceClass CpuDesktop = new CoolingReferenceClass(
-      "cpu-desktop", "desktop processor, up to 150 W", "°C/W", 0.18, 0.28, 0.40, 0.55, 1.1,
-      new CoolingReferenceRow("stock cooler", 0.55, 0.90),
-      new CoolingReferenceRow("tower air cooler", 0.32, 0.48),
-      new CoolingReferenceRow("240 mm AIO", 0.26, 0.38),
-      new CoolingReferenceRow("360 mm AIO", 0.22, 0.33));
+      "cpu-desktop", Tr("desktop processor, up to 150 W"), "°C/W", 0.18, 0.28, 0.40, 0.55, 1.1,
+      new CoolingReferenceRow(Tr("stock cooler"), 0.55, 0.90),
+      new CoolingReferenceRow(Tr("tower air cooler"), 0.32, 0.48),
+      new CoolingReferenceRow(Tr("240 mm AIO"), 0.26, 0.38),
+      new CoolingReferenceRow(Tr("360 mm AIO"), 0.22, 0.33));
 
     /// <summary>Desktop processors drawing 150 W or more.</summary>
     public static readonly CoolingReferenceClass CpuHighPower = new CoolingReferenceClass(
-      "cpu-high", "desktop processor, 150 W and more", "°C/W", 0.15, 0.24, 0.32, 0.42, 0.8,
-      new CoolingReferenceRow("tower air cooler", 0.30, 0.42),
-      new CoolingReferenceRow("240 mm AIO", 0.25, 0.34),
-      new CoolingReferenceRow("360 mm AIO", 0.19, 0.28),
-      new CoolingReferenceRow("custom water loop", 0.15, 0.22));
+      "cpu-high", Tr("desktop processor, 150 W and more"), "°C/W", 0.15, 0.24, 0.32, 0.42, 0.8,
+      new CoolingReferenceRow(Tr("tower air cooler"), 0.30, 0.42),
+      new CoolingReferenceRow(Tr("240 mm AIO"), 0.25, 0.34),
+      new CoolingReferenceRow(Tr("360 mm AIO"), 0.19, 0.28),
+      new CoolingReferenceRow(Tr("custom water loop"), 0.15, 0.22));
 
     // ---- graphics cards ----------------------------------------------------------------
 
     public static readonly CoolingReferenceClass GpuLaptop = new CoolingReferenceClass(
-      "gpu-laptop", "laptop graphics", "°C/W", 0.25, 0.35, 0.55, 0.80, 1.5,
-      new CoolingReferenceRow("thin laptop", 0.55, 1.00),
-      new CoolingReferenceRow("gaming laptop", 0.35, 0.65));
+      "gpu-laptop", Tr("laptop graphics"), "°C/W", 0.25, 0.35, 0.55, 0.80, 1.5,
+      new CoolingReferenceRow(Tr("thin laptop"), 0.55, 1.00),
+      new CoolingReferenceRow(Tr("gaming laptop"), 0.35, 0.65));
 
     public static readonly CoolingReferenceClass GpuLow = new CoolingReferenceClass(
-      "gpu-low", "graphics card, up to 150 W", "°C/W", 0.17, 0.25, 0.36, 0.50, 0.9,
-      new CoolingReferenceRow("blower or single-fan card", 0.35, 0.55),
-      new CoolingReferenceRow("dual-fan card", 0.25, 0.40));
+      "gpu-low", Tr("graphics card, up to 150 W"), "°C/W", 0.17, 0.25, 0.36, 0.50, 0.9,
+      new CoolingReferenceRow(Tr("blower or single-fan card"), 0.35, 0.55),
+      new CoolingReferenceRow(Tr("dual-fan card"), 0.25, 0.40));
 
     public static readonly CoolingReferenceClass GpuMid = new CoolingReferenceClass(
-      "gpu-mid", "graphics card, 150 to 280 W", "°C/W", 0.10, 0.15, 0.21, 0.28, 0.5,
-      new CoolingReferenceRow("blower card", 0.22, 0.32),
-      new CoolingReferenceRow("dual-fan card", 0.16, 0.24),
-      new CoolingReferenceRow("triple-fan card", 0.12, 0.19));
+      "gpu-mid", Tr("graphics card, 150 to 280 W"), "°C/W", 0.10, 0.15, 0.21, 0.28, 0.5,
+      new CoolingReferenceRow(Tr("blower card"), 0.22, 0.32),
+      new CoolingReferenceRow(Tr("dual-fan card"), 0.16, 0.24),
+      new CoolingReferenceRow(Tr("triple-fan card"), 0.12, 0.19));
 
     public static readonly CoolingReferenceClass GpuHigh = new CoolingReferenceClass(
-      "gpu-high", "graphics card, 280 W and more", "°C/W", 0.06, 0.11, 0.15, 0.20, 0.35,
-      new CoolingReferenceRow("dual-fan card", 0.12, 0.17),
-      new CoolingReferenceRow("triple-fan card", 0.09, 0.14),
-      new CoolingReferenceRow("water block", 0.05, 0.09));
+      "gpu-high", Tr("graphics card, 280 W and more"), "°C/W", 0.06, 0.11, 0.15, 0.20, 0.35,
+      new CoolingReferenceRow(Tr("dual-fan card"), 0.12, 0.17),
+      new CoolingReferenceRow(Tr("triple-fan card"), 0.09, 0.14),
+      new CoolingReferenceRow(Tr("water block"), 0.05, 0.09));
 
     // ---- the rest ----------------------------------------------------------------------
 
     /// <summary>Drives report no power: °C above room under heavy use.</summary>
     public static readonly CoolingReferenceClass Drive = new CoolingReferenceClass(
-      "drive", "drive", "°C", 6, 12, 20, 30, 50,
-      new CoolingReferenceRow("drive without heatsink or airflow", 18, 35),
-      new CoolingReferenceRow("drive with a heatsink or in airflow", 8, 20));
+      "drive", Tr("drive"), "°C", 6, 12, 20, 30, 50,
+      new CoolingReferenceRow(Tr("drive without heatsink or airflow"), 18, 35),
+      new CoolingReferenceRow(Tr("drive with a heatsink or in airflow"), 8, 20));
 
     /// <summary>The power stage: °C above room per watt of processor power.</summary>
     public static readonly CoolingReferenceClass Vrm = new CoolingReferenceClass(
-      "vrm", "motherboard power stage", "°C/W", 0.07, 0.12, 0.20, 0.32, 0.7,
-      new CoolingReferenceRow("board with small or no heatsinks", 0.25, 0.50),
-      new CoolingReferenceRow("board with large heatsinks", 0.08, 0.18));
+      "vrm", Tr("motherboard power stage"), "°C/W", 0.07, 0.12, 0.20, 0.32, 0.7,
+      new CoolingReferenceRow(Tr("board with small or no heatsinks"), 0.25, 0.50),
+      new CoolingReferenceRow(Tr("board with large heatsinks"), 0.08, 0.18));
 
     /// <summary>Every class, for tests and documentation.</summary>
     public static IReadOnlyList<CoolingReferenceClass> All { get; } = new[] {

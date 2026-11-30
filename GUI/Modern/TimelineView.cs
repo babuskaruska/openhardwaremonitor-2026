@@ -30,7 +30,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   public sealed class TimelineView : UserControl {
 
-    public static readonly string[] Filters = { "All", "Changes", "Problems", "Tests", "Care" };
+    public static string[] Filters => new[] { Tr("All"), Tr("Changes"), Tr("Problems"), Tr("Tests"), Tr("Care") };
 
     private readonly SegmentedControl filter;
     private readonly TimelineScroller scroller;
@@ -39,7 +39,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public TimelineView() {
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
-      filter = new SegmentedControl { Items = Filters, SelectedIndex = 0, AccessibleName = "Show" };
+      filter = new SegmentedControl { Items = Filters, SelectedIndex = 0, AccessibleName = Tr("Show") };
       scroller = new TimelineScroller { AutoScroll = true };
       canvas = new TimelineCanvas();
       scroller.Controls.Add(canvas);
@@ -67,7 +67,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>0 all, 1 changes, 2 problems, 3 tests, 4 care.</summary>
     public int FilterIndex {
       get { return filter.SelectedIndex; }
-      set { filter.SelectedIndex = Math.Max(0, Math.Min(Filters.Length - 1, value)); }
+      set { filter.SelectedIndex = Math.Max(0, Math.Min(filter.Items.Length - 1, value)); }
     }
 
     private void ApplyTheme() {
@@ -152,7 +152,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       SetStyle(ControlStyles.Selectable, false);
       AccessibleRole = AccessibleRole.List;
-      AccessibleName = "Timeline";
+      AccessibleName = Tr("Timeline");
     }
 
     public Theme Theme {
@@ -191,7 +191,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         lines.Add(f.Sentence);
       foreach (TemperatureAnomaly a in anomalies)
         lines.Add(HistoryText.Anomaly(a, fahrenheit));
-      AccessibleDescription = lines.Count == 0 ? "Nothing stands out." : string.Join(" ", lines);
+      AccessibleDescription = lines.Count == 0 ? Tr("Nothing stands out.") : string.Join(" ", lines);
     }
 
     private int S(float logical) {
@@ -275,15 +275,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case TimelineEventKind.MemoryChanged: return "RAM";
         case TimelineEventKind.WindowsUpdated: return "WIN";
         case TimelineEventKind.PawnIoChanged: return "SYS";
-        case TimelineEventKind.CoolingBaseline: return "COOL";
-        case TimelineEventKind.Maintenance: return "CARE";
-        case TimelineEventKind.Note: return "NOTE";
+        case TimelineEventKind.CoolingBaseline: return Tr("COOL");
+        case TimelineEventKind.Maintenance: return Tr("CARE");
+        case TimelineEventKind.Note: return Tr("NOTE");
         case TimelineEventKind.StressPassed:
-        case TimelineEventKind.StressFailed: return "TEST";
-        case TimelineEventKind.Benchmark: return "BENCH";
+        case TimelineEventKind.StressFailed: return Tr("TEST");
+        case TimelineEventKind.Benchmark: return Tr("BENCH");
         case TimelineEventKind.HardwareError: return "WHEA";
         case TimelineEventKind.UnexpectedRestart: return "PWR";
-        case TimelineEventKind.StopError: return "STOP";
+        case TimelineEventKind.StopError: return Tr("STOP");
         case TimelineEventKind.Started: return "OHM";
       }
       switch (e.Part) {
@@ -319,20 +319,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int y = 0;
       CultureInfo c = CultureInfo.CurrentCulture;
       if (events == null) {
-        y += Paragraph(g, "Reading the timeline…", bodyFont!, 0, y, width, theme.TextSecondary);
+        y += Paragraph(g, Tr("Reading the timeline…"), bodyFont!, 0, y, width, theme.TextSecondary);
         return y + S(8);
       }
 
       if (ShowsFindings) {
-        y = Section(g, y, width, "What changed",
-          "Read from the long history and this timeline. A finding needs readings on several days before and after, at the same load; it says what changed, not that a part is faulty.");
+        y = Section(g, y, width, Tr("What changed"),
+          Tr("Read from the long history and this timeline. A finding needs readings on several days before and after, at the same load; it says what changed, not that a part is faulty."));
         if (findings.Count == 0) {
-          y = Module(g, y, width, null, "Nothing stands out.",
-            "Changes after a BIOS, microcode or driver update, rising drive errors, lower benchmark scores and new hardware errors show here once there is enough data to be sure.",
+          y = Module(g, y, width, null, Tr("Nothing stands out."),
+            Tr("Changes after a BIOS, microcode or driver update, rising drive errors, lower benchmark scores and new hardware errors show here once there is enough data to be sure."),
             Array.Empty<string>(), null);
         } else {
           foreach (ProblemFinding f in findings) {
-            string caption = HistoryText.Confidence(f.Confidence) + "  ·  since " + HistoryText.Day(f.SinceUtc, nowUtc);
+            string caption = HistoryText.Confidence(f.Confidence) + "  ·  " + TrF("since {0}", HistoryText.Day(f.SinceUtc, nowUtc));
             List<string> lines = new List<string>(f.Evidence);
             if (lines.Count > 4)
               lines.RemoveRange(4, lines.Count - 4);
@@ -341,21 +341,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
           }
         }
         if (anomalies.Count > 0) {
-          y = Section(g, y + S(4), width, "Unusual lately",
-            "Temperatures against the 30 days before, at the same load. Notes, not alarms.");
+          y = Section(g, y + S(4), width, Tr("Unusual lately"),
+            Tr("Temperatures against the 30 days before, at the same load. Notes, not alarms."));
           foreach (TemperatureAnomaly a in anomalies) {
-            string caption = HistoryText.Confidence(a.Confidence) + "  ·  " + HistoryText.Minutes(a.RecentMinutes) +
-              " at " + HistoryText.BandName(a.Band) + " in the last day";
+            string caption = HistoryText.Confidence(a.Confidence) + "  ·  " +
+              TrF("{0} at {1} in the last day", HistoryText.Minutes(a.RecentMinutes), HistoryText.BandName(a.Band));
             y = Module(g, y, width, theme.Warm, HistoryText.Anomaly(a, fahrenheit), caption,
-              new[] { "Usual spread " + HistoryText.TemperatureChange(a.UsualSpread, fahrenheit) + " over " +
-                HistoryText.Minutes(a.UsualMinutes) + " on " + HistoryText.Days(a.UsualDays) + "." },
-              "Room temperature is not taken into account.");
+              new[] { TrF("Usual spread {0} over {1} on {2}.", HistoryText.TemperatureChange(a.UsualSpread, fahrenheit),
+                HistoryText.Minutes(a.UsualMinutes), HistoryText.Days(a.UsualDays)) },
+              Tr("Room temperature is not taken into account."));
           }
         }
         y += S(12);
       }
 
-      y = Section(g, y, width, "Events", null);
+      y = Section(g, y, width, Tr("Events"), null);
       List<TimelineEvent> shown = new List<TimelineEvent>();
       int hidden = 0;
       foreach (TimelineEvent e in events) {
@@ -368,8 +368,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (shown.Count == 0) {
         y += Paragraph(g, events.Count == 0
-          ? "Nothing yet. The timeline starts with a snapshot of the hardware a few minutes after OHM Bench starts, and notes every change from then on."
-          : "No events of this kind.", bodyFont!, 0, y, Math.Min(width, S(760)), theme.TextSecondary);
+          ? Tr("Nothing yet. The timeline starts with a snapshot of the hardware a few minutes after OHM Bench starts, and notes every change from then on.")
+          : Tr("No events of this kind."), bodyFont!, 0, y, Math.Min(width, S(760)), theme.TextSecondary);
         return y + S(16);
       }
 
@@ -403,7 +403,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y += row;
       }
       if (hidden > 0)
-        y += Paragraph(g, hidden.ToString(CultureInfo.CurrentCulture) + " older events are kept but not listed.",
+        y += Paragraph(g, TrN(hidden, "{0} older events are kept but not listed.", "{0} older events are kept but not listed."),
           smallFont!, textX, y + S(4), width - textX, theme.TextTertiary) + S(4);
       return y + S(16);
     }
@@ -423,7 +423,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int textX, int row) {
       CultureInfo c = CultureInfo.CurrentCulture;
       // Date and time on the left, right-aligned against the rail.
-      string day = local.ToString("d MMM", c);
+      string day = local.ToString(Tr("d MMM"), c);
       string time = local.ToString("t", c);
       Size daySize = TextRenderer.MeasureText(day, titleFont!, Size.Empty, Flags);
       TextRenderer.DrawText(g, day, titleFont, new Point(dateWidth - daySize.Width, y + S(4)), theme.Text, Flags);
@@ -451,13 +451,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         g.FillRectangle(PaintCache.Brush(state.Value), x, y + S(4) + (titleFont.Height - dot) / 2 + S(1), dot, dot);
         x += S(14);
       }
-      string title = e.Title;
+      string title = e.DisplayTitle;
       if (e.Component != null && e.Kind == TimelineEventKind.DriverUpdated)
         title += "  ·  " + e.Component;
       TextRenderer.DrawText(g, title, titleFont, new Rectangle(x, y + S(4), Math.Max(1, width - x), titleFont.Height),
         theme.Text, Flags | TextFormatFlags.EndEllipsis);
-      if (!string.IsNullOrEmpty(e.Detail))
-        TextRenderer.DrawText(g, e.Detail, bodyFont, new Rectangle(x, y + S(4) + titleFont.Height + S(2),
+      string? detail = e.DisplayDetail;
+      if (!string.IsNullOrEmpty(detail))
+        TextRenderer.DrawText(g, detail, bodyFont, new Rectangle(x, y + S(4) + titleFont.Height + S(2),
           Math.Max(1, width - x), bodyFont!.Height), theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
     }
 

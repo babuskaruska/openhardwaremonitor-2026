@@ -17,6 +17,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using OpenHardwareMonitor.Hardware.Health;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Stress {
 
@@ -29,6 +30,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
   public static class StressFormat {
 
     public static byte[] ToUtf8Bytes(StressService service) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       var stream = new MemoryStream();
       using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true })) {
         w.WriteStartObject();
@@ -150,6 +152,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     /// <summary>A short Markdown section for the Export for AI; null when nothing was ever run.</summary>
     public static string? ToMarkdown(StressService service) {
+      using IDisposable english = Translations.Scope(Catalog.English);
+      // Export for AI stays English whatever the interface language.
+      using (OpenHardwareMonitor.Localization.Translations.Scope(OpenHardwareMonitor.Localization.Catalog.English))
+        return Markdown(service);
+    }
+
+    private static string? Markdown(StressService service) {
       CultureInfo c = CultureInfo.InvariantCulture;
       IReadOnlyList<BenchmarkResult> benchmarks = service.BenchmarkHistory;
       IReadOnlyList<DriveBenchmarkResult> drives = service.DriveBenchmarkHistory;

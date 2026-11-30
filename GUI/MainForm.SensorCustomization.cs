@@ -36,7 +36,7 @@ namespace OpenHardwareMonitor.GUI {
     private TreeColumn averageColumn = null!;
     private NodeTextBox nodeTextBoxAverage = null!;
     private SensorMarkControl markControl = null!;
-    private readonly ToolStripMenuItem averageMenuItem = new ToolStripMenuItem("Average");
+    private readonly ToolStripMenuItem averageMenuItem = new ToolStripMenuItem(Tr("Average"));
     private UserOption showAverage = null!;
 
     /// <summary>
@@ -89,10 +89,10 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>The sensor menu's customisation items, after Rename and Hide.</summary>
     private void AddCustomizationMenuItems(ContextMenuStrip menu, SensorNode node) {
       ISensor sensor = node.Sensor;
-      menu.Items.Add(new ToolStripMenuItem("Customize…", null, delegate { ShowSensorCustomization(node); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("Customize…"), null, delegate { ShowSensorCustomization(node); }));
       if (CanCalibrate(sensor))
-        menu.Items.Add(new ToolStripMenuItem("Calibrate…", null, delegate { ShowCalibration(sensor); }));
-      menu.Items.Add(new ToolStripMenuItem("Reset minimum, maximum and average", null, delegate {
+        menu.Items.Add(new ToolStripMenuItem(Tr("Calibrate…"), null, delegate { ShowCalibration(sensor); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("Reset minimum, maximum and average"), null, delegate {
         poller.RunLocked(() => {
           sensor.ResetMin();
           sensor.ResetMax();
@@ -103,10 +103,10 @@ namespace OpenHardwareMonitor.GUI {
       Node? parent = node.Parent;
       if (parent != null && parent.Nodes.Count > 1) {
         int index = parent.Nodes.IndexOf(node);
-        ToolStripMenuItem up = new ToolStripMenuItem("Move up", null, delegate { MoveSensor(node, -1); }) {
+        ToolStripMenuItem up = new ToolStripMenuItem(Tr("Move up"), null, delegate { MoveSensor(node, -1); }) {
           Enabled = index > 0
         };
-        ToolStripMenuItem down = new ToolStripMenuItem("Move down", null, delegate { MoveSensor(node, 1); }) {
+        ToolStripMenuItem down = new ToolStripMenuItem(Tr("Move down"), null, delegate { MoveSensor(node, 1); }) {
           Enabled = index < parent.Nodes.Count - 1
         };
         menu.Items.Add(up);
@@ -281,19 +281,18 @@ namespace OpenHardwareMonitor.GUI {
         if (node.SortKey != s.Index) moved++;
       }
       List<string> parts = new List<string>();
-      CultureInfo c = CultureInfo.CurrentCulture;
-      if (renamed > 0) parts.Add(renamed.ToString(c) + " renamed");
-      if (hidden > 0) parts.Add(hidden.ToString(c) + " hidden");
-      if (corrected > 0) parts.Add(corrected.ToString(c) + " corrected");
-      if (moved > 0) parts.Add(moved.ToString(c) + " moved");
-      return parts.Count == 0 ? "No customizations: every sensor shows as the hardware reports it." :
+      if (renamed > 0) parts.Add(TrN(renamed, "{0} renamed", "{0} renamed"));
+      if (hidden > 0) parts.Add(TrN(hidden, "{0} hidden", "{0} hidden"));
+      if (corrected > 0) parts.Add(TrN(corrected, "{0} corrected", "{0} corrected"));
+      if (moved > 0) parts.Add(TrN(moved, "{0} moved", "{0} moved"));
+      return parts.Count == 0 ? Tr("No customizations: every sensor shows as the hardware reports it.") :
         string.Join(", ", parts) + ".";
     }
 
     private void ResetSensorCustomizations() {
-      if (!ModernMessage.Confirm(this, "Reset all sensor customizations?",
-        "Names, hidden sensors, corrections and the order within groups go back to the hardware's. This cannot " +
-        "be undone.", "Reset"))
+      if (!ModernMessage.Confirm(this, Tr("Reset all sensor customizations?"),
+        Tr("Names, hidden sensors, corrections and the order within groups go back to the hardware's. This cannot " +
+        "be undone."), Tr("Reset")))
         return;
       List<SensorNode> nodes = new List<SensorNode>(AllSensorNodes());
       poller.RunLocked(() => {

@@ -84,7 +84,7 @@ namespace OpenHardwareMonitor.GUI {
       }
       service.Open(true);
       if (service.Problem != null)
-        ModernMessage.Show(this, "Sensor panel", service.Problem, "Note", Severity.Warm);
+        ModernMessage.Show(this, Tr("Sensor panel"), service.Problem, Tr("Note"), Severity.Warm);
     }
 
     private void ShowPanelMenu(SensorPanelService service) {
@@ -97,7 +97,7 @@ namespace OpenHardwareMonitor.GUI {
         }
         string key = entry.Key;
         menu.Items.Add(new ToolStripMenuItem(entry.Name + "   " + entry.Width + " × " + entry.Height +
-          (entry.ReadyMade ? "   ready-made" : ""), null, delegate {
+          (entry.ReadyMade ? "   " + Tr("ready-made") : ""), null, delegate {
             service.PanelKey = key;
             settingsPage?.RefreshValues();
           }) { Checked = key == service.PanelKey });
@@ -116,7 +116,7 @@ namespace OpenHardwareMonitor.GUI {
         }) { Checked = string.Equals(name, service.ScreenName, StringComparison.OrdinalIgnoreCase) });
       }
       menu.Items.Add(new ToolStripSeparator());
-      menu.Items.Add(new ToolStripMenuItem("In a window (to try it out)", null, delegate {
+      menu.Items.Add(new ToolStripMenuItem(Tr("In a window (to try it out)"), null, delegate {
         service.ScreenName = SensorPanelService.WindowScreen;
         settingsPage?.RefreshValues();
       }) { Checked = service.ScreenName == SensorPanelService.WindowScreen });

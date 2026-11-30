@@ -108,7 +108,7 @@ namespace OpenHardwareMonitor.Hardware.History {
         }
         fans.Add(new FanSeries {
           Id = info.Sensor, Name = info.Name.Length > 0 ? info.Name : "Fan", HardwareName = info.HardwareName,
-          HasDuty = control != null, Points = points, Source = "the long sensor history"
+          HasDuty = control != null, Points = points, Source = Tr("the long sensor history")
         });
       }
       return fans;
@@ -122,8 +122,8 @@ namespace OpenHardwareMonitor.Hardware.History {
       } else {
         report = new FanWearReport { GeneratedUtc = nowUtc };
         report.Limits.Add(history == null || !history.IsLoaded
-          ? "No long sensor history, so fan speeds are not compared over weeks."
-          : "The long sensor history is switched off, so fan speeds are not compared over weeks.");
+          ? Tr("No long sensor history, so fan speeds are not compared over weeks.")
+          : Tr("The long sensor history is switched off, so fan speeds are not compared over weeks."));
       }
       FanWearAnalyzer.AddCoolingFindings(report, cooling);
       return report;

@@ -29,33 +29,33 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
 
-    private static readonly (LightingEffectKind Kind, string Label)[] Presets = {
-      (LightingEffectKind.Off, "Off"),
-      (LightingEffectKind.Static, "Static"),
-      (LightingEffectKind.Breathing, "Breathing"),
-      (LightingEffectKind.ColorCycle, "Colour cycle"),
-      (LightingEffectKind.RainbowWave, "Rainbow"),
-      (LightingEffectKind.Temperature, "Temperature"),
-      (LightingEffectKind.Load, "Load")
+    private static (LightingEffectKind Kind, string Label)[] Presets => new[] {
+      (LightingEffectKind.Off, Tr("Off")),
+      (LightingEffectKind.Static, Tr("Static")),
+      (LightingEffectKind.Breathing, Tr("Breathing")),
+      (LightingEffectKind.ColorCycle, Tr("Colour cycle")),
+      (LightingEffectKind.RainbowWave, Tr("Rainbow")),
+      (LightingEffectKind.Temperature, Tr("Temperature")),
+      (LightingEffectKind.Load, Tr("Load"))
     };
 
-    private static readonly string[] GradientNames = { "Ice to fire", "Traffic light", "Aurora" };
+    private static string[] GradientNames => new[] { Tr("Ice to fire"), Tr("Traffic light"), Tr("Aurora") };
 
     private readonly List<EffectTile> tiles = new List<EffectTile>();
     private readonly HueSaturationPad pad = new HueSaturationPad();
     private readonly ColorSwatches swatches = new ColorSwatches();
-    private readonly ModernSlider brightness = new ModernSlider { Minimum = 0, Maximum = 100, AccessibleName = "Brightness" };
-    private readonly ModernSlider speed = new ModernSlider { Minimum = 0, Maximum = 100, AccessibleName = "Speed" };
-    private readonly ModernButton sensor = new ModernButton { Kind = ButtonKind.Secondary, AccessibleName = "Sensor" };
-    private readonly ModernSlider low = new ModernSlider { Minimum = 20, Maximum = 100, AccessibleName = "Cool at" };
-    private readonly ModernSlider high = new ModernSlider { Minimum = 30, Maximum = 110, AccessibleName = "Hot at" };
-    private readonly SegmentedControl gradient = new SegmentedControl { Items = GradientNames, AccessibleName = "Colours" };
-    private readonly ModernButton followAll = new ModernButton { Text = "Follow all devices", Kind = ButtonKind.Subtle };
-    private readonly ModernButton applyAll = new ModernButton { Text = "Use for all devices", Kind = ButtonKind.Secondary };
+    private readonly ModernSlider brightness = new ModernSlider { Minimum = 0, Maximum = 100, AccessibleName = Tr("Brightness") };
+    private readonly ModernSlider speed = new ModernSlider { Minimum = 0, Maximum = 100, AccessibleName = Tr("Speed") };
+    private readonly ModernButton sensor = new ModernButton { Kind = ButtonKind.Secondary, AccessibleName = Tr("Sensor") };
+    private readonly ModernSlider low = new ModernSlider { Minimum = 20, Maximum = 100, AccessibleName = Tr("Cool at") };
+    private readonly ModernSlider high = new ModernSlider { Minimum = 30, Maximum = 110, AccessibleName = Tr("Hot at") };
+    private readonly SegmentedControl gradient = new SegmentedControl { Items = GradientNames, AccessibleName = Tr("Colours") };
+    private readonly ModernButton followAll = new ModernButton { Text = Tr("Follow all devices"), Kind = ButtonKind.Subtle };
+    private readonly ModernButton applyAll = new ModernButton { Text = Tr("Use for all devices"), Kind = ButtonKind.Secondary };
     private readonly List<(string Text, int Y)> labels = new List<(string, int)>();
     private Theme theme = Theme.Current;
     private LightingEffect effect = LightingEffect.Off;
-    private string title = "All devices";
+    private string title = Tr("All devices");
     private string subtitle = "";
     private bool isDevice, hasOwnEffect;
     private bool syncing;
@@ -265,7 +265,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetVisible(this.pad, showColor, apply);
       SetVisible(swatches, showColor, apply);
       if (showColor) {
-        Label("Colour");
+        Label(Tr("Colour"));
         float padHeight = S(120);
         if (apply)
           this.pad.Bounds = Rectangle.Round(new RectangleF(pad, y, inner, padHeight));
@@ -278,12 +278,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetVisible(sensor, showSensor, apply);
       SetVisible(gradient, showSensor, apply);
       if (showSensor) {
-        Label(kind == LightingEffectKind.Load ? "Follows the load of" : "Follows the temperature of");
+        Label(kind == LightingEffectKind.Load ? Tr("Follows the load of") : Tr("Follows the temperature of"));
         Size size = sensor.GetPreferredSize(Size.Empty);
         if (apply)
           sensor.Bounds = Rectangle.Round(new RectangleF(pad, y, Math.Min(inner, size.Width), size.Height));
         y += size.Height + S(14);
-        Label("Colours");
+        Label(Tr("Colours"));
         Size g = gradient.GetPreferredSize(Size.Empty);
         if (apply)
           gradient.Bounds = Rectangle.Round(new RectangleF(pad, y, Math.Min(inner, g.Width), g.Height));
@@ -293,11 +293,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetVisible(low, showRange, apply);
       SetVisible(high, showRange, apply);
       if (showRange) {
-        Label("Cool at " + FormatTemperature(effect.Low));
+        Label(TrF("Cool at {0}", FormatTemperature(effect.Low)));
         if (apply)
           low.Bounds = Rectangle.Round(new RectangleF(pad - S(10), y, inner + S(20), sliderHeight));
         y += sliderHeight + S(8);
-        Label("Hot at " + FormatTemperature(effect.High) + "  ·  above this the colour pulses");
+        Label(TrF("Hot at {0}  ·  above this the colour pulses", FormatTemperature(effect.High)));
         if (apply)
           high.Bounds = Rectangle.Round(new RectangleF(pad - S(10), y, inner + S(20), sliderHeight));
         y += sliderHeight + S(8);
@@ -305,7 +305,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       SetVisible(brightness, showBrightness, apply);
       if (showBrightness) {
-        Label("Brightness  " + (effect.Brightness * 100).ToString("0", CultureInfo.CurrentCulture) + " %");
+        Label(TrF("Brightness  {0} %", (effect.Brightness * 100).ToString("0", CultureInfo.CurrentCulture)));
         if (apply)
           brightness.Bounds = Rectangle.Round(new RectangleF(pad - S(10), y, inner + S(20), sliderHeight));
         y += sliderHeight + S(8);
@@ -313,7 +313,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       SetVisible(speed, showSpeed, apply);
       if (showSpeed) {
-        Label("Speed");
+        Label(Tr("Speed"));
         if (apply)
           speed.Bounds = Rectangle.Round(new RectangleF(pad - S(10), y, inner + S(20), sliderHeight));
         y += sliderHeight + S(8);

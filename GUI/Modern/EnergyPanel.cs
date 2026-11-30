@@ -67,19 +67,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       stateCard.ActionClicked += delegate { stateAction?.Invoke(); };
       priceNotice = new HealthMessageCard {
         Visible = false,
-        Title = "Add your electricity price to see what it costs",
-        Body = "A fixed price, day and night prices, or the hourly exchange price for your area (Nord Pool). " +
-          "Until then, energy is shown in kWh, and everything recorded so far gets its cost once a price is set.",
-        ActionText = "Add price"
+        Title = Tr("Add your electricity price to see what it costs"),
+        Body = Tr("A fixed price, day and night prices, or the hourly exchange price for your area (Nord Pool). " +
+          "Until then, energy is shown in kWh, and everything recorded so far gets its cost once a price is set."),
+        ActionText = Tr("Add price")
       };
       priceNotice.ActionClicked += delegate { PriceSettingsRequested?.Invoke(this, EventArgs.Empty); };
       accessNotice = new HealthMessageCard {
         Visible = false,
-        Title = "The processor's power is estimated from its load",
-        Body = "Windows only lets OHM Bench read the processor's power sensor through the PawnIO " +
+        Title = Tr("The processor's power is estimated from its load"),
+        Body = Tr("Windows only lets OHM Bench read the processor's power sensor through the PawnIO " +
           "driver. Until it is set up, the processor's share is a rule of thumb, so the total can be off by " +
-          "tens of watts. Graphics cards report their own power as usual.",
-        ActionText = "Set up"
+          "tens of watts. Graphics cards report their own power as usual."),
+        ActionText = Tr("Set up")
       };
       accessNotice.ActionClicked += delegate { SetUpAccessRequested?.Invoke(this, EventArgs.Empty); };
       hero = new EnergyHeroCard();
@@ -170,9 +170,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>While the history is still being read.</summary>
     public void ShowStarting() {
       report = null;
-      header.SetLamp("Starting", HealthLamp.Neutral);
+      header.SetLamp(Tr("Starting"), HealthLamp.Neutral);
       header.Note = null;
-      SetState("Reading the energy history", "This takes a moment.", null, null);
+      SetState(Tr("Reading the energy history"), Tr("This takes a moment."), null, null);
       foreach (Control c in new Control[] { hero, priceNotice, accessNotice, usage, prices, insights, footer })
         Show(c, false);
       LayoutContent();
@@ -182,10 +182,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void ShowReport(EnergyReport value, bool enabled) {
       report = value;
       if (!enabled) {
-        header.SetLamp("Off", HealthLamp.Neutral);
+        header.SetLamp(Tr("Off"), HealthLamp.Neutral);
         header.Note = null;
-        SetState("Energy tracking is off", "Turn it on to see what the PC draws from the wall, how much energy it " +
-          "uses and what that costs. What was recorded so far is kept.", "Turn on",
+        SetState(Tr("Energy tracking is off"), Tr("Turn it on to see what the PC draws from the wall, how much energy it " +
+          "uses and what that costs. What was recorded so far is kept."), Tr("Turn on"),
           () => TurnOnRequested?.Invoke(this, EventArgs.Empty));
         foreach (Control c in new Control[] { hero, priceNotice, accessNotice, usage, prices, insights, footer })
           Show(c, false);
@@ -195,11 +195,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       bool anything = value.Now != null || (value.AllTime != null && value.AllTime.CoveredHours > 0);
       if (!anything) {
-        header.SetLamp("Waiting", HealthLamp.Neutral);
+        header.SetLamp(Tr("Waiting"), HealthLamp.Neutral);
         header.Note = null;
-        SetState("No power readings yet", "The figure from the wall is worked out from the processor's and the " +
+        SetState(Tr("No power readings yet"), Tr("The figure from the wall is worked out from the processor's and the " +
           "graphics card's power sensors, plus an estimate for the rest of the PC. They report a few seconds after " +
-          "start. If nothing appears, the processor may need full sensor access (Settings › Hardware access).",
+          "start. If nothing appears, the processor may need full sensor access (Settings › Hardware access)."),
           null, null);
         foreach (Control c in new Control[] { hero, priceNotice, accessNotice, usage, prices, insights })
           Show(c, false);
@@ -213,7 +213,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       PowerSource source = value.Now?.Source ?? PowerSource.Estimated;
       header.SetLamp(EnergyText.Source(source), source == PowerSource.Estimated ? HealthLamp.Neutral : HealthLamp.Good);
       header.Note = value.TrackingSinceUtc is DateTime since
-        ? "Counting since " + EnergyText.Date(since.ToLocalTime()) + ", while OHM Bench runs"
+        ? TrF("Counting since {0}, while OHM Bench runs", EnergyText.Date(since.ToLocalTime()))
         : null;
 
       hero.Bind(value);
@@ -350,8 +350,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class EnergyHeader : Control {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
-    private const string TitleText = "Energy";
-    private const string SubtitleText = "What your PC draws from the wall and what it costs to run.";
+    private static string TitleText => Tr("Energy");
+    private static string SubtitleText => Tr("What your PC draws from the wall and what it costs to run.");
 
     private Theme theme = Theme.Current;
     private int fontDpi;
@@ -531,9 +531,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       SetStyle(ControlStyles.Selectable, false);
       TabStop = false;
-      calibrateButton = new ModernButton { Text = "Calibrate with a wall meter…" };
+      calibrateButton = new ModernButton { Text = Tr("Calibrate with a wall meter…") };
       calibrateButton.Click += delegate { CalibrateClicked?.Invoke(this, EventArgs.Empty); };
-      settingsButton = new ModernButton { Text = "Energy settings", Kind = ButtonKind.Subtle };
+      settingsButton = new ModernButton { Text = Tr("Energy settings"), Kind = ButtonKind.Subtle };
       settingsButton.Click += delegate { SettingsClicked?.Invoke(this, EventArgs.Empty); };
       calibrateButton.TabIndex = 0;
       settingsButton.TabIndex = 1;
@@ -561,22 +561,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void Bind(EnergyReport report) {
       PowerSource source = report.Now?.Source ?? PowerSource.Estimated;
       string how = source == PowerSource.MeasuredPsu
-        ? "The figure from the wall is what the power supply itself measures at its input. "
-        : "The figure from the wall adds the processor's and the graphics card's own power sensors, an estimate for " +
-          "the motherboard, memory, drives and fans, and the power supply's losses. " +
+        ? Tr("The figure from the wall is what the power supply itself measures at its input.") + " "
+        : Tr("The figure from the wall adds the processor's and the graphics card's own power sensors, an estimate for " +
+          "the motherboard, memory, drives and fans, and the power supply's losses.") + " " +
           (source == PowerSource.Calibrated
-            ? "It is scaled by " + report.CalibrationFactor.ToString("0.00", CultureInfo.CurrentCulture) +
-              " to match the wall meter reading you entered. "
-            : "A plug-in wall meter brings it close to what the wall really supplies: calibrate once and every figure follows. ");
+            ? TrF("It is scaled by {0} to match the wall meter reading you entered.",
+              report.CalibrationFactor.ToString("0.00", CultureInfo.CurrentCulture)) + " "
+            : Tr("A plug-in wall meter brings it close to what the wall really supplies: calibrate once and every figure follows.") + " ");
       string priced = report.PriceMode == PriceMode.None ? ""
-        : "Costs use the price of each moment; energy recorded before a price was set is priced when one is. ";
+        : Tr("Costs use the price of each moment; energy recorded before a price was set is priced when one is.") + " ";
       double covered = report.AllTime?.CoveredHours ?? 0;
-      string hours = covered <= 0 ? "Energy is counted while OHM Bench runs. "
-        : "Energy is counted while OHM Bench runs (" + (covered < 1
-          ? (Math.Round(covered * 60) <= 1 ? "a minute so far). "
-            : Math.Round(covered * 60).ToString("0", CultureInfo.CurrentCulture) + " minutes so far). ")
-          : covered.ToString(covered < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture) + " hours so far). ");
-      string next = how + hours + priced + "Everything stays on this PC, in energy-history.json in the data folder.";
+      string hours = (covered <= 0 ? Tr("Energy is counted while OHM Bench runs.")
+        : covered < 1
+          ? (Math.Round(covered * 60) <= 1 ? Tr("Energy is counted while OHM Bench runs (a minute so far).")
+            : TrN((long)Math.Round(covered * 60), "Energy is counted while OHM Bench runs ({0} minute so far).",
+              "Energy is counted while OHM Bench runs ({0} minutes so far)."))
+          : TrF("Energy is counted while OHM Bench runs ({0} hours so far).",
+            covered.ToString(covered < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture))) + " ";
+      string next = how + hours + priced + Tr("Everything stays on this PC, in energy-history.json in the data folder.");
       showCalibrate = source != PowerSource.MeasuredPsu && report.Now != null;
       calibrateButton.Visible = showCalibrate;
       if (next == text)

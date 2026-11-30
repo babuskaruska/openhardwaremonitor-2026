@@ -28,9 +28,9 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>Called from InitializeAlerts, so these come first in the menu.</summary>
     private void InitializeTrayShortcuts() {
-      ToolStripMenuItem open = new ToolStripMenuItem("Open");
+      ToolStripMenuItem open = new ToolStripMenuItem(Tr("Open"));
       // A placeholder, so the submenu arrow shows before the first opening.
-      open.DropDownItems.Add(new ToolStripMenuItem("Overview"));
+      open.DropDownItems.Add(new ToolStripMenuItem(Tr("Overview")));
       open.DropDownOpening += delegate {
         open.DropDownItems.Clear();
         if (navigation == null || pages.Length == 0)
@@ -39,7 +39,7 @@ namespace OpenHardwareMonitor.GUI {
         for (int i = 0; i < tabs.Length && i < pages.Length; i++) {
           int index = i;
           ToolStripMenuItem item = new ToolStripMenuItem(tabs[i]) {
-            ShortcutKeyDisplayString = "Ctrl+" + (i + 1).ToString(CultureInfo.InvariantCulture),
+            ShortcutKeyDisplayString = TrF("Ctrl+{0}", (i + 1).ToString(CultureInfo.InvariantCulture)),
             Checked = Visible && WindowState != FormWindowState.Minimized && index == currentPage
           };
           item.Click += delegate {
@@ -51,7 +51,7 @@ namespace OpenHardwareMonitor.GUI {
       };
       systemTray.AddMenuItem(open);
 
-      trayPauseItem = new ToolStripMenuItem("Pause alerts for 1 hour");
+      trayPauseItem = new ToolStripMenuItem(Tr("Pause alerts for 1 hour"));
       trayPauseItem.Click += delegate {
         if (AlertsPaused)
           ResumeAlerts();
@@ -70,9 +70,9 @@ namespace OpenHardwareMonitor.GUI {
       if (trayPauseItem == null)
         return;
       trayPauseItem.Text = AlertsPaused
-        ? "Resume alerts (paused until " + new DateTime(System.Threading.Interlocked.Read(ref alertsPausedUntil),
-          DateTimeKind.Utc).ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ")"
-        : "Pause alerts for 1 hour";
+        ? TrF("Resume alerts (paused until {0})", new DateTime(System.Threading.Interlocked.Read(ref alertsPausedUntil),
+          DateTimeKind.Utc).ToLocalTime().ToString("t", CultureInfo.CurrentCulture))
+        : Tr("Pause alerts for 1 hour");
       trayPauseItem.Checked = AlertsPaused;
     }
   }

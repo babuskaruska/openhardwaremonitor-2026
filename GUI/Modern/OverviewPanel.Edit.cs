@@ -356,11 +356,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       UpdateEditBar();
     }
 
-    private static string WidthName(WidthClass width) {
+    private static string LayoutMessage(WidthClass width) {
       switch (width) {
-        case WidthClass.Narrow: return "narrow windows";
-        case WidthClass.Medium: return "medium windows";
-        default: return "wide windows";
+        case WidthClass.Narrow: return Tr("Layout for narrow windows. Drag a module to move it; its buttons hide it or make it wide.");
+        case WidthClass.Medium: return Tr("Layout for medium windows. Drag a module to move it; its buttons hide it or make it wide.");
+        default: return Tr("Layout for wide windows. Drag a module to move it; its buttons hide it or make it wide.");
       }
     }
 
@@ -368,9 +368,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (!editing)
         return;
       DisplayProfile? profile = DisplayProfiles.Find(layoutStore.ProfileId);
-      editBar.ProfileText = (profile?.Name ?? "Custom") + "  ▾";
-      editBar.Message = "Layout for " + WidthName(layoutWidth) +
-        ". Drag a module to move it; its buttons hide it or make it wide.";
+      editBar.ProfileText = (profile?.Name ?? Tr("Custom")) + "  ▾";
+      editBar.Message = LayoutMessage(layoutWidth);
       editBar.RestartPending = RestartPending?.Invoke() ?? false;
     }
 
@@ -386,7 +385,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         menu.Items.Add(item);
       }
       menu.Items.Add(new ToolStripSeparator());
-      menu.Items.Add(new ToolStripMenuItem("Choose favorite sensors…", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Choose favorite sensors…"), null,
         delegate { ShowFavoritesMenu(screen); }));
       menu.Closed += delegate { BeginInvoke((Action)menu.Dispose); };
       menu.Show(screen);
@@ -413,7 +412,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         visibility.Width, visibility.Height);
     }
 
-    private const string ChooseText = "Choose readings…";
+    private static string ChooseText => Tr("Choose readings…");
 
     /// <summary>On the favourites module, left of the other buttons.</summary>
     private Rectangle ChooseButton(SensorCard card) {
@@ -483,7 +482,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool choose = slot.Key == ModuleKeys.Favorites && !slot.Hidden;
       if (choose)
         left = ChooseButton(card).Left;
-      string? hiddenText = slot.Hidden ? Theme.Caption("Hidden") : null;
+      string? hiddenText = slot.Hidden ? Theme.Caption(Tr("Hidden")) : null;
       Size hiddenSize = hiddenText == null ? Size.Empty
         : TextRenderer.MeasureText(hiddenText, editCaptionFont!, Size.Empty, TextFormatFlags.NoPadding);
       if (hiddenText != null)
@@ -809,21 +808,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ContextMenuStrip menu = new ContextMenuStrip();
       int index = slots.IndexOf(slot);
       if (!editing)
-        menu.Items.Add(new ToolStripMenuItem("Edit layout", null, delegate { BeginEditLayout(); }));
-      menu.Items.Add(new ToolStripMenuItem(slot.Hidden ? "Show module" : "Hide module", null,
+        menu.Items.Add(new ToolStripMenuItem(Tr("Edit layout"), null, delegate { BeginEditLayout(); }));
+      menu.Items.Add(new ToolStripMenuItem(slot.Hidden ? Tr("Show module") : Tr("Hide module"), null,
         delegate { ToggleHidden(slot); }));
       if (CanWiden)
-        menu.Items.Add(new ToolStripMenuItem("Wide", null, delegate { ToggleWide(slot); }) { Checked = slot.Wide });
+        menu.Items.Add(new ToolStripMenuItem(Tr("Wide"), null, delegate { ToggleWide(slot); }) { Checked = slot.Wide });
       if (editing) {
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Move to the start", null, delegate { MoveSlot(slot, 0); }) { Enabled = index > 0 });
-        menu.Items.Add(new ToolStripMenuItem("Move earlier", null, delegate { MoveSlot(slot, index - 1); }) { Enabled = index > 0 });
-        menu.Items.Add(new ToolStripMenuItem("Move later", null, delegate { MoveSlot(slot, index + 1); }) { Enabled = index < slots.Count - 1 });
-        menu.Items.Add(new ToolStripMenuItem("Move to the end", null, delegate { MoveSlot(slot, slots.Count - 1); }) { Enabled = index < slots.Count - 1 });
+        menu.Items.Add(new ToolStripMenuItem(Tr("Move to the start"), null, delegate { MoveSlot(slot, 0); }) { Enabled = index > 0 });
+        menu.Items.Add(new ToolStripMenuItem(Tr("Move earlier"), null, delegate { MoveSlot(slot, index - 1); }) { Enabled = index > 0 });
+        menu.Items.Add(new ToolStripMenuItem(Tr("Move later"), null, delegate { MoveSlot(slot, index + 1); }) { Enabled = index < slots.Count - 1 });
+        menu.Items.Add(new ToolStripMenuItem(Tr("Move to the end"), null, delegate { MoveSlot(slot, slots.Count - 1); }) { Enabled = index < slots.Count - 1 });
       }
       if (slot.Key == ModuleKeys.Favorites) {
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Choose readings…", null, delegate { ShowFavoritesMenu(screen); }));
+        menu.Items.Add(new ToolStripMenuItem(ChooseText, null, delegate { ShowFavoritesMenu(screen); }));
       }
       menu.Closed += delegate { BeginInvoke((Action)menu.Dispose); };
       menu.Show(screen);
@@ -882,13 +881,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private CardModel BuildFavorites() {
       CardModel model = new CardModel {
         Badge = "FAV",
-        Title = "Favorite sensors",
-        Subtitle = favoriteSensors.Count == 0 ? "No readings chosen"
-          : favoriteSensors.Count == 1 ? "1 reading"
-          : favoriteSensors.Count.ToString(CultureInfo.CurrentCulture) + " readings"
+        Title = Tr("Favorite sensors"),
+        Subtitle = favoriteSensors.Count == 0 ? Tr("No readings chosen")
+          : TrN(favoriteSensors.Count, "1 reading", "{0} readings")
       };
       if (favoriteSensors.Count == 0) {
-        model.Note = "Choose Edit layout, then Choose readings on this module, to pin the readings you watch.";
+        model.Note = Tr("Choose Edit layout, then Choose readings on this module, to pin the readings you watch.");
         return model;
       }
       ISensor first = favoriteSensors[0];
@@ -903,7 +901,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         model.HeroSeverity = Severity.Normal;
         model.Trend = Trend(first);
         model.TrendSensor = first;
-        model.TrendLabel = "Last 5 minutes";
+        model.TrendLabel = Tr("Last 5 minutes");
       } else {
         model.Rows.Add(new CardMetric(FavoriteLabel(first), Reading(first)));
       }
@@ -951,9 +949,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         menu.Items.Add(group);
       }
       if (menu.Items.Count == 0)
-        menu.Items.Add(new ToolStripMenuItem("No readings yet") { Enabled = false });
+        menu.Items.Add(new ToolStripMenuItem(Tr("No readings yet")) { Enabled = false });
       menu.Items.Add(new ToolStripSeparator());
-      menu.Items.Add(new ToolStripMenuItem("Clear favorites", null, delegate {
+      menu.Items.Add(new ToolStripMenuItem(Tr("Clear favorites"), null, delegate {
         chosen.Clear();
         layoutStore.Favorites = chosen;
         ReloadFavorites();

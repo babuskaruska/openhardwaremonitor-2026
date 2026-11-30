@@ -171,11 +171,11 @@ namespace OpenHardwareMonitor.Hardware {
       if (!reachable) {
         double best = model.PredictSteady(map.AirflowAt(maxDuty), powerWatts);
         notes.Add(string.Format(culture,
-          "Even full speed is predicted to settle at {0:0} °C under this load, above {1:0} °C. " +
-          "The curve runs the fan at full speed from {2:0} °C.", best, goal, goal - 5));
+          Tr("Even full speed is predicted to settle at {0:0} °C under this load, above {1:0} °C. " +
+          "The curve runs the fan at full speed from {2:0} °C."), best, goal, goal - 5));
       }
       if (!map.HasSpeed)
-        notes.Add("No fan speed reading was available, so airflow is estimated from the duty.");
+        notes.Add(Tr("No fan speed reading was available, so airflow is estimated from the duty."));
 
       // The quiet end: 5 °C above idle, kept well below the goal.
       float quiet = idleTemperature.HasValue && float.IsFinite(idleTemperature.Value)
@@ -207,13 +207,13 @@ namespace OpenHardwareMonitor.Hardware {
         curve = new FanCurve(sources.Take(FanCurve.MaxSources), current.Hysteresis, FanCurveCombine.Max,
           0, current.RampUpSeconds, current.RampDownSeconds);
         if (sources.Count > 1)
-          notes.Add("The other temperatures your curve follows are kept unchanged.");
+          notes.Add(Tr("The other temperatures your curve follows are kept unchanged."));
       } else {
         curve = new FanCurve(new[] { tuned }, FanCurve.DefaultHysteresis);
       }
 
-      FanTunerPrediction after = Predict("Proposed curve", t => tuned.Evaluate(t), model, map, powerWatts) ??
-        new FanTunerPrediction("Proposed curve", float.NaN, maxDuty, map.RpmAt(maxDuty), false);
+      FanTunerPrediction after = Predict(Tr("Proposed curve"), t => tuned.Evaluate(t), model, map, powerWatts) ??
+        new FanTunerPrediction(Tr("Proposed curve"), float.NaN, maxDuty, map.RpmAt(maxDuty), false);
       return new FanCurvePlan(curve, requiredDuty, target, margin, reachable, after, notes);
     }
   }

@@ -99,12 +99,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         // Top: the mark and the name; the number and the date on the right.
         Mark.Draw(g, new RectangleF(left, P(42), P(30), P(30)));
         TextRenderer.DrawText(g, "OHM Bench", brand, new Point(I(84), I(41)), t.Text, Flags);
-        TextRenderer.DrawText(g, "STABILITY CERTIFICATE", caption, new Point(I(84), I(41) + brand.Height + I(1)),
+        TextRenderer.DrawText(g, Tr("STABILITY CERTIFICATE"), caption, new Point(I(84), I(41) + brand.Height + I(1)),
           t.TextTertiary, Flags);
-        string number = "No. " + (c.Id.Length > 0 ? c.Id : TestText.Dash);
+        string number = TrF("No. {0}", c.Id.Length > 0 ? c.Id : TestText.Dash);
         Size numberSize = TextRenderer.MeasureText(number, mono, Size.Empty, Flags);
         TextRenderer.DrawText(g, number, mono, new Point((int)right - numberSize.Width, I(43)), t.TextSecondary, Flags);
-        string issued = "ISSUED " + TestText.DateTimeText(c.IssuedUtc.ToLocalTime()).ToUpperInvariant();
+        string issued = TrF("ISSUED {0}", TestText.DateTimeText(c.IssuedUtc.ToLocalTime()).ToUpperInvariant());
         Size issuedSize = TextRenderer.MeasureText(issued, caption, Size.Empty, Flags);
         TextRenderer.DrawText(g, issued, caption, new Point((int)right - issuedSize.Width, I(43) + mono.Height + I(3)),
           t.TextTertiary, Flags);
@@ -128,7 +128,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TestPaint.Ring(g, t, ring, 1, minutes <= 60 ? minutes : 60, t.Signal, t.Surface, s * 1.05f);
         using (Pen inner = new Pen(Theme.Blend(t.Surface, t.Signal, 0.45f), Math.Max(1f, P(1))))
           g.DrawEllipse(inner, RectangleF.Inflate(ring, -P(22), -P(22)));
-        string passed = "PASSED";
+        string passed = Tr("PASSED");
         Color sealText = TestPaint.ToneText(t, TestTone.Good);
         Size passedSize = TextRenderer.MeasureText(passed, sealCaption, Size.Empty, Flags);
         Size minSize = TextRenderer.MeasureText(minutes.ToString(CultureInfo.InvariantCulture), sealNumber, Size.Empty, Flags);
@@ -137,7 +137,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, passed, sealCaption, new Point((int)(sealCenter.X - passedSize.Width / 2f), (int)sy), sealText, Flags);
         TextRenderer.DrawText(g, minutes.ToString(CultureInfo.InvariantCulture), sealNumber,
           new Point((int)(sealCenter.X - minSize.Width / 2f), (int)(sy + passedSize.Height - P(2))), t.Text, Flags);
-        string unit = "MINUTES";
+        string unit = Tr("MINUTES");
         Size unitSize = TextRenderer.MeasureText(unit, sealCaption, Size.Empty, Flags);
         TextRenderer.DrawText(g, unit, sealCaption, new Point((int)(sealCenter.X - unitSize.Width / 2f),
           (int)(sy + passedSize.Height + minSize.Height - P(6))), t.TextTertiary, Flags);
@@ -157,7 +157,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
               g.DrawLine(PaintCache.Pen(Theme.Blend(t.Surface, t.Border, 0.8f), Math.Max(1f, P(1))), x, y - P(4),
                 x + columnWidth, y - P(4));
             int keyWidth = (int)(columnWidth * 0.38f);
-            TextRenderer.DrawText(g, rows[i].Key, key, new Rectangle((int)x, (int)y, keyWidth - I(8), key.Height),
+            TextRenderer.DrawText(g, Tr(rows[i].Key), key, new Rectangle((int)x, (int)y, keyWidth - I(8), key.Height),
               t.TextTertiary, Flags | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, rows[i].Value, value, new Rectangle((int)x + keyWidth, (int)y,
               (int)columnWidth - keyWidth, value.Height), t.Text, Flags | TextFormatFlags.EndEllipsis);
@@ -166,8 +166,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           return shown;
         }
         int maxRows = 7;
-        Column("SYSTEM", c.System, left, maxRows);
-        Column("RESULTS", c.Results, left + columnWidth + columnGap, maxRows);
+        Column(Tr("SYSTEM"), c.System, left, maxRows);
+        Column(Tr("RESULTS"), c.Results, left + columnWidth + columnGap, maxRows);
 
         // The processor (or graphics card) temperature over the run.
         float chartTop = top + P(16) + caption.Height + P(8) + maxRows * rowHeight + P(10);
@@ -187,7 +187,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float chartBottom = c.Notes.Count > 0 ? notesTop - P(10) : footerTop - P(16);
         if (temp != null) {
           SeriesStats stats = TestText.Stats(temp.Values);
-          string label = (temp.Label.Length > 0 ? temp.Label : "Temperature").ToUpperInvariant() + " OVER THE RUN  ·  " +
+          string label = TrF("{0} OVER THE RUN", (temp.Label.Length > 0 ? temp.Label : Tr("Temperature")).ToUpperInvariant()) + "  ·  " +
             TestText.Reading(stats.Min, temp.Unit) + " " + TestText.Dash + " " + TestText.Reading(stats.Max, temp.Unit);
           TextRenderer.DrawText(g, EnergyText.Caption(label), caption, new Point((int)left, (int)chartTop), t.TextTertiary, Flags);
           RectangleF plot = new RectangleF(left, chartTop + caption.Height + P(6), right - left,
@@ -210,7 +210,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         string check = "SHA-256 " + TestText.ShortChecksum(c.Checksum);
         Size checkSize = TextRenderer.MeasureText(check, mono, Size.Empty, Flags);
         TextRenderer.DrawText(g, check, mono, new Point((int)right - checkSize.Width, (int)(footerTop + P(12))), t.TextSecondary, Flags);
-        string why = "SHOWS WHETHER THIS FILE WAS EDITED";
+        string why = Tr("SHOWS WHETHER THIS FILE WAS EDITED");
         Size whySize = TextRenderer.MeasureText(why, caption, Size.Empty, Flags);
         TextRenderer.DrawText(g, why, caption, new Point((int)right - whySize.Width, (int)(footerTop + P(12)) + mono.Height + I(2)),
           t.TextTertiary, Flags);
@@ -258,8 +258,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (ReferenceEquals(certificate, value))
           return;
         certificate = value;
-        AccessibleName = value == null ? "Certificate" : "Certificate: " + TestText.CertificateHeading(value.Kind) + ", " +
-          TestText.CertificateTitle(value) + ", number " + value.Id;
+        AccessibleName = value == null ? Tr("Certificate") : TrF("Certificate: {0}, {1}, number {2}",
+          TestText.CertificateHeading(value.Kind), TestText.CertificateTitle(value), value.Id);
         Cursor = Clickable && value != null ? Cursors.Hand : Cursors.Default;
         Invalidate();
       }
@@ -325,8 +325,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Saves the image as PNG where the user chooses; light, at twice the size, for printing.</summary>
     public static void SaveImage(IWin32Window? owner, StressCertificate certificate) {
       using (SaveFileDialog dialog = new SaveFileDialog {
-        Title = "Save certificate image",
-        Filter = "PNG image (*.png)|*.png",
+        Title = Tr("Save certificate image"),
+        Filter = Tr("PNG image (*.png)") + "|*.png",
         FileName = FileName(certificate) + ".png",
         AddExtension = true,
         OverwritePrompt = true
@@ -338,7 +338,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             bitmap.Save(dialog.FileName, ImageFormat.Png);
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
           ex is System.Runtime.InteropServices.ExternalException) {
-          ModernMessage.Show(owner, "Image not saved", "The certificate could not be saved: " + ex.Message, "Not saved",
+          ModernMessage.Show(owner, Tr("Image not saved"), TrF("The certificate could not be saved: {0}", ex.Message), Tr("Not saved"),
             Severity.Hot);
         }
       }
@@ -359,8 +359,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static void OpenHtml(IWin32Window? owner, StressCertificate certificate) {
       string? path = certificate.HtmlPath;
       if (path == null || !File.Exists(path)) {
-        ModernMessage.Show(owner, "Certificate file not found",
-          "The HTML copy of this certificate is no longer in the certificates folder.", "Missing", Severity.Warm);
+        ModernMessage.Show(owner, Tr("Certificate file not found"),
+          Tr("The HTML copy of this certificate is no longer in the certificates folder."), Tr("Missing"), Severity.Warm);
         return;
       }
       ShellLauncher.OpenFile(path);
@@ -401,7 +401,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public CertificateDialog(Theme theme, StressCertificate certificate, string folder)
       : base(theme, TestText.CertificateHeading(certificate.Kind),
-        TestText.CertificateTitle(certificate) + "  ·  No. " + certificate.Id) {
+        TestText.CertificateTitle(certificate) + "  ·  " + TrF("No. {0}", certificate.Id)) {
       view = new CertificateView {
         Theme = theme,
         Certificate = certificate,
@@ -415,15 +415,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetContent(host);
       ClientSize = new Size(Px(960), Px(780));
       MinimumSize = new Size(Px(560), Px(480));
-      AddButton("Close", ButtonKind.Primary, Close);
-      AddButton("Open folder", ButtonKind.Subtle, () => CertificateActions.OpenFolder(certificate, folder));
+      AddButton(Tr("Close"), ButtonKind.Primary, Close);
+      AddButton(Tr("Open folder"), ButtonKind.Subtle, () => CertificateActions.OpenFolder(certificate, folder));
       if (!string.IsNullOrEmpty(certificate.HtmlPath))
-        AddButton("Open HTML", ButtonKind.Secondary, () => CertificateActions.OpenHtml(this, certificate));
+        AddButton(Tr("Open HTML"), ButtonKind.Secondary, () => CertificateActions.OpenHtml(this, certificate));
       ModernButton? copy = null;
-      copy = AddButton("Copy image", ButtonKind.Secondary, () => {
-        copy!.Text = CertificateActions.CopyImage(certificate) ? "Copied" : "Clipboard busy";
+      copy = AddButton(Tr("Copy image"), ButtonKind.Secondary, () => {
+        copy!.Text = CertificateActions.CopyImage(certificate) ? Tr("Copied") : Tr("Clipboard busy");
       });
-      AddButton("Save image…", ButtonKind.Secondary, () => CertificateActions.SaveImage(this, certificate));
+      AddButton(Tr("Save image…"), ButtonKind.Secondary, () => CertificateActions.SaveImage(this, certificate));
     }
   }
 }

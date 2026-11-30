@@ -28,67 +28,67 @@
       <img class="mark" src="images/mark.png" alt="" width="34" height="34">
       <div class="titles">
         <h1 id="machine">OHM Bench</h1>
-        <p class="meta"><span id="live" class="live" aria-hidden="true"></span><span id="status" role="status">Connecting&hellip;</span></p>
+        <p class="meta"><span id="live" class="live" aria-hidden="true"></span><span id="status" role="status" data-i18n="Connecting…">Connecting&hellip;</span></p>
       </div>
     </div>
     <div class="controls">
       <label class="search">
-        <span class="visually-hidden">Filter sensors</span>
-        <input id="filter" type="search" placeholder="Filter sensors" autocomplete="off" spellcheck="false">
+        <span class="visually-hidden" data-i18n="Filter sensors">Filter sensors</span>
+        <input id="filter" type="search" placeholder="Filter sensors" data-i18n-placeholder="Filter sensors" autocomplete="off" spellcheck="false">
       </label>
-      <div class="segmented" role="group" aria-label="Refresh interval" id="interval">
+      <div class="segmented" role="group" aria-label="Refresh interval" data-i18n-aria-label="Refresh interval" id="interval">
         <button type="button" data-ms="1000">1 s</button>
         <button type="button" data-ms="2000">2 s</button>
         <button type="button" data-ms="5000">5 s</button>
       </div>
-      <button id="unit" class="pill" type="button" title="Switch temperature unit">&deg;C</button>
-      <button id="theme" class="pill" type="button" title="Switch between automatic, dark and light">Auto</button>
-      <button id="install" class="pill" type="button" hidden>Install</button>
+      <button id="unit" class="pill" type="button" title="Switch temperature unit" data-i18n-title="Switch temperature unit">&deg;C</button>
+      <button id="theme" class="pill" type="button" title="Switch between automatic, dark and light" data-i18n-title="Switch between automatic, dark and light">Auto</button>
+      <button id="install" class="pill" type="button" hidden data-i18n="Install">Install</button>
     </div>
   </header>
 
   <section id="pair" class="pair" hidden aria-labelledby="pair-title">
-    <h2 id="pair-title">Pair with this PC</h2>
-    <p>Open the pairing link on the PC (Settings &rsaquo; Integrations &rsaquo; Web server &rsaquo; Pair a phone or PC) by scanning its QR code, or type the pairing code shown there.</p>
+    <h2 id="pair-title" data-i18n="Pair with this PC">Pair with this PC</h2>
+    <p data-i18n="Open the pairing link on the PC (Settings › Integrations › Web server › Pair a phone or PC) by scanning its QR code, or type the pairing code shown there.">Open the pairing link on the PC (Settings &rsaquo; Integrations &rsaquo; Web server &rsaquo; Pair a phone or PC) by scanning its QR code, or type the pairing code shown there.</p>
     <div class="pair-row">
       <label class="search">
-        <span class="visually-hidden">Pairing code</span>
+        <span class="visually-hidden" data-i18n="Pairing code">Pairing code</span>
         <input id="pair-code" type="text" inputmode="text" placeholder="0123-4567-89ab-&hellip;" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="160">
       </label>
-      <button id="pair-save" class="pill strong" type="button">Pair</button>
+      <button id="pair-save" class="pill strong" type="button" data-i18n="Pair">Pair</button>
     </div>
-    <p class="fine">The code travels without encryption on your network (there is no HTTPS here) and is kept in this browser. Pair only on a network you trust.</p>
+    <p class="fine" data-i18n="The code travels without encryption on your network (there is no HTTPS here) and is kept in this browser. Pair only on a network you trust.">The code travels without encryption on your network (there is no HTTPS here) and is kept in this browser. Pair only on a network you trust.</p>
   </section>
 
   <p id="tier" class="notice" hidden></p>
 
   <section id="limits" class="limits" aria-live="polite" hidden></section>
 
-  <section id="pulse" class="pulse" aria-label="Power, energy, health and alerts" hidden>
+  <section id="pulse" class="pulse" aria-label="Power, energy, health and alerts" data-i18n-aria-label="Power, energy, health and alerts" hidden>
     <article class="tile" id="tile-power">
-      <span class="caption">Power now</span>
+      <span class="caption" data-i18n="Power now">Power now</span>
       <div class="reading"><span class="big" id="power">&mdash;</span><span class="unit">W</span></div>
       <span class="sub" id="power-source"></span>
     </article>
     <article class="tile" id="tile-energy">
-      <span class="caption">Energy today</span>
+      <span class="caption" data-i18n="Energy today">Energy today</span>
       <div class="reading"><span class="big" id="energy">&mdash;</span><span class="unit">kWh</span></div>
       <span class="sub" id="cost"></span>
     </article>
     <article class="tile" id="tile-health">
-      <span class="caption">Cooling health</span>
+      <span class="caption" data-i18n="Cooling health">Cooling health</span>
       <div class="reading"><span class="verdict" id="verdict">&mdash;</span></div>
       <ul class="health" id="health"></ul>
     </article>
     <article class="tile wide" id="tile-alerts">
-      <span class="caption">Alerts, last 24 hours</span>
+      <span class="caption" data-i18n="Alerts, last 24 hours">Alerts, last 24 hours</span>
       <ul class="alerts" id="alerts"></ul>
     </article>
   </section>
 
-  <section id="gauges" class="gauges" aria-label="Summary"></section>
+  <section id="gauges" class="gauges" aria-label="Summary" data-i18n-aria-label="Summary"></section>
 
-  <h2 class="section-title">All sensors</h2>
+  <h2 class="section-title" data-i18n="All sensors">All sensors</h2>
   <main id="hardware" class="hardware"></main>
 
   <noscript>
@@ -97,27 +97,27 @@
   </noscript>
 
   <details class="install-help" id="install-help">
-    <summary>Add to your home screen</summary>
-    <p>This page works on a phone as it is. Whether it can be installed as an app depends on the browser, because installing needs a secure (HTTPS) connection, which the web server on your PC does not have:</p>
+    <summary data-i18n="Add to your home screen">Add to your home screen</summary>
+    <p data-i18n="This page works on a phone as it is. Whether it can be installed as an app depends on the browser, because installing needs a secure (HTTPS) connection, which the web server on your PC does not have:">This page works on a phone as it is. Whether it can be installed as an app depends on the browser, because installing needs a secure (HTTPS) connection, which the web server on your PC does not have:</p>
     <ul>
-      <li><b>Android, Chrome or Edge:</b> menu &rsaquo; <i>Add to Home screen</i>. Over plain http this adds a shortcut that opens in the browser, not a full app, and nothing works offline.</li>
-      <li><b>iPhone and iPad, Safari:</b> Share &rsaquo; <i>Add to Home Screen</i>. It opens full screen with the OHM Bench icon; there is no offline copy over plain http.</li>
-      <li><b>Firefox on Android:</b> menu &rsaquo; <i>Add to Home screen</i>, a shortcut.</li>
-      <li><b>On the PC itself</b> (localhost counts as secure): Chrome and Edge offer <i>Install</i>, and the page shell then opens offline.</li>
+      <li><b data-i18n="Android, Chrome or Edge:">Android, Chrome or Edge:</b> <span data-i18n="Menu › Add to Home screen. Over plain http this adds a shortcut that opens in the browser, not a full app, and nothing works offline.">Menu &rsaquo; Add to Home screen. Over plain http this adds a shortcut that opens in the browser, not a full app, and nothing works offline.</span></li>
+      <li><b data-i18n="iPhone and iPad, Safari:">iPhone and iPad, Safari:</b> <span data-i18n="Share › Add to Home Screen. It opens full screen with the OHM Bench icon; there is no offline copy over plain http.">Share &rsaquo; Add to Home Screen. It opens full screen with the OHM Bench icon; there is no offline copy over plain http.</span></li>
+      <li><b data-i18n="Firefox on Android:">Firefox on Android:</b> <span data-i18n="Menu › Add to Home screen, a shortcut.">Menu &rsaquo; Add to Home screen, a shortcut.</span></li>
+      <li><b data-i18n="On the PC itself">On the PC itself</b> <span data-i18n="(localhost counts as secure): Chrome and Edge offer Install, and the page shell then opens offline.">(localhost counts as secure): Chrome and Edge offer Install, and the page shell then opens offline.</span></li>
     </ul>
-    <p>Readings are never stored for offline use; without a connection the page says so.</p>
+    <p data-i18n="Readings are never stored for offline use; without a connection the page says so.">Readings are never stored for offline use; without a connection the page says so.</p>
   </details>
 
   <footer>
     <span id="version"></span>
     <span aria-hidden="true">&middot;</span>
-    <a id="api-link" href="api/v1/sensors">JSON API</a>
+    <a id="api-link" href="api/v1/sensors" data-i18n="JSON API">JSON API</a>
     <span aria-hidden="true">&middot;</span>
     <a id="legacy-link" href="data.json">data.json</a>
     <span aria-hidden="true">&middot;</span>
-    <a id="diag-link" href="api/v1/diagnostics.md">Diagnostics for AI</a>
+    <a id="diag-link" href="api/v1/diagnostics.md" data-i18n="Diagnostics for AI">Diagnostics for AI</a>
     <span aria-hidden="true" class="forget-sep" hidden>&middot;</span>
-    <button id="forget" class="link" type="button" hidden>Forget the pairing code</button>
+    <button id="forget" class="link" type="button" hidden data-i18n="Forget the pairing code">Forget the pairing code</button>
   </footer>
 </body>
 </html>

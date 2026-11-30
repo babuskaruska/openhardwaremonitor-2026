@@ -225,9 +225,10 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Raised on the thread pool; the alert engine notifies through the tray.</summary>
     private void OnDataCap(object? sender, DataCapNotification e) {
       NetworkUsageReport r = e.Report;
-      string title = e.Percent >= 100 ? "Monthly data cap reached" : "80 % of the monthly data cap used";
-      alerts.Report(DiagnosticRules.DataCap, DiagnosticSeverity.Warning, title,
-        NetworkUsageFormat.CapSentence(r), null, "network-usage");
+      // Built in English for the log the API and Export for AI read, and again for display.
+      alerts.Report(DiagnosticRules.DataCap, DiagnosticSeverity.Warning,
+        () => e.Percent >= 100 ? Tr("Monthly data cap reached") : Tr("80 % of the monthly data cap used"),
+        () => NetworkUsageFormat.CapSentence(r), null, "network-usage");
     }
 
     /// <summary>The data usage details with the cap settings. UI thread.</summary>
@@ -292,37 +293,37 @@ namespace OpenHardwareMonitor.GUI {
 
     private void ResetNetworkUsageData() {
       NetworkUsageService? usage = networkUsage;
-      if (usage != null && ModernMessage.Confirm(this, "Delete the network data usage?", "Every recorded day is " +
-        "deleted, and the month starts again from zero. This cannot be undone.", "Delete"))
+      if (usage != null && ModernMessage.Confirm(this, Tr("Delete the network data usage?"), Tr("Every recorded day is " +
+        "deleted, and the month starts again from zero. This cannot be undone."), Tr("Delete")))
         RunExtras("Network data usage", usage.ResetData);
     }
 
     private void ResetDriveWearData() {
       DriveWearService? drives = driveWear;
-      if (drives != null && ModernMessage.Confirm(this, "Delete the drive wear history?", "Every daily row of " +
+      if (drives != null && ModernMessage.Confirm(this, Tr("Delete the drive wear history?"), Tr("Every daily row of " +
         "writes and health counters is deleted, and the forecast starts over. The drives themselves are not " +
-        "touched. This cannot be undone.", "Delete"))
+        "touched. This cannot be undone."), Tr("Delete")))
         RunExtras("Drive wear", drives.ResetData);
     }
 
     private void ResetThrottleLogData() {
       ThrottleLogService? throttling = throttleLog;
-      if (throttling != null && ModernMessage.Confirm(this, "Delete the throttling log?", "Every logged throttling " +
-        "event is deleted. This cannot be undone.", "Delete"))
+      if (throttling != null && ModernMessage.Confirm(this, Tr("Delete the throttling log?"), Tr("Every logged throttling " +
+        "event is deleted. This cannot be undone."), Tr("Delete")))
         RunExtras("Throttling log", throttling.ResetData);
     }
 
     private string DescribeNetworkUsage(NetworkUsageService usage) {
       if (!usage.Enabled)
-        return "Off. What was recorded is kept.";
+        return Tr("Off. What was recorded is kept.");
       NetworkUsageReport? r = usage.LatestReport;
       if (r == null || !r.FirstDate.HasValue)
-        return "Counting. The first numbers appear in a minute.";
-      string text = r.CycleLabel + ": " + NetworkUsageFormat.DownUp(r.Cycle) + ".";
+        return Tr("Counting. The first numbers appear in a minute.");
+      string text = TrF("{0}: {1}.", r.CycleLabel, NetworkUsageFormat.DownUp(r.Cycle));
       if (r.CapBytes > 0)
         text += " " + NetworkUsageFormat.CapSentence(r);
       else
-        text += " No data cap set.";
+        text += " " + Tr("No data cap set.");
       return text;
     }
   }

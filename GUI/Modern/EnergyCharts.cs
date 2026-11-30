@@ -116,7 +116,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   internal sealed class EnergyUsageCard : EnergyChartModule {
 
-    private static readonly string[] Ranges = { "Day", "Month", "Year" };
+    private static string[] Ranges => new[] { Tr("Day"), Tr("Month"), Tr("Year") };
     private static readonly int[] SlotCounts = { 48, 30, 12 };
 
     private readonly SegmentedControl picker;
@@ -140,7 +140,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public EnergyUsageCard() {
-      picker = new SegmentedControl { Items = Ranges, SelectedIndex = 0, AccessibleName = "Energy use range" };
+      picker = new SegmentedControl { Items = Ranges, SelectedIndex = 0, AccessibleName = Tr("Energy use range") };
       picker.SelectedIndexChanged += delegate {
         if (picker.SelectedIndex < 0 || picker.SelectedIndex == range)
           return;
@@ -209,7 +209,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Never so tight that a quiet hour, day or month looks like a full one.
       (axisTop, axisStep) = EnergyText.Axis(Math.Max(max, range == 0 ? 0.1 : range == 1 ? 1 : 10), 4);
 
-      string span = range == 0 ? "Last 48 hours" : range == 1 ? "Last 30 days" : "Last 12 months";
+      string span = range == 0 ? Tr("Last 48 hours") : range == 1 ? Tr("Last 30 days") : Tr("Last 12 months");
       caption = anyData
         ? span + "  ·  " + EnergyText.Energy(kWh) + (hasCost ? "  ·  " + EnergyText.Money(cost, r.CurrencySymbol, r.CurrencyCode) : "")
         : span;
@@ -226,7 +226,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (!Changed(b.ToString()) && force)
         Invalidate();
-      AccessibleName = "Energy use, " + caption;
+      AccessibleName = TrF("Energy use, {0}", caption);
     }
 
     private static Slot[] BuildSlots(EnergyReport r, int range) {
@@ -354,7 +354,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       Theme t = Theme;
-      DrawHead(g, "Energy use", caption, headBounds.Left, headBounds.Top, headBounds.Width - picker.Width - S(16));
+      DrawHead(g, Tr("Energy use"), caption, headBounds.Left, headBounds.Top, headBounds.Width - picker.Width - S(16));
       if (anyData)
         DrawLegend(g);
       if (!anyData) {
@@ -375,12 +375,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       switch (range) {
         case 0:
           DateTime next = DateTime.Now.Date.AddHours(DateTime.Now.Hour + 1);
-          return "Usage appears here hour by hour. The first full hour is shown at " +
-            next.ToString("HH:mm", CultureInfo.InvariantCulture) + ".";
+          return TrF("Usage appears here hour by hour. The first full hour is shown at {0}.",
+            next.ToString("HH:mm", CultureInfo.InvariantCulture));
         case 1:
-          return "Days appear here as they are recorded.";
+          return Tr("Days appear here as they are recorded.");
         default:
-          return "Months appear here as they are recorded.";
+          return Tr("Months appear here as they are recorded.");
       }
     }
 
@@ -401,7 +401,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (showPrice) {
         float y = legendBounds.Top + CaptionFont.Height / 2f;
         g.DrawLine(PaintCache.Pen(PriceColor, SF(1.5f)), x, y, x + S(14), y);
-        string label = EnergyText.Caption("Exchange price, " + EnergyText.PriceUnit(report!.CurrencySymbol, report.CurrencyCode));
+        string label = EnergyText.Caption(TrF("Exchange price, {0}", EnergyText.PriceUnit(report!.CurrencySymbol, report.CurrencyCode)));
         Write(g, label, CaptionFont, new Point(x + S(20), legendBounds.Top), t.TextTertiary);
       }
     }
@@ -457,13 +457,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
           }
         } else if (range == 1) {
           if (s.Start.Day == 1) {
-            label = Theme.Caption(s.Start.ToString("d MMM", CultureInfo.InvariantCulture));
+            label = Theme.Caption(s.Start.ToString(Tr("d MMM"), EnergyText.DateCulture));
             strong = true;
           } else if (s.Start.Day % 5 == 0 && s.Start.Day < 30) {
             label = s.Start.Day.ToString(CultureInfo.InvariantCulture);
           }
         } else {
-          label = Theme.Caption(s.Start.ToString(s.Start.Month == 1 ? "MMM yy" : "MMM", CultureInfo.InvariantCulture));
+          label = Theme.Caption(s.Start.ToString(s.Start.Month == 1 ? "MMM yy" : "MMM", EnergyText.DateCulture));
           strong = s.Start.Month == 1;
         }
         if (label == null)
@@ -552,7 +552,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (x < plot.Left || x > plot.Right)
         return;
       DashedLine(g, t.TextSecondary, x, plot.Top - S(10), x, plot.Bottom);
-      string label = "NOW";
+      string label = Tr("NOW");
       Size size = Measure(label, AxisFont);
       Write(g, label, AxisFont, new Point((int)x - size.Width - S(4), plot.Top - S(14)), t.TextSecondary);
     }
@@ -570,20 +570,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<TipLine> lines = new List<TipLine>();
       string when = range == 0
         ? EnergyText.Day(s.Start.Date, DateTime.Now.Date) + "  " + EnergyText.Span(s.StartUtc, TimeSpan.FromHours(1))
-        : range == 1 ? s.Start.ToString("ddd d MMM yyyy", CultureInfo.InvariantCulture)
-        : s.Start.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        : range == 1 ? s.Start.ToString("ddd d MMM yyyy", EnergyText.DateCulture)
+        : s.Start.ToString("MMMM yyyy", EnergyText.DateCulture);
       lines.Add(new TipLine(when, bold: true));
       EnergyReport r = report!;
       if (s.Period == null || s.Period.CoveredHours <= 0) {
-        lines.Add(new TipLine("Not recorded: the PC was off or the app was not running."));
+        lines.Add(new TipLine(Tr("Not recorded: the PC was off or the app was not running.")));
       } else {
         EnergyPeriod p = s.Period;
         lines.Add(new TipLine(EnergyText.Energy(p.KWh) + (p.Cost is double cost
           ? "  ·  " + EnergyText.Money(cost, r.CurrencySymbol, r.CurrencyCode) : "")));
         string on = range == 0
-          ? Math.Round(p.CoveredHours * 60).ToString("0", CultureInfo.CurrentCulture) + " min recorded"
-          : p.CoveredHours.ToString(p.CoveredHours < 10 ? "0.0" : "0", CultureInfo.CurrentCulture) + " h recorded";
-        lines.Add(new TipLine("average " + EnergyText.Watts(p.AverageWatts) + "  ·  peak " + EnergyText.Watts(p.PeakWatts)));
+          ? TrF("{0} min recorded", Math.Round(p.CoveredHours * 60).ToString("0", CultureInfo.CurrentCulture))
+          : TrF("{0} h recorded", p.CoveredHours.ToString(p.CoveredHours < 10 ? "0.0" : "0", CultureInfo.CurrentCulture));
+        lines.Add(new TipLine(TrF("average {0}  ·  peak {1}", EnergyText.Watts(p.AverageWatts), EnergyText.Watts(p.PeakWatts))));
         lines.Add(new TipLine(on));
         for (int k = 0; k < s.Groups.Length; k++)
           if (s.Groups[k] > 0)
@@ -591,8 +591,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
               EnergyPaint.Group(t, EnergyText.Groups[k])));
       }
       if (!double.IsNaN(s.Price))
-        lines.Add(new TipLine("Exchange price " + EnergyText.Price(
-          EnergyText.MinorUnit(r.CurrencyCode) != null ? s.Price / 100 : s.Price, r.CurrencySymbol, r.CurrencyCode)));
+        lines.Add(new TipLine(TrF("Exchange price {0}", EnergyText.Price(
+          EnergyText.MinorUnit(r.CurrencyCode) != null ? s.Price / 100 : s.Price, r.CurrencySymbol, r.CurrencyCode))));
       DrawTip(g, lines, (int)(x + slot / 2), plot.Top, plotArea);
     }
 
@@ -667,12 +667,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         foreach ((string Code, string Name) a in EnergyService.SpotAreas)
           if (a.Code == value.SpotArea)
             area = a.Name;
-        caption = "Exchange price" + (area.Length > 0 ? "  ·  " + area : "") + "  ·  with extras and VAT" +
-          (value.PricesUpdatedUtc is DateTime updated ? "  ·  updated " + EnergyText.Time(updated) : "");
+        caption = Tr("Exchange price") + (area.Length > 0 ? "  ·  " + area : "") + "  ·  " + Tr("with extras and VAT") +
+          (value.PricesUpdatedUtc is DateTime updated ? "  ·  " + TrF("updated {0}", EnergyText.Time(updated)) : "");
       } else if (value.PriceMode == PriceMode.DayNight) {
-        caption = "Day and night tariff";
+        caption = Tr("Day and night tariff");
       } else {
-        caption = "Fixed price";
+        caption = Tr("Fixed price");
       }
 
       sentences.Clear();
@@ -680,17 +680,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (twoLevels)
         AddTariffSentences(value, symbol, code);
       else if (value.CheapestToday != null)
-        sentences.Add((EnergyText.CheapWindow(value.CheapestToday, "still ahead today", symbol, code) +
-          " A good time for a long render, a game download or a backup.", Theme.Signal));
+        sentences.Add((EnergyText.CheapWindow(value.CheapestToday, Tr("still ahead today"), symbol, code) +
+          " " + Tr("A good time for a long render, a game download or a backup."), Theme.Signal));
       if (!twoLevels && value.CheapestTomorrow != null)
-        sentences.Add((EnergyText.CheapWindow(value.CheapestTomorrow, "tomorrow", symbol, code), Theme.Signal));
+        sentences.Add((EnergyText.CheapWindow(value.CheapestTomorrow, Tr("tomorrow"), symbol, code), Theme.Signal));
       string? range = twoLevels ? null : TodayRange(symbol, code);
       if (range != null)
         sentences.Add((range, Theme.TextTertiary));
       if (value.PriceMode == PriceMode.Spot && !tomorrowKnown && prices.Count > 0)
-        sentences.Add(("Tomorrow's prices are published in the early afternoon and appear here then.", Theme.TextTertiary));
+        sentences.Add((Tr("Tomorrow's prices are published in the early afternoon and appear here then."), Theme.TextTertiary));
       if (!string.IsNullOrEmpty(value.PriceProblem))
-        sentences.Add((value.PriceProblem! + (prices.Count > 0 ? " The prices shown are the last ones received." : ""),
+        sentences.Add((Tr(value.PriceProblem!) + (prices.Count > 0 ? " " + Tr("The prices shown are the last ones received.") : ""),
           Theme.Warm));
 
       StringBuilder b = new StringBuilder(1024);
@@ -701,7 +701,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (PricePoint p in prices)
         b.Append('|').Append(p.StartUtc.Ticks).Append(':').Append(Math.Round(p.PricePerKWh, 5));
       Changed(b.ToString());
-      AccessibleName = "Electricity price" + (hasNow ? ", now " + nowPrice.ToString() : "");
+      AccessibleName = hasNow ? TrF("Electricity price, now {0}", nowPrice.ToString()) : Tr("Electricity price");
     }
 
     /// <summary>
@@ -718,11 +718,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       cheapLevel = low + 1e-6;
       if (high - low < 1e-6) {
-        sentences.Add(("The same price all day: " + EnergyText.Price(low, symbol, code) + ".", Theme.TextTertiary));
+        sentences.Add((TrF("The same price all day: {0}.", EnergyText.Price(low, symbol, code)), Theme.TextTertiary));
         return;
       }
-      sentences.Add(("Night price " + EnergyText.Price(low, symbol, code) + ", day price " +
-        EnergyText.Price(high, symbol, code) + ".", Theme.TextTertiary));
+      sentences.Add((TrF("Night price {0}, day price {1}.", EnergyText.Price(low, symbol, code),
+        EnergyText.Price(high, symbol, code)), Theme.TextTertiary));
       DateTime nowUtc = DateTime.UtcNow;
       int start = prices.FindIndex(p => p.StartUtc + p.Length > nowUtc && p.PricePerKWh <= cheapLevel);
       if (start < 0)
@@ -737,10 +737,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         DateTime local = utc.ToLocalTime();
         return EnergyText.Day(local.Date, today).ToLowerInvariant() + " " + EnergyText.Time(utc);
       }
-      string until = end == prices.Count - 1 ? "until at least " + At(toUtc) : "until " + At(toUtc);
+      bool open = end == prices.Count - 1;
       sentences.Add((fromUtc <= nowUtc
-        ? "Cheap now, " + until + ". A good time for a long render, a game download or a backup."
-        : "The next cheap stretch starts " + At(fromUtc) + " and lasts " + until + ".", Theme.Signal));
+        ? (open ? TrF("Cheap now, until at least {0}.", At(toUtc)) : TrF("Cheap now, until {0}.", At(toUtc))) +
+          " " + Tr("A good time for a long render, a game download or a backup.")
+        : open ? TrF("The next cheap stretch starts {0} and lasts until at least {1}.", At(fromUtc), At(toUtc))
+        : TrF("The next cheap stretch starts {0} and lasts until {1}.", At(fromUtc), At(toUtc)), Theme.Signal));
     }
 
     /// <summary>"Today from 2.1 c/kWh at 03:00 to 24.5 c/kWh at 18:00, average 9.8 c/kWh."</summary>
@@ -760,9 +762,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (cheapest == null || dearest == null || minutes <= 0)
         return null;
-      return "Today from " + EnergyText.Price(cheapest.PricePerKWh, symbol, code) + " at " +
-        EnergyText.Time(cheapest.StartUtc) + " to " + EnergyText.Price(dearest.PricePerKWh, symbol, code) + " at " +
-        EnergyText.Time(dearest.StartUtc) + ", average " + EnergyText.Price(sum / minutes, symbol, code) + ".";
+      return TrF("Today from {0} at {1} to {2} at {3}, average {4}.", EnergyText.Price(cheapest.PricePerKWh, symbol, code),
+        EnergyText.Time(cheapest.StartUtc), EnergyText.Price(dearest.PricePerKWh, symbol, code),
+        EnergyText.Time(dearest.StartUtc), EnergyText.Price(sum / minutes, symbol, code));
     }
 
     // ---- layout ---------------------------------------------------------------------
@@ -807,16 +809,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       Theme t = Theme;
-      DrawHead(g, "Electricity price", caption, headBounds.Left, headBounds.Top, headBounds.Width);
+      DrawHead(g, Tr("Electricity price"), caption, headBounds.Left, headBounds.Top, headBounds.Width);
       if (hasNow) {
-        int captionWidth = Measure("NOW", CaptionFont).Width;
-        Write(g, "NOW", CaptionFont, new Point(nowBounds.Right - captionWidth, nowBounds.Top + S(2)), t.TextTertiary);
+        string nowLabel = Tr("NOW");
+        int captionWidth = Measure(nowLabel, CaptionFont).Width;
+        Write(g, nowLabel, CaptionFont, new Point(nowBounds.Right - captionWidth, nowBounds.Top + S(2)), t.TextTertiary);
         DrawFigure(g, nowPrice, TileFont, TileUnitFont, nowBounds.Left, nowBounds.Top + CaptionFont.Height, t.Text);
       }
       if (prices.Count == 0) {
         DrawEmpty(g, plotArea, report?.PriceMode == PriceMode.Spot
-          ? "Waiting for today's prices from the price service."
-          : "No hourly prices to show.");
+          ? Tr("Waiting for today's prices from the price service.")
+          : Tr("No hourly prices to show."));
       } else {
         DrawChart(g);
       }
@@ -858,8 +861,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Days: the midnight between them, their names, and the hours.
       float mid = X(dayStart.AddDays(1).ToUniversalTime());
       g.DrawLine(PaintCache.Pen(t.BorderStrong, Math.Max(1f, SF(1))), (int)mid, plot.Top - S(14), (int)mid, plot.Bottom + S(4));
-      Write(g, "TODAY", CaptionFont, new Point(plot.Left, plot.Top - S(16)), t.TextSecondary);
-      Write(g, "TOMORROW", CaptionFont, new Point((int)mid + S(6), plot.Top - S(16)), t.TextSecondary);
+      Write(g, Tr("TODAY"), CaptionFont, new Point(plot.Left, plot.Top - S(16)), t.TextSecondary);
+      Write(g, Tr("TOMORROW"), CaptionFont, new Point((int)mid + S(6), plot.Top - S(16)), t.TextSecondary);
       for (int h = 0; h < 48; h += 6) {
         if (h == 0 || h == 24)
           continue;
@@ -875,7 +878,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (!tomorrowKnown) {
         RectangleF empty = RectangleF.FromLTRB(mid + S(1), plot.Top, plot.Right, plot.Bottom);
         g.FillRectangle(PaintCache.Brush(Theme.Blend(t.Surface, t.SurfaceSunken, 0.45f)), empty);
-        TextRenderer.DrawText(g, "Not published yet", SmallFont, Rectangle.Round(empty), t.TextTertiary,
+        TextRenderer.DrawText(g, Tr("Not published yet"), SmallFont, Rectangle.Round(empty), t.TextTertiary,
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       }
 
@@ -930,11 +933,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
           new TipLine(EnergyText.Price(p.PricePerKWh, r.CurrencySymbol, r.CurrencyCode))
         };
         if (twoLevels)
-          lines.Add(p.PricePerKWh <= cheapLevel ? new TipLine("Night price", t.Signal) : new TipLine("Day price"));
+          lines.Add(p.PricePerKWh <= cheapLevel ? new TipLine(Tr("Night price"), t.Signal) : new TipLine(Tr("Day price")));
         else if (InWindow(r.CheapestToday, p) || InWindow(r.CheapestTomorrow, p))
-          lines.Add(new TipLine("Part of the cheapest three hours", t.Signal));
+          lines.Add(new TipLine(Tr("Part of the cheapest three hours"), t.Signal));
         else if (EnergyText.PriceInAxisUnit(p.PricePerKWh, r.CurrencyCode) >= expensiveFrom)
-          lines.Add(new TipLine("Among the dearest tenth", Theme.Blend(t.Surface, t.Warm, 0.72f)));
+          lines.Add(new TipLine(Tr("Among the dearest tenth"), Theme.Blend(t.Surface, t.Warm, 0.72f)));
         DrawTip(g, lines, (int)X(p.StartUtc + TimeSpan.FromTicks(p.Length.Ticks / 2)), plot.Top, plotArea);
       }
     }

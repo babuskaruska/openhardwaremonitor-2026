@@ -50,8 +50,8 @@ namespace OpenHardwareMonitor.GUI {
       // A curve whose temperature ran away sent its fan to full speed
       // (FanCurveController); raised on the sensor thread.
       fanCurves.Overheated += (sender, e) => BeginInvokeIfAlive(() => systemTray.ShowNotification(
-        "Fan at full speed", e.SensorName + " reached " + e.Temperature.ToString("0", CultureInfo.CurrentCulture) +
-        " °C, so its fan was set to full speed. The fan curve takes over again once it has cooled down.",
+        Tr("Fan at full speed"), TrF("{0} reached {1} °C, so its fan was set to full speed. The fan curve takes over again once it has cooled down.",
+          e.SensorName, e.Temperature.ToString("0", CultureInfo.CurrentCulture)),
         ToolTipIcon.Warning, () => ShowPage(2)));
     }
 
@@ -108,7 +108,7 @@ namespace OpenHardwareMonitor.GUI {
       fans.KeywordsForLastRow("fan control speed curve");
       BuildFanSafetySettings(fans); // MainForm.FanSafety.cs
       fans.AddInfo("Access", () => ((IFanControlHost)this).AccessNote ??
-        "Fan speeds can be changed on this PC.");
+        Tr("Fan speeds can be changed on this PC."));
       fans.AddButton("Fans page", "Fixed speeds, curves, profiles and calibration for each fan (Ctrl+3).", "Open",
         () => {
           int index = System.Array.IndexOf(pages, fansPage);
@@ -118,8 +118,8 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private ToolStripMenuItem CreateFanProfileMenu() {
-      ToolStripMenuItem menu = new ToolStripMenuItem("Fan profile");
-      ToolStripMenuItem enable = new ToolStripMenuItem("Fan control");
+      ToolStripMenuItem menu = new ToolStripMenuItem(Tr("Fan profile"));
+      ToolStripMenuItem enable = new ToolStripMenuItem(Tr("Fan control"));
       enable.Click += delegate { FanControlEnabled = !FanControlEnabled; };
       menu.DropDownItems.Add(enable);
       menu.DropDownItems.Add(new ToolStripSeparator());
@@ -130,7 +130,7 @@ namespace OpenHardwareMonitor.GUI {
         items.Add(item);
         menu.DropDownItems.Add(item);
       }
-      ToolStripMenuItem none = new ToolStripMenuItem("No controllable fans were found") {
+      ToolStripMenuItem none = new ToolStripMenuItem(Tr("No controllable fans were found")) {
         Enabled = false,
         Visible = false
       };

@@ -152,9 +152,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   public sealed class SensorCard : Control, IUiCacheOwner {
 
-    private const string DetailsText = "DETAILS";
-    private const string OpenHistoryText = "OPEN HISTORY";
-    private const string AllSensorsText = "ALL SENSORS";
+    private static string? openHistoryLink, allSensorsLink;
+    private static string DetailsText => Tr("DETAILS");
+    private static string OpenHistoryLink => openHistoryLink ??= Tr("OPEN HISTORY") + "  ›";
+    private static string AllSensorsLink => allSensorsLink ??= Tr("ALL SENSORS") + "  ›";
     private const int MeterSegments = 20;
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
@@ -910,7 +911,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             theme.ForSeverity(model.HeroSeverity), mix);
           DrawTrend(g!, area, model.Trend!, trendColor, MinimumTrendRange(), trendReveal.Value);
           bool opens = trendHover && TrendClickable;
-          Write(g!, opens ? OpenHistoryText + "  ›" : Theme.Caption(model.TrendLabel), captionFont,
+          Write(g!, opens ? OpenHistoryLink : Theme.Caption(model.TrendLabel), captionFont,
             new RectangleF(area.Left, y + heroFontHeight - S(2), area.Width, captionFontHeight),
             opens ? theme.Text : theme.TextTertiary, TextFormatFlags.Right);
         }
@@ -1114,7 +1115,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           theme.ForSeverity(model.HeroSeverity), mix);
         DrawTrend(g!, area, model.Trend!, trendColor, MinimumTrendRange(), trendReveal.Value);
         if (trendHover && TrendClickable)
-          Write(g!, OpenHistoryText + "  ›", caption,
+          Write(g!, OpenHistoryLink, caption,
             new RectangleF(area.Left, y + hero.Height - S(2), area.Width, caption.Height),
             theme.Text, TextFormatFlags.Right);
       }
@@ -1229,12 +1230,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       // Footer link to the full list.
       y += S(14);
-      Size linkSize = TextRenderer.MeasureText(AllSensorsText + "  ›", captionFont!, Size.Empty, Flags);
+      Size linkSize = TextRenderer.MeasureText(AllSensorsLink, captionFont!, Size.Empty, Flags);
       RectangleF link = new RectangleF(x, y, linkSize.Width, captionFontHeight);
       if (drawing) {
         allSensorsHitRegion = ToControl(RectangleF.Inflate(link, S(6), S(6)));
         if (Dirty(link))
-          Write(g!, AllSensorsText + "  ›", captionFont, x, y, allSensorsHover ? theme.Text : theme.TextSecondary);
+          Write(g!, AllSensorsLink, captionFont, x, y, allSensorsHover ? theme.Text : theme.TextSecondary);
       }
       return y + captionFontHeight;
     }

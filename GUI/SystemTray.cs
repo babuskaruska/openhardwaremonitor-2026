@@ -41,18 +41,18 @@ namespace OpenHardwareMonitor.GUI {
       this.mainIcon = new NotifyIcon();
 
       contextMenu = new ContextMenuStrip();
-      ToolStripMenuItem hideShowItem = new ToolStripMenuItem("Show or hide");
+      ToolStripMenuItem hideShowItem = new ToolStripMenuItem(Tr("Show or hide"));
       hideShowItem.Click += delegate(object obj, EventArgs args) {
         SendHideShowCommand();
       };
       contextMenu.Items.Add(hideShowItem);
-      ToolStripMenuItem exportItem = new ToolStripMenuItem("Export for AI");
+      ToolStripMenuItem exportItem = new ToolStripMenuItem(Tr("Export for AI"));
       exportItem.Click += delegate(object obj, EventArgs args) {
         SendExportDiagnosticsCommand();
       };
       contextMenu.Items.Add(exportItem);
       contextMenu.Items.Add(new ToolStripSeparator());
-      ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit");
+      ToolStripMenuItem exitItem = new ToolStripMenuItem(Tr("Exit"));
       exitItem.Click += delegate(object obj, EventArgs args) {
         SendExitCommand();
       };

@@ -108,7 +108,7 @@ namespace OpenHardwareMonitor.GUI {
       double fps = Math.Round(live.Fps);
       if (gameChipText == null || fps != gameChipFps) {
         gameChipFps = fps;
-        gameChipText = "Playing  ·  " + GameLabText.Fps(live.Fps) + " FPS";
+        gameChipText = TrF("Playing  ·  {0} FPS", GameLabText.Fps(live.Fps));
       }
       return gameChipText;
     }
@@ -125,7 +125,7 @@ namespace OpenHardwareMonitor.GUI {
       if (page == null || service == null)
         return;
       BringWindowForward();
-      page.BackText = currentPage < navigation.Tabs.Length ? navigation.Tabs[currentPage] : "Back";
+      page.BackText = currentPage < navigation.Tabs.Length ? navigation.Tabs[currentPage] : Tr("Back");
       RefreshGameLabSessions(true);
       page.ShowLive(service.Live);
       if (!page.Visible) {
@@ -192,7 +192,7 @@ namespace OpenHardwareMonitor.GUI {
         void Apply() {
           if (form.IsDisposed)
             return;
-          ApplicationLog.Info("Game lab: fan profile " + FanProfileStore.DisplayName(kind) + " (game profile switch).");
+          ApplicationLog.Info("Game lab: fan profile " + kind + " (game profile switch).");
           form.FanService.ApplyProfile(kind);
         }
         if (!UiThread.Redirect(Apply))
@@ -202,7 +202,7 @@ namespace OpenHardwareMonitor.GUI {
 
     // ---- settings -----------------------------------------------------------------------
 
-    private static readonly string[] ProfileNames = { "Silent", "Balanced", "Performance" };
+    private static string[] ProfileNames => new[] { Tr("Silent"), Tr("Balanced"), Tr("Performance") };
 
     private void BuildGameLabSettings(SettingsPanel page) {
       GameLabService? service = gameLab;
@@ -249,8 +249,8 @@ namespace OpenHardwareMonitor.GUI {
       profile.AddChoice("At the desktop", null, ProfileNames, () => (int)service.DesktopProfile,
         index => service.DesktopProfile = (FanProfileKind)index);
       profile.AddInfo("Fan control", () => FanControlSettings.IsEnabled(settings)
-        ? "On. The game profile switch may change fan speeds."
-        : "Off (Settings › Fans), so the game profile switch does nothing.");
+        ? Tr("On. The game profile switch may change fan speeds.")
+        : Tr("Off (Settings › Fans), so the game profile switch does nothing."));
 
       SettingsSection data = page.AddSection("Recorded sessions", "In game-sessions.json, for two years.");
       data.AddButton("Recorded sessions", "Deletes every recorded game session. Settings are kept.", "Delete…", ResetGameLabData);
@@ -259,27 +259,26 @@ namespace OpenHardwareMonitor.GUI {
     private static string DescribeGameLab(GameLabService service) {
       GameLabLive live = service.Live;
       if (live.Mode == CaptureMode.Off)
-        return "Off. Recorded sessions are kept.";
+        return Tr("Off. Recorded sessions are kept.");
       switch (live.Capture) {
         case CaptureState.NeedsAdministrator:
-          return "Needs administrator rights: start OHM Bench as administrator.";
+          return Tr("Needs administrator rights: start OHM Bench as administrator.");
         case CaptureState.Unavailable:
-          return live.CaptureProblem ?? "Not available on this PC.";
+          return live.CaptureProblem ?? Tr("Not available on this PC.");
       }
       if (live.Playing)
-        return "Capturing " + live.GameName + " at " + GameLabText.Fps(live.Fps) + " FPS.";
+        return TrF("Capturing {0} at {1} FPS.", live.GameName, GameLabText.Fps(live.Fps));
       if (live.Checking != null)
-        return "Checking " + live.Checking + ".";
+        return TrF("Checking {0}.", live.Checking);
       int count = service.Sessions.Count;
-      return "Waiting for a game. " + (count == 0 ? "No sessions recorded yet."
-        : count == 1 ? "1 session recorded." : count.ToString(System.Globalization.CultureInfo.CurrentCulture) +
-          " sessions recorded.");
+      return Tr("Waiting for a game.") + " " + (count == 0 ? Tr("No sessions recorded yet.")
+        : TrN(count, "1 session recorded.", "{0} sessions recorded."));
     }
 
     private void ResetGameLabData() {
       GameLabService? service = gameLab;
-      if (service != null && ModernMessage.Confirm(this, "Delete the game sessions?", "Every recorded game session is " +
-        "deleted. This cannot be undone.", "Delete"))
+      if (service != null && ModernMessage.Confirm(this, Tr("Delete the game sessions?"), Tr("Every recorded game session is " +
+        "deleted. This cannot be undone."), Tr("Delete")))
         RunExtras("Game lab", service.ResetData);
     }
 

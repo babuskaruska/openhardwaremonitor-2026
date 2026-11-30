@@ -45,9 +45,28 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     /// </summary>
     public string RuleId { get; internal set; } = "";
 
+    /// <summary>
+    /// In English, as the API, diagnostics and Export for AI give it; see
+    /// <see cref="DisplayTitle"/> for the app.
+    /// </summary>
     public string Title { get; internal set; } = "";
 
+    /// <summary>In English, as <see cref="Title"/>; see <see cref="DisplayMessage"/>.</summary>
     public string Message { get; internal set; } = "";
+
+    private string? displayTitle, displayMessage;
+
+    /// <summary><see cref="Title"/> in the language of the app, written when the alert was raised.</summary>
+    public string DisplayTitle {
+      get { return displayTitle ?? Title; }
+      internal set { displayTitle = value; }
+    }
+
+    /// <summary><see cref="Message"/> in the language of the app.</summary>
+    public string DisplayMessage {
+      get { return displayMessage ?? Message; }
+      internal set { displayMessage = value; }
+    }
 
     public string? HardwareName { get; internal set; }
 
@@ -91,27 +110,27 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     public static readonly IReadOnlyList<AlertRuleInfo> All = Array.AsReadOnly(new[] {
       new AlertRuleInfo(DiagnosticRules.CpuTemperatureNearTjMax,
-        "Processor near its temperature limit", TimeSpan.FromSeconds(30)),
+        Tr("Processor near its temperature limit"), TimeSpan.FromSeconds(30)),
       new AlertRuleInfo(DiagnosticRules.GpuTemperatureHigh,
-        "Graphics card hot", TimeSpan.FromSeconds(30)),
+        Tr("Graphics card hot"), TimeSpan.FromSeconds(30)),
       new AlertRuleInfo(DiagnosticRules.StorageTemperatureHigh,
-        "Drive hot", TimeSpan.FromSeconds(60)),
+        Tr("Drive hot"), TimeSpan.FromSeconds(60)),
       new AlertRuleInfo(DiagnosticRules.FanStoppedWhileHot,
-        "Fan stopped while hot", TimeSpan.FromSeconds(30)),
+        Tr("Fan stopped while hot"), TimeSpan.FromSeconds(30)),
       new AlertRuleInfo(DiagnosticRules.StorageMediaErrors,
-        "New drive media errors", TimeSpan.Zero),
+        Tr("New drive media errors"), TimeSpan.Zero),
       new AlertRuleInfo(DiagnosticRules.StorageSpareLow,
-        "SSD spare capacity low", TimeSpan.Zero),
+        Tr("SSD spare capacity low"), TimeSpan.Zero),
       new AlertRuleInfo(DiagnosticRules.VoltageOutOfRange,
-        "Supply voltage out of range", TimeSpan.FromSeconds(10)),
+        Tr("Supply voltage out of range"), TimeSpan.FromSeconds(10)),
       new AlertRuleInfo(DiagnosticRules.CmosBatteryLow,
-        "CMOS battery low", TimeSpan.FromSeconds(60)),
+        Tr("CMOS battery low"), TimeSpan.FromSeconds(60)),
       // Raised from cooling health (weeks of history), at most weekly per component.
       new AlertRuleInfo(DiagnosticRules.CoolingWorse,
-        "Cooling got worse", TimeSpan.Zero),
+        Tr("Cooling got worse"), TimeSpan.Zero),
       // Raised from network data usage, once per billing cycle at 80 % and at 100 %.
       new AlertRuleInfo(DiagnosticRules.DataCap,
-        "Monthly data cap nearly used", TimeSpan.Zero)
+        Tr("Monthly data cap nearly used"), TimeSpan.Zero)
     });
 
     public static TimeSpan Duration(string ruleId) {

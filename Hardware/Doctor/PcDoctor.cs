@@ -72,9 +72,9 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         foreach (HealthItem item in Crashes.Findings) {
           if (item.Area != CrashAnalyzer.Area || item.Verdict == HealthVerdict.NotEnoughData)
             continue;
-          if (item.Name == "Hardware errors (WHEA)")
+          if (item.Id == "Hardware errors (WHEA)")
             continue; // the report's own Windows errors check counts these
-          if (item.Name == "Unexpected restarts" && item.Verdict == HealthVerdict.Good)
+          if (item.Id == "Unexpected restarts" && item.Verdict == HealthVerdict.Good)
             continue;
           list.Add(item);
         }
@@ -95,7 +95,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public static DoctorReport Analyze(DoctorInput input) {
       CrashAnalysis crashes = CrashAnalyzer.Analyze(new CrashAnalysisInput {
         NowUtc = input.NowUtc, Days = input.CrashDays, Events = input.Events ?? Array.Empty<CrashEvent>(),
-        Problem = input.Events == null ? input.EventsProblem ?? "The Windows logs were not read." : input.EventsProblem,
+        Problem = input.Events == null ? input.EventsProblem ?? Tr("The Windows logs were not read.") : input.EventsProblem,
         History = input.History, Throttling = input.Throttling
       });
       PsuAnalysis psu = PsuAnalyzer.Analyze(new PsuAnalysisInput {

@@ -16,6 +16,7 @@ using System.Globalization;
 using OpenHardwareMonitor.Hardware.Energy;
 using OpenHardwareMonitor.Hardware.Health;
 using OpenHardwareMonitor.Hardware.Stress;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Reports {
 
@@ -104,7 +105,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       HealthReport report = new HealthReport {
         Id = input.Id ?? NewId(now),
         CreatedUtc = now,
-        AppVersion = input.AppVersion
+        AppVersion = input.AppVersion,
+        Language = Translations.Current.IsSource ? null : Translations.Current.Id
       };
       AddSystem(report, input.Inventory);
       AddCooling(report, input.Cooling);
@@ -127,13 +129,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       Summarize(report);
       report.Reliability = ReliabilityScore.Compute(report.Items, report.CoolingEfficiency, DataDays(input, now));
 
-      report.Limits.Add("Verdicts compare this PC with its own earlier readings and with the limits of its parts, not with other PCs.");
-      report.Limits.Add("A clean report does not prove a part will not fail; it shows nothing measurable pointed that way.");
+      report.Limits.Add(Tr("Verdicts compare this PC with its own earlier readings and with the limits of its parts, not with other PCs."));
+      report.Limits.Add(Tr("A clean report does not prove a part will not fail; it shows nothing measurable pointed that way."));
       bool unsupported = report.Coverage.Exists(r => r.Unsupported.Count > 0);
       if (unsupported)
-        report.Limits.Add("Some readings are not available on this PC (see Sensor coverage), so problems there cannot be seen.");
+        report.Limits.Add(Tr("Some readings are not available on this PC (see Sensor coverage), so problems there cannot be seen."));
       if (report.Coverage.Exists(r => r.EstimatedCount > 0))
-        report.Limits.Add("Estimated readings are worked out from other sensors and are less precise than measured ones.");
+        report.Limits.Add(Tr("Estimated readings are worked out from other sensors and are less precise than measured ones."));
       return report;
     }
 
@@ -149,7 +151,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     internal static void Settle(HealthItem item) {
       if (item.Verdict == HealthVerdict.Problem && item.Confidence <= HealthConfidence.Low) {
         item.Verdict = HealthVerdict.Watch;
-        item.Evidence.Add("Shown as one to keep an eye on rather than a problem: there is too little data to be sure.");
+        item.Evidence.Add(Tr("Shown as one to keep an eye on rather than a problem: there is too little data to be sure."));
       }
       if (item.Verdict == HealthVerdict.NotEnoughData)
         item.Confidence = HealthConfidence.None;
@@ -164,28 +166,31 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
       if (problems > 0) {
         report.Overall = HealthVerdict.Problem;
-        report.OverallText = Count(problems, "problem", "problems") + " found" +
-          (watch > 0 ? ", and " + Count(watch, "thing", "things") + " to keep an eye on." : ".");
+        string found = TrN(problems, "{0} problem found", "{0} problems found");
+        report.OverallText = watch > 0
+          ? TrF("{0}, and {1} to keep an eye on.", found, TrN(watch, "{0} thing", "{0} things"))
+          : TrF("{0}.", found);
       } else if (watch > 0) {
         report.Overall = HealthVerdict.Watch;
-        report.OverallText = "No problems found, but " + Count(watch, "thing", "things") + " to keep an eye on.";
+        report.OverallText = TrF("No problems found, but {0} to keep an eye on.", TrN(watch, "{0} thing", "{0} things"));
       } else if (good >= MinimumGoodChecks && good * 2 >= report.Items.Count) {
         report.Overall = HealthVerdict.Good;
         int open = report.Items.Count - good;
-        report.OverallText = "No problems found in what could be measured: " + Count(good, "check", "checks") + " good" +
-          (open > 0 ? ", " + open.ToString(C) + " without enough data yet." : ".");
+        string checks = TrN(good, "{0} check", "{0} checks");
+        report.OverallText = open > 0
+          ? TrF("No problems found in what could be measured: {0} good, {1} without enough data yet.", checks, open.ToString(C))
+          : TrF("No problems found in what could be measured: {0} good.", checks);
       } else if (good > 0) {
         // A few good checks are not enough to call the whole PC good.
         report.Overall = HealthVerdict.NotEnoughData;
-        report.OverallText = "Too little data yet for an overall verdict: " + Count(good, "check", "checks") + " good, " +
-          (report.Items.Count - good).ToString(C) + " without enough data. Keep OHM Bench running for a few days, or run a stability test.";
+        report.OverallText = TrF("Too little data yet for an overall verdict: {0} good, {1} without enough data. " +
+          "Keep OHM Bench running for a few days, or run a stability test.",
+          TrN(good, "{0} check", "{0} checks"), (report.Items.Count - good).ToString(C));
       } else {
         report.Overall = HealthVerdict.NotEnoughData;
-        report.OverallText = "Too little data yet for a verdict. Keep OHM Bench running for a few days, or run a stability test.";
+        report.OverallText = Tr("Too little data yet for a verdict. Keep OHM Bench running for a few days, or run a stability test.");
       }
     }
-
-    private static string Count(int n, string one, string many) => n.ToString(C) + " " + (n == 1 ? one : many);
 
     /// <summary>
     /// The days of readings the checks rest on: the longest of cooling
@@ -205,7 +210,6 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         days = Math.Max(days, (nowUtc - since).TotalDays);
       return (int)Math.Max(0, Math.Floor(days));
     }
-
     // ---- system ----------------------------------------------------------------------------
 
     private static void AddSystem(HealthReport report, InventoryReport? inventory) {
@@ -218,15 +222,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       InventorySection? sys = inventory.Find("system");
       if (sys != null && sys.Devices.Count > 0) {
         InventoryDevice os = sys.Devices[0];
-        Fact("Windows", string.Join(" ", new[] { os.Find("Windows"), os.Find("Version") }).Trim() +
-          (os.Find("Build") is string b ? ", build " + b : ""));
+        string windows = string.Join(" ", new[] { os.Find("Windows"), os.Find("Version") }).Trim();
+        Fact("Windows", os.Find("Build") is string b ? TrF("{0}, build {1}", windows, b) : windows);
       }
       foreach (InventoryDevice d in inventory.Find("cpu")?.Devices ?? new List<InventoryDevice>()) {
-        Fact("Processor", d.Name);
+        Fact(Tr("Processor"), d.Name);
         report.Hardware.Add(new HardwarePart("CPU", d.Name));
       }
       foreach (InventoryDevice d in inventory.Find("board")?.Devices ?? new List<InventoryDevice>()) {
-        Fact("Motherboard", d.Name);
+        Fact(Tr("Motherboard"), d.Name);
         report.Hardware.Add(new HardwarePart("MB", d.Name));
         string? bios = d.Find("BIOS version");
         if (bios != null) {
@@ -238,18 +242,18 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (memory != null && memory.Devices.Count > 0) {
         InventoryDevice m = memory.Devices[0];
         string summary = string.Join(", ", NotEmpty(m.Find("Installed"), m.Find("Speed")));
-        Fact("Memory", summary);
+        Fact(Tr("Memory"), summary);
         if (summary.Length > 0)
           report.Hardware.Add(new HardwarePart("RAM", summary));
         for (int i = 1; i < memory.Devices.Count; i++)
           report.Hardware.Add(new HardwarePart("RAM", memory.Devices[i].Name));
       }
       foreach (InventoryDevice d in inventory.Find("gpu")?.Devices ?? new List<InventoryDevice>()) {
-        Fact("Graphics", d.Name + (d.Find("Video memory") is string v ? ", " + v : ""));
+        Fact(Tr("Graphics"), d.Name + (d.Find("Video memory") is string v ? ", " + v : ""));
         report.Hardware.Add(new HardwarePart("GPU", d.Name));
       }
       foreach (InventoryDevice d in inventory.Find("storage")?.Devices ?? new List<InventoryDevice>()) {
-        Fact("Drive", d.Name + (d.Find("Capacity") is string cap ? ", " + cap : ""));
+        Fact(Tr("Drive"), d.Name + (d.Find("Capacity") is string cap ? ", " + cap : ""));
         report.Hardware.Add(new HardwarePart("SSD", d.Name));
       }
       foreach (InventoryDevice d in inventory.Find("battery")?.Devices ?? new List<InventoryDevice>())
@@ -258,7 +262,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         report.Hardware.Add(new HardwarePart("USB", d.Name));
       InventorySection? access = inventory.Find("access");
       if (access != null && access.Devices.Count > 0)
-        Fact("Sensor access", access.Devices[0].Find("Access") is string a && a.IndexOf(" (", StringComparison.Ordinal) > 0
+        Fact(Tr("Sensor access"), access.Devices[0].Find("Access") is string a && a.IndexOf(" (", StringComparison.Ordinal) > 0
           ? a.Substring(0, a.IndexOf(" (", StringComparison.Ordinal)) : access.Devices[0].Find("Access"));
     }
 
@@ -281,23 +285,23 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     internal static string KindName(CoolingComponentKind kind) {
       switch (kind) {
-        case CoolingComponentKind.Cpu: return "Processor cooling";
-        case CoolingComponentKind.Gpu: return "Graphics card cooling";
-        case CoolingComponentKind.Drive: return "Drive temperature";
-        case CoolingComponentKind.Vrm: return "Power stage (VRM) cooling";
-        case CoolingComponentKind.Chipset: return "Chipset cooling";
-        default: return "Memory temperature";
+        case CoolingComponentKind.Cpu: return Tr("Processor cooling");
+        case CoolingComponentKind.Gpu: return Tr("Graphics card cooling");
+        case CoolingComponentKind.Drive: return Tr("Drive temperature");
+        case CoolingComponentKind.Vrm: return Tr("Power stage (VRM) cooling");
+        case CoolingComponentKind.Chipset: return Tr("Chipset cooling");
+        default: return Tr("Memory temperature");
       }
     }
 
     private static void AddCooling(HealthReport report, CoolingReport? cooling) {
       if (cooling == null || !cooling.Enabled) {
         report.Items.Add(new HealthItem {
-          Area = "Cooling", Name = "Cooling health", Verdict = HealthVerdict.NotEnoughData,
-          Headline = cooling == null ? "Cooling health was not available for this report." : "Cooling health is turned off.",
-          Limits = "Without it, a slow loss of cooling (dust, dried thermal paste, a weak fan) cannot be seen. " +
-            "Turn it on in Settings › Health; it learns this PC's normal temperatures over about two weeks."
-        });
+          Area = "Cooling", Verdict = HealthVerdict.NotEnoughData,
+          Headline = cooling == null ? Tr("Cooling health was not available for this report.") : Tr("Cooling health is turned off."),
+          Limits = Tr("Without it, a slow loss of cooling (dust, dried thermal paste, a weak fan) cannot be seen. " +
+            "Turn it on in Settings › Health; it learns this PC's normal temperatures over about two weeks.")
+        }.Named(() => Tr("Cooling health")));
         return;
       }
       foreach (ComponentHealth component in cooling.Components) {
@@ -305,16 +309,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           continue;
         HealthItem item = new HealthItem {
           Area = "Cooling",
-          Name = KindName(component.Kind) + (component.Kind == CoolingComponentKind.Drive || component.Kind == CoolingComponentKind.Memory
-            ? " (" + component.Name + ")" : ""),
-          Headline = component.Summary.Length > 0 ? component.Summary : "Cooling of " + component.Name + ".",
+          Headline = component.Summary.Length > 0 ? component.Summary : TrF("Cooling of {0}.", component.Name),
           Verdict = component.Verdict switch {
             CoolingVerdict.Good => HealthVerdict.Good,
             CoolingVerdict.Watch => HealthVerdict.Watch,
             CoolingVerdict.Worse => HealthVerdict.Problem,
             _ => HealthVerdict.NotEnoughData
           }
-        };
+        }.Named(() => component.Kind == CoolingComponentKind.Drive || component.Kind == CoolingComponentKind.Memory
+          ? TrF("{0} ({1})", KindName(component.Kind), component.Name) : KindName(component.Kind));
         int readyBands = 0;
         foreach (CoolingBandHealth band in component.Bands) {
           if (band.Recent != null && !double.IsNaN(band.Recent.MeanTemperature) && band.Recent.Hours > 0) {
@@ -331,11 +334,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           readyBands++;
           if (band.Baseline != null && band.Recent != null && !double.IsNaN(band.Baseline.MeanTemperature) &&
             !double.IsNaN(band.Recent.MeanTemperature)) {
-            string rise = !double.IsNaN(band.RiseChange)
-              ? " (" + Signed(band.RiseChange) + " °C above the reference)" : "";
-            item.Evidence.Add(BandName(band.Band) + " load: " + band.Recent.MeanTemperature.ToString("0", C) + " °C on average over the last " +
-              band.RecentDays.ToString(C) + " days, " + band.Baseline.MeanTemperature.ToString("0", C) + " °C over the " +
-              band.BaselineDays.ToString(C) + " baseline days" + rise + ".");
+            string bandText = HealthReport.BandText(BandName(band.Band));
+            string recentMean = band.Recent.MeanTemperature.ToString("0", C), baselineMean = band.Baseline.MeanTemperature.ToString("0", C);
+            string recentDays = TrN(band.RecentDays, "{0} days", "{0} days");
+            string baselineDays = TrN(band.BaselineDays, "{0} baseline days", "{0} baseline days");
+            item.Evidence.Add(!double.IsNaN(band.RiseChange)
+              ? TrF("{0} load: {1} °C on average over the last {2}, {3} °C over the {4} ({5} °C above the reference).",
+                bandText, recentMean, recentDays, baselineMean, baselineDays, Signed(band.RiseChange))
+              : TrF("{0} load: {1} °C on average over the last {2}, {3} °C over the {4}.",
+                bandText, recentMean, recentDays, baselineMean, baselineDays));
           }
         }
         foreach (CoolingFinding f in component.Findings)
@@ -347,19 +354,21 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           : HealthConfidence.Low;
         if (item.Verdict == HealthVerdict.NotEnoughData) {
           item.Headline = component.Learning.Text.Length > 0 ? component.Learning.Text
-            : "Still learning this part's normal temperatures (" + component.DaysRecorded.ToString(C) + " days so far).";
+            : TrN(component.DaysRecorded, "Still learning this part's normal temperatures ({0} days so far).",
+              "Still learning this part's normal temperatures ({0} days so far).");
         }
-        item.Limits = "Compared with this PC's own baseline days, not with other PCs. " + (cooling.AmbientKnown
-          ? "Room temperature from " + cooling.AmbientSensorName + "."
-          : "No room temperature sensor: a warm day is evened out with the other parts' idle temperatures, so small changes are not shown.");
+        item.Limits = cooling.AmbientKnown
+          ? TrF("Compared with this PC's own baseline days, not with other PCs. Room temperature from {0}.", cooling.AmbientSensorName)
+          : Tr("Compared with this PC's own baseline days, not with other PCs. " +
+            "No room temperature sensor: a warm day is evened out with the other parts' idle temperatures, so small changes are not shown.");
         report.Items.Add(item);
       }
       if (report.Items.FindIndex(i => i.Area == "Cooling") < 0) {
         report.Items.Add(new HealthItem {
-          Area = "Cooling", Name = "Cooling health", Verdict = HealthVerdict.NotEnoughData,
-          Headline = "No part with a temperature sensor has been learned yet.",
-          Limits = "Processor temperatures need the PawnIO driver and administrator rights."
-        });
+          Area = "Cooling", Verdict = HealthVerdict.NotEnoughData,
+          Headline = Tr("No part with a temperature sensor has been learned yet."),
+          Limits = Tr("Processor temperatures need the PawnIO driver and administrator rights.")
+        }.Named(() => Tr("Cooling health")));
       }
     }
 
@@ -372,10 +381,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         int drives = inventory?.Find("storage")?.Devices.Count ?? 0;
         if (drives > 0)
           report.Items.Add(new HealthItem {
-            Area = "Drives", Name = "Drive health", Verdict = HealthVerdict.NotEnoughData,
-            Headline = wear == null || !wear.Enabled ? "The drive wear forecast is turned off." : "No drive reported its health (SMART).",
-            Limits = "Hard disks and some USB drives do not report wear. SATA drives need administrator rights for SMART."
-          });
+            Area = "Drives", Verdict = HealthVerdict.NotEnoughData,
+            Headline = wear == null || !wear.Enabled ? Tr("The drive wear forecast is turned off.") : Tr("No drive reported its health (SMART)."),
+            Limits = Tr("Hard disks and some USB drives do not report wear. SATA drives need administrator rights for SMART.")
+          }.Named(() => Tr("Drive health")));
         return;
       }
       foreach (DriveWear d in wear.Drives) {
@@ -391,19 +400,20 @@ namespace OpenHardwareMonitor.Hardware.Reports {
             DriveWearVerdict.Worse => HealthVerdict.Problem,
             _ => HealthVerdict.NotEnoughData
           },
-          Headline = d.Forecast.Length > 0 ? d.Forecast : "Health counters of " + d.Name + "."
+          Headline = d.Forecast.Length > 0 ? d.Forecast : TrF("Health counters of {0}.", d.Name)
         };
         if (!double.IsNaN(d.LifeRemaining))
-          item.Evidence.Add("The drive's own wear indicator: " + d.LifeRemaining.ToString("0", C) + " % of its rated life left.");
+          item.Evidence.Add(TrF("The drive's own wear indicator: {0} % of its rated life left.", d.LifeRemaining.ToString("0", C)));
         if (!double.IsNaN(d.WrittenGigabytes))
-          item.Evidence.Add((d.WrittenGigabytes / 1000).ToString("0.0", C) + " TB written in total.");
+          item.Evidence.Add(TrF("{0} TB written in total.", (d.WrittenGigabytes / 1000).ToString("0.0", C)));
         if (!double.IsNaN(d.MediaErrors)) {
           counters = true;
-          item.Evidence.Add(d.MediaErrors.ToString("0", C) + " media errors" +
-            (!double.IsNaN(d.MediaErrorsRecent) && d.MediaErrorsRecent > 0 ? ", " + d.MediaErrorsRecent.ToString("0", C) + " of them recently" : "") + ".");
+          item.Evidence.Add(!double.IsNaN(d.MediaErrorsRecent) && d.MediaErrorsRecent > 0
+            ? TrF("{0} media errors, {1} of them recently.", d.MediaErrors.ToString("0", C), d.MediaErrorsRecent.ToString("0", C))
+            : TrF("{0} media errors.", d.MediaErrors.ToString("0", C)));
         }
         if (!double.IsNaN(d.Spare) && !double.IsNaN(d.SpareThreshold))
-          item.Evidence.Add("Spare blocks: " + d.Spare.ToString("0", C) + " % (the drive warns below " + d.SpareThreshold.ToString("0", C) + " %).");
+          item.Evidence.Add(TrF("Spare blocks: {0} % (the drive warns below {1} %).", d.Spare.ToString("0", C), d.SpareThreshold.ToString("0", C)));
         foreach (DriveWearFinding f in d.Findings)
           if (f.Kind == DriveFindingKind.Watch || f.Kind == DriveFindingKind.Worse)
             item.Evidence.Add(f.Message);
@@ -415,7 +425,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           : d.HasPace ? HealthConfidence.Medium
           : !double.IsNaN(d.LifeRemaining) ? HealthConfidence.Medium : HealthConfidence.Low;
         item.Limits = (d.Basis.Length > 0 ? d.Basis + " " : "") +
-          "SMART shows wear and logged errors; a drive can still fail suddenly without warning.";
+          Tr("SMART shows wear and logged errors; a drive can still fail suddenly without warning.");
         report.Items.Add(item);
         report.Drives.Add(new DriveHealthFacts {
           Name = d.Name,
@@ -434,22 +444,23 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (batteries == null)
         return;
       foreach (BatteryFacts b in batteries) {
-        HealthItem item = new HealthItem { Area = "Battery", Name = b.Name.Length > 0 ? b.Name : "Battery" };
+        HealthItem item = b.Name.Length > 0 ? new HealthItem { Area = "Battery", Name = b.Name }
+          : new HealthItem { Area = "Battery" }.Named(() => Tr("Battery"));
         if (!b.WearPercent.HasValue) {
           item.Verdict = HealthVerdict.NotEnoughData;
-          item.Headline = "The battery does not report its designed and full charge capacity.";
+          item.Headline = Tr("The battery does not report its designed and full charge capacity.");
         } else {
           double wear = b.WearPercent.Value;
           item.Verdict = wear < 20 ? HealthVerdict.Good : wear < 50 ? HealthVerdict.Watch : HealthVerdict.Problem;
-          item.Headline = wear < 20 ? "The battery holds most of its designed charge."
-            : wear < 50 ? "The battery has lost a noticeable part of its capacity; it runs shorter than when new."
-            : "The battery holds less than half of its designed charge.";
-          item.Evidence.Add("Wear: " + wear.ToString("0", C) + " % of the designed capacity lost.");
+          item.Headline = wear < 20 ? Tr("The battery holds most of its designed charge.")
+            : wear < 50 ? Tr("The battery has lost a noticeable part of its capacity; it runs shorter than when new.")
+            : Tr("The battery holds less than half of its designed charge.");
+          item.Evidence.Add(TrF("Wear: {0} % of the designed capacity lost.", wear.ToString("0", C)));
           if (b.DesignedWh.HasValue && b.FullChargeWh.HasValue)
-            item.Evidence.Add("Full charge " + b.FullChargeWh.Value.ToString("0.#", C) + " Wh of " + b.DesignedWh.Value.ToString("0.#", C) + " Wh designed.");
+            item.Evidence.Add(TrF("Full charge {0} Wh of {1} Wh designed.", b.FullChargeWh.Value.ToString("0.#", C), b.DesignedWh.Value.ToString("0.#", C)));
           item.Confidence = HealthConfidence.Medium;
         }
-        item.Limits = "From the battery's own fuel gauge, which drifts; a full charge and discharge makes it more accurate.";
+        item.Limits = Tr("From the battery's own fuel gauge, which drifts; a full charge and discharge makes it more accurate.");
         report.Items.Add(item);
       }
     }
@@ -459,10 +470,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     private static void AddThrottling(HealthReport report, ThrottleReport? throttling, DateTime now) {
       if (throttling == null || !throttling.Enabled) {
         report.Items.Add(new HealthItem {
-          Area = "Throttling", Name = "Throttling", Verdict = HealthVerdict.NotEnoughData,
-          Headline = throttling == null ? "The throttling log was not available for this report." : "The throttling log is turned off.",
-          Limits = "Turn it on in Settings › Health to see when heat held the processor or graphics card back."
-        });
+          Area = "Throttling", Verdict = HealthVerdict.NotEnoughData,
+          Headline = throttling == null ? Tr("The throttling log was not available for this report.") : Tr("The throttling log is turned off."),
+          Limits = Tr("Turn it on in Settings › Health to see when heat held the processor or graphics card back.")
+        }.Named(() => Tr("Throttling")));
         return;
       }
       double days = throttling.FirstDate.HasValue ? Math.Max(0, (now.Date - throttling.FirstDate.Value.Date).TotalDays) + 1 : 0;
@@ -476,24 +487,24 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (age < 7)
           concern7 += d.ConcernSeconds;
       }
-      HealthItem item = new HealthItem { Area = "Throttling", Name = "Throttling" };
+      HealthItem item = new HealthItem { Area = "Throttling" }.Named(() => Tr("Throttling"));
       if (days < 2) {
         item.Verdict = HealthVerdict.NotEnoughData;
-        item.Headline = "The throttling log has watched for less than two days.";
+        item.Headline = Tr("The throttling log has watched for less than two days.");
       } else {
         item.Verdict = concern7 >= 3600 ? HealthVerdict.Problem : concern7 >= 300 ? HealthVerdict.Watch : HealthVerdict.Good;
         item.Headline = item.Verdict == HealthVerdict.Good
-          ? "Heat did not hold the processor or graphics card back for long."
-          : "Heat held the processor or graphics card back for " + Minutes(concern7) + " in the last 7 days.";
-        item.Evidence.Add("Heat and hardware slowdowns: " + Minutes(concern7) + " in the last 7 days, " + Minutes(concern30) + " in the last 30.");
-        item.Evidence.Add("All throttling, power limits included: " + Minutes(all30) + " in the last 30 days.");
+          ? Tr("Heat did not hold the processor or graphics card back for long.")
+          : TrF("Heat held the processor or graphics card back for {0} in the last 7 days.", Minutes(concern7));
+        item.Evidence.Add(TrF("Heat and hardware slowdowns: {0} in the last 7 days, {1} in the last 30.", Minutes(concern7), Minutes(concern30)));
+        item.Evidence.Add(TrF("All throttling, power limits included: {0} in the last 30 days.", Minutes(all30)));
         foreach (ThrottleSummary s in throttling.TodaySummary)
           if (s.IsConcern && s.Sentence.Length > 0)
-            item.Evidence.Add("Today: " + s.Sentence + ".");
+            item.Evidence.Add(TrF("Today: {0}.", s.Sentence));
         item.Confidence = days >= 14 ? HealthConfidence.High : days >= 5 ? HealthConfidence.Medium : HealthConfidence.Low;
       }
-      item.Limits = "Power-limit throttling is by design (laptops, small cases) and not counted as a problem. Watched for " +
-        days.ToString("0", C) + " days, only while OHM Bench ran.";
+      item.Limits = TrF("Power-limit throttling is by design (laptops, small cases) and not counted as a problem. " +
+        "Watched for {0} days, only while OHM Bench ran.", days.ToString("0", C));
       report.Items.Add(item);
     }
 
@@ -501,7 +512,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (seconds < 60)
         return seconds.ToString("0", C) + " s";
       if (seconds < 3600)
-        return (seconds / 60).ToString("0", C) + " min";
+        return TrF("{0} min", (seconds / 60).ToString("0", C));
       return (seconds / 3600).ToString("0.#", C) + " h";
     }
 
@@ -509,12 +520,12 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     private static string Outcome(StressOutcome outcome) {
       switch (outcome) {
-        case StressOutcome.Passed: return "Passed";
-        case StressOutcome.Failed: return "Errors found";
-        case StressOutcome.StoppedForSafety: return "Stopped at a safety limit";
-        case StressOutcome.Cancelled: return "Stopped by you";
-        case StressOutcome.CouldNotRun: return "Could not run";
-        default: return "Running";
+        case StressOutcome.Passed: return Tr("Passed");
+        case StressOutcome.Failed: return Tr("Errors found");
+        case StressOutcome.StoppedForSafety: return Tr("Stopped at a safety limit");
+        case StressOutcome.Cancelled: return Tr("Stopped by you");
+        case StressOutcome.CouldNotRun: return Tr("Could not run");
+        default: return Tr("Running");
       }
     }
 
@@ -537,13 +548,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         });
       }
 
-      HealthItem item = new HealthItem { Area = "Stability", Name = "Stability tests" };
+      HealthItem item = new HealthItem { Area = "Stability" }.Named(() => Tr("Stability tests"));
       List<StressRunRecord> recent = list.FindAll(r => (now - r.StartedUtc).TotalDays <= 90 &&
         (r.Outcome == StressOutcome.Passed || r.Outcome == StressOutcome.Failed));
       if (recent.Count == 0) {
         item.Verdict = HealthVerdict.NotEnoughData;
-        item.Headline = list.Count == 0 ? "No stability test has been run." : "No completed stability test in the last 90 days.";
-        item.Limits = "Run a test on the Test page: 30 or 60 minutes without errors earns a certificate.";
+        item.Headline = list.Count == 0 ? Tr("No stability test has been run.") : Tr("No completed stability test in the last 90 days.");
+        item.Limits = Tr("Run a test on the Test page: 30 or 60 minutes without errors earns a certificate.");
         report.Items.Add(item);
         return;
       }
@@ -562,40 +573,43 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       bool latestFailed = latest.Outcome == StressOutcome.Failed || latest.Errors > 0 || latest.WheaErrors > 0;
       if (latestFailed) {
         item.Verdict = HealthVerdict.Problem;
-        item.Headline = "The latest " + StressText.KindName(latest.Kind).ToLowerInvariant() + " test found errors: the PC is not stable under that load.";
-        item.Evidence.Add(latest.StartedUtc.ToString("yyyy-MM-dd", C) + ": " + latest.Errors.ToString(C) + " wrong results, " +
-          latest.WheaErrors.ToString(C) + " Windows hardware errors after " + Minutes(latest.ActualDuration.TotalSeconds) + ".");
+        item.Headline = TrF("The latest {0} test found errors: the PC is not stable under that load.",
+          StressText.KindName(latest.Kind).ToLowerInvariant());
+        item.Evidence.Add(TrF("{0}: {1} wrong results, {2} Windows hardware errors after {3}.", latest.StartedUtc.ToString("yyyy-MM-dd", C),
+          latest.Errors.ToString(C), latest.WheaErrors.ToString(C), Minutes(latest.ActualDuration.TotalSeconds)));
         foreach (string core in latest.FailedCores)
-          item.Evidence.Add("Failed on " + core + ".");
+          item.Evidence.Add(TrF("Failed on {0}.", core));
         if (!string.IsNullOrEmpty(latest.FirstMemoryError))
-          item.Evidence.Add("First memory error: " + latest.FirstMemoryError);
+          item.Evidence.Add(TrF("First memory error: {0}", latest.FirstMemoryError));
         // A wrong result is direct evidence, even from one run.
         item.Confidence = HealthConfidence.High;
       } else if (failed > 0) {
         item.Verdict = HealthVerdict.Watch;
-        item.Headline = "The latest test passed, but an earlier one in the last 90 days found errors.";
-        item.Evidence.Add(Count(failed, "run", "runs") + " with errors; the last on " + lastFailure!.StartedUtc.ToString("yyyy-MM-dd", C) + ".");
+        item.Headline = Tr("The latest test passed, but an earlier one in the last 90 days found errors.");
+        item.Evidence.Add(TrF("{0} with errors; the last on {1}.", TrN(failed, "{0} run", "{0} runs"),
+          lastFailure!.StartedUtc.ToString("yyyy-MM-dd", C)));
         item.Confidence = HealthConfidence.Medium;
       } else {
         item.Verdict = HealthVerdict.Good;
-        item.Headline = "Every completed stability test in the last 90 days passed without errors.";
+        item.Headline = Tr("Every completed stability test in the last 90 days passed without errors.");
         item.Confidence = passedMinutes >= 30 ? HealthConfidence.High : passedMinutes >= 10 ? HealthConfidence.Medium : HealthConfidence.Low;
       }
-      item.Evidence.Add(Minutes(passedMinutes * 60) + " of error-free testing in " + Count(recent.Count, "completed run", "completed runs") + ".");
+      item.Evidence.Add(TrF("{0} of error-free testing in {1}.", Minutes(passedMinutes * 60),
+        TrN(recent.Count, "{0} completed run", "{0} completed runs")));
       if (report.Certificates.Count > 0)
-        item.Evidence.Add(Count(report.Certificates.Count, "certificate", "certificates") + " for passed 30- or 60-minute runs.");
-      item.Limits = "A test covers the load it ran (processor, memory, graphics card or power) for its length; " +
-        "rare errors can need hours to appear. Results are from this PC's settings at the time of each run.";
+        item.Evidence.Add(TrF("{0} for passed 30- or 60-minute runs.", TrN(report.Certificates.Count, "{0} certificate", "{0} certificates")));
+      item.Limits = Tr("A test covers the load it ran (processor, memory, graphics card or power) for its length; " +
+        "rare errors can need hours to appear. Results are from this PC's settings at the time of each run.");
       report.Items.Add(item);
     }
 
     // ---- Windows errors --------------------------------------------------------------------
 
     private static void AddWindowsErrors(HealthReport report, IReadOnlyList<WindowsErrorRecord>? records, string? problem, int days) {
-      HealthItem item = new HealthItem { Area = "Windows errors", Name = "Windows hardware errors" };
+      HealthItem item = new HealthItem { Area = "Windows errors" }.Named(() => Tr("Windows hardware errors"));
       if (records == null) {
         item.Verdict = HealthVerdict.NotEnoughData;
-        item.Headline = problem ?? "The Windows System log was not read for this report.";
+        item.Headline = problem ?? Tr("The Windows System log was not read for this report.");
         report.Items.Add(item);
         return;
       }
@@ -611,35 +625,38 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           default: stops++; break;
         }
       }
-      string span = "in the last " + days.ToString(C) + " days";
-      item.Evidence.Add("Hardware error records (WHEA): " + (fatal + other).ToString(C) + " errors and " + corrected.ToString(C) + " corrected " + span + ".");
-      item.Evidence.Add("Unexpected restarts (Kernel-Power 41): " + restarts.ToString(C) + "; stop errors (blue screens): " + stops.ToString(C) + ".");
+      string span = days.ToString(C);
+      item.Evidence.Add(TrF("Hardware error records (WHEA): {0} errors and {1} corrected in the last {2} days.",
+        (fatal + other).ToString(C), corrected.ToString(C), span));
+      item.Evidence.Add(TrF("Unexpected restarts (Kernel-Power 41): {0}; stop errors (blue screens): {1}.", restarts.ToString(C), stops.ToString(C)));
       foreach (WindowsErrorRecord r in records) {
         if (r.Kind == WindowsErrorKind.StopError && r.Message.Length > 0) {
-          item.Evidence.Add("Latest stop error, " + r.TimeUtc.ToString("yyyy-MM-dd", C) + ": " + r.Message);
+          item.Evidence.Add(TrF("Latest stop error, {0}: {1}", r.TimeUtc.ToString("yyyy-MM-dd", C), r.Message));
           break;
         }
       }
       if (fatal + other > 0) {
         item.Verdict = HealthVerdict.Problem;
-        item.Headline = "Windows logged hardware errors it could not correct " + span + ".";
+        item.Headline = TrF("Windows logged hardware errors it could not correct in the last {0} days.", span);
         item.Confidence = fatal + other >= 2 ? HealthConfidence.High : HealthConfidence.Medium;
       } else if (corrected >= 3 || stops > 0) {
         item.Verdict = HealthVerdict.Watch;
-        item.Headline = stops > 0 ? "Windows stopped with an error " + span + "; drivers cause most of these."
-          : "The hardware corrected errors itself " + span + "; often a sign of an unstable overclock or undervolt.";
+        item.Headline = stops > 0 ? TrF("Windows stopped with an error in the last {0} days; drivers cause most of these.", span)
+          : TrF("The hardware corrected errors itself in the last {0} days; often a sign of an unstable overclock or undervolt.", span);
         item.Confidence = HealthConfidence.Medium;
       } else if (restarts >= 3) {
         item.Verdict = HealthVerdict.Watch;
-        item.Headline = "Windows restarted without shutting down " + restarts.ToString(C) + " times " + span + ".";
+        item.Headline = TrF("Windows restarted without shutting down {0} times in the last {1} days.", restarts.ToString(C), span);
         item.Confidence = HealthConfidence.Low;
       } else {
         item.Verdict = HealthVerdict.Good;
-        item.Headline = "No hardware errors " + span + (corrected > 0 ? " beyond " + Count(corrected, "corrected one", "corrected ones") : "") + ".";
+        item.Headline = corrected > 0
+          ? TrF("No hardware errors in the last {0} days beyond {1}.", span, TrN(corrected, "{0} corrected one", "{0} corrected ones"))
+          : TrF("No hardware errors in the last {0} days.", span);
         item.Confidence = HealthConfidence.Medium;
       }
-      item.Limits = "Only what Windows logged. An unexpected restart can also be a power cut or a held power button; " +
-        "most stop errors come from drivers, not hardware.";
+      item.Limits = Tr("Only what Windows logged. An unexpected restart can also be a power cut or a held power button; " +
+        "most stop errors come from drivers, not hardware.");
       report.Items.Add(item);
     }
 
@@ -648,10 +665,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     private static void AddBenchmarks(HealthReport report, IReadOnlyList<BenchmarkResult>? benchmarks) {
       if (benchmarks == null || benchmarks.Count == 0) {
         report.Items.Add(new HealthItem {
-          Area = "Performance", Name = "Performance", Verdict = HealthVerdict.NotEnoughData,
-          Headline = "No benchmark has been run.",
-          Limits = "Quick benchmarks on the Test page take about a minute; with a few runs over time, a loss of performance is noticed."
-        });
+          Area = "Performance", Verdict = HealthVerdict.NotEnoughData,
+          Headline = Tr("No benchmark has been run."),
+          Limits = Tr("Quick benchmarks on the Test page take about a minute; with a few runs over time, a loss of performance is noticed.")
+        }.Named(() => Tr("Performance")));
         return;
       }
       List<BenchmarkResult> list = new List<BenchmarkResult>(benchmarks);
@@ -674,15 +691,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           Earlier = previous.Count == 0 ? null : Math.Round(Median(previous), 1), HigherIsBetter = higherIsBetter
         });
       }
-      Figure("Processor, one core", "points", b => b.CpuSingleThreadScore);
-      Figure("Processor, all cores", "points", b => b.CpuMultiThreadScore);
+      Figure("Processor, one core", Tr("points"), b => b.CpuSingleThreadScore);
+      Figure("Processor, all cores", Tr("points"), b => b.CpuMultiThreadScore);
       Figure("Memory read", "GB/s", b => b.MemoryReadGBps);
       Figure("Memory write", "GB/s", b => b.MemoryWriteGBps);
       Figure("Memory copy", "GB/s", b => b.MemoryCopyGBps);
       Figure("Memory latency", "ns", b => b.MemoryLatencyNanoseconds, false);
       Figure("Graphics card", "GFLOPS", b => b.GpuGflops);
 
-      HealthItem item = new HealthItem { Area = "Performance", Name = "Performance" };
+      HealthItem item = new HealthItem { Area = "Performance" }.Named(() => Tr("Performance"));
       List<string> slower = new List<string>();
       foreach (BenchmarkFigure f in report.Benchmarks) {
         if (!f.Earlier.HasValue || f.Earlier.Value <= 0)
@@ -691,25 +708,25 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (!f.HigherIsBetter)
           change = -change;
         if (change <= -10)
-          slower.Add(f.Name + " " + Math.Abs(change).ToString("0", C) + " % slower");
+          slower.Add(TrF("{0} {1} % slower", HealthReport.FigureText(f.Name), Math.Abs(change).ToString("0", C)));
       }
       if (earlier.Count == 0) {
         item.Verdict = HealthVerdict.NotEnoughData;
-        item.Headline = "One benchmark run so far; a change in performance shows once there are more.";
-        item.Evidence.Add("Latest run " + latest.TimeUtc.ToString("yyyy-MM-dd", C) + ".");
+        item.Headline = Tr("One benchmark run so far; a change in performance shows once there are more.");
+        item.Evidence.Add(TrF("Latest run {0}.", latest.TimeUtc.ToString("yyyy-MM-dd", C)));
       } else if (slower.Count > 0) {
         item.Verdict = HealthVerdict.Watch;
-        item.Headline = "The latest benchmark was slower than earlier runs on this PC.";
+        item.Headline = Tr("The latest benchmark was slower than earlier runs on this PC.");
         item.Evidence.AddRange(slower);
         item.Confidence = earlier.Count >= 3 ? HealthConfidence.Medium : HealthConfidence.Low;
       } else {
         item.Verdict = HealthVerdict.Good;
-        item.Headline = "The latest benchmark is in line with earlier runs on this PC.";
-        item.Evidence.Add("Compared with the median of " + Count(earlier.Count, "earlier run", "earlier runs") + ".");
+        item.Headline = Tr("The latest benchmark is in line with earlier runs on this PC.");
+        item.Evidence.Add(TrF("Compared with the median of {0}.", TrN(earlier.Count, "{0} earlier run", "{0} earlier runs")));
         item.Confidence = earlier.Count >= 3 ? HealthConfidence.Medium : HealthConfidence.Low;
       }
-      item.Limits = "Programs running in the background, power plans and room temperature change scores by a few per cent. " +
-        "A slower result alone is never called a fault.";
+      item.Limits = Tr("Programs running in the background, power plans and room temperature change scores by a few per cent. " +
+        "A slower result alone is never called a fault.");
       report.Items.Add(item);
     }
 
@@ -724,16 +741,16 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     private static void AddEnergy(HealthReport report, EnergyReport? energy) {
       if (energy == null)
         return;
-      string source = energy.Now?.Source == PowerSource.MeasuredPsu ? "measured by the power supply"
-        : energy.Now?.Source == PowerSource.Calibrated ? "estimated, corrected against a wall meter" : "estimated from the parts' sensors";
+      string source = energy.Now?.Source == PowerSource.MeasuredPsu ? Tr("measured by the power supply")
+        : energy.Now?.Source == PowerSource.Calibrated ? Tr("estimated, corrected against a wall meter") : Tr("estimated from the parts' sensors");
       if (energy.TypicalIdleWatts.HasValue)
-        report.Energy.Add(new ReportFact("Typical at idle", energy.TypicalIdleWatts.Value.ToString("0", C) + " W (" + source + ")"));
+        report.Energy.Add(new ReportFact(Tr("Typical at idle"), TrF("{0} W ({1})", energy.TypicalIdleWatts.Value.ToString("0", C), source)));
       if (energy.TypicalHeavyWatts.HasValue)
-        report.Energy.Add(new ReportFact("Typical under heavy load", energy.TypicalHeavyWatts.Value.ToString("0", C) + " W (" + source + ")"));
+        report.Energy.Add(new ReportFact(Tr("Typical under heavy load"), TrF("{0} W ({1})", energy.TypicalHeavyWatts.Value.ToString("0", C), source)));
       if (energy.CpuPowerEstimated)
-        report.Energy.Add(new ReportFact("Processor power", "Estimated from load and limits (no power sensor with the current access)"));
+        report.Energy.Add(new ReportFact(Tr("Processor power"), Tr("Estimated from load and limits (no power sensor with the current access)")));
       if (energy.TrackingSinceUtc.HasValue)
-        report.Energy.Add(new ReportFact("Tracked since", energy.TrackingSinceUtc.Value.ToString("yyyy-MM-dd", C)));
+        report.Energy.Add(new ReportFact(Tr("Tracked since"), energy.TrackingSinceUtc.Value.ToString("yyyy-MM-dd", C)));
     }
   }
 }

@@ -90,39 +90,38 @@ namespace OpenHardwareMonitor.Hardware {
         return seconds.ToString("F0", c) + " s";
       double minutes = System.Math.Floor(seconds / 60.0);
       if (minutes < 60)
-        return minutes.ToString("F0", c) + " min";
+        return TrF("{0} min", minutes.ToString("F0", c));
       double hours = System.Math.Floor(minutes / 60);
       if (hours >= 100)
-        return hours.ToString("N0", c) + " h";
-      return hours.ToString("F0", c) + "h " +
-        (minutes - hours * 60).ToString("00", c) + "m";
+        return TrF("{0} h", hours.ToString("N0", c));
+      return TrF("{0}h {1}m", hours.ToString("F0", c), (minutes - hours * 60).ToString("00", c));
     }
 
     /// <summary>The name of a group of sensors of this type, for headings.</summary>
     public static string Title(SensorType type, bool plural) {
       switch (type) {
-        case SensorType.Voltage: return plural ? "Voltages" : "Voltage";
-        case SensorType.Current: return plural ? "Currents" : "Current";
-        case SensorType.Clock: return plural ? "Clock speeds" : "Clock speed";
-        case SensorType.Frequency: return plural ? "Frequencies" : "Frequency";
-        case SensorType.Temperature: return plural ? "Temperatures" : "Temperature";
-        case SensorType.Load: return plural ? "Loads" : "Load";
-        case SensorType.Fan: return plural ? "Fan speeds" : "Fan speed";
-        case SensorType.Flow: return plural ? "Flow rates" : "Flow rate";
-        case SensorType.Control: return plural ? "Fan outputs" : "Fan output";
-        case SensorType.Level: return plural ? "Levels" : "Level";
-        case SensorType.Factor: return plural ? "Factors" : "Factor";
-        case SensorType.Power: return "Power";
-        case SensorType.Energy: return "Energy";
-        case SensorType.Data: return "Data";
-        case SensorType.SmallData: return "Memory";
-        case SensorType.Throughput: return "Throughput";
-        case SensorType.TimeSpan: return plural ? "Times" : "Time";
-        case SensorType.Timing: return plural ? "Timings" : "Timing";
-        case SensorType.Noise: return "Noise";
-        case SensorType.Conductivity: return "Conductivity";
-        case SensorType.Humidity: return "Humidity";
-        case SensorType.Limit: return plural ? "Limits" : "Limit";
+        case SensorType.Voltage: return plural ? Tr("Voltages") : Tr("Voltage");
+        case SensorType.Current: return plural ? Tr("Currents") : Tr("Current");
+        case SensorType.Clock: return plural ? Tr("Clock speeds") : Tr("Clock speed");
+        case SensorType.Frequency: return plural ? Tr("Frequencies") : Tr("Frequency");
+        case SensorType.Temperature: return plural ? Tr("Temperatures") : Tr("Temperature");
+        case SensorType.Load: return plural ? Tr("Loads") : Tr("Load");
+        case SensorType.Fan: return plural ? Tr("Fan speeds") : Tr("Fan speed");
+        case SensorType.Flow: return plural ? Tr("Flow rates") : Tr("Flow rate");
+        case SensorType.Control: return plural ? Tr("Fan outputs") : Tr("Fan output");
+        case SensorType.Level: return plural ? Tr("Levels") : Tr("Level");
+        case SensorType.Factor: return plural ? Tr("Factors") : Tr("Factor");
+        case SensorType.Power: return Tr("Power");
+        case SensorType.Energy: return Tr("Energy");
+        case SensorType.Data: return Tr("Data");
+        case SensorType.SmallData: return Tr("Memory");
+        case SensorType.Throughput: return Tr("Throughput");
+        case SensorType.TimeSpan: return plural ? Tr("Times") : Tr("Time");
+        case SensorType.Timing: return plural ? Tr("Timings") : Tr("Timing");
+        case SensorType.Noise: return Tr("Noise");
+        case SensorType.Conductivity: return Tr("Conductivity");
+        case SensorType.Humidity: return Tr("Humidity");
+        case SensorType.Limit: return plural ? Tr("Limits") : Tr("Limit");
         default: return type.ToString();
       }
     }

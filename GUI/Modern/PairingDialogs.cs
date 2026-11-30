@@ -31,7 +31,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       AccessibleRole = AccessibleRole.Graphic;
-      AccessibleName = "QR code of the pairing link";
+      AccessibleName = Tr("QR code of the pairing link");
     }
 
     public QrCode? Code {
@@ -73,7 +73,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <param name="link">The full link with the token, or null when remote access is off.</param>
     /// <param name="allowRemote">Turns remote access on (asks first); returns the new link, or null.</param>
     public PairingDialog(Theme theme, string? address, string? code, string? link, Func<string?>? allowRemote)
-      : base(theme, "Pair a phone or PC", "Scan the code with a phone, or type the address and code on another PC.") {
+      : base(theme, Tr("Pair a phone or PC"), Tr("Scan the code with a phone, or type the address and code on another PC.")) {
       ClientSize = new Size(Px(780), Px(640));
       MinimumSize = new Size(Px(600), Px(500));
 
@@ -145,12 +145,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly ModernTextField code;
 
     public AddPcDialog(Theme theme, string? prefillAddress = null, string? prefillName = null)
-      : base(theme, "Add a PC", "Another PC running OHM Bench, with the web server and connections from other " +
-        "devices on.") {
+      : base(theme, Tr("Add a PC"), Tr("Another PC running OHM Bench, with the web server and connections from other " +
+        "devices on.")) {
       ClientSize = new Size(Px(640), Px(500));
       MinimumSize = new Size(Px(520), Px(440));
       name = new ModernTextField { LogicalWidth = 260, TextAlign = HorizontalAlignment.Left,
-        Placeholder = "Its own name", Text = prefillName ?? "" };
+        Placeholder = Tr("Its own name"), Text = prefillName ?? "" };
       address = new ModernTextField { LogicalWidth = 260, TextAlign = HorizontalAlignment.Left,
         Placeholder = "192.168.1.20:8085", Text = prefillAddress ?? "" };
       code = new ModernTextField { LogicalWidth = 260, TextAlign = HorizontalAlignment.Left,
@@ -169,7 +169,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AddButton("Add", ButtonKind.Primary, () => {
         if (!PairingLink.TryParse(address.Text, code.Text, out string host, out int port, out string token,
           out string? error)) {
-          ModernMessage.Show(this, "Add a PC", error ?? "The address or code is not valid.", "Not added", Severity.Warm);
+          ModernMessage.Show(this, Tr("Add a PC"), error ?? Tr("The address or code is not valid."), Tr("Not added"), Severity.Warm);
           return;
         }
         Result = new RemotePeer(RemotePeer.NewId(), RemoteText.Clean(name.Text, RemoteLimits.MachineLength), host,
@@ -194,8 +194,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly ModernTextField name;
 
     public RenamePcDialog(Theme theme, string current, string machine)
-      : base(theme, "Rename", "The name shown on this PC's module. Empty uses its own name" +
-        (machine.Length > 0 ? " (" + machine + ")." : ".")) {
+      : base(theme, Tr("Rename"), machine.Length > 0
+        ? TrF("The name shown on this PC's module. Empty uses its own name ({0}).", machine)
+        : Tr("The name shown on this PC's module. Empty uses its own name.")) {
       ClientSize = new Size(Px(520), Px(260));
       MinimumSize = new Size(Px(420), Px(240));
       name = new ModernTextField { LogicalWidth = 260, TextAlign = HorizontalAlignment.Left, Text = current,

@@ -26,29 +26,29 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   partial class OverviewPanel {
 
-    private static readonly (SensorType Type, string Title)[] SensorGroups = {
-      (SensorType.Temperature, "Temperatures"),
-      (SensorType.Clock, "Clocks"),
-      (SensorType.Load, "Load"),
-      (SensorType.Power, "Power"),
-      (SensorType.Energy, "Energy"),
-      (SensorType.Voltage, "Voltages"),
-      (SensorType.Current, "Currents"),
-      (SensorType.Fan, "Fans"),
-      (SensorType.Control, "Fan control"),
-      (SensorType.Throughput, "Throughput"),
-      (SensorType.Data, "Data"),
-      (SensorType.SmallData, "Memory"),
-      (SensorType.Level, "Levels"),
-      (SensorType.Factor, "Factors"),
-      (SensorType.Flow, "Flow"),
-      (SensorType.Frequency, "Frequencies"),
-      (SensorType.TimeSpan, "Times"),
-      (SensorType.Timing, "Timings"),
-      (SensorType.Noise, "Noise"),
-      (SensorType.Humidity, "Humidity"),
-      (SensorType.Conductivity, "Conductivity"),
-      (SensorType.Limit, "Limits")
+    private static (SensorType Type, string Title)[] SensorGroups => new (SensorType Type, string Title)[] {
+      (SensorType.Temperature, Tr("Temperatures")),
+      (SensorType.Clock, Tr("Clocks")),
+      (SensorType.Load, Tr("Load")),
+      (SensorType.Power, Tr("Power")),
+      (SensorType.Energy, Tr("Energy")),
+      (SensorType.Voltage, Tr("Voltages")),
+      (SensorType.Current, Tr("Currents")),
+      (SensorType.Fan, Tr("Fans")),
+      (SensorType.Control, Tr("Fan control")),
+      (SensorType.Throughput, Tr("Throughput")),
+      (SensorType.Data, Tr("Data")),
+      (SensorType.SmallData, Tr("Memory")),
+      (SensorType.Level, Tr("Levels")),
+      (SensorType.Factor, Tr("Factors")),
+      (SensorType.Flow, Tr("Flow")),
+      (SensorType.Frequency, Tr("Frequencies")),
+      (SensorType.TimeSpan, Tr("Times")),
+      (SensorType.Timing, Tr("Timings")),
+      (SensorType.Noise, Tr("Noise")),
+      (SensorType.Humidity, Tr("Humidity")),
+      (SensorType.Conductivity, Tr("Conductivity")),
+      (SensorType.Limit, Tr("Limits"))
     };
 
     private List<SpecGroup> BuildSpecs(IEnumerable<IHardware> hardwareList) {
@@ -71,10 +71,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
             continue;
           SpecGroup group = type == SensorType.Limit
             ? new SpecGroup(prefix + title)
-            : new SpecGroup(prefix + title, "Sensor", "Now", "Min", "Max");
+            : new SpecGroup(prefix + title, Tr("Sensor"), Tr("Now"), Tr("Min"), Tr("Max"));
           foreach (ISensor sensor in ofType) {
             if (type == SensorType.Limit)
-              group.Add(sensor.Name, sensor.Value > 0.5f ? "Active" : "Not limiting");
+              group.Add(sensor.Name, sensor.Value > 0.5f ? Tr("Active") : Tr("Not limiting"));
             else
               group.AddRow(sensor.Name, Format(sensor, sensor.Value),
                 Format(sensor, sensor.Min), Format(sensor, sensor.Max));
@@ -124,12 +124,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool clocks = sensors.Any(s => IsCoreSensor(s) && s.SensorType == SensorType.Clock);
       bool temperatures = sensors.Any(s => IsCoreSensor(s) && s.SensorType == SensorType.Temperature);
       bool vids = sensors.Any(s => IsCoreSensor(s) && s.SensorType == SensorType.Voltage);
-      List<string> columns = new List<string> { "Core" };
-      if (clocks) columns.Add("Clock");
-      if (temperatures) columns.Add("Temp");
-      columns.Add("Load");
+      List<string> columns = new List<string> { Tr("Core") };
+      if (clocks) columns.Add(Tr("Clock"));
+      if (temperatures) columns.Add(Tr("Temp"));
+      columns.Add(Tr("Load"));
       if (vids) columns.Add("VID");
-      SpecGroup table = new SpecGroup(prefix + "Cores", columns.ToArray());
+      SpecGroup table = new SpecGroup(prefix + Tr("Cores"), columns.ToArray());
       foreach (string core in cores) {
         string Value(SensorType type, string name) {
           ISensor? sensor = sensors.FirstOrDefault(s => s.SensorType == type && s.DefaultName == name);

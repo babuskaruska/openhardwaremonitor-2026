@@ -73,70 +73,72 @@ namespace OpenHardwareMonitor.GUI.Modern {
         double monthKWh = idle * 24 * 30 / 1000;
         double? cost = r.IdleAllMonthCost ?? (price is double p ? monthKWh * p : (double?)null);
         insights.Add(priced && cost is double idleCost
-          ? new Insight("Idle around the clock", EnergyText.MoneyParts(idleCost, symbol, code),
-            "Left on and idle day and night, at about " + EnergyText.Watts(idle) + ", the PC costs about " +
-            EnergyText.Money(idleCost, symbol, code) + " a month.")
-          : new Insight("Idle around the clock", Energy(monthKWh),
-            "Left on and idle day and night, at about " + EnergyText.Watts(idle) + ", the PC uses about " +
-            EnergyText.Energy(monthKWh) + " a month."));
+          ? new Insight(Tr("Idle around the clock"), EnergyText.MoneyParts(idleCost, symbol, code),
+            TrF("Left on and idle day and night, at about {0}, the PC costs about {1} a month.", EnergyText.Watts(idle),
+            EnergyText.Money(idleCost, symbol, code)))
+          : new Insight(Tr("Idle around the clock"), Energy(monthKWh),
+            TrF("Left on and idle day and night, at about {0}, the PC uses about {1} a month.", EnergyText.Watts(idle),
+            EnergyText.Energy(monthKWh))));
       }
       if (r.TypicalHeavyWatts is double heavy) {
         double? cost = r.HeavyHourCost ?? (price is double p ? heavy / 1000 * p : (double?)null);
         insights.Add(priced && cost is double hourCost
-          ? new Insight("An hour of gaming", EnergyText.MoneyParts(hourCost, symbol, code),
-            "An hour of gaming or rendering, at about " + EnergyText.Watts(heavy) + ", costs about " +
-            EnergyText.Money(hourCost, symbol, code) + ".")
-          : new Insight("An hour of gaming", Energy(heavy / 1000),
-            "An hour of gaming or rendering, at about " + EnergyText.Watts(heavy) + ", uses about " +
-            EnergyText.Energy(heavy / 1000) + "."));
+          ? new Insight(Tr("An hour of gaming"), EnergyText.MoneyParts(hourCost, symbol, code),
+            TrF("An hour of gaming or rendering, at about {0}, costs about {1}.", EnergyText.Watts(heavy),
+            EnergyText.Money(hourCost, symbol, code)))
+          : new Insight(Tr("An hour of gaming"), Energy(heavy / 1000),
+            TrF("An hour of gaming or rendering, at about {0}, uses about {1}.", EnergyText.Watts(heavy),
+            EnergyText.Energy(heavy / 1000))));
       }
       if (r.TypicalIdleWatts is double idleWatts && idleWatts > EnergyText.SleepWatts + 5) {
         double savedKWh = (idleWatts - EnergyText.SleepWatts) * 8 * 30 / 1000;
         insights.Add(priced && EnergyText.SleepSavingsPerMonth(r) is double saved
-          ? new Insight("Sleep instead of idle", EnergyText.MoneyParts(saved, symbol, code),
-            "Letting the PC sleep for 8 hours a night instead of idling would save about " +
-            EnergyText.Money(saved, symbol, code) + " a month.", good: true)
-          : new Insight("Sleep instead of idle", Energy(savedKWh),
-            "Letting the PC sleep for 8 hours a night instead of idling would save about " +
-            EnergyText.Energy(savedKWh) + " a month.", good: true));
+          ? new Insight(Tr("Sleep instead of idle"), EnergyText.MoneyParts(saved, symbol, code),
+            TrF("Letting the PC sleep for 8 hours a night instead of idling would save about {0} a month.",
+            EnergyText.Money(saved, symbol, code)), good: true)
+          : new Insight(Tr("Sleep instead of idle"), Energy(savedKWh),
+            TrF("Letting the PC sleep for 8 hours a night instead of idling would save about {0} a month.",
+            EnergyText.Energy(savedKWh)), good: true));
       }
       if (r.TypicalIdleWatts is double i2 && r.TypicalHeavyWatts is double h2) {
-        insights.Add(new Insight("Typical draw",
+        insights.Add(new Insight(Tr("Typical draw"),
           new MoneyParts("", EnergyText.WattsNumber(i2) + EnergyText.Dash + EnergyText.WattsNumber(h2), "W"),
-          "About " + EnergyText.Watts(i2) + " when idle and " + EnergyText.Watts(h2) +
-          " under heavy load, from the last 14 days."));
+          TrF("About {0} when idle and {1} under heavy load, from the last 14 days.", EnergyText.Watts(i2),
+          EnergyText.Watts(h2))));
       }
       if (EnergyText.MonthChangePercent(r) is double change && r.ThisMonth != null && r.LastMonth != null) {
         double rounded = Math.Round(change);
         string number = (rounded < 0 ? EnergyText.Minus : rounded > 0 ? "+" : "") + Math.Abs(rounded).ToString("0", c);
         string sentence = Math.Abs(rounded) < 1
-          ? "This month averages " + EnergyText.Watts(r.ThisMonth.AverageWatts) + ", the same as last month."
-          : "This month averages " + EnergyText.Watts(r.ThisMonth.AverageWatts) + ", " +
-            Math.Abs(rounded).ToString("0", c) + " % " + (rounded < 0 ? "less" : "more") + " than last month's " +
-            EnergyText.Watts(r.LastMonth.AverageWatts) + ".";
-        insights.Add(new Insight("Versus last month", new MoneyParts("", number, "%"), sentence, good: rounded <= -1));
+          ? TrF("This month averages {0}, the same as last month.", EnergyText.Watts(r.ThisMonth.AverageWatts))
+          : rounded < 0
+            ? TrF("This month averages {0}, {1} % less than last month's {2}.", EnergyText.Watts(r.ThisMonth.AverageWatts),
+              Math.Abs(rounded).ToString("0", c), EnergyText.Watts(r.LastMonth.AverageWatts))
+            : TrF("This month averages {0}, {1} % more than last month's {2}.", EnergyText.Watts(r.ThisMonth.AverageWatts),
+              Math.Abs(rounded).ToString("0", c), EnergyText.Watts(r.LastMonth.AverageWatts));
+        insights.Add(new Insight(Tr("Versus last month"), new MoneyParts("", number, "%"), sentence, good: rounded <= -1));
       }
       if (r.Co2 is Co2Report co2 && co2.ThisMonth >= 1) {
         // A quiet tile: always called an estimate, with its comparison and its basis.
         string mass = Co2Format.Mass(co2.ThisMonth, c);
         int space = mass.LastIndexOf(' ');
         // The small caption font has no legible subscript two, so CO₂ goes with the unit.
-        insights.Add(new Insight("Emissions this month, estimate",
+        insights.Add(new Insight(Tr("Emissions this month, estimate"),
           new MoneyParts("≈" + EnergyText.Space, mass.Substring(0, space), mass.Substring(space + 1) + EnergyText.Space + "CO₂"),
-          "Like driving " + Co2Format.Kilometres(Co2Report.CarKilometres(co2.ThisMonth), c) + " in a typical car. " +
+          TrF("Like driving {0} in a typical car.", Co2Format.Kilometres(Co2Report.CarKilometres(co2.ThisMonth), c)) + " " +
           Co2Format.Basis(co2, c) + "."));
       }
       if (insights.Count < 6 && r.Today != null && r.Today.PeakWatts > 0 && r.Today.CoveredHours > 0.25) {
-        insights.Add(new Insight("Peak today", new MoneyParts("", EnergyText.WattsNumber(r.Today.PeakWatts), "W"),
-          "The most the PC drew from the wall today, for example in a game or a long compile."));
+        insights.Add(new Insight(Tr("Peak today"), new MoneyParts("", EnergyText.WattsNumber(r.Today.PeakWatts), "W"),
+          Tr("The most the PC drew from the wall today, for example in a game or a long compile.")));
       }
       if (r.TypicalIdleWatts == null || r.TypicalHeavyWatts == null) {
         learning = r.TypicalIdleWatts == null && r.TypicalHeavyWatts == null
-          ? "The typical idle and heavy draw are learned over the first days of normal use. Then this shows what " +
-            "idling, an hour of gaming and sleeping overnight cost."
+          ? Tr("The typical idle and heavy draw are learned over the first days of normal use. Then this shows what " +
+            "idling, an hour of gaming and sleeping overnight cost.")
           : r.TypicalHeavyWatts == null
-            ? "The heavy draw is learned the first time the PC works hard for a while: a game, a render or a benchmark."
-            : "The idle draw is learned once the PC has sat idle for a while.";
+            ? Tr("The heavy draw is learned the first time the PC works hard for a while: a game, a render or a benchmark.")
+            : Tr("The idle draw is learned once the PC has sat idle for a while.");
       }
 
       StringBuilder b = new StringBuilder(512);
@@ -192,8 +194,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       Theme t = Theme;
-      DrawHead(g, "Good to know", insights.Count == 0 ? "Learning" : priced ? "From your own use, at your price"
-        : "From your own use", headBounds.Left,
+      DrawHead(g, Tr("Good to know"), insights.Count == 0 ? Tr("Learning") : priced ? Tr("From your own use, at your price")
+        : Tr("From your own use"), headBounds.Left,
         headBounds.Top, headBounds.Width);
       int gap = S(32);
       int columnWidth = (gridBounds.Width - gap * (columns - 1)) / columns;

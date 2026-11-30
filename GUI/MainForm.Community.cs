@@ -24,6 +24,7 @@ using OpenHardwareMonitor.Hardware.Health;
 using OpenHardwareMonitor.Hardware.LowLevel;
 using OpenHardwareMonitor.Hardware.Maintenance;
 using OpenHardwareMonitor.Hardware.Reports;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -90,7 +91,7 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>Called from ShowMoreMenu: the care group (Check my PC leads the menu on its own).</summary>
     private void AddCommunityMenuItems(ContextMenuStrip menu) {
-      menu.Items.Add(new ToolStripMenuItem("I am about to clean / repaste / change a fan…", null, delegate { StartMaintenance(); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("I am about to clean / repaste / change a fan…"), null, delegate { StartMaintenance(); }));
       menu.Items.Add(new ToolStripMenuItem(VerifyHardwareDialog.Title + "…", null, delegate { ShowHardwareVerification(); }));
       menu.Items.Add(new ToolStripMenuItem(SupportDialog.Title + "…", null, delegate { ShowSupport(); }));
     }
@@ -172,23 +173,24 @@ namespace OpenHardwareMonitor.GUI {
           if (path == null)
             return;
           savedPath = path;
-          d.ShowResult("Saved", MessageSheet.DisplayPath(path) + ". Attach this file to the report on GitHub for the full sensor list.");
+          d.ShowResult(Tr("Saved"), TrF("{0}. Attach this file to the report on GitHub for the full sensor list.", MessageSheet.DisplayPath(path)));
         };
         d.CopyRequested = () => {
           DiagnosticsExport.TryCopyToClipboard(report.ToText());
-          d.ShowResult("Copied", "The whole report is on the clipboard.");
+          d.ShowResult(Tr("Copied"), Tr("The whole report is on the clipboard."));
         };
         d.OpenIssueRequested = () => {
           string url = report.IssueUrl();
           if (!CommunityLinks.IsTrusted(url) || !ShellLauncher.OpenUrl(url)) {
-            d.ShowResult("The browser could not be opened",
-              "Open " + CommunityLinks.NewIssueUrl + " and choose Hardware report; attach the saved file.", true);
+            d.ShowResult(Tr("The browser could not be opened"),
+              TrF("Open {0} and choose Hardware report; attach the saved file.", CommunityLinks.NewIssueUrl), true);
             return;
           }
-          d.ShowResult("A new report opened in your browser",
-            "Check the fields and add what was right or wrong. " + (savedPath == null
-              ? "Save the report here and attach the file for the full sensor list. "
-              : "Attach the file you saved for the full sensor list. ") + "Nothing is posted until you post it.");
+          d.ShowResult(Tr("A new report opened in your browser"), savedPath == null
+            ? Tr("Check the fields and add what was right or wrong. Save the report here and attach the file for the " +
+              "full sensor list. Nothing is posted until you post it.")
+            : Tr("Check the fields and add what was right or wrong. Attach the file you saved for the full sensor list. " +
+              "Nothing is posted until you post it."));
         };
         d.FormClosed += delegate { t.Stop(); };
         Cursor.Current = Cursors.Default;
@@ -205,9 +207,9 @@ namespace OpenHardwareMonitor.GUI {
 
     private string? SaveVerification(IWin32Window owner, HardwareVerificationReport report) {
       using (SaveFileDialog dialog = new SaveFileDialog {
-        Title = "Save the hardware verification report",
+        Title = Tr("Save the hardware verification report"),
         FileName = HardwareVerificationReport.FileName(DateTime.Now),
-        Filter = "Text (*.txt)|*.txt|Markdown (*.md)|*.md",
+        Filter = Tr("Text (*.txt)|*.txt|Markdown (*.md)|*.md"),
         DefaultExt = "txt",
         AddExtension = true,
         InitialDirectory = DocumentsReports
@@ -222,7 +224,7 @@ namespace OpenHardwareMonitor.GUI {
           File.WriteAllText(dialog.FileName, report.ToText().Replace("\n", "\r\n"), new UTF8Encoding(false));
           return dialog.FileName;
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-          ModernMessage.Show(owner, VerifyHardwareDialog.Title, "The report could not be saved: " + ex.Message, "Not saved", Severity.Hot);
+          ModernMessage.Show(owner, VerifyHardwareDialog.Title, TrF("The report could not be saved: {0}", ex.Message), Tr("Not saved"), Severity.Hot);
           return null;
         }
       }
@@ -367,7 +369,10 @@ namespace OpenHardwareMonitor.GUI {
         coolingHealth?.SetBaseline(null, MaintenanceRecord.BaselineNote(kind, note));
         maintenanceLog.Add(record);
         maintenanceLog.Save(MaintenancePathSafe());
-        ApplicationLog.Info("Before maintenance: snapshot saved (" + MaintenanceRecord.KindText(kind) + ", " +
+        string kindText;
+        using (Translations.Scope(Catalog.English))
+          kindText = MaintenanceRecord.KindText(kind);
+        ApplicationLog.Info("Before maintenance: snapshot saved (" + kindText + ", " +
           record.Before.Count.ToString(CultureInfo.InvariantCulture) + " cooling figures); a new cooling baseline starts tomorrow.");
       } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
         if (!IsDisposed)
@@ -379,17 +384,24 @@ namespace OpenHardwareMonitor.GUI {
           UseWaitCursor = false;
       }
       RefreshCommunityBlocks();
-      using (MessageSheet sheet = new MessageSheet(uiTheme, "Snapshot saved",
-        "Go ahead with the " + MaintenanceRecord.KindText(kind) + ". OHM Bench keeps learning in the background.")) {
-        sheet.Lamp("Saved", Severity.Normal, record.Before.Count > 0
-          ? "How warm each part runs now is kept with a PC health report. From tomorrow cooling health learns the new normal, " +
-            "and the Health page compares the same loads once there are " +
-            MaintenanceComparison.RequiredDays.ToString(CultureInfo.CurrentCulture) + " days of readings."
-          : "A PC health report is kept. Cooling health has no steady temperatures from before yet, so the Health page " +
-            "can only show the new normal, not the change.");
-        sheet.Files("Files", ("PC health report, before", files.Html));
-        sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
-        sheet.Button("Health page", ButtonKind.Secondary, DialogResult.Retry);
+      using (MessageSheet sheet = new MessageSheet(uiTheme, Tr("Snapshot saved"),
+        kind switch {
+          MaintenanceKind.Clean => Tr("Go ahead with the cleaning. OHM Bench keeps learning in the background."),
+          MaintenanceKind.Repaste => Tr("Go ahead with the new thermal paste. OHM Bench keeps learning in the background."),
+          MaintenanceKind.Fan => Tr("Go ahead with the fan change. OHM Bench keeps learning in the background."),
+          _ => Tr("Go ahead with the maintenance. OHM Bench keeps learning in the background.")
+        })) {
+        sheet.Lamp(Tr("Saved"), Severity.Normal, record.Before.Count > 0
+          ? TrN(MaintenanceComparison.RequiredDays,
+            "How warm each part runs now is kept with a PC health report. From tomorrow cooling health learns the new normal, " +
+            "and the Health page compares the same loads once there are {0} days of readings.",
+            "How warm each part runs now is kept with a PC health report. From tomorrow cooling health learns the new normal, " +
+            "and the Health page compares the same loads once there are {0} days of readings.")
+          : Tr("A PC health report is kept. Cooling health has no steady temperatures from before yet, so the Health page " +
+            "can only show the new normal, not the change."));
+        sheet.Files(Tr("Files"), (Tr("PC health report, before"), files.Html));
+        sheet.Button(Tr("Done"), ButtonKind.Primary, DialogResult.OK);
+        sheet.Button(Tr("Health page"), ButtonKind.Secondary, DialogResult.Retry);
         if (sheet.Ask(ReportOwner) == DialogResult.Retry)
           ShowHealthPage(null);
       }

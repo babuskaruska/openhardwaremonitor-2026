@@ -194,7 +194,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       isChecked = value;
       knob.Set(value ? 1 : 0, byUser);
-      AccessibleDescription = value ? "On" : "Off";
+      AccessibleDescription = value ? Tr("On") : Tr("Off");
       Invalidate();
       CheckedChanged?.Invoke(this, EventArgs.Empty);
     }

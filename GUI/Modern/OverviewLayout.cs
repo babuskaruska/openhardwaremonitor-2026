@@ -85,18 +85,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string kind = KindOf(key);
       string name;
       switch (kind) {
-        case Cpu: name = "Processor"; break;
-        case Gpu: name = "Graphics"; break;
-        case Memory: name = "Memory"; break;
-        case Board: name = "Motherboard"; break;
-        case Storage: name = "Storage"; break;
-        case Network: name = "Network"; break;
-        case Battery: name = "Battery"; break;
-        case Cooler: name = "Cooling"; break;
-        case Psu: name = "Power supply"; break;
-        case Device: name = "Controller"; break;
-        case Favorites: name = "Favorite sensors"; break;
-        case GameLab: name = "Game lab"; break;
+        case Cpu: name = Tr("Processor"); break;
+        case Gpu: name = Tr("Graphics"); break;
+        case Memory: name = Tr("Memory"); break;
+        case Board: name = Tr("Motherboard"); break;
+        case Storage: name = Tr("Storage"); break;
+        case Network: name = Tr("Network"); break;
+        case Battery: name = Tr("Battery"); break;
+        case Cooler: name = Tr("Cooling"); break;
+        case Psu: name = Tr("Power supply"); break;
+        case Device: name = Tr("Controller"); break;
+        case Favorites: name = Tr("Favorite sensors"); break;
+        case GameLab: name = Tr("Game lab"); break;
         default: name = kind; break;
       }
       return kind.Length == key.Length ? name : name + " " + key.Substring(kind.Length + 1);
@@ -359,16 +359,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public DisplayProfile(string id, string name, string description, ThemeStyle style,
       AccentColor accent, LayoutSpec layout) {
       Id = id;
-      Name = name;
-      Description = description;
+      this.name = name;
+      this.description = description;
       Style = style;
       Accent = accent;
       Layout = layout;
     }
 
+    private readonly string name, description;
+
     public string Id { get; }
-    public string Name { get; }
-    public string Description { get; }
+    /// <summary>The name in the current language (the English text is the catalog key).</summary>
+    public string Name => Tr(name);
+    public string Description => Tr(description);
     public ThemeStyle Style { get; }
     public AccentColor Accent { get; }
     public LayoutSpec Layout { get; }

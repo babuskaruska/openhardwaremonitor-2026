@@ -42,8 +42,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void ShowUnusual(IReadOnlyList<TemperatureAnomaly>? anomalies, bool historyEnabled, bool fahrenheit) {
       unusualShown = historyEnabled;
       if (historyEnabled) {
-        unusualHeading.Set("Unusual lately", "Temperatures of the last day against the 30 days before, at the same " +
-          "load. Notes, not alarms: a game in a warm room can be the reason.");
+        unusualHeading.Set(Tr("Unusual lately"), Tr("Temperatures of the last day against the 30 days before, at the same " +
+          "load. Notes, not alarms: a game in a warm room can be the reason."));
         unusualCard.Bind(anomalies, fahrenheit);
       }
       if (extrasShown)
@@ -87,7 +87,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public UnusualCard() {
       Cursor = Cursors.Hand;
-      AccessibleName = "Unusual lately";
+      AccessibleName = Tr("Unusual lately");
       AccessibleRole = AccessibleRole.PushButton;
     }
 
@@ -103,7 +103,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (next == signature)
         return;
       signature = next;
-      AccessibleDescription = value == null || value.Count == 0 ? "Nothing unusual." : b.ToString();
+      AccessibleDescription = value == null || value.Count == 0 ? Tr("Nothing unusual.") : b.ToString();
       Changed();
     }
 
@@ -119,17 +119,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int pad = S(Theme.ModulePadding);
       int inner = Math.Max(S(200), width - 2 * pad);
       int count = anomalies?.Count ?? 0;
-      string lamp = anomalies == null ? "Reading" : count == 0 ? "Nothing unusual"
-        : count == 1 ? "1 note" : count.ToString(System.Globalization.CultureInfo.CurrentCulture) + " notes";
+      string lamp = anomalies == null ? Tr("Reading") : count == 0 ? Tr("Nothing unusual")
+        : TrN(count, "{0} note", "{0} notes");
       // A note is information, not a state of alarm: amber only to mark that there is one.
       Color tint = anomalies == null ? T.TextTertiary : count == 0 ? T.Signal : T.Warm;
-      int y = Header(g, width, "TEMP", "Unusual lately", "Against the last 30 days at the same load", lamp, tint,
+      int y = Header(g, width, "TEMP", Tr("Unusual lately"), Tr("Against the last 30 days at the same load"), lamp, tint,
         anomalies == null) + S(16);
       if (anomalies == null) {
-        y += Paragraph(g, "Reading the long history…", BodyFont!, pad, y, inner, T.TextSecondary);
+        y += Paragraph(g, Tr("Reading the long history…"), BodyFont!, pad, y, inner, T.TextSecondary);
       } else if (count == 0) {
-        y += Paragraph(g, "Every recorded temperature was within its usual range for the load in the last day. This " +
-          "needs about a week of history at each load before it can say anything.", BodyFont!, pad, y, inner,
+        y += Paragraph(g, Tr("Every recorded temperature was within its usual range for the load in the last day. This " +
+          "needs about a week of history at each load before it can say anything."), BodyFont!, pad, y, inner,
           T.TextSecondary);
       } else {
         for (int i = 0; i < count && i < MaxShown; i++) {
@@ -138,17 +138,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
             y += S(10);
           y += Lamped(g, HistoryText.Anomaly(a, fahrenheit), T.Warm, pad, y, inner, T.Text);
           y += S(2);
-          y += Paragraph(g, HistoryText.Confidence(a.Confidence) + ": " + HistoryText.Minutes(a.RecentMinutes) +
-            " in the last day against " + HistoryText.Minutes(a.UsualMinutes) + " before, usual spread " +
-            HistoryText.TemperatureChange(a.UsualSpread, fahrenheit) + ".", RowFont!, pad + S(16), y, inner - S(16),
+          y += Paragraph(g, TrF("{0}: {1} in the last day against {2} before, usual spread {3}.",
+            HistoryText.Confidence(a.Confidence), HistoryText.Minutes(a.RecentMinutes), HistoryText.Minutes(a.UsualMinutes),
+            HistoryText.TemperatureChange(a.UsualSpread, fahrenheit)), RowFont!, pad + S(16), y, inner - S(16),
             T.TextTertiary);
         }
         if (count > MaxShown)
-          y += S(8) + Paragraph(g, (count - MaxShown).ToString(System.Globalization.CultureInfo.CurrentCulture) +
-            " more on the timeline.", RowFont!, pad, y + S(8), inner, T.TextTertiary);
+          y += S(8) + Paragraph(g, TrF("{0} more on the timeline.",
+            (count - MaxShown).ToString(System.Globalization.CultureInfo.CurrentCulture)), RowFont!, pad, y + S(8), inner, T.TextTertiary);
       }
       y += S(12);
-      y += Paragraph(g, "Open the timeline for what changed and when.", RowFont!, pad, y, inner, T.TextSecondary);
+      y += Paragraph(g, Tr("Open the timeline for what changed and when."), RowFont!, pad, y, inner, T.TextSecondary);
       return y + pad;
     }
   }

@@ -72,11 +72,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
-      source = new SensorPicker { AccessibleName = "Temperature source" };
+      source = new SensorPicker { AccessibleName = Tr("Temperature source") };
       lessHysteresis = new ModernButton { Text = "−", Kind = ButtonKind.Secondary,
-        AccessibleName = "Less hysteresis" };
+        AccessibleName = Tr("Less hysteresis") };
       moreHysteresis = new ModernButton { Text = "+", Kind = ButtonKind.Secondary,
-        AccessibleName = "More hysteresis" };
+        AccessibleName = Tr("More hysteresis") };
       bar = new FanCurveSourceBar();
       graph = new CurveGraph();
 
@@ -97,7 +97,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Controls.Add(moreHysteresis);
       Controls.Add(bar);
       Controls.Add(graph);
-      AccessibleName = "Fan curve editor";
+      AccessibleName = Tr("Fan curve editor");
     }
 
     /// <summary>Raised after every finished change.</summary>
@@ -207,7 +207,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return full ? SensorName(sensor) : sensor.Name;
       if (index == 0 && primaryName != null)
         return primaryName;
-      return "A sensor that is not available";
+      return Tr("A sensor that is not available");
     }
 
     private float? Reading(int index) {
@@ -371,7 +371,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private string HysteresisText() {
-      return "Hysteresis " + hysteresis.ToString("0", CultureInfo.CurrentCulture) + " °C";
+      return TrF("Hysteresis {0} °C", hysteresis.ToString("0", CultureInfo.CurrentCulture));
     }
 
     protected override void OnEnabledChanged(EventArgs e) {
@@ -389,7 +389,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       IReadOnlyList<ISensor> sensors = TemperatureSensors?.Invoke() ?? Array.Empty<ISensor>();
       ContextMenuStrip menu = new ContextMenuStrip();
       if (sensors.Count == 0) {
-        menu.Items.Add(new ToolStripMenuItem("No temperature sensors are available") { Enabled = false });
+        menu.Items.Add(new ToolStripMenuItem(Tr("No temperature sensors are available")) { Enabled = false });
       }
       string? current = selectedSource < sources.Count ? sources[selectedSource].Identifier : null;
       IHardware? group = null;
@@ -447,15 +447,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private static IEnumerable<(string, float)> Degrees(params float[] values) {
-      return values.Select(v => (v == 0 ? "None" : v.ToString("+0;−0", CultureInfo.CurrentCulture) + " °C", v));
+      return values.Select(v => (v == 0 ? Tr("None") : v.ToString("+0;−0", CultureInfo.CurrentCulture) + " °C", v));
     }
 
     private static IEnumerable<(string, float)> Percent(params float[] values) {
-      return values.Select(v => (v == 0 ? "None" : v.ToString("+0;−0", CultureInfo.CurrentCulture) + " %", v));
+      return values.Select(v => (v == 0 ? Tr("None") : v.ToString("+0;−0", CultureInfo.CurrentCulture) + " %", v));
     }
 
     private static IEnumerable<(string, float)> Seconds(params float[] values) {
-      return values.Select(v => (v == 0 ? "Immediate" : v.ToString("0", CultureInfo.CurrentCulture) + " s from 0 to 100 %", v));
+      return values.Select(v => (v == 0 ? Tr("Immediate") : TrF("{0} s from 0 to 100 %", v.ToString("0", CultureInfo.CurrentCulture)), v));
     }
 
     /// <summary>How the sources combine, the selected source's offset and weight, the duty offset and the ramp rates.</summary>
@@ -463,12 +463,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (sources.Count == 0)
         return;
       ContextMenuStrip menu = new ContextMenuStrip();
-      ToolStripMenuItem header = new ToolStripMenuItem("When several temperatures disagree") { Enabled = false };
+      ToolStripMenuItem header = new ToolStripMenuItem(Tr("When several temperatures disagree")) { Enabled = false };
       menu.Items.Add(header);
       foreach ((FanCurveCombine kind, string label) in new[] {
-        (FanCurveCombine.Max, "Follow the hottest (highest duty)"),
-        (FanCurveCombine.Average, "Average the duties"),
-        (FanCurveCombine.Weighted, "Weighted average of the duties") }) {
+        (FanCurveCombine.Max, Tr("Follow the hottest (highest duty)")),
+        (FanCurveCombine.Average, Tr("Average the duties")),
+        (FanCurveCombine.Weighted, Tr("Weighted average of the duties")) }) {
         ToolStripMenuItem item = new ToolStripMenuItem(label) { Checked = combine == kind };
         item.Click += delegate {
           combine = kind;
@@ -480,30 +480,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
       menu.Items.Add(new ToolStripSeparator());
       EditableSource selected = sources[selectedSource];
       string name = NameOf(selectedSource, false);
-      menu.Items.Add(Choices("Temperature offset for " + name, Degrees(-10, -5, -3, 0, 3, 5, 10),
+      menu.Items.Add(Choices(TrF("Temperature offset for {0}", name), Degrees(-10, -5, -3, 0, 3, 5, 10),
         selected.Offset, v => {
           selected.Offset = v;
           SyncBar();
           Commit();
         }));
       if (combine == FanCurveCombine.Weighted)
-        menu.Items.Add(Choices("Weight of " + name, new[] {
+        menu.Items.Add(Choices(TrF("Weight of {0}", name), new[] {
           ("0.5", 0.5f), ("1", 1f), ("2", 2f), ("3", 3f), ("5", 5f) }, selected.Weight, v => {
             selected.Weight = v;
             SyncBar();
             Commit();
           }));
-      menu.Items.Add(Choices("Duty offset", Percent(-10, -5, 0, 5, 10, 15), dutyOffset, v => {
+      menu.Items.Add(Choices(Tr("Duty offset"), Percent(-10, -5, 0, 5, 10, 15), dutyOffset, v => {
         dutyOffset = v;
         Commit();
       }));
       menu.Items.Add(new ToolStripSeparator());
-      menu.Items.Add(Choices("Speed up at most", Seconds(0, 2, 5, 10, 20, 30), rampUp, v => {
+      menu.Items.Add(Choices(Tr("Speed up at most"), Seconds(0, 2, 5, 10, 20, 30), rampUp, v => {
         rampUp = v;
         Commit();
         Invalidate();
       }));
-      menu.Items.Add(Choices("Slow down at most", Seconds(0, 5, 10, 20, 40, 60, 120), rampDown, v => {
+      menu.Items.Add(Choices(Tr("Slow down at most"), Seconds(0, 5, 10, 20, 40, 60, 120), rampDown, v => {
         rampDown = v;
         Commit();
         Invalidate();
@@ -527,7 +527,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int HysteresisTextWidth {
       get {
         EnsureFonts();
-        return TextRenderer.MeasureText("Hysteresis 10 °C", smallFont!, Size.Empty, Flags).Width;
+        return TextRenderer.MeasureText(TrF("Hysteresis {0} °C", "10"), smallFont!, Size.Empty, Flags).Width;
       }
     }
 
@@ -553,23 +553,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<string> parts = new List<string>();
       if (sources.Count > 1 || dutyOffset != 0) {
         if (previewDuty.HasValue) {
-          string what = sources.Count == 1 ? "" : combine == FanCurveCombine.Max
-            ? (previewSource >= 0 ? " from " + NameOf(previewSource, false) + ", the hottest of " +
-              sources.Count.ToString(c) : "")
-            : combine == FanCurveCombine.Average ? ", the average of " + sources.Count.ToString(c)
-            : ", the weighted average of " + sources.Count.ToString(c);
-          parts.Add(string.Format(c, "Fan gets {0:0} % now{1}", previewDuty.Value, what));
+          string count = sources.Count.ToString(c);
+          parts.Add(sources.Count == 1 ? TrF("Fan gets {0:0} % now", previewDuty.Value)
+            : combine == FanCurveCombine.Max
+            ? (previewSource >= 0
+              ? TrF("Fan gets {0:0} % now from {1}, the hottest of {2}", previewDuty.Value, NameOf(previewSource, false), count)
+              : TrF("Fan gets {0:0} % now", previewDuty.Value))
+            : combine == FanCurveCombine.Average ? TrF("Fan gets {0:0} % now, the average of {1}", previewDuty.Value, count)
+            : TrF("Fan gets {0:0} % now, the weighted average of {1}", previewDuty.Value, count));
         } else {
-          parts.Add("No temperature reads now");
+          parts.Add(Tr("No temperature reads now"));
         }
         if (dutyOffset != 0)
-          parts.Add("duty " + dutyOffset.ToString("+0;−0", c) + " %");
+          parts.Add(TrF("duty {0} %", dutyOffset.ToString("+0;−0", c)));
       }
       if (rampUp > 0 || rampDown > 0)
-        parts.Add("speeds up over " + (rampUp > 0 ? rampUp.ToString("0", c) + " s" : "no time") +
-          ", slows down over " + (rampDown > 0 ? rampDown.ToString("0", c) + " s" : "no time"));
+        parts.Add(TrF("speeds up over {0}, slows down over {1}", rampUp > 0 ? rampUp.ToString("0", c) + " s" : Tr("no time"),
+          rampDown > 0 ? rampDown.ToString("0", c) + " s" : Tr("no time")));
       if (parts.Count == 0)
-        return "Drag points. Double-click adds one; right-click or Delete removes it.";
+        return Tr("Drag points. Double-click adds one; right-click or Delete removes it.");
       return string.Join("  ·  ", parts);
     }
 
@@ -628,7 +630,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       float x = S(12);
-      const string caption = "Follows ";
+      string caption = Tr("Follows") + " ";
       Size captionSize = TextRenderer.MeasureText(g, caption, RegularFont, Size.Empty, TextFlags);
       Rectangle row = new Rectangle((int)x, 0, captionSize.Width, Height);
       TextRenderer.DrawText(g, caption, RegularFont, row, Enabled ? Theme.TextSecondary : Theme.TextTertiary,
@@ -699,7 +701,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public CurveGraph() {
       AccessibleRole = AccessibleRole.Chart;
-      AccessibleName = "Fan curve";
+      AccessibleName = Tr("Fan curve");
       Cursor = Cursors.Cross;
     }
 
@@ -869,12 +871,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void Describe() {
       if (selected < 0 || selected >= points.Count) {
-        AccessibleDescription = points.Count.ToString(CultureInfo.CurrentCulture) + " points";
+        AccessibleDescription = TrN(points.Count, "{0} points", "{0} points");
         return;
       }
       PointF p = points[selected];
-      AccessibleDescription = string.Format(CultureInfo.CurrentCulture,
-        "Point {0} of {1}: {2:0} °C, {3:0} %", selected + 1, points.Count, p.X, p.Y);
+      AccessibleDescription = TrF("Point {0} of {1}: {2:0} °C, {3:0} %", selected + 1, points.Count, p.X, p.Y);
     }
 
     protected override void OnMouseDown(MouseEventArgs e) {
@@ -1075,7 +1076,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           ColorMath.WithAlpha(Theme.Warm, 0.22f), Color.Transparent))
           g.FillRectangle(hatch, plot.Left, top, plot.Width, bottom - top);
         if (bottom - top > RegularFont.Height)
-          TextRenderer.DrawText(g, "Too slow to keep turning", RegularFont,
+          TextRenderer.DrawText(g, Tr("Too slow to keep turning"), RegularFont,
             new Rectangle((int)(plot.Left + S(6)), (int)(bottom - RegularFont.Height - S(2)),
               (int)plot.Width, RegularFont.Height),
             Theme.Blend(Theme.Warm, Theme.TextSecondary, 0.4f), TextFlags);
@@ -1147,7 +1148,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float y = YOf(Math.Clamp(resultDuty.Value, 0, 100));
         using (Pen pen = new Pen(ColorMath.WithAlpha(Theme.Text, 0.75f * fade), S(1.25f)) { DashStyle = DashStyle.Dash })
           g.DrawLine(pen, plot.Left, y, plot.Right, y);
-        string label = Theme.Caption("Result ") + resultDuty.Value.ToString("0", CultureInfo.CurrentCulture) + " %";
+        string label = Theme.Caption(Tr("Result") + " ") + resultDuty.Value.ToString("0", CultureInfo.CurrentCulture) + " %";
         Size size = TextRenderer.MeasureText(g, label, SemiboldFont, Size.Empty, TextFlags);
         RectangleF chip = new RectangleF(plot.Right - size.Width - S(14), y - size.Height - S(7),
           size.Width + S(10), size.Height + S(4));

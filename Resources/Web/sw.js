@@ -14,7 +14,9 @@
   The shell is fetched from the network first, so an update of OHM Bench
   shows at once; the copy is used only when the network fails. Cache keys
   are paths without the query, so the access token that may be in the
-  address is never part of what is stored.
+  address is never part of what is stored. The page's texts (i18n.json,
+  which change with the app's language) are part of the shell the same
+  way: always asked from the network, the copy only offline.
 
   Browsers run service workers only in a secure context; on the LAN over
   plain http this file is never used (see app.js).
@@ -22,8 +24,8 @@
 
 'use strict';
 
-const CACHE = 'ohm-bench-shell-v1';
-const SHELL = ['./', 'index.html', 'view.js', 'app.js', 'app.css', 'manifest.webmanifest',
+const CACHE = 'ohm-bench-shell-v2';
+const SHELL = ['./', 'index.html', 'view.js', 'app.js', 'app.css', 'manifest.webmanifest', 'i18n.json',
   'images/mark.png', 'images/icon-192.png', 'images/icon-512.png'];
 const SHELL_PATHS = new Set(SHELL.map((path) => new URL(path, self.registration.scope).pathname));
 

@@ -46,6 +46,9 @@ namespace OpenHardwareMonitor.Hardware.History {
     /// <summary>"The graphics card runs 6 °C warmer at the same load since the driver update on 3 Mar."</summary>
     public string Sentence { get; internal set; } = "";
 
+    /// <summary>A finding about a hot spot sensor (merged into the core's finding).</summary>
+    internal bool HotSpot { get; set; }
+
     /// <summary>"cpu", "gpu", "drive", "system".</summary>
     public string? Part { get; internal set; }
     public string? Component { get; internal set; }
@@ -188,7 +191,7 @@ namespace OpenHardwareMonitor.Hardware.History {
       List<string> parts = new List<string>();
       foreach (TimelineEvent c in companions)
         parts.Add(HistoryText.ChangeName(c.Kind) + (c.Detail != null ? " (" + c.Detail + ")" : ""));
-      return "Together with " + string.Join(" and ", parts) + ".";
+      return TrF("Together with {0}.", string.Join(" " + Tr("and") + " ", parts));
     }
 
     // ---- temperature and power after a change ---------------------------------------
@@ -260,11 +263,11 @@ namespace OpenHardwareMonitor.Hardware.History {
         List<ProblemFinding> same = found.FindAll(f => f.Kind == kind);
         if (same.Count == 0)
           continue;
-        ProblemFinding main = same.Find(f => f.Sentence.IndexOf("hot spot", StringComparison.OrdinalIgnoreCase) < 0) ?? same[0];
+        ProblemFinding main = same.Find(f => !f.HotSpot) ?? same[0];
         List<string> evidence = new List<string>(main.Evidence);
         foreach (ProblemFinding other in same)
           if (other != main)
-            evidence.Add("Also: " + other.Sentence);
+            evidence.Add(TrF("Also: {0}", other.Sentence));
         main.Evidence = evidence;
         findings.Add(main);
       }
@@ -296,8 +299,9 @@ namespace OpenHardwareMonitor.Hardware.History {
         double spread = Math.Max(HistoryAnalysis.MinimumSpread, adjusted.Value.Spread);
         double threshold = temperature ? TemperatureThreshold
           : Math.Max(PowerWatts, PowerFraction * Math.Abs(before.Median));
-        evidence.Add(HistoryText.BandEvidence(band, before, after, s.SensorType, fahrenheit, "before", "after") +
-          "; " + HistoryText.Change(delta, s.SensorType, fahrenheit) + " at the same load");
+        evidence.Add(TrF("{0}; {1} at the same load",
+          HistoryText.BandEvidence(band, before, after, s.SensorType, fahrenheit, Tr("before"), Tr("after")),
+          HistoryText.Change(delta, s.SensorType, fahrenheit)));
         if (Math.Abs(delta) < threshold || Math.Abs(delta) < 0.8 * spread)
           continue;
         HistoryConfidence confidence = HistoryAnalysis.Confidence(before, after);
@@ -320,29 +324,33 @@ namespace OpenHardwareMonitor.Hardware.History {
       string who = HistoryText.PartName(s.Part, s.Name, true);
       bool hotSpot = s.Name.IndexOf("hot", StringComparison.OrdinalIgnoreCase) >= 0;
       if (hotSpot)
-        who += " hot spot";
+        who = TrF("{0} hot spot", who);
       string sentence;
-      if (temperature)
-        sentence = who + " runs " + HistoryText.TemperatureChange(lead.Change, fahrenheit) + (warmer ? " warmer" : " cooler") +
-          " at the same load since " + HistoryText.ChangeName(change.Kind) + " on " + HistoryText.Day(change.TimeUtc, nowUtc) + ".";
-      else
-        sentence = who + " draws " + Math.Abs(lead.Change).ToString(Math.Abs(lead.Change) < 10 ? "0.#" : "0",
-          CultureInfo.InvariantCulture) + " W " + (warmer ? "more" : "less") + " at the same load since " +
-          HistoryText.ChangeName(change.Kind) + " on " + HistoryText.Day(change.TimeUtc, nowUtc) + ".";
+      string since = HistoryText.ChangeName(change.Kind), day = HistoryText.Day(change.TimeUtc, nowUtc);
+      if (temperature) {
+        string amount = HistoryText.TemperatureChange(lead.Change, fahrenheit);
+        sentence = warmer ? TrF("{0} runs {1} warmer at the same load since {2} on {3}.", who, amount, since, day)
+          : TrF("{0} runs {1} cooler at the same load since {2} on {3}.", who, amount, since, day);
+      } else {
+        string watts = Math.Abs(lead.Change).ToString(Math.Abs(lead.Change) < 10 ? "0.#" : "0", CultureInfo.InvariantCulture);
+        sentence = warmer ? TrF("{0} draws {1} W more at the same load since {2} on {3}.", who, watts, since, day)
+          : TrF("{0} draws {1} W less at the same load since {2} on {3}.", who, watts, since, day);
+      }
       if (change.Detail != null)
         evidence.Insert(0, Capitalize(HistoryText.ChangeName(change.Kind)) + ": " + change.Detail + ".");
       List<string> limits = new List<string> {
-        "Other changes in the same weeks, such as a new game, a fan curve or the season, can have the same effect."
+        Tr("Other changes in the same weeks, such as a new game, a fan curve or the season, can have the same effect.")
       };
       if (temperature)
-        limits.Add("Room temperature is not taken into account.");
+        limits.Add(Tr("Room temperature is not taken into account."));
       if (tier == HistoryTier.Quarter)
-        limits.Add("The readings before are 15-minute averages, so short loads blur into the band around them.");
+        limits.Add(Tr("The readings before are 15-minute averages, so short loads blur into the band around them."));
       bool high = agreeing.Count >= 2 && agreeing.TrueForAll(a => a.Confidence == HistoryConfidence.High);
       return new ProblemFinding {
         Id = (temperature ? "temp:" : "power:") + s.Sensor + ":" + change.Key,
         Kind = temperature ? ProblemKind.TemperatureAfterChange : ProblemKind.PowerAfterChange,
         Sentence = sentence,
+        HotSpot = hotSpot,
         Part = s.Part,
         Component = s.HardwareName,
         SinceUtc = change.TimeUtc,
@@ -378,16 +386,17 @@ namespace OpenHardwareMonitor.Hardware.History {
         CultureInfo c = CultureInfo.InvariantCulture;
         double start = rises[0].From, end = rises[rises.Count - 1].To;
         List<string> evidence = new List<string> {
-          "Media errors " + start.ToString("0", c) + " on " + rises[0].Date.AddDays(-1).ToString("yyyy-MM-dd", c) +
-            ", " + end.ToString("0", c) + " on " + rises[rises.Count - 1].Date.ToString("yyyy-MM-dd", c) + ".",
-          "The count rose on " + rises.Count.ToString(c) + " days: " + string.Join(", ",
-            rises.ConvertAll(r => r.Date.ToString("d MMM", c) + " (+" + (r.To - r.From).ToString("0", c) + ")")) + "."
+          TrF("Media errors {0} on {1}, {2} on {3}.", start.ToString("0", c), rises[0].Date.AddDays(-1).ToString("yyyy-MM-dd", c),
+            end.ToString("0", c), rises[rises.Count - 1].Date.ToString("yyyy-MM-dd", c)),
+          string.Format(c, TrNFormat(rises.Count, "The count rose on {0} days: {1}.", "The count rose on {0} days: {1}."),
+            rises.Count.ToString(c), string.Join(", ",
+            rises.ConvertAll(r => r.Date.ToString(Tr("d MMM"), HistoryText.DateCulture) + " (+" + (r.To - r.From).ToString("0", c) + ")")))
         };
         findings.Add(new ProblemFinding {
           Id = "drive-errors:" + drive.Name,
           Kind = ProblemKind.DriveErrorsRising,
-          Sentence = drive.Name + ": media errors started rising on " + rises[0].Date.ToString("d MMM", c) + " (" +
-            start.ToString("0", c) + " → " + end.ToString("0", c) + ").",
+          Sentence = TrF("{0}: media errors started rising on {1} ({2} → {3}).", drive.Name,
+            rises[0].Date.ToString(Tr("d MMM"), HistoryText.DateCulture), start.ToString("0", c), end.ToString("0", c)),
           Part = "drive",
           Component = drive.Name,
           SinceUtc = DateTime.SpecifyKind(rises[0].Date, DateTimeKind.Utc),
@@ -397,7 +406,7 @@ namespace OpenHardwareMonitor.Hardware.History {
           Unit = "errors",
           Evidence = evidence,
           Limits = new[] {
-            "The drive counts these itself. A rising count is a reason to keep a fresh backup; it does not say when or whether the drive fails."
+            Tr("The drive counts these itself. A rising count is a reason to keep a fresh backup; it does not say when or whether the drive fails.")
           }
         });
       }
@@ -445,8 +454,8 @@ namespace OpenHardwareMonitor.Hardware.History {
           findings.Add(new ProblemFinding {
             Id = "bench:" + key + ":" + change.Key,
             Kind = ProblemKind.BenchmarkAfterChange,
-            Sentence = "Processor " + label + " score " + percent + (delta < 0 ? " lower" : " higher") + " since " +
-              HistoryText.ChangeName(change.Kind) + " on " + HistoryText.Day(change.TimeUtc, nowUtc) + ".",
+            Sentence = BenchmarkSentence(key == "cpuMulti", delta < 0, percent, HistoryText.ChangeName(change.Kind),
+              HistoryText.Day(change.TimeUtc, nowUtc)),
             Part = "cpu",
             Component = change.Component,
             SinceUtc = change.TimeUtc,
@@ -457,15 +466,15 @@ namespace OpenHardwareMonitor.Hardware.History {
             Change = delta * 100,
             Unit = "%",
             Evidence = new[] {
-              "Before: " + string.Join(", ", before.ConvertAll(v => v.ToString("N0", c))) + " (median " + b.ToString("N0", c) + ", " +
-                before.Count.ToString(c) + " runs).",
-              "After: " + string.Join(", ", after.ConvertAll(v => v.ToString("N0", c))) + " (median " + a.ToString("N0", c) + ", " +
-                after.Count.ToString(c) + " runs).",
+              string.Format(c, TrNFormat(before.Count, "Before: {1} (median {2}, {0} runs).", "Before: {1} (median {2}, {0} runs)."),
+                before.Count.ToString(c), string.Join(", ", before.ConvertAll(v => v.ToString("N0", c))), b.ToString("N0", c)),
+              string.Format(c, TrNFormat(after.Count, "After: {1} (median {2}, {0} runs).", "After: {1} (median {2}, {0} runs)."),
+                after.Count.ToString(c), string.Join(", ", after.ConvertAll(v => v.ToString("N0", c))), a.ToString("N0", c)),
               Capitalize(HistoryText.ChangeName(change.Kind)) + (change.Detail != null ? ": " + change.Detail : "") + ".",
               companions.Count > 0 ? WithCompanions(companions) : ""
             },
             Limits = new[] {
-              "Programs running at the same time, power plans and temperature also move scores."
+              Tr("Programs running at the same time, power plans and temperature also move scores.")
             }
           });
         }
@@ -518,9 +527,9 @@ namespace OpenHardwareMonitor.Hardware.History {
       findings.Add(new ProblemFinding {
         Id = "whea:" + first.Value.ToString("yyyy-MM-dd", c),
         Kind = ProblemKind.HardwareErrorsStarted,
-        Sentence = "Windows began reporting hardware errors on " + HistoryText.Day(first.Value, nowUtc) + ": " +
-          recent.ToString("0", c) + " since, on " + HistoryText.Days(days.Count) + "." +
-          (cause != null ? " This came " + DaysAfter(cause.TimeUtc, first.Value) + " " + HistoryText.ChangeName(cause.Kind) + "." : ""),
+        Sentence = TrF("Windows began reporting hardware errors on {0}: {1} since, on {2}.", HistoryText.Day(first.Value, nowUtc),
+          recent.ToString("0", c), HistoryText.Days(days.Count)) +
+          (cause != null ? " " + DaysAfter(cause.TimeUtc, first.Value, HistoryText.ChangeName(cause.Kind)) : ""),
         Part = "system",
         SinceUtc = first.Value,
         CauseKey = cause?.Key,
@@ -530,18 +539,30 @@ namespace OpenHardwareMonitor.Hardware.History {
         Change = recent,
         Unit = "errors",
         Evidence = new[] {
-          recent.ToString("0", c) + " hardware error records in the last 30 days, none in the 30 days before.",
-          "Read from the Windows System log (WHEA-Logger)."
+          TrF("{0} hardware error records in the last 30 days, none in the 30 days before.", recent.ToString("0", c)),
+          Tr("Read from the Windows System log (WHEA-Logger).")
         },
         Limits = new[] {
-          "Corrected errors are fixed by the hardware as they happen. Many of them, or new ones after a change, are worth a stability test."
+          Tr("Corrected errors are fixed by the hardware as they happen. Many of them, or new ones after a change, are worth a stability test.")
         }
       });
     }
 
-    private static string DaysAfter(DateTime cause, DateTime first) {
+    /// <summary>"This came 2 days after the driver update."</summary>
+    private static string DaysAfter(DateTime cause, DateTime first, string change) {
       int days = (int)Math.Round((first - cause).TotalDays);
-      return days <= 0 ? "the same day as" : days == 1 ? "a day after" : days.ToString(CultureInfo.InvariantCulture) + " days after";
+      return days <= 0 ? TrF("This came the same day as {0}.", change)
+        : days == 1 ? TrF("This came a day after {0}.", change)
+        : string.Format(CultureInfo.InvariantCulture, TrNFormat(days, "This came {0} days after {1}.", "This came {0} days after {1}."),
+          days.ToString(CultureInfo.InvariantCulture), change);
+    }
+
+    private static string BenchmarkSentence(bool allCores, bool lower, string percent, string since, string day) {
+      if (allCores)
+        return lower ? TrF("Processor all-core score {0} lower since {1} on {2}.", percent, since, day)
+          : TrF("Processor all-core score {0} higher since {1} on {2}.", percent, since, day);
+      return lower ? TrF("Processor single-core score {0} lower since {1} on {2}.", percent, since, day)
+        : TrF("Processor single-core score {0} higher since {1} on {2}.", percent, since, day);
     }
 
     private static void Crashes(List<TimelineEvent> events, DateTime nowUtc, List<ProblemFinding> findings) {
@@ -555,8 +576,10 @@ namespace OpenHardwareMonitor.Hardware.History {
       findings.Add(new ProblemFinding {
         Id = "crashes:" + crashes[0].TimeUtc.ToString("yyyy-MM-dd", c),
         Kind = ProblemKind.RepeatedCrashes,
-        Sentence = "Windows restarted without shutting down or stopped with an error " + crashes.Count.ToString(c) +
-          " times in the last two weeks.",
+        Sentence = string.Format(c, TrNFormat(crashes.Count,
+          "Windows restarted without shutting down or stopped with an error {0} times in the last two weeks.",
+          "Windows restarted without shutting down or stopped with an error {0} times in the last two weeks."),
+          crashes.Count.ToString(c)),
         Part = "system",
         SinceUtc = crashes[0].TimeUtc,
         Confidence = crashes.Count >= 5 ? HistoryConfidence.High : HistoryConfidence.Medium,
@@ -564,11 +587,11 @@ namespace OpenHardwareMonitor.Hardware.History {
         Change = crashes.Count,
         Unit = "times",
         Evidence = new[] {
-          (crashes.Count - stops).ToString(c) + " unexpected restarts and " + stops.ToString(c) + " stop errors since " +
-            crashes[0].TimeUtc.ToString("yyyy-MM-dd", c) + "."
+          TrF("{0} unexpected restarts and {1} stop errors since {2}.", (crashes.Count - stops).ToString(c),
+            stops.ToString(c), crashes[0].TimeUtc.ToString("yyyy-MM-dd", c))
         },
         Limits = new[] {
-          "A power cut or holding the power button counts as an unexpected restart too."
+          Tr("A power cut or holding the power button counts as an unexpected restart too.")
         }
       });
     }

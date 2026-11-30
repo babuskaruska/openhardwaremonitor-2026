@@ -159,6 +159,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public int? Core { get; }
     /// <summary>The operating system's logical processor number, when known.</summary>
     public int? LogicalProcessor { get; init; }
+    /// <summary>Whether <see cref="Message"/> already names the core, so a page need not put its label in front.</summary>
+    public bool NamesCore { get; init; }
   }
 
   /// <summary>The live state of a run, polled by the page about once a second.</summary>

@@ -79,7 +79,7 @@ namespace OpenHardwareMonitor.GUI {
       if (historyPage == null)
         return;
       historyPage.BackText = currentPage < navigation.Tabs.Length
-        ? navigation.Tabs[currentPage] : "Back";
+        ? navigation.Tabs[currentPage] : Tr("Back");
       historyPage.ShowReadings();
       historyPage.ShowSensor(sensor);
       if (!historyPage.Visible)

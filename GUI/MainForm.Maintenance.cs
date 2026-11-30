@@ -88,10 +88,10 @@ namespace OpenHardwareMonitor.GUI {
       // A newer release is announced once per session in the notification area;
       // clicking the notification opens Settings, where it can be installed.
       UpdateAvailable += (sender, update) => systemTray.ShowNotification(
-        "OHM Bench " + update.Tag + " is available",
+        TrF("OHM Bench {0} is available", update.Tag),
         InstallableExecutable != null
-          ? "Click to install it from Settings › Updates."
-          : "Click to see it in Settings › Updates.",
+          ? Tr("Click to install it from Settings › Updates.")
+          : Tr("Click to see it in Settings › Updates."),
         ToolTipIcon.Info, ShowUpdateSettings);
 
       if (startupManager.Retargeted != null)
@@ -114,8 +114,8 @@ namespace OpenHardwareMonitor.GUI {
           ApplicationLog.Info("Updated to " + Application.ProductVersion + ".");
           // The click opens the highlights in the window (MainForm.Welcome.cs).
           SynchronizationContext.Current?.Post(_ => systemTray.ShowNotification(
-            "OHM Bench was updated",
-            "You now have version " + updateChecker.RunningVersion + ". Click for what is new.",
+            Tr("OHM Bench was updated"),
+            TrF("You now have version {0}. Click for what is new.", updateChecker.RunningVersion),
             ToolTipIcon.Info, ShowWhatsNew), null);
         }
       }
@@ -220,32 +220,32 @@ namespace OpenHardwareMonitor.GUI {
       if (installStatus != null)
         return installStatus;
       if (checker.IsChecking)
-        return "Checking…";
+        return Tr("Checking…");
 
       string running = checker.RunningVersion?.ToString() ?? Application.ProductVersion;
       ReleaseInfo? update = checker.AvailableUpdate;
       if (update != null && unsignedUpdate != null && unsignedUpdate.Equals(update.Version))
-        return UpdateSignature.NotSignedMessage + " Version " + update.Version +
-          " is available, but it could not be verified. You have " + running + ".";
+        return Tr(UpdateSignature.NotSignedMessage) + " " +
+          TrF("Version {0} is available, but it could not be verified. You have {1}.", update.Version, running);
       ReleaseInfo? latest = checker.LatestRelease;
       DateTimeOffset? lastCheck = checker.LastCheck;
       string status;
       if (update != null)
-        status = "Version " + update.Version + " is available. You have " + running + "." +
+        status = TrF("Version {0} is available. You have {1}.", update.Version, running) +
           (DescribeAutoUpdate() is string auto ? " " + auto : "");
       else if (checker.LastError != null)
-        status = "The last check failed. " + checker.LastError;
+        status = TrF("The last check failed. {0}", Tr(checker.LastError));   // English in UpdateChecker (logged); display-keys
       else if (latest != null && UpdateChecker.IsNewer(latest.Version, checker.RunningVersion))
-        status = "You skipped version " + latest.Version + ". You have " + running + ".";
+        status = TrF("You skipped version {0}. You have {1}.", latest.Version, running);
       else if (latest != null)
-        status = "You have the latest version, " + running + ".";
+        status = TrF("You have the latest version, {0}.", running);
       else if (lastCheck.HasValue)
-        status = "No release information yet. You have version " + running + ".";
+        status = TrF("No release information yet. You have version {0}.", running);
       else
-        status = (checker.AutomaticChecks ? "Not checked yet." : "Automatic checks are off.") +
-          " You have version " + running + ".";
+        status = checker.AutomaticChecks ? TrF("Not checked yet. You have version {0}.", running)
+          : TrF("Automatic checks are off. You have version {0}.", running);
       if (lastCheck.HasValue)
-        status += " Last checked " + FormatWhen(lastCheck.Value) + ".";
+        status += " " + TrF("Last checked {0}.", FormatWhen(lastCheck.Value));
       return status;
     }
 
@@ -253,10 +253,10 @@ namespace OpenHardwareMonitor.GUI {
       DateTime local = time.ToLocalTime().DateTime;
       string clock = local.ToString("t", CultureInfo.CurrentCulture);
       if (local.Date == DateTime.Today)
-        return "today at " + clock;
+        return TrF("today at {0}", clock);
       if (local.Date == DateTime.Today.AddDays(-1))
-        return "yesterday at " + clock;
-      return local.ToString("d", CultureInfo.CurrentCulture) + " at " + clock;
+        return TrF("yesterday at {0}", clock);
+      return TrF("{0} at {1}", local.ToString("d", CultureInfo.CurrentCulture), clock);
     }
 
     private void OpenAvailableUpdate() {
@@ -264,8 +264,8 @@ namespace OpenHardwareMonitor.GUI {
       if (update == null)
         return;
       if (!ShellLauncher.OpenUrl(update.PageUrl))
-        ModernMessage.Show(this, "Updates", "The browser could not be opened. The new version " +
-          "is at " + update.PageUrl);
+        ModernMessage.Show(this, Tr("Updates"), TrF("The browser could not be opened. The new version " +
+          "is at {0}", update.PageUrl));
     }
 
     private bool installingUpdate;
@@ -327,14 +327,14 @@ namespace OpenHardwareMonitor.GUI {
 
       installingUpdate = true;
       string version = update.Version.ToString();
-      SetInstallStatus("Downloading version " + version + "…");
+      SetInstallStatus(TrF("Downloading version {0}…", version));
       try {
         Progress<double> progress = new Progress<double>(share =>
-          SetInstallStatus("Downloading version " + version + "… " +
-            share.ToString("P0", CultureInfo.CurrentCulture)));
+          SetInstallStatus(TrF("Downloading version {0}… {1}", version,
+            share.ToString("P0", CultureInfo.CurrentCulture))));
         string downloaded = await new UpdateInstaller(Application.ProductVersion)
           .DownloadAsync(update, executable, progress, updateCancellation.Token);
-        SetInstallStatus("Installing version " + version + "…");
+        SetInstallStatus(TrF("Installing version {0}…", version));
         SaveConfiguration();
         await System.Threading.Tasks.Task.Run(() => DataBackup.CreateSafetyBackup(AppDataPaths.Root, Application.ProductVersion,
           DateTimeOffset.Now));
@@ -349,9 +349,9 @@ namespace OpenHardwareMonitor.GUI {
             WorkingDirectory = Path.GetDirectoryName(executable) ?? ""
           });
         } catch (Exception ex) {
-          ModernMessage.Show(this, "Install update", "Version " + version + " is installed, but " +
-            "it could not be started: " + ex.Message + " Start OHM Bench again yourself.",
-            "Installed", Severity.Warm);
+          ModernMessage.Show(this, Tr("Install update"), TrF("Version {0} is installed, but " +
+            "it could not be started: {1} Start OHM Bench again yourself.", version, ex.Message),
+            Tr("Installed"), Severity.Warm);
         }
         Close();
       } catch (UpdateSignatureException ex) {
@@ -360,8 +360,8 @@ namespace OpenHardwareMonitor.GUI {
         unsignedUpdate = update.Version;
         ApplicationLog.Warning("Update to " + version + " refused: " + ex.Message);
         if (!IsDisposed)
-          ModernMessage.Show(this, "The update was not installed", ex.Message +
-            " This copy is unchanged.", "OK", Severity.Hot);
+          ModernMessage.Show(this, Tr("The update was not installed"), Tr(ex.Message) +
+            " " + Tr("This copy is unchanged."), Tr("OK"), Severity.Hot);
       } catch (UpdateInstallException ex) {
         ApplicationLog.Warning("Update to " + version + " failed: " + ex.Message);
         OfferReleasePage(ex.Message);
@@ -370,8 +370,7 @@ namespace OpenHardwareMonitor.GUI {
       } catch (Exception ex) {
         // An update must never take the application down; this copy is unchanged.
         ApplicationLog.Error("Update to " + version + " failed.", ex);
-        OfferReleasePage("Something unexpected went wrong: " + ex.Message +
-          "\n\nThis version is unchanged.");
+        OfferReleasePage(TrF("Something unexpected went wrong: {0}\n\nThis version is unchanged.", ex.Message));
       } finally {
         installingUpdate = false;
         if (!IsDisposed)
@@ -382,9 +381,9 @@ namespace OpenHardwareMonitor.GUI {
     private void OfferReleasePage(string problem) {
       if (IsDisposed)
         return;
-      if (ModernMessage.Confirm(this, "The update was not installed", problem +
-        "\n\nOpen the release page to download the new version yourself?", "Open release page",
-        "Not now"))
+      if (ModernMessage.Confirm(this, Tr("The update was not installed"), problem +
+        "\n\n" + Tr("Open the release page to download the new version yourself?"), Tr("Open release page"),
+        Tr("Not now")))
         OpenAvailableUpdate();
     }
 
@@ -401,15 +400,15 @@ namespace OpenHardwareMonitor.GUI {
       ReleaseInfo? update = AvailableUpdate;
       if (update == null)
         return;
-      menu.Items.Add(new ToolStripMenuItem("Version " + update.Version + " is available",
+      menu.Items.Add(new ToolStripMenuItem(TrF("Version {0} is available", update.Version),
         null, delegate { ShowUpdateSettings(); }) {
-        ToolTipText = "Shows it in Settings › Updates, where it can be installed."
+        ToolTipText = Tr("Shows it in Settings › Updates, where it can be installed.")
       });
       menu.Items.Add(new ToolStripSeparator());
     }
 
     private ToolStripMenuItem CreateReportProblemMenuItem() {
-      return new ToolStripMenuItem("Report a problem…", null, delegate { ReportProblem(); });
+      return new ToolStripMenuItem(Tr("Report a problem…"), null, delegate { ReportProblem(); });
     }
 
     private void ReportProblem() {

@@ -17,6 +17,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using OpenHardwareMonitor.Hardware.Health;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Network {
 
@@ -135,8 +136,8 @@ namespace OpenHardwareMonitor.Hardware.Network {
     /// <summary>"This month" or "Since 15 Nov", for the cycle's totals.</summary>
     public string CycleLabel {
       get {
-        return CycleDay <= 1 ? "This month"
-          : "Since " + CycleStart.ToString("d MMM", CultureInfo.CurrentCulture);
+        return CycleDay <= 1 ? Tr("This month")
+          : TrF("Since {0}", CycleStart.ToString(Tr("d MMM"), CultureInfo.CurrentCulture));
       }
     }
   }
@@ -245,15 +246,15 @@ namespace OpenHardwareMonitor.Hardware.Network {
       if (r.CapBytes <= 0)
         return "";
       CultureInfo c = CultureInfo.CurrentCulture;
-      string text = Bytes(r.CycleCounted) + " of " + Bytes(r.CapBytes) + " used (" +
-        (r.CapUsed * 100).ToString("0", c) + " %)";
+      string percent = (r.CapUsed * 100).ToString("0", c);
       if (!double.IsNaN(r.ProjectedCycle) && r.CapState != DataCapState.Over)
-        text += ", about " + Bytes(r.ProjectedCycle) + " by " +
-          r.CycleEnd.AddDays(-1).ToString("d MMM", c) + " at this pace";
-      return text + ".";
+        return TrF("{0} of {1} used ({2} %), about {3} by {4} at this pace.", Bytes(r.CycleCounted), Bytes(r.CapBytes),
+          percent, Bytes(r.ProjectedCycle), r.CycleEnd.AddDays(-1).ToString(Tr("d MMM"), c));
+      return TrF("{0} of {1} used ({2} %).", Bytes(r.CycleCounted), Bytes(r.CapBytes), percent);
     }
 
     public static byte[] ToUtf8Bytes(NetworkUsageReport report) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       using (MemoryStream stream = new MemoryStream())
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream)) {
         Write(w, report);
@@ -271,6 +272,7 @@ namespace OpenHardwareMonitor.Hardware.Network {
 
     /// <summary>The report as one JSON object (GET /api/v1/network-usage). Bytes; dates are local.</summary>
     public static void Write(Utf8JsonWriter w, NetworkUsageReport r) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (r == null)
         throw new ArgumentNullException(nameof(r));
       w.WriteStartObject();
@@ -327,6 +329,7 @@ namespace OpenHardwareMonitor.Hardware.Network {
 
     /// <summary>A short Markdown section for Export for AI.</summary>
     public static string ToMarkdown(NetworkUsageReport r) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       StringBuilder md = new StringBuilder();
       md.Append("## Network data usage\n\n");
       md.Append("- Today: ").Append(DownUp(r.TodayTotals)).Append('\n');

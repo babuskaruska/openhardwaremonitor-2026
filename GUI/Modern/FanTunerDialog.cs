@@ -88,7 +88,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private enum Page { Setup, Running, Result }
 
     public FanTunerDialog(Theme theme, ISensor control, IFanCurveTunerHost host)
-      : base(theme, "Find the quietest curve", control.Hardware.Name + "  ·  " + control.Name) {
+      : base(theme, Tr("Find the quietest curve"), control.Hardware.Name + "  ·  " + control.Name) {
       this.control = control;
       this.host = host;
       graphics = FanControlService.IsGraphicsCard(control);
@@ -100,11 +100,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       body.Resize += delegate { LayoutBody(); };
       SetContent(body);
 
-      close = AddButton("Close", ButtonKind.Secondary, Close);
-      revert = AddButton("Put back the previous setting", ButtonKind.Secondary, OnRevert);
-      cancelRun = AddButton("Cancel the run", ButtonKind.Secondary, OnCancelRun);
-      apply = AddButton("Apply curve", ButtonKind.Primary, OnApply);
-      start = AddButton("Start", ButtonKind.Primary, OnStart);
+      close = AddButton(Tr("Close"), ButtonKind.Secondary, Close);
+      revert = AddButton(Tr("Put back the previous setting"), ButtonKind.Secondary, OnRevert);
+      cancelRun = AddButton(Tr("Cancel the run"), ButtonKind.Secondary, OnCancelRun);
+      apply = AddButton(Tr("Apply curve"), ButtonKind.Primary, OnApply);
+      start = AddButton(Tr("Start"), ButtonKind.Primary, OnStart);
       // Footer order, right to left: primary, then the others, then Close.
       timer = new Timer { Interval = 1000 };
       timer.Tick += delegate { Poll(); };
@@ -181,25 +181,29 @@ namespace OpenHardwareMonitor.GUI.Modern {
         : float.NaN;
       CultureInfo c = CultureInfo.CurrentCulture;
 
-      Add(new TunerText("The tuner runs this fan at several speeds while the " + (graphics ? "graphics card" : "processor") +
-        " works, measures how the " +
+      Add(new TunerText(graphics
+        ? Tr("The tuner runs this fan at several speeds while the graphics card works, measures how the " +
+          "temperature responds, and proposes the quietest curve that keeps the temperature you choose. " +
+          "It takes 10 to 20 minutes. Fan speed stands in for noise; if you own a sound meter you can add " +
+          "its readings at the end.")
+        : Tr("The tuner runs this fan at several speeds while the processor works, measures how the " +
         "temperature responds, and proposes the quietest curve that keeps the temperature you choose. " +
         "It takes 10 to 20 minutes. Fan speed stands in for noise; if you own a sound meter you can add " +
-        "its readings at the end."));
+        "its readings at the end.")));
 
-      TunerSettingRow sourceRow = Add(new TunerSettingRow("Temperature to keep") { Theme = UiTheme });
+      TunerSettingRow sourceRow = Add(new TunerSettingRow(Tr("Temperature to keep")) { Theme = UiTheme });
       ModernButton sourceButton = new ModernButton { Kind = ButtonKind.Secondary, Theme = UiTheme, SurfaceColor = UiTheme.Background };
       sourceButton.Text = SourceName(sourceIdentifier) + "  ▾";
       sourceButton.Click += delegate { ShowSourceMenu(sourceButton); };
       sourceRow.SetEditor(sourceButton);
 
-      TunerSettingRow targetRow = Add(new TunerSettingRow("Target under load") { Theme = UiTheme });
+      TunerSettingRow targetRow = Add(new TunerSettingRow(Tr("Target under load")) { Theme = UiTheme });
       TunerStepper stepper = new TunerStepper(UiTheme, target, 50, 95, v => target = v);
       targetRow.SetEditor(stepper);
 
-      TunerSettingRow loadRow = Add(new TunerSettingRow("Load during the run") { Theme = UiTheme });
+      TunerSettingRow loadRow = Add(new TunerSettingRow(Tr("Load during the run")) { Theme = UiTheme });
       SegmentedControl load = new SegmentedControl {
-        Items = new[] { "Test load (moderate)", "My own load" },
+        Items = new[] { Tr("Test load (moderate)"), Tr("My own load") },
         Theme = UiTheme, SurfaceColor = UiTheme.Background
       };
       load.SelectedIndex = testLoad && host.TestLoadAvailable ? 0 : 1;
@@ -211,7 +215,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       };
       loadRow.SetEditor(load);
 
-      Add(new TunerText(Theme.Caption("What happens")) { Tight = true, Caption = true });
+      Add(new TunerText(Theme.Caption(Tr("What happens"))) { Tight = true, Caption = true });
       notes = Add(new TunerText(""));
       ShowSetupNotes();
 
@@ -225,28 +229,32 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ActiveControl = start.Enabled ? start : close;
 
       void ShowSetupNotes() {
-        string text =
-          "•  First your current setting is watched under the load until the temperature settles. Then the fan runs " +
-          "at full speed, then slower in steps" + (float.IsFinite(floor)
+        string text = "•  " + (float.IsFinite(floor)
             ? graphics
-              ? string.Format(c, ", down to {0:0} %, the card's minimum for this fan. Below it a card with a zero-RPM mode " +
+              ? TrF("First your current setting is watched under the load until the temperature settles. Then the fan runs " +
+                "at full speed, then slower in steps, down to {0:0} %, the card's minimum for this fan. Below it a card with a zero-RPM mode " +
                 "may stop the fan, so the run and the curve never go lower.", floor)
-              : string.Format(c, ", down to {0:0} %, the slowest speed it reliably starts at (from its calibration). It never goes lower.", floor)
-            : ".") +
-          "\n•  The run stops at once, ends the load and gives the fan its previous setting back if a temperature " +
-          string.Format(c, "comes within 5 °C of its limit (processor {0:0} °C, graphics card 90 °C, its hot spot 105 °C), ",
+              : TrF("First your current setting is watched under the load until the temperature settles. Then the fan runs " +
+                "at full speed, then slower in steps, down to {0:0} %, the slowest speed it reliably starts at (from its calibration). " +
+                "It never goes lower.", floor)
+            : Tr("First your current setting is watched under the load until the temperature settles. Then the fan runs " +
+              "at full speed, then slower in steps.")) +
+          "\n•  " + TrF("The run stops at once, ends the load and gives the fan its previous setting back if a temperature " +
+            "comes within 5 °C of its limit (processor {0:0} °C, graphics card 90 °C, its hot spot 105 °C), " +
+            "a reading is lost, the fan stops, something else changes the fan, or you cancel. The fan watchdog keeps watching throughout.",
             host.CpuLimit) +
-          "a reading is lost, the fan stops, something else changes the fan, or you cancel. The fan watchdog keeps watching throughout." +
-          "\n•  Nothing is applied until you confirm the result, and your previous setting can be put back with one click.";
+          "\n•  " + Tr("Nothing is applied until you confirm the result, and your previous setting can be put back with one click.");
         if (testLoad && graphics)
-          text += "\n•  The test load runs the stress test's graphics card test at a moderate level (the card works about " +
-            "70 % of the time). The card gets warm and the fan loud at full speed; that is expected.";
+          text += "\n•  " + Tr("The test load runs the stress test's graphics card test at a moderate level (the card works about " +
+            "70 % of the time). The card gets warm and the fan loud at full speed; that is expected.");
         else if (testLoad)
-          text += "\n•  The test load keeps every processor thread busy at a moderate level (the stress test's medium data). " +
-            "The PC gets warm and the fan loud at full speed; that is expected.";
+          text += "\n•  " + Tr("The test load keeps every processor thread busy at a moderate level (the stress test's medium data). " +
+            "The PC gets warm and the fan loud at full speed; that is expected.");
         else
-          text += "\n•  Keep your own load (a game, a render) steady for the whole run; a load that changes makes the result less certain." +
-            (graphics ? " A game in a fixed scene, or its benchmark on a loop, works well." : "");
+          text += "\n•  " + (graphics
+            ? Tr("Keep your own load (a game, a render) steady for the whole run; a load that changes makes the result less certain. " +
+              "A game in a fixed scene, or its benchmark on a loop, works well.")
+            : Tr("Keep your own load (a game, a render) steady for the whole run; a load that changes makes the result less certain."));
         if (notes != null) {
           notes.Value = text;
           LayoutBody();
@@ -258,9 +266,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private string SourceName(string? id) {
       if (id == null)
-        return "No temperature sensor";
+        return Tr("No temperature sensor");
       ISensor? sensor = host.FindSensor(id);
-      return sensor != null ? FanCurveEditor.SensorName(sensor) : "A sensor that is not available";
+      return sensor != null ? FanCurveEditor.SensorName(sensor) : Tr("A sensor that is not available");
     }
 
     private void ShowSourceMenu(ModernButton button) {
@@ -295,20 +303,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
         status = Add(new TunerText("") { Strong = true });
         steps = Add(new TunerSteps());
         SetButtons(false, false, true, false);
-        Header.Subtitle = control.Name + "  ·  keep this window open; closing it stops the run";
+        Header.Subtitle = control.Name + "  ·  " + Tr("keep this window open; closing it stops the run");
       }
       chart.SetProgress(progress, tuner?.Options.TargetTemperature ?? target);
       CultureInfo c = CultureInfo.CurrentCulture;
       List<string> parts = new List<string> { progress.Description };
-      parts.Add(string.Format(c, "{0} of about {1}", Clock(progress.ElapsedSeconds), Clock(progress.EstimatedSeconds)));
+      parts.Add(TrF("{0} of about {1}", Clock(progress.ElapsedSeconds), Clock(progress.EstimatedSeconds)));
       if (progress.Temperature.HasValue)
         parts.Add(progress.Temperature.Value.ToString("0.0", c) + " °C");
       if (progress.Rpm.HasValue)
         parts.Add(progress.Rpm.Value.ToString("N0", c) + " RPM");
       status!.Value = string.Join("  ·  ", parts);
       steps!.SetRows(progress.Observations, progress.IsRunning
-        ? (progress.Phase == FanTunerPhase.Baseline ? "Your setting: measuring…"
-          : string.Format(c, "Step {0}: measuring at {1:0} %…", progress.StepIndex + 1, progress.Duty ?? 0))
+        ? (progress.Phase == FanTunerPhase.Baseline ? Tr("Your setting: measuring…")
+          : TrF("Step {0}: measuring at {1:0} %…", progress.StepIndex + 1, progress.Duty ?? 0))
         : null);
       LayoutBody();
     }
@@ -329,26 +337,26 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TunerComparison comparison = Add(new TunerComparison { Height = Px(230) });
         comparison.SetResult(result, curveBefore);
         List<string> lines = new List<string>();
-        lines.Add(string.Format(c, "The curve keeps {0:0} °C with {1:0} °C to spare under the load of the run ({2}). " +
+        lines.Add(TrF("The curve keeps {0:0} °C with {1:0} °C to spare under the load of the run ({2}). " +
           "A heavier load gets more cooling: the curve reaches full speed at {3:0} °C.",
           plan.Target, plan.Margin, result.LoadDescription, plan.Curve.Points[plan.Curve.Points.Count - 1].Temperature));
         if (result.Before != null && result.BeforePredicted != null)
-          lines.Add(string.Format(c, "Check of the model: it puts your setting at {0:0.0} °C; measured {1:0.0} °C.",
+          lines.Add(TrF("Check of the model: it puts your setting at {0:0.0} °C; measured {1:0.0} °C.",
             result.BeforePredicted.Temperature, result.Before.Temperature));
         if (result.Model != null)
-          lines.Add(string.Format(c, "Model: {0}; fit uncertainty about {1:0.0} °C.", result.Model.Name, result.Model.RmsError));
+          lines.Add(TrF("Model: {0}; fit uncertainty about {1:0.0} °C.", result.Model.Name, result.Model.RmsError));
         lines.AddRange(plan.Notes);
         Add(new TunerText(string.Join("\n", lines.Select(l => "•  " + l))));
         steps = Add(new TunerSteps());
         steps.SetRows(result.Observations, null);
-        Add(new TunerText(Theme.Caption("Your sound meter (optional)")) { Tight = true, Caption = true });
-        TunerSettingRow noise = Add(new TunerSettingRow("dB(A) before and after") { Theme = UiTheme });
+        Add(new TunerText(Theme.Caption(Tr("Your sound meter (optional)"))) { Tight = true, Caption = true });
+        TunerSettingRow noise = Add(new TunerSettingRow(Tr("dB(A) before and after")) { Theme = UiTheme });
         noise.SetEditor(new TunerNoiseFields(UiTheme, result, () => comparison.Invalidate()));
         SetButtons(false, !applied, false, applied || host.CanRevert(control));
         apply.Enabled = !applied;
-        Header.Subtitle = control.Name + "  ·  nothing has been applied" + (applied ? "" : " yet");
+        Header.Subtitle = control.Name + "  ·  " + (applied ? Tr("nothing has been applied") : Tr("nothing has been applied yet"));
         if (applied)
-          Header.Subtitle = control.Name + "  ·  the proposed curve is applied";
+          Header.Subtitle = control.Name + "  ·  " + Tr("the proposed curve is applied");
       } else {
         Add(new TunerText(result.Message) { Strong = true, Warm = result.Outcome != FanTunerOutcome.Cancelled });
         Add(new TunerText(OutcomeText(result.Outcome)));
@@ -357,7 +365,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           steps.SetRows(result.Observations, null);
         }
         SetButtons(false, false, false, host.CanRevert(control));
-        Header.Subtitle = control.Name + "  ·  nothing was changed";
+        Header.Subtitle = control.Name + "  ·  " + Tr("nothing was changed");
       }
       LayoutBody();
     }
@@ -365,18 +373,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static string OutcomeText(FanTunerOutcome outcome) {
       switch (outcome) {
         case FanTunerOutcome.SafetyStop:
-          return "The load was stopped and the fan has its previous setting back. No curve was proposed: a curve " +
+          return Tr("The load was stopped and the fan has its previous setting back. No curve was proposed: a curve " +
             "from an interrupted run could be wrong. Check the cooler (dust, a fan that does not spin, the pump) before " +
-            "trying again.";
+            "trying again.");
         case FanTunerOutcome.Interrupted:
-          return "Something else (a profile, another program, the fan's own controller) changed the fan during the run, " +
-            "so the tuner stopped and left the fan as that set it.";
+          return Tr("Something else (a profile, another program, the fan's own controller) changed the fan during the run, " +
+            "so the tuner stopped and left the fan as that set it.");
         case FanTunerOutcome.TimedOut:
-          return "The run took longer than its time budget, which happens with a load that keeps changing. Try the test load.";
+          return Tr("The run took longer than its time budget, which happens with a load that keeps changing. Try the test load.");
         case FanTunerOutcome.Cancelled:
-          return "The fan has its previous setting back.";
+          return Tr("The fan has its previous setting back.");
         default:
-          return "The fan has its previous setting back.";
+          return Tr("The fan has its previous setting back.");
       }
     }
 
@@ -387,7 +395,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       FanCurveTuner? started = host.Start(control, sourceIdentifier, target, testLoad, out string? problem);
       if (started == null) {
-        ModernMessage.Show(this, "Find the quietest curve", problem ?? "The run could not start.", "Not started", Severity.Warm);
+        ModernMessage.Show(this, Tr("Find the quietest curve"), problem ?? Tr("The run could not start."), Tr("Not started"), Severity.Warm);
         return;
       }
       tuner = started;
@@ -431,7 +439,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (!host.Revert(control))
         return;
       applied = false;
-      ModernMessage.Show(this, "Find the quietest curve", "The fan has the setting it had before the tuned curve.");
+      ModernMessage.Show(this, Tr("Find the quietest curve"), Tr("The fan has the setting it had before the tuned curve."));
       if (page == Page.Result && tuner?.Result != null)
         ShowResult(tuner.Result);
       else
@@ -440,8 +448,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void OnFormClosing(FormClosingEventArgs e) {
       if (tuner != null && tuner.IsRunning) {
-        if (!ModernMessage.Confirm(this, "Stop the run?", "Closing this window stops the run. The load stops and the " +
-          "fan gets its previous setting back.", "Stop the run")) {
+        if (!ModernMessage.Confirm(this, Tr("Stop the run?"), Tr("Closing this window stops the run. The load stops and the " +
+          "fan gets its previous setting back."), Tr("Stop the run"))) {
           e.Cancel = true;
           return;
         }
@@ -570,15 +578,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float s = DeviceDpi / 96f;
       Size = new Size((int)(150 * s), (int)(32 * s));
       BackColor = theme.Surface;
-      less = new ModernButton { Text = "−", Theme = theme, SurfaceColor = theme.Surface, AccessibleName = "Lower target" };
-      more = new ModernButton { Text = "+", Theme = theme, SurfaceColor = theme.Surface, AccessibleName = "Higher target" };
+      less = new ModernButton { Text = "−", Theme = theme, SurfaceColor = theme.Surface, AccessibleName = Tr("Lower target") };
+      more = new ModernButton { Text = "+", Theme = theme, SurfaceColor = theme.Surface, AccessibleName = Tr("Higher target") };
       value = new Label {
         TextAlign = ContentAlignment.MiddleCenter, ForeColor = theme.Text, BackColor = theme.Surface,
         Font = Theme.FigureFont(DeviceDpi, 12f)
       };
       void Update() {
         value.Text = current.ToString("0", CultureInfo.CurrentCulture) + " °C";
-        AccessibleName = "Target " + value.Text;
+        AccessibleName = TrF("Target {0}", value.Text);
         less.Enabled = current > minimum;
         more.Enabled = current < maximum;
       }
@@ -609,9 +617,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Size = new Size((int)(230 * s), (int)(30 * s));
       BackColor = theme.Surface;
       ModernTextField before = new ModernTextField { Theme = theme, SurfaceColor = theme.Surface, LogicalWidth = 90,
-        Placeholder = "before", AccessibleName = "Sound level before, dB(A)" };
+        Placeholder = Tr("before"), AccessibleName = Tr("Sound level before, dB(A)") };
       ModernTextField after = new ModernTextField { Theme = theme, SurfaceColor = theme.Surface, LogicalWidth = 90,
-        Placeholder = "after", AccessibleName = "Sound level after, dB(A)" };
+        Placeholder = Tr("after"), AccessibleName = Tr("Sound level after, dB(A)") };
       if (result.NoiseBeforeDb.HasValue)
         before.Text = result.NoiseBeforeDb.Value.ToString("0.0", CultureInfo.CurrentCulture);
       if (result.NoiseAfterDb.HasValue)

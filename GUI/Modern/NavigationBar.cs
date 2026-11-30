@@ -30,7 +30,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
     private const string AppName = "OHM Bench";
-    private const string ExportText = "Export for AI";
+    private static string FullExportText => Tr("Export for AI");
+    // A longer language at a narrow width: the shorter word for the same button.
+    private string ExportText => compactExport ? TrC("short", "Export for AI") : FullExportText;
+    private bool compactExport;
     private const int ExportTarget = 100, MoreTarget = 101, RecordTarget = 102;
 
     private string[] tabs = Array.Empty<string>();
@@ -50,6 +53,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Theme theme = Theme.Current;
     private int fontDpi;
     private Font? appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont;
+    // Slightly smaller tab type, the last resort for long languages in a narrow window.
+    private Font? smallTabFont, smallTabSelectedFont;
+    private bool smallTabs;
     private bool layoutValid;
     // A narrow window first drops the name beside the mark, keeping the
     // version, then the version too, and tightens the tabs, so the tabs
@@ -191,12 +197,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void EnsureFonts() {
       if (fontDpi == DeviceDpi && appFont != null)
         return;
-      foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont })
+      foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont, smallTabFont, smallTabSelectedFont })
         font?.Dispose();
       fontDpi = DeviceDpi;
       appFont = Theme.CreateFont(Theme.SemiboldFamily, 10f, FontStyle.Regular, DeviceDpi);
       tabFont = Theme.CreateFont(Theme.TextFamily, 10f, FontStyle.Regular, DeviceDpi);
       tabSelectedFont = Theme.CreateFont(Theme.SemiboldFamily, 10f, FontStyle.Regular, DeviceDpi);
+      smallTabFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, DeviceDpi);
+      smallTabSelectedFont = Theme.CreateFont(Theme.SemiboldFamily, 9f, FontStyle.Regular, DeviceDpi);
       numberFont = Theme.CaptionFont(DeviceDpi, 7.5f);
       buttonFont = Theme.CreateFont(Theme.SemiboldFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       timeFont = Theme.FigureFont(DeviceDpi, 10.5f);
@@ -211,11 +219,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       EnsureFonts();
       if (layoutValid)
         return;
+      smallTabs = false;
+    measure:
       float[] widths = new float[tabs.Length];
       float[] bare = new float[tabs.Length];
       float tabsWidth = 0, bareWidth = 0;
       for (int i = 0; i < tabs.Length; i++) {
-        bare[i] = TextRenderer.MeasureText(tabs[i], tabSelectedFont!, Size.Empty, Flags).Width;
+        bare[i] = TextRenderer.MeasureText(tabs[i], smallTabs ? smallTabSelectedFont! : tabSelectedFont!, Size.Empty, Flags).Width;
         widths[i] = TextRenderer.MeasureText(tabNumbers[i], numberFont!, Size.Empty, Flags).Width + S(6) + bare[i];
         tabsWidth += widths[i];
         bareWidth += bare[i];
@@ -240,6 +250,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         (withVersion, false, true, false, S(14)),
         (alone, false, false, false, S(12)),
         (alone, false, false, false, S(8)),
+        // Longer languages (German, Polish) at the narrowest windows.
+        (alone, false, false, false, S(4)),
       };
       // Index of the roomiest layout that fits, or layouts.Length when none does.
       int Choose(float available) {
@@ -250,8 +262,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
         return layouts.Length;
       }
-      int full = Choose(Width - RightClusterWidth(false) - S(16));
-      int compact = Choose(Width - RightClusterWidth(true) - S(16));
+      compactExport = false;
+      int full = Choose(Width - RightClusterWidth(false) - S(28));
+      int compact = Choose(Width - RightClusterWidth(true) - S(28));
+      if (compact == layouts.Length) {
+        // Nothing fits even with the short Record button (a long language
+        // at a narrow width): the export button takes its short word too.
+        compactExport = true;
+        full = Choose(Width - RightClusterWidth(false) - S(28));
+        compact = Choose(Width - RightClusterWidth(true) - S(28));
+        if (compact == layouts.Length && !smallTabs) {
+          // Still too wide: the tab names a point smaller.
+          smallTabs = true;
+          goto measure;
+        }
+      }
       // The word on the Record button goes before the version does, and
       // before the tabs would run under the buttons.
       compactRecord = full == layouts.Length ||
@@ -285,9 +310,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private float RightClusterWidth(bool compact) {
       float more = S(30);
       float export = TextRenderer.MeasureText(ExportText, buttonFont!, Size.Empty, Flags).Width + S(28);
-      float time = TextRenderer.MeasureText("0:00:00", timeFont!, Size.Empty, Flags).Width;
-      float record = compact ? S(8) + S(8) + time + S(28)
-        : S(8) + S(8) + TextRenderer.MeasureText("Stop", buttonFont!, Size.Empty, Flags).Width + S(10) + time + S(28);
+      float time = TextRenderer.MeasureText("00:00:00", timeFont!, Size.Empty, Flags).Width;
+      // The gap before the button, the dot, the space after the dot, the time and the padding.
+      float record = compact ? S(8) + S(8) + S(8) + time + S(28)
+        : S(8) + S(8) + S(8) + TextRenderer.MeasureText(Tr("Stop"), buttonFont!, Size.Empty, Flags).Width + S(10) + time + S(28);
       return S(Theme.PageMargin) + more + S(8) + export + S(8) + record;
     }
 
@@ -357,7 +383,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         bool selected = i == selectedIndex;
         bool hot = i == hoverTab;
         RectangleF bounds = tabBounds[i];
-        Font font = selected ? tabSelectedFont! : tabFont!;
+        Font font = smallTabs ? (selected ? smallTabSelectedFont! : smallTabFont!) : selected ? tabSelectedFont! : tabFont!;
         float textTop = (Height - font.Height) / 2;
         float baseline = textTop + Theme.Ascent(font);
         float nameX = bounds.X;
@@ -426,7 +452,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // figure type.
       bool recording = recordingTime != null;
       bool saving = recording && recordingTime!.EndsWith("…", StringComparison.Ordinal);
-      string label = !recording ? "Record" : saving ? recordingTime! : "Stop";
+      string label = !recording ? Tr("Record") : saving ? recordingTime! : Tr("Stop");
       if (compactRecord && !saving)
         label = "";
       Size labelSize = label.Length == 0 ? Size.Empty : TextRenderer.MeasureText(label, buttonFont!, Size.Empty, Flags);
@@ -490,8 +516,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       moreHover.Set(overMore ? 1 : 0);
       recordHover.Set(overRecord ? 1 : 0);
       Cursor = tab >= 0 || overExport || overMore || overRecord ? Cursors.Hand : Cursors.Default;
-      string? want = overMore ? "More (F10)"
-        : overRecord && compactRecord ? (recordingTime != null ? "Stop recording (Ctrl+Shift+R)" : "Record (Ctrl+Shift+R)")
+      string? want = overMore ? Tr("More (F10)")
+        : overRecord && compactRecord ? (recordingTime != null ? Tr("Stop recording (Ctrl+Shift+R)") : Tr("Record (Ctrl+Shift+R)"))
+        : overExport && compactExport ? FullExportText
         : null;
       if (want != tipText) {
         tipText = want;
@@ -564,7 +591,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       public override string? Name {
-        get { return "Pages"; }
+        get { return Tr("Pages"); }
       }
 
       public override int GetChildCount() {
@@ -601,9 +628,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (index < bar.tabs.Length)
             return bar.tabs[index];
           switch (Button) {
-            case 0: return bar.recordingTime != null ? "Stop recording" : "Record";
-            case 1: return ExportText;
-            default: return "More";
+            case 0: return bar.recordingTime != null ? Tr("Stop recording") : Tr("Record");
+            case 1: return FullExportText;
+            default: return Tr("More");
           }
         }
       }
@@ -611,10 +638,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public override string? KeyboardShortcut {
         get {
           if (index < bar.tabs.Length)
-            return index < 9 ? "Ctrl+" + (index + 1).ToString(CultureInfo.InvariantCulture) : null;
+            return index < 9 ? TrF("Ctrl+{0}", (index + 1).ToString(CultureInfo.InvariantCulture)) : null;
           switch (Button) {
-            case 0: return "Ctrl+Shift+R";
-            case 1: return "Ctrl+E";
+            case 0: return Tr("Ctrl+Shift+R");
+            case 1: return Tr("Ctrl+E");
             default: return "F10";
           }
         }
@@ -653,7 +680,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       public override string DefaultAction {
-        get { return index < bar.tabs.Length ? "Open" : "Press"; }
+        get { return index < bar.tabs.Length ? Tr("Open") : Tr("Press"); }
       }
 
       public override void DoDefaultAction() {
@@ -683,7 +710,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (disposing) {
         pulseTimer.Dispose();
         tip.Dispose();
-        foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont })
+        foreach (Font? font in new[] { appFont, tabFont, tabSelectedFont, numberFont, buttonFont, timeFont, versionFont, smallTabFont, smallTabSelectedFont })
           font?.Dispose();
       }
       base.Dispose(disposing);

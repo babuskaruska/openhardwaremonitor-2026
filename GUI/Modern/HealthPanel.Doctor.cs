@@ -34,9 +34,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void ShowDoctor(DoctorReport? report) {
       doctor = report;
       if (report != null) {
-        doctorHeading.Set("Crashes, power and updates", "Reads the Windows logs for unexpected restarts, blue screens and " +
+        doctorHeading.Set(Tr("Crashes, power and updates"), Tr("Reads the Windows logs for unexpected restarts, blue screens and " +
           "driver resets, with what the PC was doing just before each; watches the power supply; and compares the PC before " +
-          "and after a BIOS or graphics driver update. A shared pattern is a hint, never a verdict.");
+          "and after a BIOS or graphics driver update. A shared pattern is a hint, never a verdict."));
         crashCard.Bind(report.Crashes);
         powerCard.Bind(report.PowerSupply);
         changeCard.Bind(report.Changes);

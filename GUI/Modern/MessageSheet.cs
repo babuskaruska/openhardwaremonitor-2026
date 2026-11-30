@@ -153,7 +153,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Adds Close when no button was given and sizes the sheet to what it holds.</summary>
     internal void FitToContent() {
       if (!HasButtons)
-        Button("Close", ButtonKind.Primary, DialogResult.OK);
+        Button(Tr("Close"), ButtonKind.Primary, DialogResult.OK);
       Header.Width = ClientSize.Width;
       int content = ContentHeight(ClientSize.Width - 2 * Px(24));
       int limit = (int)(Screen.FromPoint(Cursor.Position).WorkingArea.Height * 0.85);
@@ -254,7 +254,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Asks before doing something; true when the user confirmed.</summary>
     public static bool Confirm(IWin32Window? owner, string title, string text, string confirm,
-      string cancel = "Cancel") {
+      string? cancel = null) {
+      cancel ??= Tr("Cancel");
       using (MessageSheet sheet = new MessageSheet(Theme.Current, title, text)) {
         sheet.Button(confirm, ButtonKind.Primary, DialogResult.OK)
           .Button(cancel, ButtonKind.Secondary, DialogResult.Cancel);

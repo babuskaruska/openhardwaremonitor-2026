@@ -33,7 +33,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected TestTaskModule(string runText) {
       RunButton = new ModernButton { Kind = ButtonKind.Primary, Text = runText };
       RunButton.Click += delegate { RunClicked?.Invoke(this, EventArgs.Empty); };
-      CancelButton = new ModernButton { Text = "Cancel", Visible = false };
+      CancelButton = new ModernButton { Text = Tr("Cancel"), Visible = false };
       CancelButton.Click += delegate { CancelClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(RunButton);
       Controls.Add(CancelButton);
@@ -66,7 +66,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>The progress or why Run is unavailable, left of the button.</summary>
     protected void PaintTaskLine(Graphics g, int buttonLeft) {
-      string? text = Running ? Progress ?? "Working…" : Blocked;
+      string? text = Running ? Progress ?? Tr("Working…") : Blocked;
       if (text == null)
         return;
       int pad = S(Theme.ModulePadding);
@@ -120,17 +120,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public Func<double, string> Format { get; }
     }
 
-    private static readonly Score[] Processor = {
-      new Score("One core", "points", r => r.CpuSingleThreadScore, true, TestText.Score),
-      new Score("All cores", "points", r => r.CpuMultiThreadScore, true, TestText.Score),
-      new Score("Graphics card", "GFLOPS", r => r.GpuGflops ?? double.NaN, true, TestText.Score)
+    private static Score[]? processor, memory;
+
+    private static Score[] Processor => processor ??= new[] {
+      new Score(Tr("One core"), Tr("points"), r => r.CpuSingleThreadScore, true, TestText.Score),
+      new Score(Tr("All cores"), Tr("points"), r => r.CpuMultiThreadScore, true, TestText.Score),
+      new Score(Tr("Graphics card"), "GFLOPS", r => r.GpuGflops ?? double.NaN, true, TestText.Score)
     };
 
-    private static readonly Score[] Memory = {
-      new Score("Read", "GB/s", r => r.MemoryReadGBps, true, TestText.OneDecimal),
-      new Score("Write", "GB/s", r => r.MemoryWriteGBps, true, TestText.OneDecimal),
-      new Score("Copy", "GB/s", r => r.MemoryCopyGBps, true, TestText.OneDecimal),
-      new Score("Latency", "ns", r => r.MemoryLatencyNanoseconds, false, TestText.OneDecimal)
+    private static Score[] Memory => memory ??= new[] {
+      new Score(Tr("Read"), "GB/s", r => r.MemoryReadGBps, true, TestText.OneDecimal),
+      new Score(Tr("Write"), "GB/s", r => r.MemoryWriteGBps, true, TestText.OneDecimal),
+      new Score(TrC("column", "Copy"), "GB/s", r => r.MemoryCopyGBps, true, TestText.OneDecimal),
+      new Score(Tr("Latency"), "ns", r => r.MemoryLatencyNanoseconds, false, TestText.OneDecimal)
     };
 
     private readonly ModernButton healthButton;
@@ -141,9 +143,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly List<(Rectangle Bounds, Score Score)> tiles = new List<(Rectangle, Score)>();
     private int buttonLeft;
 
-    public TestBenchmarkCard() : base("Run benchmark") {
-      AccessibleName = "Benchmarks";
-      healthButton = new ModernButton { Text = "Open the Health page", Kind = ButtonKind.Secondary, Visible = false };
+    public TestBenchmarkCard() : base(Tr("Run benchmark")) {
+      AccessibleName = Tr("Benchmarks");
+      healthButton = new ModernButton { Text = Tr("Open the Health page"), Kind = ButtonKind.Secondary, Visible = false };
       healthButton.Click += delegate { HealthClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(healthButton);
       RunButton.TabIndex = 0;
@@ -229,17 +231,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return footerBounds.Bottom + pad;
     }
 
-    private const string EmptyText = "No benchmark yet. Run one now to have a baseline: later runs show at a glance " +
-      "whether cooling, a driver or a setting changed your scores. It takes about a minute; close heavy programs first.";
+    private static string EmptyText => Tr("No benchmark yet. Run one now to have a baseline: later runs show at a glance " +
+      "whether cooling, a driver or a setting changed your scores. It takes about a minute; close heavy programs first.");
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       int pad = S(Theme.ModulePadding);
-      DrawHead(g, "Benchmarks", "About a minute  ·  compare over time", pad, pad, buttonLeft - S(12) - pad);
+      DrawHead(g, Tr("Benchmarks"), Tr("About a minute  ·  compare over time"), pad, pad, buttonLeft - S(12) - pad);
       PaintTaskLine(g, buttonLeft);
       if (emptyBounds.Height > 0)
         Wrap(g, EmptyText, BodyFont, emptyBounds, Theme.TextSecondary);
-      Write(g, Theme.Caption("Processor"), CaptionFont, processorCaption, Theme.TextTertiary);
-      Write(g, Theme.Caption("Memory"), CaptionFont, memoryCaption, Theme.TextTertiary);
+      Write(g, Theme.Caption(Tr("Processor")), CaptionFont, processorCaption, Theme.TextTertiary);
+      Write(g, Theme.Caption(Tr("Memory")), CaptionFont, memoryCaption, Theme.TextTertiary);
       Rule(g, memoryCaption.Top - S(11), pad, Width - pad);
       foreach ((Rectangle bounds, Score score) in tiles)
         PaintTile(g, bounds, score);
@@ -251,12 +253,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       PaintProblem(g, problemBounds);
       if (history.Count > 0) {
         BenchmarkResult last = history[history.Count - 1];
-        string text = "Last run " + TestText.DateTimeText(last.TimeUtc.ToLocalTime()) +
-          (last.AppVersion.Length > 0 ? "  ·  version " + last.AppVersion : "") + "  ·  " +
-          TestText.Count(history.Count, "run", "runs") + " kept in " + StressService.HistoryFileName;
+        string text = TrF("Last run {0}", TestText.DateTimeText(last.TimeUtc.ToLocalTime())) +
+          (last.AppVersion.Length > 0 ? "  ·  " + TrF("version {0}", last.AppVersion) : "") + "  ·  " +
+          string.Format(CultureInfo.CurrentCulture, TrNFormat(history.Count, "{0:N0}\u00A0run kept in {1}",
+            "{0:N0}\u00A0runs kept in {1}"), history.Count, StressService.HistoryFileName);
         Write(g, text, SmallFont, footerBounds, Theme.TextTertiary);
       } else {
-        Write(g, "Results stay on this PC, in " + StressService.HistoryFileName + " in the data folder.", SmallFont,
+        Write(g, TrF("Results stay on this PC, in {0} in the data folder.", StressService.HistoryFileName), SmallFont,
           footerBounds, Theme.TextTertiary);
       }
     }
@@ -299,7 +302,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string? first = TestText.SinceFirstText(c);
       string? previous = TestText.SincePreviousText(c);
       TestTone tone = TestText.ChangeTone(c.SinceFirst);
-      Write(g, first ?? (valid == 1 ? "First run: the baseline" : has || history.Count == 0 ? "" : "Not measured in the last run"), SmallFont,
+      Write(g, first ?? (valid == 1 ? Tr("First run: the baseline") : has || history.Count == 0 ? "" : Tr("Not measured in the last run")), SmallFont,
         new Rectangle(b.Left, y, b.Width, SmallFont.Height), tone == TestTone.Warm ? TestPaint.ToneText(Theme, tone)
           : first != null ? Theme.TextSecondary : Theme.TextTertiary);
       if (previous != null && valid > 2)
@@ -325,11 +328,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int buttonLeft;
     private readonly List<DriveBenchmarkResult> earlier = new List<DriveBenchmarkResult>();
 
-    public TestDriveCard() : base("Run") {
-      AccessibleName = "Storage speed";
-      volumeButton = new ModernButton { AccessibleName = "Drive" };
+    public TestDriveCard() : base(Tr("Run")) {
+      AccessibleName = Tr("Storage speed");
+      volumeButton = new ModernButton { AccessibleName = Tr("Drive") };
       volumeButton.Click += delegate { ShowVolumeMenu(); };
-      sizeControl = new SegmentedControl { Items = new[] { "256 MB", "1 GB", "4 GB" }, SelectedIndex = 1, AccessibleName = "Test file size" };
+      sizeControl = new SegmentedControl { Items = new[] { "256 MB", "1 GB", "4 GB" }, SelectedIndex = 1, AccessibleName = Tr("Test file size") };
       sizeControl.SelectedIndexChanged += delegate { SelectionChanged?.Invoke(this, EventArgs.Empty); };
       Controls.Add(volumeButton);
       Controls.Add(sizeControl);
@@ -374,7 +377,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             volume = i;
       if (volume >= volumes.Count)
         volume = 0;
-      string? noDrive = volumes.Count == 0 ? "No fixed drive found." : null;
+      string? noDrive = volumes.Count == 0 ? Tr("No fixed drive found.") : null;
       SetTask(running, progress, problem, blocked ?? noDrive);
       volumeButton.Enabled = !running && volumes.Count > 1;
       sizeControl.Enabled = !running;
@@ -397,7 +400,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private void UpdateVolumeText() {
-      volumeButton.Text = volumes.Count == 0 ? "No drive"
+      volumeButton.Text = volumes.Count == 0 ? Tr("No drive")
         : TestText.VolumeLabel(volumes[volume].Volume, volumes[volume].Label, volumes[volume].FreeBytes) +
           (volumes.Count > 1 ? "   ▾" : "");
       layoutWidth = -1;
@@ -426,11 +429,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       menu.Show(volumeButton, new Point(0, volumeButton.Height + S(2)));
     }
 
-    private static readonly (string Caption, string Detail)[] Rows = {
-      ("SEQ1M Q8T1", "Sequential, large files"),
-      ("RND4K Q32T1", "Random, many requests"),
-      ("RND4K Q1T1", "Random, one at a time"),
-      ("Latency", "Random 4K read, one at a time")
+    private static (string Caption, string Detail)[]? rowTexts;
+
+    private static (string Caption, string Detail)[] Rows => rowTexts ??= new[] {
+      ("SEQ1M Q8T1", Tr("Sequential, large files")),
+      ("RND4K Q32T1", Tr("Random, many requests")),
+      ("RND4K Q1T1", Tr("Random, one at a time")),
+      (Tr("Latency"), Tr("Random 4K read, one at a time"))
     };
 
     protected override int Arrange(int width) {
@@ -468,12 +473,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return noteBounds.Bottom + pad;
     }
 
-    private const string Note = "Writes a temporary test file on the drive and deletes it afterwards. Results " +
-      "depend on how full and how warm the drive is; compare runs of the same size.";
+    private static string Note => Tr("Writes a temporary test file on the drive and deletes it afterwards. Results " +
+      "depend on how full and how warm the drive is; compare runs of the same size.");
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       int pad = S(Theme.ModulePadding);
-      DrawHead(g, "Storage speed", "MB/s  ·  read and write  ·  a temporary file", pad, pad, buttonLeft - S(12) - pad);
+      DrawHead(g, Tr("Storage speed"), Tr("MB/s  ·  read and write  ·  a temporary file"), pad, pad, buttonLeft - S(12) - pad);
       PaintTaskLine(g, buttonLeft);
       DriveBenchmarkResult? r = earlier.Count > 0 ? earlier[0] : null;
 
@@ -482,14 +487,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int columnWidth = (grid.Width - labelWidth - S(24)) / 2;
       int readX = grid.Left + labelWidth + S(24);
       int writeX = readX + columnWidth;
-      Write(g, Theme.Caption("Read"), CaptionFont, new Point(readX, grid.Top), Theme.TextTertiary);
-      Write(g, Theme.Caption("Write"), CaptionFont, new Point(writeX + S(12), grid.Top), Theme.TextTertiary);
+      Write(g, Theme.Caption(Tr("Read")), CaptionFont, new Point(readX, grid.Top), Theme.TextTertiary);
+      Write(g, Theme.Caption(Tr("Write")), CaptionFont, new Point(writeX + S(12), grid.Top), Theme.TextTertiary);
       int rowHeight = S(52);
       int top = grid.Top + CaptionFont.Height + S(10);
       for (int i = 0; i < Rows.Length; i++) {
         int y = top + i * rowHeight;
         Rule(g, y, grid.Left, grid.Right);
-        Write(g, Rows[i].Caption == "Latency" ? Theme.Caption("Latency") : Rows[i].Caption, NumberFontFor(i),
+        Write(g, i == 3 ? Theme.Caption(Rows[i].Caption) : Rows[i].Caption, NumberFontFor(i),
           new Point(grid.Left, y + S(10)), Theme.Text);
         Write(g, Rows[i].Detail, SmallFont, new Rectangle(grid.Left, y + S(10) + ValueFont.Height + S(1), labelWidth,
           SmallFont.Height), Theme.TextTertiary);
@@ -514,7 +519,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (number != TestText.Dash)
             Write(g, "µs", TileUnitFont, new Point(readX + size.Width + S(4), ny + (int)(Theme.Ascent(ValueFont2) -
               Theme.Ascent(TileUnitFont))), Theme.TextTertiary);
-          Write(g, r == null ? "" : "Lower is better", SmallFont, new Point(writeX + S(12), y + (rowHeight - SmallFont.Height) / 2),
+          Write(g, r == null ? "" : Tr("Lower is better"), SmallFont, new Point(writeX + S(12), y + (rowHeight - SmallFont.Height) / 2),
             Theme.TextTertiary);
         }
       }
@@ -524,7 +529,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (historyBounds.Height > 0) {
         Rectangle h = historyBounds;
-        string[] heads = { "Earlier on this drive", "SEQ read", "SEQ write", "RND4K Q1 read", "File" };
+        string[] heads = { Tr("Earlier on this drive"), Tr("SEQ read"), Tr("SEQ write"), Tr("RND4K Q1 read"), Tr("File") };
         int[] rights = { 0, h.Left + h.Width * 50 / 100, h.Left + h.Width * 66 / 100, h.Left + h.Width * 84 / 100, h.Right };
         Write(g, Theme.Caption(heads[0]), CaptionFont, new Point(h.Left, h.Top), Theme.TextTertiary);
         for (int c = 1; c < heads.Length; c++)
@@ -595,8 +600,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int folderLeft;
 
     public TestCertificatesCard() {
-      AccessibleName = "Certificates";
-      folderButton = new ModernButton { Text = "Open folder", Kind = ButtonKind.Subtle };
+      AccessibleName = Tr("Certificates");
+      folderButton = new ModernButton { Text = Tr("Open folder"), Kind = ButtonKind.Subtle };
       folderButton.Click += delegate { FolderClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(folderButton);
     }
@@ -610,8 +615,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int shown = Math.Min(MaxShown, list.Count);
       while (buttons.Count < shown) {
         int index = buttons.Count;
-        ModernButton open = new ModernButton { Text = "Open" };
-        ModernButton verify = new ModernButton { Text = "Verify", Kind = ButtonKind.Subtle };
+        ModernButton open = new ModernButton { Text = Tr("Open") };
+        ModernButton verify = new ModernButton { Text = Tr("Verify"), Kind = ButtonKind.Subtle };
         open.Click += delegate {
           if (index < certificates.Count)
             OpenClicked?.Invoke(this, certificates[index]);
@@ -631,8 +636,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         bool visible = i < shown;
         buttons[i].Open.Visible = visible;
         buttons[i].Verify.Visible = visible;
-        buttons[i].Open.AccessibleName = visible ? "Open certificate " + list[i].Id : "Open";
-        buttons[i].Verify.AccessibleName = visible ? "Verify certificate " + list[i].Id : "Verify";
+        buttons[i].Open.AccessibleName = visible ? TrF("Open certificate {0}", list[i].Id) : Tr("Open");
+        buttons[i].Verify.AccessibleName = visible ? TrF("Verify certificate {0}", list[i].Id) : Tr("Verify");
         buttons[i].Open.TabIndex = 1 + 2 * i;
         buttons[i].Verify.TabIndex = 2 + 2 * i;
       }
@@ -700,13 +705,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return y + pad;
     }
 
-    private const string EmptyText = "No certificates yet. Pass a 30- or 60-minute test and it is kept here, with " +
-      "the system, the run and its peaks, as an image and a web page you can share.";
+    private static string EmptyText => Tr("No certificates yet. Pass a 30- or 60-minute test and it is kept here, with " +
+      "the system, the run and its peaks, as an image and a web page you can share.");
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       int pad = S(Theme.ModulePadding);
-      DrawHead(g, "Certificates", certificates.Count == 0 ? "Passed 30- and 60-minute runs"
-        : TestText.Count(certificates.Count, "certificate", "certificates") + "  ·  newest first", pad, pad,
+      DrawHead(g, Tr("Certificates"), certificates.Count == 0 ? Tr("Passed 30- and 60-minute runs")
+        : TrN(certificates.Count, "{0:N0}\u00A0certificate", "{0:N0}\u00A0certificates") + "  ·  " + Tr("newest first"), pad, pad,
         folderLeft - S(12) - pad);
       if (emptyBounds.Height > 0) {
         Wrap(g, EmptyText, BodyFont, emptyBounds, Theme.TextSecondary);
@@ -733,15 +738,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Write(g, EnergyText.Caption(TestText.CertificateTitle(c)), CaptionFont, new Rectangle(x, y, textWidth, CaptionFont.Height),
           Theme.TextTertiary);
         y += CaptionFont.Height + S(10);
-        Write(g, TestText.DateTimeText(c.IssuedUtc.ToLocalTime()) + "  ·  No. " + c.Id, SmallFont,
+        Write(g, TestText.DateTimeText(c.IssuedUtc.ToLocalTime()) + "  ·  " + TrF("No. {0}", c.Id), SmallFont,
           new Rectangle(x, y, card.Right - S(14) - x, SmallFont.Height), Theme.TextSecondary);
         y += SmallFont.Height + S(4);
         string? cpu = TestText.SystemValue(c, "Processor") ?? TestText.SystemValue(c, "CPU") ??
           TestText.SystemValue(c, "Graphics");
         if (verified.TryGetValue(c.Id, out bool? state)) {
           TestTone tone = state == true ? TestTone.Good : state == false ? TestTone.Hot : TestTone.Warm;
-          string text = state == true ? "Unchanged: the checksum matches"
-            : state == false ? "Edited: the checksum does not match" : "The file is no longer in the folder";
+          string text = state == true ? Tr("Unchanged: the checksum matches")
+            : state == false ? Tr("Edited: the checksum does not match") : Tr("The file is no longer in the folder");
           Lamp(g, x, y, SmallFont, TestPaint.Tone(Theme, tone));
           Write(g, text, SmallFont, new Rectangle(x + S(12), y, card.Right - S(14) - x - S(12), SmallFont.Height),
             TestPaint.ToneText(Theme, tone));
@@ -750,8 +755,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
       }
       if (certificates.Count > cards.Count && cards.Count > 0)
-        Write(g, "+ " + TestText.Count(certificates.Count - cards.Count, "older certificate", "older certificates") +
-          " in the folder", SmallFont, new Point(pad, cards[cards.Count - 1].Bottom + S(10)), Theme.TextTertiary);
+        Write(g, "+ " + TrN(certificates.Count - cards.Count, "{0:N0}\u00A0older certificate in the folder",
+          "{0:N0}\u00A0older certificates in the folder"), SmallFont, new Point(pad, cards[cards.Count - 1].Bottom + S(10)), Theme.TextTertiary);
     }
   }
 
@@ -764,7 +769,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class TestHistoryCard : EnergyModule {
 
     private const int MaxRows = 15;
-    private static readonly string[] Filters = { "All", "Processor", "Cores", "Memory", "Graphics", "Power" };
+    private static string[] Filters => new[] { Tr("All"), Tr("Processor"), Tr("Cores"), Tr("Memory"), Tr("Graphics"), Tr("Power") };
 
     private readonly SegmentedControl filter;
     private IReadOnlyList<TestRunEntry> runs = Array.Empty<TestRunEntry>();
@@ -777,8 +782,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int hidden;
 
     public TestHistoryCard() {
-      AccessibleName = "Test history";
-      filter = new SegmentedControl { Items = Filters, SelectedIndex = 0, AccessibleName = "Show runs of" };
+      AccessibleName = Tr("Test history");
+      filter = new SegmentedControl { Items = Filters, SelectedIndex = 0, AccessibleName = Tr("Show runs of") };
       filter.SelectedIndexChanged += delegate { Rebind(); };
       Controls.Add(filter);
     }
@@ -848,10 +853,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private string EmptyText() {
       int selected = Math.Max(0, filter.SelectedIndex);
-      return selected == 0
-        ? "No finished runs yet. Every stability test you run is listed here, with the BIOS version and memory speed " +
-          "of the time, so a change that made the PC stable or unstable is easy to spot."
-        : "No " + TestText.KindTitle(TestText.Kinds[selected - 1]).ToLowerInvariant() + " runs yet.";
+      if (selected == 0)
+        return Tr("No finished runs yet. Every stability test you run is listed here, with the BIOS version and memory speed " +
+          "of the time, so a change that made the PC stable or unstable is easy to spot.");
+      switch (TestText.Kinds[selected - 1]) {
+        case StressKind.CpuCoreCycle: return Tr("No core by core runs yet.");
+        case StressKind.Memory: return Tr("No memory runs yet.");
+        case StressKind.Gpu: return Tr("No graphics card runs yet.");
+        case StressKind.Power: return Tr("No power runs yet.");
+        default: return Tr("No processor runs yet.");
+      }
     }
 
     private int X(double fraction) {
@@ -860,8 +871,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       int pad = S(Theme.ModulePadding);
-      DrawHead(g, "Test history", runs.Count == 0 ? "Every finished stability run"
-        : TestText.Count(runs.Count, "run", "runs") + "  ·  newest first", pad, pad, Width - 2 * pad);
+      DrawHead(g, Tr("Test history"), runs.Count == 0 ? Tr("Every finished stability run")
+        : TrN(runs.Count, "{0:N0}\u00A0run", "{0:N0}\u00A0runs") + "  ·  " + Tr("newest first"), pad, pad, Width - 2 * pad);
       if (emptyBounds.Height > 0) {
         Wrap(g, EmptyText(), BodyFont, new Rectangle(emptyBounds.Left, emptyBounds.Top, Math.Min(emptyBounds.Width, S(760)),
           emptyBounds.Height), Theme.TextSecondary);
@@ -871,17 +882,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int date = X(0), test = X(wide ? 0.15 : 0.27), ran = X(wide ? 0.385 : 0.6), result = X(wide ? 0.40 : 0.62),
         errors = X(wide ? 0.585 : 0.9), whea = X(wide ? 0.645 : 1.0), where = X(0.675), bios = X(0.845), memory = X(1.0);
       int top = headerBounds.Top;
-      Write(g, Theme.Caption("Date"), CaptionFont, new Point(date, top), Theme.TextTertiary);
-      Write(g, Theme.Caption("Test"), CaptionFont, new Point(test, top), Theme.TextTertiary);
+      Write(g, Theme.Caption(Tr("Date")), CaptionFont, new Point(date, top), Theme.TextTertiary);
+      Write(g, Theme.Caption(Tr("Test")), CaptionFont, new Point(test, top), Theme.TextTertiary);
       if (wide)
-        TextRight(g, Theme.Caption("Ran"), CaptionFont, ran, top, Theme.TextTertiary);
-      Write(g, Theme.Caption("Result"), CaptionFont, new Point(result + S(14), top), Theme.TextTertiary);
-      TextRight(g, Theme.Caption("Errors"), CaptionFont, errors, top, Theme.TextTertiary);
+        TextRight(g, Theme.Caption(Tr("Ran")), CaptionFont, ran, top, Theme.TextTertiary);
+      Write(g, Theme.Caption(Tr("Result")), CaptionFont, new Point(result + S(14), top), Theme.TextTertiary);
+      TextRight(g, Theme.Caption(Tr("Errors")), CaptionFont, errors, top, Theme.TextTertiary);
       TextRight(g, Theme.Caption("WHEA"), CaptionFont, whea, top, Theme.TextTertiary);
       if (wide) {
-        Write(g, Theme.Caption("Failed at"), CaptionFont, new Point(where, top), Theme.TextTertiary);
+        Write(g, Theme.Caption(Tr("Failed at")), CaptionFont, new Point(where, top), Theme.TextTertiary);
         Write(g, Theme.Caption("BIOS"), CaptionFont, new Point(bios, top), Theme.TextTertiary);
-        TextRight(g, Theme.Caption("Memory"), CaptionFont, memory, top, Theme.TextTertiary);
+        TextRight(g, Theme.Caption(Tr("Memory")), CaptionFont, memory, top, Theme.TextTertiary);
       }
       foreach ((Rectangle row, int i) in rows) {
         TestRunEntry r = visible[i];
@@ -894,12 +905,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Write(g, name, SmallFont, new Rectangle(test, y, (wide ? ran - S(70) : result) - test - S(8), SmallFont.Height), Theme.Text);
         if (wide) {
           string ranText = r.Outcome == StressOutcome.Passed ? TestText.Length(r.Duration)
-            : TestText.Clock(r.Elapsed) + " of " + TestText.Length(r.Duration);
+            : TrF("{0} of {1}", TestText.Clock(r.Elapsed), TestText.Length(r.Duration));
           TextRight(g, ranText, SmallFont, ran, y, Theme.TextSecondary);
         }
         TestTone tone = TestText.OutcomeTone(r.Outcome);
         Lamp(g, result, y, SmallFont, TestPaint.Tone(Theme, tone));
-        Write(g, TestText.OutcomeTitle(r.Outcome) + (r.CertificateId != null ? "  ·  certificate" : ""), SmallFont,
+        Write(g, TestText.OutcomeTitle(r.Outcome) + (r.CertificateId != null ? "  ·  " + Tr("certificate") : ""), SmallFont,
           new Rectangle(result + S(14), y, errors - result - S(14) - S(48), SmallFont.Height),
           tone == TestTone.Neutral ? Theme.TextSecondary : TestPaint.ToneText(Theme, tone));
         TextRight(g, r.Errors.ToString("N0", CultureInfo.CurrentCulture), SmallFont, errors, y,
@@ -916,7 +927,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           y += SmallFont.Height + S(3);
           List<string> parts = new List<string>();
           if (failed != null)
-            parts.Add("Failed: " + failed);
+            parts.Add(TrF("Failed: {0}", failed));
           if (r.Bios != null)
             parts.Add("BIOS " + r.Bios);
           if (r.MemorySpeed != null)
@@ -933,7 +944,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
       }
       if (hidden > 0)
-        Write(g, "+ " + TestText.Count(hidden, "older run", "older runs"), SmallFont, moreBounds, Theme.TextTertiary);
+        Write(g, "+ " + TrN(hidden, "{0:N0}\u00A0older run", "{0:N0}\u00A0older runs"), SmallFont, moreBounds, Theme.TextTertiary);
     }
   }
 }

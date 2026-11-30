@@ -60,13 +60,13 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
             return null;
           NotificationLevel level = record.Severity == DiagnosticSeverity.Critical
             ? NotificationLevel.Critical : NotificationLevel.Warning;
-          return new PhoneNotification(NotificationKind.Alert, level, record.Title, record.Message, utc, rule,
+          return new PhoneNotification(NotificationKind.Alert, level, record.DisplayTitle, record.DisplayMessage, utc, rule,
             "alert|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where + "|" + PhoneNotification.LevelKey(level));
         case AlertKind.Recovered:
           if (!recoveries)
             return null;
           return new PhoneNotification(NotificationKind.Recovered, NotificationLevel.Info,
-            record.Title, record.Message, utc, rule, "recovered|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where);
+            record.DisplayTitle, record.DisplayMessage, utc, rule, "recovered|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where);
         default:
           return null;
       }
@@ -74,36 +74,43 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
 
     /// <summary>"Test from OHM Bench": what the test button sends.</summary>
     public static PhoneNotification Test(DateTime utc) {
-      return new PhoneNotification(NotificationKind.Test, NotificationLevel.Info, "Test from OHM Bench",
-        "Phone notifications work. Alerts will arrive like this.", utc, null, "test");
+      return new PhoneNotification(NotificationKind.Test, NotificationLevel.Info, Tr("Test from OHM Bench"),
+        Tr("Phone notifications work. Alerts will arrive like this."), utc, null, "test");
     }
 
     /// <summary>The daily or weekly summary.</summary>
     public static PhoneNotification Summary(SummarySchedule schedule, SummaryFacts f, DateTime utc) {
       CultureInfo c = CultureInfo.InvariantCulture;
-      string span = schedule == SummarySchedule.Weekly ? "this week" : "today";
+      bool weekly = schedule == SummarySchedule.Weekly;
       StringBuilder b = new StringBuilder();
-      if (f.AlertsRaised == 0)
-        b.Append("No alerts ").Append(span).Append('.');
-      else
-        b.Append(f.AlertsRaised == 1 ? "1 alert " : f.AlertsRaised.ToString(c) + " alerts ").Append(span)
-          .Append(f.LatestAlert != null ? ", the latest: " + f.LatestAlert : "").Append('.');
+      if (f.AlertsRaised == 0) {
+        b.Append(weekly ? Tr("No alerts this week.") : Tr("No alerts today."));
+      } else {
+        string format = f.LatestAlert != null
+          ? (weekly ? TrNFormat(f.AlertsRaised, "1 alert this week, the latest: {1}.", "{0} alerts this week, the latest: {1}.")
+            : TrNFormat(f.AlertsRaised, "1 alert today, the latest: {1}.", "{0} alerts today, the latest: {1}."))
+          : (weekly ? TrNFormat(f.AlertsRaised, "1 alert this week.", "{0} alerts this week.")
+            : TrNFormat(f.AlertsRaised, "1 alert today.", "{0} alerts today."));
+        b.Append(string.Format(c, format, f.AlertsRaised.ToString(c), f.LatestAlert));
+      }
       if (f.AlertsActive > 0)
-        b.Append(' ').Append(f.AlertsActive == 1 ? "1 is still active." : f.AlertsActive.ToString(c) + " are still active.");
+        b.Append(' ').Append(string.Format(c, TrNFormat(f.AlertsActive, "1 is still active.", "{0} are still active."),
+          f.AlertsActive.ToString(c)));
       if (!string.IsNullOrEmpty(f.Health))
         b.Append('\n').Append(f.Health);
       if (f.EnergyKWh is double kWh && kWh > 0) {
-        b.Append("\nEnergy ").Append(span).Append(": ").Append(kWh.ToString(kWh < 10 ? "0.00" : "0.0", c)).Append(" kWh");
+        string energy = kWh.ToString(kWh < 10 ? "0.00" : "0.0", c);
+        b.Append('\n').Append(weekly ? TrF("Energy this week: {0} kWh", energy) : TrF("Energy today: {0} kWh", energy));
         if (f.EnergyCost is double cost && f.CurrencySymbol != null)
           b.Append(", ").Append(cost.ToString("0.00", c)).Append(' ').Append(f.CurrencySymbol);
         if (f.Co2Grams is double g && g > 0)
-          b.Append(", about ").Append(Energy.Co2Format.Mass(g)).Append(" CO₂ (estimate)");
+          b.Append(", ").Append(TrF("about {0} CO₂ (estimate)", Energy.Co2Format.Mass(g)));
         b.Append('.');
       }
       if (!string.IsNullOrEmpty(f.Stability))
         b.Append('\n').Append(f.Stability);
       NotificationLevel level = f.AlertsActive > 0 ? NotificationLevel.Warning : NotificationLevel.Info;
-      string title = schedule == SummarySchedule.Weekly ? "Weekly PC summary" : "Daily PC summary";
+      string title = weekly ? Tr("Weekly PC summary") : Tr("Daily PC summary");
       return new PhoneNotification(NotificationKind.Summary, level, title, b.ToString(), utc, null,
         "summary|" + utc.ToString("yyyyMMddHH", c));
     }

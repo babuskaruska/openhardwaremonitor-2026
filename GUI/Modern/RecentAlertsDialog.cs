@@ -31,21 +31,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class RecentAlertsDialog : ModernDialog {
 
     public RecentAlertsDialog(Theme theme, IReadOnlyList<AlertRecord> alerts)
-      : base(theme, "Recent alerts",
-        "The last " + AlertEngine.MaxRecentAlerts.ToString(CultureInfo.CurrentCulture) +
-        " alerts since OHM Bench started, newest first.") {
+      : base(theme, Tr("Recent alerts"),
+        TrN(AlertEngine.MaxRecentAlerts, "The last {0} alert since OHM Bench started, newest first.",
+          "The last {0} alerts since OHM Bench started, newest first.")) {
       if (alerts.Count == 0) {
-        Header.EmptyMessage = "Nothing yet. Alerts appear here when a reading needs attention.";
+        Header.EmptyMessage = Tr("Nothing yet. Alerts appear here when a reading needs attention.");
       } else {
         Panel body = new BufferedScrollPanel { AutoScroll = true, BackColor = theme.Background };
         int warnings = Count(alerts, DiagnosticSeverity.Warning);
         SeverityLamps lamps = new SeverityLamps(theme, new[] {
-          (Count(alerts, DiagnosticSeverity.Critical), "Critical", theme.Hot),
-          (warnings, warnings == 1 ? "Warning" : "Warnings", theme.Warm),
-          (Count(alerts, DiagnosticSeverity.Info), "Information", theme.Signal)
+          (Count(alerts, DiagnosticSeverity.Critical), Tr("Critical"), theme.Hot),
+          (warnings, TrN(warnings, "Warning", "Warnings"), theme.Warm),
+          (Count(alerts, DiagnosticSeverity.Info), Tr("Information"), theme.Signal)
         });
-        FactList list = new FactList(theme, alerts.Select(alert => new FactList.Item(alert.Title,
-          alert.Message, Tint(theme, alert.Severity), AlertValueFormat.Time(alert.Time))));
+        FactList list = new FactList(theme, alerts.Select(alert => new FactList.Item(alert.DisplayTitle,
+          alert.DisplayMessage, Tint(theme, alert.Severity), AlertValueFormat.Time(alert.Time))));
         body.Controls.Add(lamps);
         body.Controls.Add(list);
         body.Resize += delegate {
@@ -82,8 +82,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       StringBuilder text = new StringBuilder();
       foreach (AlertRecord alert in alerts) {
         text.Append(alert.Time.LocalDateTime.ToString("g", CultureInfo.CurrentCulture))
-          .Append("  ").Append(alert.Severity).Append("  ").AppendLine(alert.Title);
-        text.Append("  ").AppendLine(alert.Message);
+          .Append("  ").Append(alert.Severity).Append("  ").AppendLine(alert.DisplayTitle);
+        text.Append("  ").AppendLine(alert.DisplayMessage);
       }
       return text.ToString();
     }

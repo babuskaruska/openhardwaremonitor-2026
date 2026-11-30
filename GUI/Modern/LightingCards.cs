@@ -24,8 +24,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
       TextFormatFlags.SingleLine;
 
-    private readonly ToggleSwitch master = new ToggleSwitch { AccessibleName = "Control lighting" };
-    private readonly ModernButton profiles = new ModernButton { Text = "Profiles  ▾", Kind = ButtonKind.Secondary };
+    private readonly ToggleSwitch master = new ToggleSwitch { AccessibleName = Tr("Control lighting") };
+    private readonly ModernButton profiles = new ModernButton { Text = Tr("Profiles  ▾"), Kind = ButtonKind.Secondary };
     private Theme theme = Theme.Current;
     private bool syncing;
     private string status = "";
@@ -115,7 +115,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.Clear(theme.Background);
       g.SmoothingMode = SmoothingMode.AntiAlias;
       int x = master.Right + (int)S(12);
-      const string label = "Control lighting";
+      string label = Tr("Control lighting");
       Size labelSize = TextRenderer.MeasureText(label, labelFont!, Size.Empty, Flags);
       TextRenderer.DrawText(g, label, labelFont!, new Point(x, (Height - labelFont!.Height) / 2), theme.Text, Flags);
       x += labelSize.Width + (int)S(22);
@@ -163,15 +163,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
 
-    private static readonly string[] Steps = {
-      "Install OpenRGB, the free open-source lighting tool, from openrgb.org and start it once so it finds your devices.",
-      "In OpenRGB, open the SDK Server tab and press Start Server. OpenRGB's settings can start the server automatically.",
-      "Your devices appear here by themselves. Pick an effect, then turn on Control lighting."
+    private static string[]? steps;
+
+    private static string[] Steps => steps ??= new[] {
+      Tr("Install OpenRGB, the free open-source lighting tool, from openrgb.org and start it once so it finds your devices."),
+      Tr("In OpenRGB, open the SDK Server tab and press Start Server. OpenRGB's settings can start the server automatically."),
+      Tr("Your devices appear here by themselves. Pick an effect, then turn on Control lighting.")
     };
 
-    private readonly ModernButton getOpenRgb = new ModernButton { Text = "Get OpenRGB", Kind = ButtonKind.Primary };
-    private readonly ModernButton retry = new ModernButton { Text = "Try again now", Kind = ButtonKind.Secondary };
-    private readonly ModernButton dynamicLighting = new ModernButton { Text = "Windows Dynamic Lighting", Kind = ButtonKind.Subtle };
+    private readonly ModernButton getOpenRgb = new ModernButton { Text = Tr("Get OpenRGB"), Kind = ButtonKind.Primary };
+    private readonly ModernButton retry = new ModernButton { Text = Tr("Try again now"), Kind = ButtonKind.Secondary };
+    private readonly ModernButton dynamicLighting = new ModernButton { Text = Tr("Windows Dynamic Lighting"), Kind = ButtonKind.Subtle };
     private Theme theme = Theme.Current;
     private string status = "";
     private double phase;
@@ -244,9 +246,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       numberFont = Theme.CaptionFont(DeviceDpi, 8.5f);
     }
 
-    private const string Title = "Bring your RGB lighting here";
-    private const string Body = "OHM Bench controls lighting through OpenRGB, which supports " +
-      "hundreds of motherboards, memory modules, graphics cards, coolers, fans, keyboards and mice.";
+    private static string Title => Tr("Bring your RGB lighting here");
+    private static string Body => Tr("OHM Bench controls lighting through OpenRGB, which supports " +
+      "hundreds of motherboards, memory modules, graphics cards, coolers, fans, keyboards and mice.");
 
     public int MeasureHeight(int width) {
       return Arrange(width, false);
@@ -407,7 +409,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Cursor = Cursors.Hand;
       TabStop = true;
       AccessibleRole = AccessibleRole.ListItem;
-      AccessibleName = device?.Name ?? "All devices";
+      AccessibleName = device?.Name ?? Tr("All devices");
     }
 
     /// <summary>Null for the "All devices" entry.</summary>
@@ -515,7 +517,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
         chipWidth = Math.Min(text.Width + S(18), Width / 2f);
         RectangleF chipBounds = new RectangleF(Width - S(16) - chipWidth, y, chipWidth, chipFont!.Height + S(8));
-        bool own = Device != null && chip.StartsWith("Own", StringComparison.Ordinal);
+        bool own = Device != null && chip != Tr("All devices");
         using (GraphicsPath path = Theme.RoundedRect(chipBounds, S(Theme.RadiusSmall)))
         using (SolidBrush brush = new SolidBrush(own
           ? Theme.Blend(theme.Surface, theme.Accent, theme.IsDark ? 0.24f : 0.12f) : theme.SurfaceSunken))
@@ -524,7 +526,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       }
       int textWidth = (int)(Width - 2 * S(16) - chipWidth - S(8));
-      TextRenderer.DrawText(g, Device?.Name ?? "All devices", titleFont!,
+      TextRenderer.DrawText(g, Device?.Name ?? Tr("All devices"), titleFont!,
         new Rectangle((int)x, (int)y, textWidth, titleFont!.Height), theme.Text, Flags);
       y += titleFont!.Height + S(2);
       TextRenderer.DrawText(g, subtitle, subtitleFont!,

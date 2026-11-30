@@ -36,14 +36,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
-    private const string Hint = "Line: average  ·  Band: lowest to highest  ·  Esc goes back";
+    private static string Hint => Tr("Line: average  ·  Band: lowest to highest  ·  Esc goes back");
 
     private static readonly TimeSpan[] Ranges = {
       TimeSpan.FromMinutes(10), TimeSpan.FromHours(1), TimeSpan.FromHours(6), TimeSpan.FromHours(24),
       TimeSpan.FromDays(7), TimeSpan.FromDays(30), TimeSpan.FromDays(90), TimeSpan.FromDays(365)
     };
 
-    private static readonly string[] RangeNames = { "10 min", "1 h", "6 h", "24 h", "7 d", "30 d", "90 d", "1 y" };
+    private static string[]? rangeNames;
+    private static string[] RangeNames => rangeNames ??= new[] { Tr("10 min"), Tr("1 h"), Tr("6 h"), Tr("24 h"), Tr("7 d"), Tr("30 d"), Tr("90 d"), Tr("1 y") };
 
     /// <summary>Ranges 0 to 3 come from the sensor's own samples; 4 and up from the long history.</summary>
     public const int FirstLongRange = 4;
@@ -72,7 +73,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private ISensor? compare;
     private bool available = true;
     private volatile bool hardwareChanged;
-    private string backText = "Overview";
+    private string backText = Tr("Overview");
     private Rectangle backBounds;
     private bool backPressed;
     private int fontDpi;
@@ -93,17 +94,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       rangeSelector = new SegmentedControl {
         Items = RangeNames.Take(FirstLongRange).ToArray(),
         SelectedIndex = 1,
-        AccessibleName = "Time range"
+        AccessibleName = Tr("Time range")
       };
       viewSelector = new SegmentedControl {
-        Items = new[] { "Readings", "Timeline" },
+        Items = new[] { Tr("Readings"), Tr("Timeline") },
         SelectedIndex = 0,
-        AccessibleName = "View"
+        AccessibleName = Tr("View")
       };
       comparePanel = new HistoryComparePanel { Visible = false };
       timelineView = new TimelineView { Visible = false };
-      compareButton = new ModernButton { Text = "Compare", Kind = ButtonKind.Secondary };
-      sensorButton = new ModernButton { Text = "Change sensor", Kind = ButtonKind.Secondary };
+      compareButton = new ModernButton { Text = Tr("Compare"), Kind = ButtonKind.Secondary };
+      sensorButton = new ModernButton { Text = Tr("Change sensor"), Kind = ButtonKind.Secondary };
       chart = new HistoryChart { Range = Ranges[1] };
 
       rangeSelector.SelectedIndexChanged += delegate {
@@ -504,20 +505,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private static string TypeName(SensorType type, bool plural) {
       switch (type) {
-        case SensorType.Voltage: return plural ? "Voltages" : "Voltage";
-        case SensorType.Clock: return plural ? "Clock speeds" : "Clock speed";
-        case SensorType.Temperature: return plural ? "Temperatures" : "Temperature";
-        case SensorType.Load: return plural ? "Loads" : "Load";
-        case SensorType.Fan: return plural ? "Fan speeds" : "Fan speed";
-        case SensorType.Flow: return plural ? "Flow rates" : "Flow rate";
-        case SensorType.Control: return plural ? "Fan outputs" : "Fan output";
-        case SensorType.Level: return plural ? "Levels" : "Level";
-        case SensorType.Factor: return plural ? "Factors" : "Factor";
-        case SensorType.Power: return "Power";
-        case SensorType.Data: return "Data";
-        case SensorType.SmallData: return plural ? "Memory" : "Memory";
-        case SensorType.Throughput: return "Throughput";
-        case SensorType.Limit: return plural ? "Limits" : "Limit";
+        case SensorType.Voltage: return plural ? Tr("Voltages") : Tr("Voltage");
+        case SensorType.Clock: return plural ? Tr("Clock speeds") : Tr("Clock speed");
+        case SensorType.Temperature: return plural ? Tr("Temperatures") : Tr("Temperature");
+        case SensorType.Load: return plural ? Tr("Loads") : Tr("Load");
+        case SensorType.Fan: return plural ? Tr("Fan speeds") : Tr("Fan speed");
+        case SensorType.Flow: return plural ? Tr("Flow rates") : Tr("Flow rate");
+        case SensorType.Control: return plural ? Tr("Fan outputs") : Tr("Fan output");
+        case SensorType.Level: return plural ? Tr("Levels") : Tr("Level");
+        case SensorType.Factor: return plural ? Tr("Factors") : Tr("Factor");
+        case SensorType.Power: return Tr("Power");
+        case SensorType.Data: return Tr("Data");
+        case SensorType.SmallData: return plural ? Tr("Memory") : Tr("Memory");
+        case SensorType.Throughput: return Tr("Throughput");
+        case SensorType.Limit: return plural ? Tr("Limits") : Tr("Limit");
         default: return SensorTypeInfo.Title(type, plural);
       }
     }
@@ -543,13 +544,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         menu.Items.Add(hardwareItem);
       }
       if (menu.Items.Count == 0)
-        menu.Items.Add(new ToolStripMenuItem("No sensors found") { Enabled = false });
+        menu.Items.Add(new ToolStripMenuItem(Tr("No sensors found")) { Enabled = false });
       ShowMenu(menu, sensorButton);
     }
 
     private void ShowCompareMenu() {
       ContextMenuStrip menu = new ContextMenuStrip();
-      menu.Items.Add(new ToolStripMenuItem("None", null, delegate { SetCompare(null); }) {
+      menu.Items.Add(new ToolStripMenuItem(Tr("None"), null, delegate { SetCompare(null); }) {
         Checked = compare == null
       });
       if (sensor != null) {
@@ -565,7 +566,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           }
         }
         if (menu.Items.Count == 1)
-          menu.Items.Add(new ToolStripMenuItem("No other sensors of this type") { Enabled = false });
+          menu.Items.Add(new ToolStripMenuItem(Tr("No other sensors of this type")) { Enabled = false });
       }
       ShowMenu(menu, compareButton);
     }
@@ -708,16 +709,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Sensor and hardware.
       int width = (int)Math.Max(1, Width - 2 * margin);
       float titleTop = TitleTop;
-      TextRenderer.DrawText(g, showingTimeline ? "Timeline" : sensor?.Name ?? "Sensor history", titleFont!,
+      TextRenderer.DrawText(g, showingTimeline ? Tr("Timeline") : sensor?.Name ?? Tr("Sensor history"), titleFont!,
         new Rectangle((int)margin, (int)titleTop, width, titleFont!.Height),
         theme.Text, Flags | TextFormatFlags.EndEllipsis);
 
       string subtitle = showingTimeline
-        ? "Hardware changes, tests, care and problems on one line, and what changed since."
+        ? Tr("Hardware changes, tests, care and problems on one line, and what changed since.")
         : sensor == null
-        ? "Choose a sensor to see its readings over the last 24 hours" + (LongQuery != null ? ", or longer." : ".")
+        ? (LongQuery != null ? Tr("Choose a sensor to see its readings over the last 24 hours, or longer.")
+          : Tr("Choose a sensor to see its readings over the last 24 hours."))
         : sensor.Hardware.Name + "  ·  " + TypeName(sensor.SensorType, false) +
-          (available ? "" : "  ·  No longer available");
+          (available ? "" : "  ·  " + Tr("No longer available"));
       float subtitleTop = titleTop + titleFont.Height + S(4);
       Size subtitleSize = TextRenderer.MeasureText(subtitle, subtitleFont!, Size.Empty, Flags);
       TextRenderer.DrawText(g, subtitle, subtitleFont!,
@@ -736,7 +738,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           theme.TextTertiary, Flags);
     }
 
-    private const string HintLong = "Line: average  ·  Band: lowest to highest  ·  From the long history";
+    private static string HintLong => Tr("Line: average  ·  Band: lowest to highest  ·  From the long history");
 
     protected override void OnMouseMove(MouseEventArgs e) {
       base.OnMouseMove(e);

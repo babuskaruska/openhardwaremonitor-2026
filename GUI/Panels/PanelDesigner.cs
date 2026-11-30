@@ -56,7 +56,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
     public PanelDesigner(SensorPanelService service, string startKey) {
       this.service = service;
       UiTheme = service.Theme;
-      Text = "Panel designer";
+      Text = Tr("Panel designer");
       AutoScaleMode = AutoScaleMode.None;
       uiFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       captionFont = Theme.CaptionFont(DeviceDpi);
@@ -74,55 +74,55 @@ namespace OpenHardwareMonitor.GUI.Panels {
       toolbar = new ToolStrip { Dock = DockStyle.Top, GripStyle = ToolStripGripStyle.Hidden,
         Padding = new Padding(Px(12), Px(6), Px(12), Px(6)), BackColor = UiTheme.Background, Font = uiFont,
         ImageScalingSize = new Size(Px(16), Px(16)), CanOverflow = true };
-      ToolStripDropDownButton file = new ToolStripDropDownButton("Panel");
+      ToolStripDropDownButton file = new ToolStripDropDownButton(Tr("Panel"));
       file.DropDownOpening += delegate { FillFileMenu(file); };
       FillFileMenu(file);
       toolbar.Items.Add(file);
-      toolbar.Items.Add(Button("Save", "Save (Ctrl+S)", () => Save(false)));
+      toolbar.Items.Add(Button(Tr("Save"), Tr("Save (Ctrl+S)"), () => Save(false)));
       toolbar.Items.Add(new ToolStripSeparator());
-      undoButton = Button("Undo", "Undo (Ctrl+Z)", Undo);
-      redoButton = Button("Redo", "Redo (Ctrl+Y)", Redo);
+      undoButton = Button(Tr("Undo"), Tr("Undo (Ctrl+Z)"), Undo);
+      redoButton = Button(Tr("Redo"), Tr("Redo (Ctrl+Y)"), Redo);
       toolbar.Items.Add(undoButton);
       toolbar.Items.Add(redoButton);
       toolbar.Items.Add(new ToolStripSeparator());
-      toolbar.Items.Add(Button("Copy", "Copy (Ctrl+C)", Copy));
-      toolbar.Items.Add(Button("Paste", "Paste (Ctrl+V)", Paste));
-      toolbar.Items.Add(Button("Duplicate", "Duplicate (Ctrl+D)", Duplicate));
-      toolbar.Items.Add(Button("Delete", "Delete (Del)", DeleteSelection));
+      toolbar.Items.Add(Button(Tr("Copy"), Tr("Copy (Ctrl+C)"), Copy));
+      toolbar.Items.Add(Button(Tr("Paste"), Tr("Paste (Ctrl+V)"), Paste));
+      toolbar.Items.Add(Button(Tr("Duplicate"), Tr("Duplicate (Ctrl+D)"), Duplicate));
+      toolbar.Items.Add(Button(Tr("Delete"), Tr("Delete (Del)"), DeleteSelection));
       toolbar.Items.Add(new ToolStripSeparator());
-      ToolStripDropDownButton align = new ToolStripDropDownButton("Align");
-      align.DropDownItems.Add("Left edges", null, delegate { Align(0); });
-      align.DropDownItems.Add("Centres (horizontal)", null, delegate { Align(1); });
-      align.DropDownItems.Add("Right edges", null, delegate { Align(2); });
+      ToolStripDropDownButton align = new ToolStripDropDownButton(Tr("Align"));
+      align.DropDownItems.Add(Tr("Left edges"), null, delegate { Align(0); });
+      align.DropDownItems.Add(Tr("Centres (horizontal)"), null, delegate { Align(1); });
+      align.DropDownItems.Add(Tr("Right edges"), null, delegate { Align(2); });
       align.DropDownItems.Add(new ToolStripSeparator());
-      align.DropDownItems.Add("Top edges", null, delegate { Align(3); });
-      align.DropDownItems.Add("Middles (vertical)", null, delegate { Align(4); });
-      align.DropDownItems.Add("Bottom edges", null, delegate { Align(5); });
+      align.DropDownItems.Add(Tr("Top edges"), null, delegate { Align(3); });
+      align.DropDownItems.Add(Tr("Middles (vertical)"), null, delegate { Align(4); });
+      align.DropDownItems.Add(Tr("Bottom edges"), null, delegate { Align(5); });
       align.DropDownItems.Add(new ToolStripSeparator());
-      align.DropDownItems.Add("Distribute across", null, delegate { Distribute(true); });
-      align.DropDownItems.Add("Distribute down", null, delegate { Distribute(false); });
+      align.DropDownItems.Add(Tr("Distribute across"), null, delegate { Distribute(true); });
+      align.DropDownItems.Add(Tr("Distribute down"), null, delegate { Distribute(false); });
       align.DropDownItems.Add(new ToolStripSeparator());
-      align.DropDownItems.Add("Same width", null, delegate { SameSize(true); });
-      align.DropDownItems.Add("Same height", null, delegate { SameSize(false); });
-      align.DropDownItems.Add("Centre on the panel", null, delegate { CentreOnPanel(); });
+      align.DropDownItems.Add(Tr("Same width"), null, delegate { SameSize(true); });
+      align.DropDownItems.Add(Tr("Same height"), null, delegate { SameSize(false); });
+      align.DropDownItems.Add(Tr("Centre on the panel"), null, delegate { CentreOnPanel(); });
       toolbar.Items.Add(align);
-      ToolStripDropDownButton arrange = new ToolStripDropDownButton("Arrange");
-      arrange.DropDownItems.Add(new ToolStripMenuItem("Bring to front", null, delegate { Arrange(int.MaxValue); }) { ShortcutKeyDisplayString = "Ctrl+Shift+]" });
-      arrange.DropDownItems.Add(new ToolStripMenuItem("Bring forward", null, delegate { Arrange(1); }) { ShortcutKeyDisplayString = "Ctrl+]" });
-      arrange.DropDownItems.Add(new ToolStripMenuItem("Send backward", null, delegate { Arrange(-1); }) { ShortcutKeyDisplayString = "Ctrl+[" });
-      arrange.DropDownItems.Add(new ToolStripMenuItem("Send to back", null, delegate { Arrange(int.MinValue); }) { ShortcutKeyDisplayString = "Ctrl+Shift+[" });
+      ToolStripDropDownButton arrange = new ToolStripDropDownButton(Tr("Arrange"));
+      arrange.DropDownItems.Add(new ToolStripMenuItem(Tr("Bring to front"), null, delegate { Arrange(int.MaxValue); }) { ShortcutKeyDisplayString = Tr("Ctrl+Shift+]") });
+      arrange.DropDownItems.Add(new ToolStripMenuItem(Tr("Bring forward"), null, delegate { Arrange(1); }) { ShortcutKeyDisplayString = Tr("Ctrl+]") });
+      arrange.DropDownItems.Add(new ToolStripMenuItem(Tr("Send backward"), null, delegate { Arrange(-1); }) { ShortcutKeyDisplayString = Tr("Ctrl+[") });
+      arrange.DropDownItems.Add(new ToolStripMenuItem(Tr("Send to back"), null, delegate { Arrange(int.MinValue); }) { ShortcutKeyDisplayString = Tr("Ctrl+Shift+[") });
       toolbar.Items.Add(arrange);
       toolbar.Items.Add(new ToolStripSeparator());
-      gridButton = Toggle("Grid", "Show the snap grid", true, v => { canvas!.ShowGrid = v; canvas.Invalidate(); });
-      snapButton = Toggle("Snap", "Snap to the grid while moving and resizing", true, v => canvas!.Snap = v);
-      liveButton = Toggle("Live values", "Live sensor readings; off shows sample readings", true, v => {
+      gridButton = Toggle(Tr("Grid"), Tr("Show the snap grid"), true, v => { canvas!.ShowGrid = v; canvas.Invalidate(); });
+      snapButton = Toggle(Tr("Snap"), Tr("Snap to the grid while moving and resizing"), true, v => canvas!.Snap = v);
+      liveButton = Toggle(Tr("Live values"), Tr("Live sensor readings; off shows sample readings"), true, v => {
         RebuildRenderer();
         UpdateStatus();
       });
       toolbar.Items.Add(gridButton);
       toolbar.Items.Add(snapButton);
       toolbar.Items.Add(liveButton);
-      ToolStripButton show = Button("Show on the panel", "Save, choose this panel and open it on its screen", ShowOnPanel);
+      ToolStripButton show = Button(Tr("Show on the panel"), Tr("Save, choose this panel and open it on its screen"), ShowOnPanel);
       show.Alignment = ToolStripItemAlignment.Right;
       toolbar.Items.Add(show);
 
@@ -131,15 +131,15 @@ namespace OpenHardwareMonitor.GUI.Panels {
         Padding = new Padding(Px(12)) };
       layers = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = UiTheme.Surface,
         ForeColor = UiTheme.Text, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(28), IntegralHeight = false,
-        SelectionMode = SelectionMode.MultiExtended, AccessibleName = "Layers" };
+        SelectionMode = SelectionMode.MultiExtended, AccessibleName = Tr("Layers") };
       layers.DrawItem += DrawLayer;
       layers.SelectedIndexChanged += delegate { LayersSelectionChanged(); };
-      Label layersCaption = CaptionLabel("Layers · top first");
+      Label layersCaption = CaptionLabel(Tr("Layers · top first"));
       Panel palette = BuildPalette();
       left.Controls.Add(layers);
       left.Controls.Add(layersCaption);
       left.Controls.Add(palette);
-      left.Controls.Add(CaptionLabel("Elements · drag or click"));
+      left.Controls.Add(CaptionLabel(Tr("Elements · drag or click")));
       left.Paint += (s, e) => e.Graphics.DrawLine(PaintCache.Pen(UiTheme.Border, 1), left.Width - 1, 0, left.Width - 1, left.Height);
 
       properties = new PanelDesignerProperties(this) { Dock = DockStyle.Right, Width = Px(320), BackColor = UiTheme.Surface };
@@ -197,20 +197,21 @@ namespace OpenHardwareMonitor.GUI.Panels {
         Padding = new Padding(0, 0, 0, Px(4)) };
     }
 
-    private static readonly (PanelElementType Type, string Name, string Code)[] PaletteItems = {
-      (PanelElementType.Value, "Value", "123"), (PanelElementType.Text, "Text", "Aa"),
-      (PanelElementType.Bar, "Bar", "▮▮▯"), (PanelElementType.Gauge, "Gauge", "◠"),
-      (PanelElementType.Graph, "Graph", "∿"), (PanelElementType.Clock, "Clock", "12:00"),
-      (PanelElementType.Image, "Image", "PNG"), (PanelElementType.Group, "Group", "[ ]")
+    private static (PanelElementType Type, string Name, string Code)[] PaletteItems => new (PanelElementType, string, string)[] {
+      (PanelElementType.Value, Tr("Value"), "123"), (PanelElementType.Text, Tr("Text"), "Aa"),
+      (PanelElementType.Bar, Tr("Bar"), "▮▮▯"), (PanelElementType.Gauge, Tr("Gauge"), "◠"),
+      (PanelElementType.Graph, Tr("Graph"), "∿"), (PanelElementType.Clock, Tr("Clock"), "12:00"),
+      (PanelElementType.Image, Tr("Image"), "PNG"), (PanelElementType.Group, Tr("Group"), "[ ]")
     };
 
     private Panel BuildPalette() {
       Panel palette = new Panel { Dock = DockStyle.Top, Height = Px(4 * 40 + 8), BackColor = Color.Transparent };
       int w = (Px(216) - Px(24) - Px(8)) / 2;
-      for (int i = 0; i < PaletteItems.Length; i++) {
-        (PanelElementType type, string name, string code) = PaletteItems[i];
+      (PanelElementType Type, string Name, string Code)[] items = PaletteItems;
+      for (int i = 0; i < items.Length; i++) {
+        (PanelElementType type, string name, string code) = items[i];
         ModernButton b = new ModernButton { Text = code + "  " + name, Theme = UiTheme, SurfaceColor = UiTheme.Surface,
-          Kind = ButtonKind.Secondary, AccessibleName = "Add " + name };
+          Kind = ButtonKind.Secondary, AccessibleName = TrF("Add {0}", name) };
         b.Bounds = new Rectangle((i % 2) * (w + Px(8)), Px(4) + (i / 2) * Px(40), w, Px(32));
         Point down = Point.Empty;
         bool dragged = false;
@@ -236,14 +237,14 @@ namespace OpenHardwareMonitor.GUI.Panels {
 
     private void FillFileMenu(ToolStripDropDownButton file) {
       file.DropDownItems.Clear();
-      ToolStripMenuItem blank = new ToolStripMenuItem("New blank panel");
+      ToolStripMenuItem blank = new ToolStripMenuItem(Tr("New blank panel"));
       foreach ((string name, int w, int h) in new[] { ("800 × 480", 800, 480), ("1024 × 600", 1024, 600),
         ("1280 × 800", 1280, 800), ("1920 × 480", 1920, 480), ("1920 × 1080", 1920, 1080), ("480 × 1920", 480, 1920) }) {
         int width = w, height = h;
         blank.DropDownItems.Add(name, null, delegate { NewBlank(width, height); });
       }
       file.DropDownItems.Add(blank);
-      ToolStripMenuItem open = new ToolStripMenuItem("Open");
+      ToolStripMenuItem open = new ToolStripMenuItem(Tr("Open"));
       bool mine = false;
       foreach (PanelEntry entry in service.Store.List()) {
         if (!entry.ReadyMade && !mine) {
@@ -251,19 +252,19 @@ namespace OpenHardwareMonitor.GUI.Panels {
           mine = true;
         }
         string k = entry.Key;
-        open.DropDownItems.Add(new ToolStripMenuItem(entry.Name + (entry.ReadyMade ? " (ready-made)" : "") + "   " +
+        open.DropDownItems.Add(new ToolStripMenuItem((entry.ReadyMade ? TrF("{0} (ready-made)", Tr(entry.Name)) : entry.Name) + "   " +
           entry.Width + " × " + entry.Height, null, delegate { if (ConfirmDiscard()) LoadPanel(k); }) { Checked = k == key });
       }
       file.DropDownItems.Add(open);
       file.DropDownItems.Add(new ToolStripSeparator());
-      file.DropDownItems.Add(new ToolStripMenuItem("Save", null, delegate { Save(false); }) { ShortcutKeyDisplayString = "Ctrl+S" });
-      file.DropDownItems.Add("Save as a new panel", null, delegate { Save(true); });
+      file.DropDownItems.Add(new ToolStripMenuItem(Tr("Save"), null, delegate { Save(false); }) { ShortcutKeyDisplayString = Tr("Ctrl+S") });
+      file.DropDownItems.Add(Tr("Save as a new panel"), null, delegate { Save(true); });
       file.DropDownItems.Add(new ToolStripSeparator());
-      file.DropDownItems.Add("Import a .ohmpanel file…", null, delegate { ImportPackageAsk(); });
-      file.DropDownItems.Add("Export as a .ohmpanel file…", null, delegate { ExportPackage(); });
+      file.DropDownItems.Add(Tr("Import a .ohmpanel file…"), null, delegate { ImportPackageAsk(); });
+      file.DropDownItems.Add(Tr("Export as a .ohmpanel file…"), null, delegate { ExportPackage(); });
       file.DropDownItems.Add(new ToolStripSeparator());
-      file.DropDownItems.Add("Open the panels folder", null, delegate { OpenFolder(); });
-      ToolStripMenuItem delete = new ToolStripMenuItem("Delete this panel…", null, delegate { DeletePanel(); }) {
+      file.DropDownItems.Add(Tr("Open the panels folder"), null, delegate { OpenFolder(); });
+      ToolStripMenuItem delete = new ToolStripMenuItem(Tr("Delete this panel…"), null, delegate { DeletePanel(); }) {
         Enabled = key != null && !key.StartsWith(PanelStore.BuiltInPrefix, StringComparison.Ordinal)
       };
       file.DropDownItems.Add(delete);
@@ -276,7 +277,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
       try {
         d = service.Store.Load(loadKey);
       } catch (Exception ex) when (ex is PanelFormatException || ex is IOException || ex is UnauthorizedAccessException) {
-        ModernMessage.Show(this, "Panel designer", "The panel could not be opened: " + ex.Message, "Not opened", Severity.Warm);
+        ModernMessage.Show(this, Tr("Panel designer"), TrF("The panel could not be opened: {0}", ex.Message), Tr("Not opened"), Severity.Warm);
         d = PanelPresets.Create("minimal")!;
         loadKey = PanelStore.BuiltInPrefix + "minimal";
       }
@@ -284,7 +285,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
       // A ready-made panel is edited as a copy; Save makes it the user's own file.
       key = readyMade ? null : loadKey;
       if (readyMade)
-        d.Name += " (copy)";
+        d.Name = TrF("{0} (copy)", Tr(d.Name));
       SetDocument(d, true);
       savedJson = readyMade ? "" : current;
       UpdateTitle();
@@ -294,7 +295,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
       if (!ConfirmDiscard())
         return;
       key = null;
-      PanelDocument d = new PanelDocument { Name = "My panel", Width = width, Height = height };
+      PanelDocument d = new PanelDocument { Name = Tr("My panel"), Width = width, Height = height };
       SetDocument(d, true);
       savedJson = "";
       UpdateTitle();
@@ -320,8 +321,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private bool ConfirmDiscard() {
       if (!Dirty)
         return true;
-      return ModernMessage.Confirm(this, "Discard changes?", "\"" + Document.Name + "\" has changes that are not saved.",
-        "Discard", "Keep editing");
+      return ModernMessage.Confirm(this, Tr("Discard changes?"), TrF("\"{0}\" has changes that are not saved.", Document.Name),
+        Tr("Discard"), Tr("Keep editing"));
     }
 
     private bool Save(bool asNew) {
@@ -331,11 +332,11 @@ namespace OpenHardwareMonitor.GUI.Panels {
         current = PanelJson.WriteString(Document);
         savedJson = current;
         UpdateTitle();
-        UpdateStatus("Saved as " + saved + ".");
+        UpdateStatus(TrF("Saved as {0}.", saved));
         service.PanelSaved(saved);
         return true;
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-        ModernMessage.Show(this, "Panel designer", "The panel could not be saved: " + ex.Message, "Not saved", Severity.Hot);
+        ModernMessage.Show(this, Tr("Panel designer"), TrF("The panel could not be saved: {0}", ex.Message), Tr("Not saved"), Severity.Hot);
         return false;
       }
     }
@@ -346,19 +347,19 @@ namespace OpenHardwareMonitor.GUI.Panels {
       service.PanelKey = key!;
       if (!service.IsOpen)
         service.Open(true);
-      UpdateStatus(service.Problem ?? "The panel shows on " + service.DescribeScreen() + ".");
+      UpdateStatus(service.Problem ?? TrF("The panel shows on {0}.", service.DescribeScreen()));
     }
 
     private void DeletePanel() {
       if (key == null || key.StartsWith(PanelStore.BuiltInPrefix, StringComparison.Ordinal))
         return;
-      if (!ModernMessage.Confirm(this, "Delete this panel?", "\"" + Document.Name + "\" moves to the deleted folder " +
-        "inside the panels folder, where you can get it back.", "Delete"))
+      if (!ModernMessage.Confirm(this, Tr("Delete this panel?"), TrF("\"{0}\" moves to the deleted folder " +
+        "inside the panels folder, where you can get it back.", Document.Name), Tr("Delete")))
         return;
       try {
         service.Store.Delete(key);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-        ModernMessage.Show(this, "Panel designer", "The panel could not be deleted: " + ex.Message, "Not deleted", Severity.Warm);
+        ModernMessage.Show(this, Tr("Panel designer"), TrF("The panel could not be deleted: {0}", ex.Message), Tr("Not deleted"), Severity.Warm);
         return;
       }
       savedJson = current;
@@ -371,13 +372,13 @@ namespace OpenHardwareMonitor.GUI.Panels {
         Process.Start(new ProcessStartInfo(service.Store.Folder) { UseShellExecute = true })?.Dispose();
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
         ex is System.ComponentModel.Win32Exception) {
-        UpdateStatus("The folder could not be opened.");
+        UpdateStatus(Tr("The folder could not be opened."));
       }
     }
 
     private void ImportPackageAsk() {
-      using OpenFileDialog dialog = new OpenFileDialog { Filter = "OHM Bench panel (*.ohmpanel)|*.ohmpanel",
-        Title = "Import a panel" };
+      using OpenFileDialog dialog = new OpenFileDialog { Filter = Tr("OHM Bench panel (*.ohmpanel)|*.ohmpanel"),
+        Title = Tr("Import a panel") };
       if (dialog.ShowDialog(this) == DialogResult.OK)
         ImportPackage(dialog.FileName);
     }
@@ -389,25 +390,25 @@ namespace OpenHardwareMonitor.GUI.Panels {
         PanelPackageContent content = PanelPackage.Read(path);
         string imported = service.Store.Import(content);
         LoadPanel(imported);
-        UpdateStatus("Imported \"" + Document.Name + "\". It was checked: only a layout and PNG images.");
+        UpdateStatus(TrF("Imported \"{0}\". It was checked: only a layout and PNG images.", Document.Name));
       } catch (PanelFormatException ex) {
-        ModernMessage.Show(this, "Import a panel", "This file was not imported. " + ex.Message, "Not imported", Severity.Warm);
+        ModernMessage.Show(this, Tr("Import a panel"), TrF("This file was not imported. {0}", ex.Message), Tr("Not imported"), Severity.Warm);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-        ModernMessage.Show(this, "Import a panel", "The file could not be read: " + ex.Message, "Not imported", Severity.Warm);
+        ModernMessage.Show(this, Tr("Import a panel"), TrF("The file could not be read: {0}", ex.Message), Tr("Not imported"), Severity.Warm);
       }
     }
 
     private void ExportPackage() {
       string name = service.Store.UniqueFileName(Document.Name);
-      using SaveFileDialog dialog = new SaveFileDialog { Filter = "OHM Bench panel (*.ohmpanel)|*.ohmpanel",
-        FileName = Path.ChangeExtension(name, PanelPackage.Extension), Title = "Export the panel" };
+      using SaveFileDialog dialog = new SaveFileDialog { Filter = Tr("OHM Bench panel (*.ohmpanel)|*.ohmpanel"),
+        FileName = Path.ChangeExtension(name, PanelPackage.Extension), Title = Tr("Export the panel") };
       if (dialog.ShowDialog(this) != DialogResult.OK)
         return;
       try {
         service.Store.Export(Document, dialog.FileName);
-        UpdateStatus("Exported to " + Path.GetFileName(dialog.FileName) + " (the layout and its images, nothing else).");
+        UpdateStatus(TrF("Exported to {0} (the layout and its images, nothing else).", Path.GetFileName(dialog.FileName)));
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-        ModernMessage.Show(this, "Export the panel", "The file could not be written: " + ex.Message, "Not exported", Severity.Warm);
+        ModernMessage.Show(this, Tr("Export the panel"), TrF("The file could not be written: {0}", ex.Message), Tr("Not exported"), Severity.Warm);
       }
     }
 
@@ -485,14 +486,14 @@ namespace OpenHardwareMonitor.GUI.Panels {
     }
 
     private void UpdateTitle() {
-      Text = "Panel designer · " + Document.Name + (Dirty ? " •" : "");
+      Text = Tr("Panel designer") + " · " + Document.Name + (Dirty ? " •" : "");
     }
 
     private void UpdateStatus(string? message = null) {
-      string mode = liveButton.Checked ? "Live readings" : "Sample readings";
-      string unbound = renderer != null && liveButton.Checked && renderer.HasUnbound ? " · some sensors are not on this PC" : "";
+      string mode = liveButton.Checked ? Tr("Live readings") : Tr("Sample readings");
+      string unbound = renderer != null && liveButton.Checked && renderer.HasUnbound ? " · " + Tr("some sensors are not on this PC") : "";
       status.Text = (message != null ? message + "   " : "") + Document.Width + " × " + Document.Height + " · " +
-        Document.Elements.Count + " elements · " + mode + unbound + (key == null ? " · not saved yet" : " · " + key);
+        TrN(Document.Elements.Count, "{0} element", "{0} elements") + " · " + mode + unbound + " · " + (key ?? Tr("not saved yet"));
     }
 
     public void CanvasResized() {
@@ -600,8 +601,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
 
     private static string LayerName(PanelElement e) {
       string type = PanelJson.TypeName(e.Type);
-      string detail = e.UsesSensor ? e.Sensor?.ToString() ?? "no sensor" :
-        e.Type == PanelElementType.Image ? e.Image ?? "no image" : e.Text ?? "";
+      string detail = e.UsesSensor ? e.Sensor?.ToString() ?? Tr("no sensor") :
+        e.Type == PanelElementType.Image ? e.Image ?? Tr("no image") : e.Text ?? "";
       return detail.Length > 0 ? detail : type;
     }
 
@@ -618,8 +619,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
       TextRenderer.DrawText(e.Graphics, PanelJson.TypeName(element.Type).ToUpperInvariant(), captionFont, code,
         UiTheme.TextTertiary, flags | TextFormatFlags.HorizontalCenter);
       Color text = element.Hidden ? UiTheme.TextTertiary : UiTheme.Text;
-      TextRenderer.DrawText(e.Graphics, LayerName(element) + (element.Locked ? "  · locked" : "") +
-        (element.Hidden ? "  · hidden" : ""), uiFont,
+      TextRenderer.DrawText(e.Graphics, LayerName(element) + (element.Locked ? "  · " + Tr("locked") : "") +
+        (element.Hidden ? "  · " + Tr("hidden") : ""), uiFont,
         new Rectangle(code.Right + Px(8), e.Bounds.Y, e.Bounds.Width - code.Width - Px(16), e.Bounds.Height), text, flags);
     }
 
@@ -628,14 +629,14 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private static PanelElement Template(PanelElementType type) {
       switch (type) {
         case PanelElementType.Text:
-          return new PanelElement { Type = type, W = 200, H = 28, Text = "LABEL", Font = "caption", FontSize = 14, Color = "@caption" };
+          return new PanelElement { Type = type, W = 200, H = 28, Text = Tr("LABEL"), Font = "caption", FontSize = 14, Color = "@caption" };
         case PanelElementType.Value:
           return new PanelElement { Type = type, W = 240, H = 72, Font = "display", FontSize = 56, Decimals = 0 };
         case PanelElementType.Bar:
           return new PanelElement { Type = type, W = 320, H = 24, Color = "@signal", Fill = "@sunken", Segments = 24 };
         case PanelElementType.Gauge:
           return new PanelElement { Type = type, W = 240, H = 240, Font = "display", FontSize = 48, Color = "@signal",
-            Fill = "@sunken", Decimals = 0, Text = "CAPTION", Align = "center" };
+            Fill = "@sunken", Decimals = 0, Text = Tr("CAPTION"), Align = "center" };
         case PanelElementType.Graph:
           return new PanelElement { Type = type, W = 360, H = 120, Font = "caption", FontSize = 12, Color = "@signal",
             Border = "@border", Seconds = 60, Min = 0, Max = 0, Thickness = 1.5f };
@@ -644,14 +645,14 @@ namespace OpenHardwareMonitor.GUI.Panels {
         case PanelElementType.Clock:
           return new PanelElement { Type = type, W = 260, H = 72, Text = "HH:mm", Font = "display", FontSize = 56 };
         default:
-          return new PanelElement { Type = type, W = 400, H = 240, Text = "GROUP", Font = "caption", FontSize = 13,
+          return new PanelElement { Type = type, W = 400, H = 240, Text = Tr("GROUP"), Font = "caption", FontSize = 13,
             Color = "@caption", Fill = "@surface", Border = "@border" };
       }
     }
 
     public void AddElement(PanelElementType type, PointF? at) {
       if (Document.Elements.Count >= PanelDocument.MaxElements) {
-        UpdateStatus("A panel holds at most " + PanelDocument.MaxElements + " elements.");
+        UpdateStatus(TrF("A panel holds at most {0} elements.", PanelDocument.MaxElements));
         return;
       }
       PanelElement e = Template(type);
@@ -679,7 +680,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
       try {
         name = service.Store.AddImage(path);
       } catch (Exception ex) when (ex is PanelFormatException || ex is IOException || ex is UnauthorizedAccessException) {
-        ModernMessage.Show(this, "Add an image", "The image was not added: " + ex.Message, "Not added", Severity.Warm);
+        ModernMessage.Show(this, Tr("Add an image"), TrF("The image was not added: {0}", ex.Message), Tr("Not added"), Severity.Warm);
         return;
       }
       PanelElement e = Template(PanelElementType.Image);
@@ -695,13 +696,13 @@ namespace OpenHardwareMonitor.GUI.Panels {
     }
 
     private string? PickImage() {
-      using OpenFileDialog dialog = new OpenFileDialog { Filter = "PNG image (*.png)|*.png", Title = "Choose a PNG image" };
+      using OpenFileDialog dialog = new OpenFileDialog { Filter = Tr("PNG image (*.png)|*.png"), Title = Tr("Choose a PNG image") };
       if (dialog.ShowDialog(this) != DialogResult.OK)
         return null;
       try {
         return service.Store.AddImage(dialog.FileName);
       } catch (Exception ex) when (ex is PanelFormatException || ex is IOException || ex is UnauthorizedAccessException) {
-        ModernMessage.Show(this, "Choose an image", "The image was not added: " + ex.Message, "Not added", Severity.Warm);
+        ModernMessage.Show(this, Tr("Choose an image"), TrF("The image was not added: {0}", ex.Message), Tr("Not added"), Severity.Warm);
         return null;
       }
     }
@@ -784,7 +785,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private void Distribute(bool across) {
       List<PanelElement> items = Movable();
       if (items.Count < 3) {
-        UpdateStatus("Select three or more elements to distribute them.");
+        UpdateStatus(Tr("Select three or more elements to distribute them."));
         return;
       }
       items.Sort((a, b) => across ? a.X.CompareTo(b.X) : a.Y.CompareTo(b.Y));
@@ -871,9 +872,9 @@ namespace OpenHardwareMonitor.GUI.Panels {
         data.SetData(ClipboardFormat, json);
         data.SetText(json);
         Clipboard.SetDataObject(data, true);
-        UpdateStatus("Copied " + Selection.Count + " element" + (Selection.Count == 1 ? "." : "s."));
+        UpdateStatus(TrN(Selection.Count, "Copied {0} element.", "Copied {0} elements."));
       } catch (System.Runtime.InteropServices.ExternalException) {
-        UpdateStatus("The clipboard is busy; try again.");
+        UpdateStatus(Tr("The clipboard is busy; try again."));
       }
     }
 
@@ -891,7 +892,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
         // The clipboard is outside input: read like an import.
         pasted = PanelJson.Read(json!, true);
       } catch (PanelFormatException) {
-        UpdateStatus("The clipboard holds no panel elements.");
+        UpdateStatus(Tr("The clipboard holds no panel elements."));
         return;
       }
       AddCopies(pasted.Elements);
@@ -907,7 +908,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
       if (copies.Count == 0)
         return;
       if (Document.Elements.Count + copies.Count > PanelDocument.MaxElements) {
-        UpdateStatus("A panel holds at most " + PanelDocument.MaxElements + " elements.");
+        UpdateStatus(TrF("A panel holds at most {0} elements.", PanelDocument.MaxElements));
         return;
       }
       float offset = Math.Max(8, Document.Grid * 2);
@@ -975,8 +976,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
 
     protected override void OnFormClosing(FormClosingEventArgs e) {
       if (e.CloseReason == CloseReason.UserClosing && Dirty && Document.Elements.Count > 0 &&
-        !ModernMessage.Confirm(this, "Close the designer?", "\"" + Document.Name + "\" has changes that are not saved.",
-          "Close without saving", "Keep editing"))
+        !ModernMessage.Confirm(this, Tr("Close the designer?"), TrF("\"{0}\" has changes that are not saved.", Document.Name),
+          Tr("Close without saving"), Tr("Keep editing")))
         e.Cancel = true;
       base.OnFormClosing(e);
     }

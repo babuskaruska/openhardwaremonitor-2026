@@ -33,7 +33,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
     private readonly IComputer computer;
 
     public WidgetEditorDialog(Theme theme, WidgetManager manager, WidgetConfig config, IComputer computer, string title)
-      : base(theme, title, "Changes show on the desktop right away.") {
+      : base(theme, title, Tr("Changes show on the desktop right away.")) {
       this.manager = manager;
       this.config = config;
       this.computer = computer;
@@ -67,8 +67,8 @@ namespace OpenHardwareMonitor.GUI.Widgets {
         BuildDevice(sheet);
 
       SetContent(sheet);
-      AddButton("Done", ButtonKind.Primary, Close);
-      AddButton("Remove widget", ButtonKind.Subtle, () => {
+      AddButton(Tr("Done"), ButtonKind.Primary, Close);
+      AddButton(Tr("Remove widget"), ButtonKind.Subtle, () => {
         manager.Remove(config);
         Close();
       });
@@ -94,12 +94,12 @@ namespace OpenHardwareMonitor.GUI.Widgets {
           candidates.Add(hardware);
       SettingsSection shows = sheet.AddSection("Shows");
       if (candidates.Count <= 1) {
-        shows.AddInfo("Device", () => candidates.Count == 1 ? candidates[0].Name : "None found yet.");
+        shows.AddInfo("Device", () => candidates.Count == 1 ? candidates[0].Name : Tr("None found yet."));
         return;
       }
       shows.AddButton("Device", null, "Change…", () => {
         ContextMenuStrip menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("Automatic", null, delegate { Change(() => config.Hardware = null); }) {
+        menu.Items.Add(new ToolStripMenuItem(Tr("Automatic"), null, delegate { Change(() => config.Hardware = null); }) {
           Checked = config.Hardware == null
         });
         foreach (IHardware hardware in candidates) {
@@ -116,7 +116,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
             if (hardware.Identifier.ToString() == config.Hardware)
               return hardware.Name;
         IHardware? automatic = WidgetFeed.DefaultHardware(config.Kind, candidates);
-        return "Automatic" + (automatic != null ? ": " + automatic.Name : "");
+        return automatic != null ? TrF("Automatic: {0}", automatic.Name) : Tr("Automatic");
       });
     }
 
@@ -134,7 +134,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
             sheet.RefreshValues();
           }
         }, ButtonKind.Subtle, describe: () => slot < config.Sensors.Count ? Describe(config.Sensors[slot]).Device : "");
-        shows.TitleForLastRow(() => slot < config.Sensors.Count ? Describe(config.Sensors[slot]).Name : "Sensor");
+        shows.TitleForLastRow(() => slot < config.Sensors.Count ? Describe(config.Sensors[slot]).Name : Tr("Sensor"));
         shows.ShowLastRowWhen(() => slot < config.Sensors.Count);
       }
     }
@@ -146,7 +146,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
         if (found.HasValue)
           return found.Value;
       }
-      return (id, "Not available now");
+      return (id, Tr("Not available now"));
     }
 
     private static (string, string)? Find(IHardware hardware, string id, string device) {

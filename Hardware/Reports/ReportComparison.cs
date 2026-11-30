@@ -88,20 +88,25 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public string Summary {
       get {
         int worse = Count(ChangeKind.Worse), better = Count(ChangeKind.Better);
-        int hardware = Rows.FindAll(r => r.Area == "Hardware" && r.Change != ChangeKind.Same).Count;
+        string hardwareArea = Tr("Hardware");
+        int hardware = Rows.FindAll(r => r.Area == hardwareArea && r.Change != ChangeKind.Same).Count;
         List<string> parts = new List<string>();
         if (hardware > 0)
-          parts.Add(hardware.ToString(C) + (hardware == 1 ? " hardware change" : " hardware changes"));
+          parts.Add(Counted(hardware, "{0} hardware change", "{0} hardware changes"));
         if (better > 0)
-          parts.Add(better.ToString(C) + " better");
+          parts.Add(Counted(better, "{0} better", "{0} better"));
         if (worse > 0)
-          parts.Add(worse.ToString(C) + " worse");
-        int other = Count(ChangeKind.Changed) - Rows.FindAll(r => r.Area == "Hardware" && r.Change == ChangeKind.Changed).Count;
+          parts.Add(Counted(worse, "{0} worse", "{0} worse"));
+        int other = Count(ChangeKind.Changed) - Rows.FindAll(r => r.Area == hardwareArea && r.Change == ChangeKind.Changed).Count;
         if (other > 0)
-          parts.Add(other.ToString(C) + (other == 1 ? " other change" : " other changes"));
-        return parts.Count == 0 ? "Nothing measurable changed." : string.Join(", ", parts) + ".";
+          parts.Add(Counted(other, "{0} other change", "{0} other changes"));
+        return parts.Count == 0 ? Tr("Nothing measurable changed.") : string.Join(", ", parts) + ".";
       }
     }
+
+    /// <summary>A count with its noun in the current language; the number in the invariant format.</summary>
+    private static string Counted(long n, string one, string other) =>
+      string.Format(C, TrNFormat(n, one, other), n.ToString(C));
 
     private void Add(string area, string item, string before, string after, ChangeKind change, string note = "") {
       Rows.Add(new ComparisonRow { Area = area, Item = item, Before = before, After = after, Change = change, Note = note });
@@ -115,12 +120,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         after.Add(p.Kind + "\u0001" + p.Name);
       foreach (HardwarePart p in Before.Hardware)
         if (!after.Contains(p.Kind + "\u0001" + p.Name))
-          Add("Hardware", p.Kind, p.Name, "–", ChangeKind.Removed);
+          Add(Tr("Hardware"), p.Kind, p.Name, "–", ChangeKind.Removed);
       foreach (HardwarePart p in After.Hardware)
         if (!before.Contains(p.Kind + "\u0001" + p.Name))
-          Add("Hardware", p.Kind, "–", p.Name, ChangeKind.Added);
+          Add(Tr("Hardware"), p.Kind, "–", p.Name, ChangeKind.Added);
       if (Rows.Count == 0)
-        Add("Hardware", "All parts", Before.Hardware.Count.ToString(C) + " parts", After.Hardware.Count.ToString(C) + " parts", ChangeKind.Same);
+        Add(Tr("Hardware"), Tr("All parts"), Counted(Before.Hardware.Count, "{0} part", "{0} parts"),
+          Counted(After.Hardware.Count, "{0} part", "{0} parts"), ChangeKind.Same);
     }
 
     private void CompareBios() {
@@ -132,12 +138,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     private void CompareVerdicts() {
       Dictionary<string, HealthItem> before = new Dictionary<string, HealthItem>();
+      // Matched on the English area and name, so reports made in different languages still compare.
       foreach (HealthItem i in Before.Items)
-        before[i.Area + "\u0001" + i.Name] = i;
+        before[i.Area + "\u0001" + i.Id] = i;
       foreach (HealthItem i in After.Items) {
-        string key = i.Area + "\u0001" + i.Name;
+        string key = i.Area + "\u0001" + i.Id;
         if (!before.TryGetValue(key, out HealthItem? old)) {
-          Add("Health", i.Name, "–", HealthReport.VerdictText(i.Verdict), ChangeKind.Added, "Not in the earlier report");
+          Add(Tr("Health"), i.Name, "–", HealthReport.VerdictText(i.Verdict), ChangeKind.Added, Tr("Not in the earlier report"));
           continue;
         }
         before.Remove(key);
@@ -148,11 +155,11 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           else
             change = i.Verdict < old.Verdict ? ChangeKind.Better : ChangeKind.Worse;
         }
-        Add("Health", i.Name, HealthReport.VerdictText(old.Verdict), HealthReport.VerdictText(i.Verdict), change,
+        Add(Tr("Health"), i.Name, HealthReport.VerdictText(old.Verdict), HealthReport.VerdictText(i.Verdict), change,
           change == ChangeKind.Same ? "" : i.Headline);
       }
       foreach (HealthItem old in before.Values)
-        Add("Health", old.Name, HealthReport.VerdictText(old.Verdict), "–", ChangeKind.Removed, "Not in the later report");
+        Add(Tr("Health"), old.Name, HealthReport.VerdictText(old.Verdict), "–", ChangeKind.Removed, Tr("Not in the later report"));
     }
 
     private void CompareTemperatures() {
@@ -164,9 +171,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           continue;
         double delta = t.MeanCelsius - old.MeanCelsius;
         ChangeKind change = Math.Abs(delta) < TemperatureThreshold ? ChangeKind.Same : delta > 0 ? ChangeKind.Worse : ChangeKind.Better;
-        Add("Temperatures", t.Component + " · " + t.Band.ToLowerInvariant() + " load",
+        Add(Tr("Temperatures"), t.Component + " · " + HealthReport.BandLoadText(t.Band),
           old.MeanCelsius.ToString("0.0", C) + " °C", t.MeanCelsius.ToString("0.0", C) + " °C", change,
-          Math.Abs(delta) < 0.5 ? "" : (delta >= 0 ? "+" : "−") + Math.Abs(delta).ToString("0.0", C) + " °C at the same load");
+          Math.Abs(delta) < 0.5 ? "" : TrF("{0} °C at the same load", (delta >= 0 ? "+" : "−") + Math.Abs(delta).ToString("0.0", C)));
       }
     }
 
@@ -180,7 +187,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         double share = (f.Latest - old.Latest) / old.Latest;
         bool better = f.HigherIsBetter ? share > 0 : share < 0;
         ChangeKind change = Math.Abs(share) < BenchmarkThreshold ? ChangeKind.Same : better ? ChangeKind.Better : ChangeKind.Worse;
-        Add("Benchmarks", f.Name, old.Latest.ToString("#,0.#", C) + " " + f.Unit, f.Latest.ToString("#,0.#", C) + " " + f.Unit, change,
+        Add(Tr("Benchmarks"), HealthReport.FigureText(f.Name), old.Latest.ToString("#,0.#", C) + " " + f.Unit, f.Latest.ToString("#,0.#", C) + " " + f.Unit, change,
           Math.Abs(share) < 0.005 ? "" : (share >= 0 ? "+" : "−") + Math.Abs(share * 100).ToString("0.#", C) + " %");
       }
     }
@@ -194,20 +201,21 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           continue;
         if (old.LifeRemainingPercent.HasValue && d.LifeRemainingPercent.HasValue) {
           double used = old.LifeRemainingPercent.Value - d.LifeRemainingPercent.Value;
-          Add("Drives", d.Name + " · life left", old.LifeRemainingPercent.Value.ToString("0", C) + " %",
+          Add(Tr("Drives"), TrF("{0} · life left", d.Name), old.LifeRemainingPercent.Value.ToString("0", C) + " %",
             d.LifeRemainingPercent.Value.ToString("0", C) + " %", used >= 5 ? ChangeKind.Worse : ChangeKind.Same,
-            used > 0 ? used.ToString("0", C) + " % of its life used in between" : "");
+            used > 0 ? TrF("{0} % of its life used in between", used.ToString("0", C)) : "");
         }
         if (old.WrittenTerabytes.HasValue && d.WrittenTerabytes.HasValue) {
           double written = d.WrittenTerabytes.Value - old.WrittenTerabytes.Value;
-          Add("Drives", d.Name + " · written", old.WrittenTerabytes.Value.ToString("0.0", C) + " TB",
+          Add(Tr("Drives"), TrF("{0} · written", d.Name), old.WrittenTerabytes.Value.ToString("0.0", C) + " TB",
             d.WrittenTerabytes.Value.ToString("0.0", C) + " TB", ChangeKind.Same,
-            written > 0 ? "+" + written.ToString("0.0", C) + " TB in between" : "");
+            written > 0 ? TrF("+{0} TB in between", written.ToString("0.0", C)) : "");
         }
         if (old.MediaErrors.HasValue && d.MediaErrors.HasValue) {
           double more = d.MediaErrors.Value - old.MediaErrors.Value;
-          Add("Drives", d.Name + " · media errors", old.MediaErrors.Value.ToString("0", C), d.MediaErrors.Value.ToString("0", C),
-            more > 0 ? ChangeKind.Worse : ChangeKind.Same, more > 0 ? "+" + more.ToString("0", C) + " new errors" : "");
+          Add(Tr("Drives"), TrF("{0} · media errors", d.Name), old.MediaErrors.Value.ToString("0", C), d.MediaErrors.Value.ToString("0", C),
+            more > 0 ? ChangeKind.Worse : ChangeKind.Same,
+            more > 0 ? string.Format(C, TrNFormat((long)Math.Round(more), "+{0} new errors", "+{0} new errors"), more.ToString("0", C)) : "");
         }
       }
     }
@@ -216,35 +224,36 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     public static string ChangeText(ChangeKind change) {
       switch (change) {
-        case ChangeKind.Added: return "New";
-        case ChangeKind.Removed: return "Gone";
-        case ChangeKind.Changed: return "Changed";
-        case ChangeKind.Better: return "Better";
-        case ChangeKind.Worse: return "Worse";
-        default: return "Same";
+        case ChangeKind.Added: return Tr("New");
+        case ChangeKind.Removed: return Tr("Gone");
+        case ChangeKind.Changed: return Tr("Changed");
+        case ChangeKind.Better: return Tr("Better");
+        case ChangeKind.Worse: return Tr("Worse");
+        default: return Tr("Same");
       }
     }
 
     public string ToHtml() {
       StringBuilder sb = new StringBuilder();
       string E(string? s) => ReportHtml.E(s);
-      ReportHtml.Begin(sb, "Report comparison", "Report comparison",
-        Before.CreatedUtc.ToString("d MMM yyyy", C) + " → " + After.CreatedUtc.ToString("d MMM yyyy", C));
+      ReportHtml.Begin(sb, Tr("Report comparison"), Tr("Report comparison"),
+        Before.CreatedUtc.ToString(Tr("d MMM yyyy"), C) + " → " + After.CreatedUtc.ToString(Tr("d MMM yyyy"), C));
       sb.Append("<section class=\"card\"><div class=\"verdict\">").Append(E(Summary)).Append("</div>");
-      sb.Append("<p class=\"caption\" style=\"margin:6px 0 0\">Before: ").Append(E(Before.Id)).Append(", ").Append(E(ReportHtml.Date(Before.CreatedUtc)))
-        .Append(BeforeChecksumValid ? "" : " (its checksum does not match: the file was changed)")
-        .Append(". After: ").Append(E(After.Id)).Append(", ").Append(E(ReportHtml.Date(After.CreatedUtc)))
-        .Append(AfterChecksumValid ? "" : " (its checksum does not match: the file was changed)").Append(".</p>");
-      sb.Append("<p class=\"caption\" style=\"margin:4px 0 0\">Temperatures are compared at the same load; differences under ")
-        .Append(TemperatureThreshold.ToString("0", C)).Append(" °C and benchmark differences under ")
-        .Append((BenchmarkThreshold * 100).ToString("0", C)).Append(" % are normal variation and shown as the same.</p></section>\n");
+      string changed = Tr(" (its checksum does not match: the file was changed)");
+      sb.Append("<p class=\"caption\" style=\"margin:6px 0 0\">")
+        .Append(ReportHtml.F(Tr("Before: {0}, {1}{2}. After: {3}, {4}{5}."), Before.Id, ReportHtml.Date(Before.CreatedUtc),
+          BeforeChecksumValid ? "" : changed, After.Id, ReportHtml.Date(After.CreatedUtc), AfterChecksumValid ? "" : changed)).Append("</p>");
+      sb.Append("<p class=\"caption\" style=\"margin:4px 0 0\">")
+        .Append(ReportHtml.F(Tr("Temperatures are compared at the same load; differences under {0} °C and benchmark differences under {1} % are normal variation and shown as the same."),
+          TemperatureThreshold.ToString("0", C), (BenchmarkThreshold * 100).ToString("0", C))).Append("</p></section>\n");
       string area = "";
       foreach (ComparisonRow r in Rows) {
         if (r.Area != area) {
           if (area.Length > 0)
             sb.Append("</table></section>\n");
           area = r.Area;
-          sb.Append("<section class=\"card\"><h2>").Append(E(area)).Append("</h2><table><tr><th></th><th>Before</th><th>After</th><th>Change</th></tr>");
+          sb.Append("<section class=\"card\"><h2>").Append(E(area)).Append("</h2><table><tr><th></th><th>").Append(ReportHtml.T(Tr("Before")))
+            .Append("</th><th>").Append(ReportHtml.T(Tr("After"))).Append("</th><th>").Append(ReportHtml.T(Tr("Change"))).Append("</th></tr>");
         }
         string css = r.Change == ChangeKind.Better ? "up" : r.Change == ChangeKind.Worse ? "down"
           : r.Change == ChangeKind.Same ? "muted" : "note";
@@ -256,7 +265,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
       if (area.Length > 0)
         sb.Append("</table></section>\n");
-      sb.Append("<footer><p>Made by OHM Bench from two PC health reports. Nothing was sent anywhere.</p></footer>\n");
+      sb.Append("<footer><p>").Append(ReportHtml.T(Tr("Made by OHM Bench from two PC health reports. Nothing was sent anywhere."))).Append("</p></footer>\n");
       ReportHtml.End(sb);
       return sb.ToString();
     }

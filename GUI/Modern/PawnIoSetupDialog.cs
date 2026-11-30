@@ -65,7 +65,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       this.captureStatus = captureStatus;
       status = captureStatus();
 
-      Text = "Full sensor access";
+      Text = Tr("Full sensor access");
       FormBorderStyle = FormBorderStyle.FixedDialog;
       MaximizeBox = false;
       MinimizeBox = false;
@@ -78,20 +78,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       header = new PageHeader {
         Theme = theme,
-        Title = "Set up full sensor access",
-        Subtitle = "Three steps unlock processor temperatures and power, and " +
-          "motherboard fans, voltages and temperatures. Everything else already works."
+        Title = Tr("Set up full sensor access"),
+        Subtitle = Tr("Three steps unlock processor temperatures and power, and " +
+          "motherboard fans, voltages and temperatures. Everything else already works.")
       };
       stepViews = new[] {
-        new SetupStepView(theme, 1, "Install the PawnIO driver",
-          "PawnIO is a small, signed kernel driver that gives limited access to " +
-          "sensor chips. It is installed with winget, and Windows asks for your permission."),
-        new SetupStepView(theme, 2, "Download the sensor modules",
-          "Signed modules from the PawnIO.Modules project on GitHub, saved in your " +
-          "user folder. PawnIO checks each module's signature before using it."),
-        new SetupStepView(theme, 3, "Restart as administrator",
-          "PawnIO only works for apps running as administrator. OHM Bench " +
-          "restarts, and Windows asks for your permission.")
+        new SetupStepView(theme, 1, Tr("Install the PawnIO driver"),
+          Tr("PawnIO is a small, signed kernel driver that gives limited access to " +
+          "sensor chips. It is installed with winget, and Windows asks for your permission.")),
+        new SetupStepView(theme, 2, Tr("Download the sensor modules"),
+          Tr("Signed modules from the PawnIO.Modules project on GitHub, saved in your " +
+          "user folder. PawnIO checks each module's signature before using it.")),
+        new SetupStepView(theme, 3, Tr("Restart as administrator"),
+          Tr("PawnIO only works for apps running as administrator. OHM Bench " +
+          "restarts, and Windows asks for your permission."))
       };
       // The steps share one ruled sheet, like the rows of a spec sheet,
       // rather than floating as separate cards.
@@ -111,7 +111,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       sheet.Controls.AddRange(stepViews);
       note = new SetupNoteView(theme);
       actionButton = new ModernButton { Theme = theme, Kind = ButtonKind.Primary };
-      closeButton = new ModernButton { Theme = theme, Kind = ButtonKind.Secondary, Text = "Not now" };
+      closeButton = new ModernButton { Theme = theme, Kind = ButtonKind.Secondary, Text = Tr("Not now") };
       actionButton.Click += delegate { OnAction(); };
       closeButton.Click += delegate { Close(); };
 
@@ -136,19 +136,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>A one-sentence state of the setup, for the settings page.</summary>
     internal static string Summarize(PawnIoSetupStatus status) {
       if (status.IsComplete)
-        return "Done. PawnIO " + status.DriverVersion + " and its modules are in use.";
+        return TrF("Done. PawnIO {0} and its modules are in use.", status.DriverVersion);
       List<string> steps = new List<string>();
       foreach (PawnIoSetupStep step in status.RemainingSteps) {
         switch (step) {
-          case PawnIoSetupStep.InstallDriver: steps.Add("install PawnIO"); break;
-          case PawnIoSetupStep.InstallModules: steps.Add("download its modules"); break;
-          default: steps.Add(status.IsElevated ? "restart" : "restart as administrator"); break;
+          case PawnIoSetupStep.InstallDriver: steps.Add(Tr("install PawnIO")); break;
+          case PawnIoSetupStep.InstallModules: steps.Add(Tr("download its modules")); break;
+          default: steps.Add(status.IsElevated ? Tr("restart") : Tr("restart as administrator")); break;
         }
       }
       string list = steps.Count == 1 ? steps[0] :
-        string.Join(", ", steps.GetRange(0, steps.Count - 1)) + " and " + steps[steps.Count - 1];
-      return (steps.Count == 1 ? "One step left: " : steps.Count + " steps left: ") + list +
-        ". A guided setup does this for you.";
+        TrF("{0} and {1}", string.Join(", ", steps.GetRange(0, steps.Count - 1)), steps[steps.Count - 1]);
+      return string.Format(System.Globalization.CultureInfo.CurrentCulture, TrNFormat(steps.Count,
+        "One step left: {1}. A guided setup does this for you.",
+        "{0} steps left: {1}. A guided setup does this for you."), steps.Count, list);
     }
 
     private int S(float logical) {
@@ -179,7 +180,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         SetupStepView view = stepViews[i];
         if (busy && step == workingStep) {
           view.State = SetupStepState.Working;
-          view.Detail = progressText ?? "Working…";
+          view.Detail = progressText ?? Tr("Working…");
         } else if (!busy && failedStep == step && error != null) {
           view.State = SetupStepState.Failed;
           view.Detail = error;
@@ -194,34 +195,34 @@ namespace OpenHardwareMonitor.GUI.Modern {
       spinner.Enabled = busy;
 
       if (busy) {
-        note.Text = "You can keep using OHM Bench while this runs.";
+        note.Text = Tr("You can keep using OHM Bench while this runs.");
         note.Warning = false;
-        actionButton.Text = "Working…";
+        actionButton.Text = Tr("Working…");
         actionButton.Enabled = false;
-        closeButton.Text = "Cancel";
+        closeButton.Text = Tr("Cancel");
         closeButton.Visible = true;
       } else if (status.IsComplete) {
         note.Text = null;
-        actionButton.Text = "Done";
+        actionButton.Text = Tr("Done");
         actionButton.Enabled = true;
         closeButton.Visible = false;
       } else if (installPending) {
         // The consent the winget command gives on the user's behalf is stated
         // before the button that gives it.
         note.Text = !status.DriverInstalled
-          ? "Install adds PawnIO, a signed kernel driver, and accepts the winget " +
-            "source and package agreements on your behalf."
-          : "Install downloads the modules from github.com.";
+          ? Tr("Install adds PawnIO, a signed kernel driver, and accepts the winget " +
+            "source and package agreements on your behalf.")
+          : Tr("Install downloads the modules from github.com.");
         note.Warning = !status.DriverInstalled;
-        actionButton.Text = failedStep != null ? "Try again" : "Install";
+        actionButton.Text = failedStep != null ? Tr("Try again") : Tr("Install");
         actionButton.Enabled = true;
-        closeButton.Text = "Not now";
+        closeButton.Text = Tr("Not now");
         closeButton.Visible = true;
       } else {
         note.Text = null;
-        actionButton.Text = status.IsElevated ? "Restart" : "Restart as administrator";
+        actionButton.Text = status.IsElevated ? Tr("Restart") : Tr("Restart as administrator");
         actionButton.Enabled = true;
-        closeButton.Text = "Not now";
+        closeButton.Text = Tr("Not now");
         closeButton.Visible = true;
       }
       LayoutContent();
@@ -230,11 +231,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string? DoneDetail(PawnIoSetupStep step) {
       switch (step) {
         case PawnIoSetupStep.InstallDriver:
-          return "Installed, version " + status.DriverVersion + ".";
+          return TrF("Installed, version {0}.", status.DriverVersion);
         case PawnIoSetupStep.InstallModules:
-          return PawnIoSetupStatus.JoinNames(status.RequiredModules) + " are ready.";
+          return TrF("{0} are ready.", PawnIoSetupStatus.JoinNames(status.RequiredModules));
         default:
-          return "Running as administrator with full sensor access.";
+          return Tr("Running as administrator with full sensor access.");
       }
     }
 
@@ -242,7 +243,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       switch (step) {
         case PawnIoSetupStep.InstallModules:
           return status.MissingModules.Count < status.RequiredModules.Count
-            ? "Missing: " + string.Join(", ", status.MissingModules) + "." : null;
+            ? TrF("Missing: {0}.", string.Join(", ", status.MissingModules)) : null;
         case PawnIoSetupStep.RestartAsAdministrator:
           if (!status.IsElevated || !status.DriverInstalled || !status.ModulesInstalled)
             return null;
@@ -250,7 +251,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           // installed during this session or PawnIO refused something.
           return HardwareAccess.Tier == AccessTier.Deep && HardwareAccess.UnavailableReason != null
             ? HardwareAccess.UnavailableReason
-            : "Restart once so OHM Bench can load PawnIO.";
+            : Tr("Restart once so OHM Bench can load PawnIO.");
         default:
           return null;
       }
@@ -297,12 +298,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       } catch (OperationCanceledException) {
         failedStep = workingStep;
         error = workingStep == PawnIoSetupStep.InstallDriver
-          ? "Stopped waiting for winget. PawnIO may still finish installing; choose Try again to check."
-          : "The download was cancelled.";
+          ? Tr("Stopped waiting for winget. PawnIO may still finish installing; choose Try again to check.")
+          : Tr("The download was cancelled.");
       } catch (Exception ex) {
         failedStep = workingStep;
-        error = "Something went wrong: " + ex.Message + " Try again, or follow the " +
-          "manual steps in Settings › Hardware access.";
+        error = TrF("Something went wrong: {0} Try again, or follow the " +
+          "manual steps in Settings › Hardware access.", ex.Message);
       } finally {
         busy = false;
         progressText = null;
@@ -325,7 +326,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         // files behind a closed window.
         e.Cancel = true;
         closeRequested = true;
-        progressText = "Stopping…";
+        progressText = Tr("Stopping…");
         cancellation?.Cancel();
         RefreshView();
       }
@@ -437,7 +438,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       BackColor = theme.Surface;
       AccessibleRole = AccessibleRole.StaticText;
-      AccessibleName = "Step " + number + ": " + title;
+      AccessibleName = TrF("Step {0}: {1}", number, title);
     }
 
     public SetupStepState State {
@@ -471,9 +472,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private void UpdateAccessibility() {
-      string text = state == SetupStepState.Done ? "Done" :
-        state == SetupStepState.Working ? "In progress" :
-        state == SetupStepState.Failed ? "Failed" : "Not done";
+      string text = state == SetupStepState.Done ? Tr("Done") :
+        state == SetupStepState.Working ? Tr("In progress") :
+        state == SetupStepState.Failed ? Tr("Failed") : Tr("Not done");
       AccessibleDescription = string.IsNullOrEmpty(detail) ? text : text + ". " + detail;
     }
 
@@ -507,9 +508,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private (string Text, Color Tint)? StateLamp {
       get {
         switch (state) {
-          case SetupStepState.Done: return ("Done", theme.Signal);
-          case SetupStepState.Working: return ("Working", theme.TextSecondary);
-          case SetupStepState.Failed: return ("Failed", theme.Hot);
+          case SetupStepState.Done: return (Tr("Done"), theme.Signal);
+          case SetupStepState.Working: return (Tr("Working"), theme.TextSecondary);
+          case SetupStepState.Failed: return (Tr("Failed"), theme.Hot);
           default: return null;
         }
       }

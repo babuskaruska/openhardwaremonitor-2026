@@ -58,21 +58,21 @@ namespace OpenHardwareMonitor.GUI {
 
     public string? CannotTuneReason(ISensor control) {
       if (!FanControlSettings.IsEnabled(settings))
-        return "Fan control is off, so the tuner cannot change the fan.";
+        return Tr("Fan control is off, so the tuner cannot change the fan.");
       if (control.Control == null)
-        return "This fan cannot be controlled.";
+        return Tr("This fan cannot be controlled.");
       bool graphics = FanControlService.IsGraphicsCard(control);
       if (graphics && !GpuFanTuning.IsTunable(control.Hardware?.HardwareType))
-        return "Only NVIDIA graphics card fans can be tuned for now. Tune a processor, pump or case fan.";
+        return Tr("Only NVIDIA graphics card fans can be tuned for now. Tune a processor, pump or case fan.");
       // A graphics card fan's floor is the card's own minimum (GpuFanTuning), not a calibration.
       if (!graphics && curves.Store.GetCalibration(control.Identifier.ToString()) == null)
-        return "Calibrate this fan first (Detect and calibrate), so the tuner knows the slowest speed it starts at.";
+        return Tr("Calibrate this fan first (Detect and calibrate), so the tuner knows the slowest speed it starts at.");
       FanTuningSession? detection = curves.Tuning;
       if (detection != null && detection.IsRunning)
-        return "Fan detection is running. Wait for it to finish.";
+        return Tr("Fan detection is running. Wait for it to finish.");
       FanCurveTuner? running = curves.CurveTuner;
       if (running != null && running.IsRunning && running.ControlIdentifier != control.Identifier.ToString())
-        return "The tuner is already running for another fan.";
+        return Tr("The tuner is already running for another fan.");
       return null;
     }
 
@@ -138,17 +138,17 @@ namespace OpenHardwareMonitor.GUI {
       if (testLoad) {
         StressService? service = stress();
         if (service == null || !service.IsAvailable) {
-          problem = "The test load is not available on this PC. Choose your own load.";
+          problem = Tr("The test load is not available on this PC. Choose your own load.");
           return null;
         }
         if (service.IsRunning) {
-          problem = "A stability test is running. Wait for it to finish, or choose your own load.";
+          problem = Tr("A stability test is running. Wait for it to finish, or choose your own load.");
           return null;
         }
         if (graphics) {
           int adapter = GpuFanTuning.ChooseAdapter(service.GpuAdapters, control.Hardware?.Name);
           if (adapter < 0) {
-            problem = "The graphics card test cannot run on this PC. Choose your own load, such as a game.";
+            problem = Tr("The graphics card test cannot run on this PC. Choose your own load, such as a game.");
             return null;
           }
           load = new GpuStressFanTunerLoad(service, adapter);

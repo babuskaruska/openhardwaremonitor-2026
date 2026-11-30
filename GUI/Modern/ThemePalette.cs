@@ -52,8 +52,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   public sealed class ThemePalette {
 
-    public static readonly string[] StyleNames = { "Bench", "Minimal", "Professional", "Ultra Dark" };
-    public static readonly string[] AccentNames = { "Teal", "Blue", "Violet", "Amber", "Rose", "Green", "Graphite" };
+    private static string[]? styleNames;
+    private static string[]? accentNames;
+
+    /// <summary>The display names of the styles, in the language of the interface.</summary>
+    public static string[] StyleNames => styleNames ??=
+      new[] { Tr("Bench"), Tr("Minimal"), Tr("Professional"), Tr("Ultra Dark") };
+
+    /// <summary>The display names of the accents, in the language of the interface.</summary>
+    public static string[] AccentNames => accentNames ??=
+      new[] { Tr("Teal"), Tr("Blue"), Tr("Violet"), Tr("Amber"), Tr("Rose"), Tr("Green"), Tr("Graphite") };
 
     public ThemeStyle Style { get; }
     public AccentColor AccentColor { get; }

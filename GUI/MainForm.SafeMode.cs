@@ -27,7 +27,7 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>The banner's sentence for the current safe mode.</summary>
     internal static string SafeModeMessage() {
-      return SafeMode.DescribeReason() + ". Off for now: " + SafeMode.DescribeOff() + ". Your settings are kept.";
+      return TrF("{0}. Off for now: {1}. Your settings are kept.", SafeMode.DescribeReason(), SafeMode.DescribeOff());
     }
 
     /// <summary>Called from InitializePages once the navigation bar is docked.</summary>

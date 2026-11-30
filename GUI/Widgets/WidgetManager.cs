@@ -31,7 +31,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
   /// </summary>
   internal sealed class WidgetManager : IDisposable {
 
-    public const string HotkeyText = "Ctrl+Alt+Shift+W";
+    public static string HotkeyText => Tr("Ctrl+Alt+Shift+W");
 
     private sealed class Entry {
       public Entry(WidgetConfig config) {
@@ -631,7 +631,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       if (want && hotkey == null) {
         hotkey = new HotkeyWindow(() => ClickThrough = !ClickThrough);
         if (!hotkey.Registered)
-          ApplicationLog.Info("Desktop widgets: " + HotkeyText + " is taken by another program; use the tray menu to unlock widgets.");
+          ApplicationLog.Info("Desktop widgets: Ctrl+Alt+Shift+W is taken by another program; use the tray menu to unlock widgets.");
       } else if (!want && hotkey != null) {
         hotkey.Dispose();
         hotkey = null;
@@ -644,7 +644,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       WidgetConfig config = entry.Config;
       ContextMenuStrip menu = new ContextMenuStrip();
 
-      ToolStripMenuItem size = new ToolStripMenuItem("Size");
+      ToolStripMenuItem size = new ToolStripMenuItem(Tr("Size"));
       foreach (WidgetSize value in new[] { WidgetSize.Compact, WidgetSize.Normal, WidgetSize.Large }) {
         WidgetSize chosen = value;
         size.DropDownItems.Add(new ToolStripMenuItem(WidgetConfig.SizeName(value), null, delegate {
@@ -654,23 +654,23 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       }
       menu.Items.Add(size);
 
-      ToolStripMenuItem theme = new ToolStripMenuItem("Theme");
+      ToolStripMenuItem theme = new ToolStripMenuItem(Tr("Theme"));
       foreach (WidgetTheme value in new[] { WidgetTheme.Auto, WidgetTheme.Dark, WidgetTheme.Light }) {
         WidgetTheme chosen = value;
-        theme.DropDownItems.Add(new ToolStripMenuItem(value == WidgetTheme.Auto ? "Auto (like OHM Bench)" :
+        theme.DropDownItems.Add(new ToolStripMenuItem(value == WidgetTheme.Auto ? Tr("Auto (like OHM Bench)") :
           WidgetConfig.ThemeName(value), null, delegate {
             config.Theme = chosen;
             Apply(config);
           }) { Checked = config.Theme == value });
       }
       theme.DropDownItems.Add(new ToolStripSeparator());
-      theme.DropDownItems.Add(new ToolStripMenuItem("No background", null, delegate {
+      theme.DropDownItems.Add(new ToolStripMenuItem(Tr("No background"), null, delegate {
         config.Transparent = !config.Transparent;
         Apply(config);
       }) { Checked = config.Transparent });
       menu.Items.Add(theme);
 
-      ToolStripMenuItem opacity = new ToolStripMenuItem("Opacity");
+      ToolStripMenuItem opacity = new ToolStripMenuItem(Tr("Opacity"));
       foreach (int value in new[] { 100, 90, 80, 60, 40 }) {
         int chosen = value;
         opacity.DropDownItems.Add(new ToolStripMenuItem(value.ToString(CultureInfo.CurrentCulture) + " %", null, delegate {
@@ -680,23 +680,23 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       }
       menu.Items.Add(opacity);
 
-      menu.Items.Add(new ToolStripMenuItem("On top of windows", null, delegate {
+      menu.Items.Add(new ToolStripMenuItem(Tr("On top of windows"), null, delegate {
         config.Layer = config.Layer == WidgetLayer.OnTop ? WidgetLayer.Desktop : WidgetLayer.OnTop;
         Apply(config);
       }) { Checked = config.Layer == WidgetLayer.OnTop });
-      menu.Items.Add(new ToolStripMenuItem("Lock position", null, delegate {
+      menu.Items.Add(new ToolStripMenuItem(Tr("Lock position"), null, delegate {
         config.Locked = !config.Locked;
         Apply(config);
       }) { Checked = config.Locked });
       menu.Items.Add(new ToolStripSeparator());
-      menu.Items.Add(new ToolStripMenuItem("Click-through (lock all widgets)", null, delegate {
+      menu.Items.Add(new ToolStripMenuItem(Tr("Click-through (lock all widgets)"), null, delegate {
         ClickThrough = true;
         LockedFromWidget?.Invoke(this, EventArgs.Empty);
       }) { ShortcutKeyDisplayString = HotkeyText });
-      menu.Items.Add(new ToolStripMenuItem("Widget settings…", null, delegate { OpenSettingsRequested?.Invoke(config); }));
-      menu.Items.Add(new ToolStripMenuItem("Remove this widget", null, delegate { Remove(config); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("Widget settings…"), null, delegate { OpenSettingsRequested?.Invoke(config); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("Remove this widget"), null, delegate { Remove(config); }));
       menu.Items.Add(new ToolStripSeparator());
-      menu.Items.Add(new ToolStripMenuItem("Open OHM Bench", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Open OHM Bench"), null,
         delegate { OpenMainWindowRequested?.Invoke(this, EventArgs.Empty); }));
       menu.Closed += delegate {
         System.Threading.SynchronizationContext.Current?.Post(_ => menu.Dispose(), null);
@@ -706,16 +706,16 @@ namespace OpenHardwareMonitor.GUI.Widgets {
 
     /// <summary>The "Desktop widgets" submenu of the icon next to the clock.</summary>
     public ToolStripMenuItem CreateTrayMenu() {
-      ToolStripMenuItem root = new ToolStripMenuItem("Desktop widgets");
-      ToolStripMenuItem show = new ToolStripMenuItem("Show widgets");
+      ToolStripMenuItem root = new ToolStripMenuItem(Tr("Desktop widgets"));
+      ToolStripMenuItem show = new ToolStripMenuItem(Tr("Show widgets"));
       show.Click += delegate {
         RequestVisible(!Visible);
         if (Visible && entries.Count == 0)
           OpenSettingsRequested?.Invoke(null);
       };
-      ToolStripMenuItem unlock = new ToolStripMenuItem("Unlock widgets") { ShortcutKeyDisplayString = HotkeyText };
+      ToolStripMenuItem unlock = new ToolStripMenuItem(Tr("Unlock widgets")) { ShortcutKeyDisplayString = HotkeyText };
       unlock.Click += delegate { ClickThrough = !ClickThrough; };
-      ToolStripMenuItem add = new ToolStripMenuItem("Add widget");
+      ToolStripMenuItem add = new ToolStripMenuItem(Tr("Add widget"));
       foreach (WidgetKind kind in (WidgetKind[])Enum.GetValues(typeof(WidgetKind))) {
         WidgetKind chosen = kind;
         add.DropDownItems.Add(new ToolStripMenuItem(WidgetConfig.KindName(kind), null, delegate {
@@ -723,12 +723,12 @@ namespace OpenHardwareMonitor.GUI.Widgets {
             Add(chosen);
         }));
       }
-      ToolStripMenuItem configure = new ToolStripMenuItem("Widget settings…");
+      ToolStripMenuItem configure = new ToolStripMenuItem(Tr("Widget settings…"));
       configure.Click += delegate { OpenSettingsRequested?.Invoke(null); };
       root.DropDownItems.AddRange(new ToolStripItem[] { show, unlock, new ToolStripSeparator(), add, configure });
       root.DropDownOpening += delegate {
         show.Checked = visible;
-        unlock.Text = clickThrough ? "Unlock widgets" : "Lock widgets (click-through)";
+        unlock.Text = clickThrough ? Tr("Unlock widgets") : Tr("Lock widgets (click-through)");
         unlock.Checked = clickThrough;
         unlock.Enabled = visible && entries.Count > 0 || clickThrough;
         add.Enabled = CanAdd;

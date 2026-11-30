@@ -95,7 +95,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Adds a footer button; the first one added sits rightmost.</summary>
     protected ModernButton AddButton(string text, ButtonKind kind, Action click) {
       ModernButton button = new ModernButton {
-        Text = text,
+        Text = Tr(text),
         Kind = kind,
         Theme = UiTheme,
         SurfaceColor = UiTheme.Background

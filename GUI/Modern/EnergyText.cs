@@ -239,17 +239,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>"3 Nov 2026".</summary>
     public static string Date(DateTime local) {
-      return local.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+      return local.ToString(Tr("d MMM yyyy"), DateCulture);
     }
+
+    /// <summary>Month and weekday names: English as before, or the language's own.</summary>
+    internal static CultureInfo DateCulture =>
+      OpenHardwareMonitor.Localization.Translations.Current.IsSource ? CultureInfo.InvariantCulture
+        : OpenHardwareMonitor.Localization.Translations.Culture;
 
     /// <summary>"Today", "Yesterday", "Tomorrow", or "Mon 3 Nov", for a local date.</summary>
     public static string Day(DateTime localDate, DateTime localToday) {
       int days = (int)Math.Round((localDate.Date - localToday.Date).TotalDays);
       switch (days) {
-        case 0: return "Today";
-        case -1: return "Yesterday";
-        case 1: return "Tomorrow";
-        default: return localDate.ToString("ddd d MMM", CultureInfo.InvariantCulture);
+        case 0: return Tr("Today");
+        case -1: return Tr("Yesterday");
+        case 1: return Tr("Tomorrow");
+        default: return localDate.ToString("ddd d MMM", DateCulture);
       }
     }
 
@@ -319,9 +324,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static string Source(PowerSource source) {
       switch (source) {
-        case PowerSource.Calibrated: return "Calibrated";
-        case PowerSource.MeasuredPsu: return "Measured by PSU";
-        default: return "Estimated";
+        case PowerSource.Calibrated: return Tr("Calibrated");
+        case PowerSource.MeasuredPsu: return Tr("Measured by PSU");
+        default: return Tr("Estimated");
       }
     }
 
@@ -341,11 +346,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static string GroupLabel(string group) {
       switch (group) {
-        case "cpu": return "Processor";
-        case "gpu": return "Graphics";
-        case "monitor": return "Monitor";
-        case "psu-loss": return "Power supply losses";
-        default: return "Rest of PC";
+        case "cpu": return Tr("Processor");
+        case "gpu": return Tr("Graphics");
+        case "monitor": return Tr("Monitor");
+        case "psu-loss": return Tr("Power supply losses");
+        default: return Tr("Rest of PC");
       }
     }
 
@@ -386,7 +391,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             anyRest = true;
             break;
           default:
-            tail.Add(new BreakdownSegment(group, part.Label, part.Watts, part.Estimated, 0));
+            tail.Add(new BreakdownSegment(group, Tr(part.Label), part.Watts, part.Estimated, 0)); // "Power supply losses", "Monitor" (display-keys.txt)
             break;
         }
       }
@@ -462,8 +467,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>"Best time for a long render or download today: 02:00–05:00, average 3.1 c/kWh."</summary>
     public static string CheapWindow(CheapWindow window, string when, string symbol, string? code,
       CultureInfo? culture = null, TimeZoneInfo? zone = null) {
-      return "Cheapest three hours " + when + ": " + Span(window.StartUtc, window.Length, zone) + ", average " +
-        Price(window.AveragePricePerKWh, symbol, code, culture) + ".";
+      return TrF("Cheapest three hours {0}: {1}, average {2}.", when, Span(window.StartUtc, window.Length, zone),
+        Price(window.AveragePricePerKWh, symbol, code, culture));
     }
 
     /// <summary>A round axis step near <paramref name="raw"/>: 1, 2, 2.5 or 5 times a power of ten.</summary>

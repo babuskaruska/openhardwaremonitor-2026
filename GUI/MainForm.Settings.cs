@@ -263,6 +263,7 @@ namespace OpenHardwareMonitor.GUI {
       measure.KeywordsForLastRow("polling refresh rate");
       measure.AddButton("Minimum and maximum values", "Start recording lows, highs and averages again (Ctrl+R).",
         "Reset", () => resetMinMaxMenuItem_Click(this, EventArgs.Empty));
+      BuildLanguageSettings(page); // MainForm.Language.cs
     }
 
     private static readonly int[] UpdateIntervals = { 500, 1000, 2000, 5000 };
@@ -365,14 +366,14 @@ namespace OpenHardwareMonitor.GUI {
         "Processor temperatures, motherboard sensors and fan control need the PawnIO driver and administrator " +
         "rights. Graphics cards, drives and USB devices work without them.");
       access.AddInfo("Access now", () => HardwareAccess.Tier == AccessTier.Deep
-        ? "Full access through " + HardwareAccess.BackendName + "." +
+        ? TrF("Full access through {0}.", HardwareAccess.BackendName) +
           (HardwareAccess.UnavailableReason != null ? " " + HardwareAccess.UnavailableReason : "")
-        : "Basic access. " + (HardwareAccess.UnavailableReason ?? ""));
+        : Tr("Basic access.") + " " + (HardwareAccess.UnavailableReason ?? ""));
       AddPawnIoSetupRow(access); // Guided PawnIO setup: MainForm.PawnIoSetup.cs
       access.KeywordsForLastRow("pawnio driver");
       access.AddInfo("Administrator rights", () => isElevated
-        ? "Running as administrator."
-        : "Not running as administrator: processor temperatures, motherboard sensors and fan control are unavailable.");
+        ? Tr("Running as administrator.")
+        : Tr("Not running as administrator: processor temperatures, motherboard sensors and fan control are unavailable."));
       access.AddButton("Restart as administrator",
         "Enables processor temperatures, motherboard sensors and fan control.",
         "Restart", RestartAsAdministrator, ButtonKind.Primary, () => !isElevated);
@@ -380,8 +381,8 @@ namespace OpenHardwareMonitor.GUI {
       access.AddButton("PawnIO modules", PawnIoModulesFolder.Replace(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "%LOCALAPPDATA%",
         StringComparison.OrdinalIgnoreCase), "Open folder", () => OpenFolder(PawnIoModulesFolder));
-      access.AddInfo("Sensor update time", () => "The last update of all sensors took " +
-        poller.LastUpdateMilliseconds.ToString("0", CultureInfo.CurrentCulture) + " ms.");
+      access.AddInfo("Sensor update time", () => TrF("The last update of all sensors took {0} ms.",
+        poller.LastUpdateMilliseconds.ToString("0", CultureInfo.CurrentCulture)));
 
       SettingsSection sensors = page.AddSection("Hardware to read",
         "Turn off hardware you do not need; every update then does less work.");
@@ -481,7 +482,7 @@ namespace OpenHardwareMonitor.GUI {
       web.KeywordsForLastRow("remote network phone lan");
       web.AddButton("Port and connection link", null, "Change",
         () => serverPortMenuItem_Click(this, EventArgs.Empty),
-        describe: () => "Port " + server.ListenerPort.ToString(CultureInfo.InvariantCulture) + ".");
+        describe: () => TrF("Port {0}.", server.ListenerPort.ToString(CultureInfo.InvariantCulture)));
       web.AddInfo("Address on this PC",
         () => server.GetUrl("localhost", server.ListenerPort, false));
       BuildPairingSettings(web); // MainForm.MultiPc.cs
@@ -491,19 +492,19 @@ namespace OpenHardwareMonitor.GUI {
     private void SetAllowRemoteConnections(bool allow) {
       if (allow == server.AllowRemoteConnections)
         return;
-      if (allow && !ModernMessage.Confirm(this, "Allow connections from other devices",
-        "Other devices on your network will be able to read your sensors using a " +
+      if (allow && !ModernMessage.Confirm(this, Tr("Allow connections from other devices"),
+        Tr("Other devices on your network will be able to read your sensors using a " +
         "link that contains an access token (Settings › Integrations › Web server › Port and " +
-        "connection link). Listening on the network requires running as administrator.",
-        "Allow"))
+        "connection link). Listening on the network requires running as administrator."),
+        Tr("Allow")))
         return;
       server.AllowRemoteConnections = allow;
       if (runWebServer.Value && !server.IsListening) {
         string? error = server.LastError;
         runWebServer.Value = false;
         if (error != null)
-          ModernMessage.Show(this, "Web server", "The web server could not be restarted: " + error,
-            "Not started", Severity.Warm);
+          ModernMessage.Show(this, Tr("Web server"), TrF("The web server could not be restarted: {0}", error),
+            Tr("Not started"), Severity.Warm);
       }
     }
 
@@ -518,8 +519,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private void BuildAboutSettings(SettingsPanel page) {
       SettingsSection about = page.AddSection("OHM Bench");
-      about.AddButton("Version", Application.ProductVersion + ". Free and open source under the Mozilla Public " +
-        "License 2.0.", "About", () => aboutMenuItem_Click(this, EventArgs.Empty));
+      about.AddButton("Version", TrF("{0}. Free and open source under the Mozilla Public " +
+        "License 2.0.", Application.ProductVersion), "About", () => aboutMenuItem_Click(this, EventArgs.Empty));
       about.AddButton("What is new", "The highlights of this version.", "Show", ShowWhatsNew);
       about.KeywordsForLastRow("release notes changelog");
       about.AddButton("Welcome", "The first-start tour again: access, start-up and the basics.", "Show", ShowWelcome);
@@ -546,7 +547,9 @@ namespace OpenHardwareMonitor.GUI {
       if (settingsPage == null || startupTheme < 0)
         return;
       settingsPage.SetRestartNotice(ThemeRestartPending() // MainForm.OverviewLayout.cs
-        ? "The new theme applies after a restart. Sensors, logging and fan control pick up where they were."
+        ? Tr("The new theme applies after a restart. Sensors, logging and fan control pick up where they were.")
+        : LanguageRestartPending() // MainForm.Language.cs
+        ? Tr("The new language applies after a restart. Sensors, logging and fan control pick up where they were.")
         : null);
     }
 
@@ -590,8 +593,8 @@ namespace OpenHardwareMonitor.GUI {
         // The administrator prompt was declined.
         return false;
       } catch (Exception ex) when (ex is InvalidOperationException || ex is IOException) {
-        ModernMessage.Show(this, "Restart", "OHM Bench could not be started again: " + ex.Message,
-          "Not restarted", Severity.Warm);
+        ModernMessage.Show(this, Tr("Restart"), TrF("OHM Bench could not be started again: {0}", ex.Message),
+          Tr("Not restarted"), Severity.Warm);
         return false;
       }
       // The new copy already runs this version's file; an update installed
@@ -611,8 +614,8 @@ namespace OpenHardwareMonitor.GUI {
         Directory.CreateDirectory(path);
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
       } catch (Exception ex) {
-        ModernMessage.Show(this, "Folder not opened", "The folder could not be opened: " +
-          ex.Message, "Failed", Severity.Hot);
+        ModernMessage.Show(this, Tr("Folder not opened"), TrF("The folder could not be opened: {0}",
+          ex.Message), Tr("Failed"), Severity.Hot);
       }
     }
   }

@@ -16,6 +16,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Health {
 
@@ -228,24 +229,24 @@ namespace OpenHardwareMonitor.Hardware.Health {
     /// <summary>"slowed by heat", "power-limited", "current-limited".</summary>
     public static string Verb(ThrottleReason reason) {
       switch (reason) {
-        case ThrottleReason.Thermal: return "slowed by heat";
-        case ThrottleReason.Power: return "power-limited";
-        case ThrottleReason.Current: return "current-limited";
-        case ThrottleReason.Prochot: return "slowed by the board (PROCHOT)";
-        case ThrottleReason.Hardware: return "slowed by the board (hardware slowdown)";
-        default: return "limited";
+        case ThrottleReason.Thermal: return Tr("slowed by heat");
+        case ThrottleReason.Power: return Tr("power-limited");
+        case ThrottleReason.Current: return Tr("current-limited");
+        case ThrottleReason.Prochot: return Tr("slowed by the board (PROCHOT)");
+        case ThrottleReason.Hardware: return Tr("slowed by the board (hardware slowdown)");
+        default: return Tr("limited");
       }
     }
 
     /// <summary>"heat", "power limit", "current limit".</summary>
     public static string Noun(ThrottleReason reason) {
       switch (reason) {
-        case ThrottleReason.Thermal: return "heat";
-        case ThrottleReason.Power: return "power limit";
-        case ThrottleReason.Current: return "current limit";
+        case ThrottleReason.Thermal: return Tr("heat");
+        case ThrottleReason.Power: return Tr("power limit");
+        case ThrottleReason.Current: return Tr("current limit");
         case ThrottleReason.Prochot: return "PROCHOT";
-        case ThrottleReason.Hardware: return "hardware slowdown";
-        default: return "other limit";
+        case ThrottleReason.Hardware: return Tr("hardware slowdown");
+        default: return Tr("other limit");
       }
     }
 
@@ -260,20 +261,20 @@ namespace OpenHardwareMonitor.Hardware.Health {
         return Math.Max(1, Math.Round(seconds)).ToString("0", c) + " s";
       double minutes = Math.Round(seconds / 60);
       if (minutes < 60)
-        return minutes.ToString("0", c) + " min";
+        return TrF("{0} min", minutes.ToString("0", c));
       int h = (int)(minutes / 60), m = (int)(minutes % 60);
-      return h.ToString(c) + " h" + (m > 0 ? " " + m.ToString(c) + " min" : "");
+      return m > 0 ? TrF("{0} h {1} min", h.ToString(c), m.ToString(c)) : TrF("{0} h", h.ToString(c));
     }
 
     /// <summary>"CPU power-limited 4 min (PL1) during 'game.exe'".</summary>
     public static string Sentence(ThrottleSummary s) {
-      string text = DeviceName(s.Device) + " " + Verb(s.Reason) + " " + Duration(s.Seconds);
+      string text = TrF("{0} {1} {2}", DeviceName(s.Device), Verb(s.Reason), Duration(s.Seconds));
       if (s.Reason == ThrottleReason.Other && s.Detail != null)
-        text = DeviceName(s.Device) + " limited by \"" + s.Detail + "\" " + Duration(s.Seconds);
+        text = TrF("{0} limited by \"{1}\" {2}", DeviceName(s.Device), s.Detail, Duration(s.Seconds));
       else if (s.Detail != null)
         text += " (" + s.Detail + ")";
       if (s.TopApp != null)
-        text += " during '" + s.TopApp + "'";
+        text = TrF("{0} during '{1}'", text, s.TopApp);
       return text;
     }
 
@@ -281,17 +282,17 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public static string Explain(ThrottleReason reason) {
       switch (reason) {
         case ThrottleReason.Thermal:
-          return "The chip reached its temperature limit and lowered its clocks. Dust, dried thermal paste or a weak fan are the usual causes.";
+          return Tr("The chip reached its temperature limit and lowered its clocks. Dust, dried thermal paste or a weak fan are the usual causes.");
         case ThrottleReason.Power:
-          return "The chip ran at its power limit. This is designed behaviour under full load, not a fault.";
+          return Tr("The chip ran at its power limit. This is designed behaviour under full load, not a fault.");
         case ThrottleReason.Current:
-          return "The chip reached a current limit of its power supply circuit. Normal under heavy load.";
+          return Tr("The chip reached a current limit of its power supply circuit. Normal under heavy load.");
         case ThrottleReason.Prochot:
-          return "The motherboard asked the processor to slow down, usually because its voltage regulators got hot.";
+          return Tr("The motherboard asked the processor to slow down, usually because its voltage regulators got hot.");
         case ThrottleReason.Hardware:
-          return "The graphics card slowed itself on a hardware signal: its power connectors or the board.";
+          return Tr("The graphics card slowed itself on a hardware signal: its power connectors or the board.");
         default:
-          return "A limit flag of the driver was on.";
+          return Tr("A limit flag of the driver was on.");
       }
     }
   }
@@ -302,6 +303,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public const int SchemaVersion = 1;
 
     public static byte[] ToUtf8Bytes(ThrottleReport report) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       using (MemoryStream stream = new MemoryStream())
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream)) {
         Write(w, report);
@@ -325,13 +327,14 @@ namespace OpenHardwareMonitor.Hardware.Health {
         HealthFile.WriteNumber(w, "peakPower", s.PeakPower, 1);
         if (s.TopApp != null)
           w.WriteString("app", s.TopApp);
-        w.WriteString("sentence", s.Sentence);
+        w.WriteString("sentence", ThrottleText.Sentence(s));
         w.WriteEndObject();
       }
       w.WriteEndArray();
     }
 
     public static void Write(Utf8JsonWriter w, ThrottleReport r) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (r == null)
         throw new ArgumentNullException(nameof(r));
       w.WriteStartObject();
@@ -366,6 +369,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     /// <summary>A Markdown section for Export for AI.</summary>
     public static string ToMarkdown(ThrottleReport r) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       StringBuilder md = new StringBuilder();
       md.Append("## Throttling log\n\n");
       if (r.Watched.Count == 0) {
@@ -381,7 +385,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
         }
         md.Append('\n');
         foreach (ThrottleSummary s in list) {
-          md.Append("- ").Append(s.Sentence).Append(" (").Append(s.Episodes.ToString(CultureInfo.InvariantCulture))
+          md.Append("- ").Append(ThrottleText.Sentence(s)).Append(" (").Append(s.Episodes.ToString(CultureInfo.InvariantCulture))
             .Append(s.Episodes == 1 ? " episode" : " episodes");
           if (!double.IsNaN(s.PeakTemperature))
             md.Append(", peak ").Append(s.PeakTemperature.ToString("0", CultureInfo.InvariantCulture)).Append(" °C");

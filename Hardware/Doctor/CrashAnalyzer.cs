@@ -54,7 +54,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public string Summary {
       get {
         if (!HasReadings)
-          return Missing ?? "No readings from just before.";
+          return Missing ?? Tr("No readings from just before.");
         CultureInfo c = CultureInfo.InvariantCulture;
         List<string> parts = new List<string>();
         string Part(string label, DoctorSignal load, DoctorSignal power, DoctorSignal temperature) {
@@ -71,8 +71,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         if (cpu.Length > 0) parts.Add(cpu);
         SignalWindow? psu = Find(DoctorSignal.PsuOutputPower);
         if (psu != null)
-          parts.Add("power supply " + psu.Max.ToString("0", c) + " W");
-        return parts.Count == 0 ? "Readings were recorded, but none of load, power or temperature." : string.Join("; ", parts);
+          parts.Add(TrF("power supply {0} W", psu.Max.ToString("0", c)));
+        return parts.Count == 0 ? Tr("Readings were recorded, but none of load, power or temperature.") : string.Join("; ", parts);
       }
     }
   }
@@ -94,16 +94,20 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       get {
         CultureInfo c = CultureInfo.InvariantCulture;
         switch (Kind) {
-          case CrashEventKind.StopError: return "Blue screen" + (Stop != null ? " " + Stop.Title : "");
-          case CrashEventKind.UnexpectedRestart: return PowerButton ? "Switched off with the power button" : "Unexpected restart";
-          case CrashEventKind.DisplayDriverReset: return "Display driver reset" + (Device != null ? " (" + Device + ")" : "");
+          case CrashEventKind.StopError: return Stop != null ? TrF("Blue screen {0}", Stop.Title) : Tr("Blue screen");
+          case CrashEventKind.UnexpectedRestart: return PowerButton ? Tr("Switched off with the power button") : Tr("Unexpected restart");
+          case CrashEventKind.DisplayDriverReset: return Device != null ? TrF("Display driver reset ({0})", Device) : Tr("Display driver reset");
           case CrashEventKind.HardwareError:
-            string what = Events.Count > 0 && Events[0].Corrected ? "Corrected hardware error" : "Hardware error";
-            return (Count > 1 ? Count.ToString(c) + " × " : "") + what + (Device != null ? " (" + Device + ")" : "");
+            string what = Events.Count > 0 && Events[0].Corrected ? Tr("Corrected hardware error") : Tr("Hardware error");
+            if (Device != null)
+              what = TrF("{0} ({1})", what, Device);
+            return Count > 1 ? TrF("{0} × {1}", Count.ToString(c), what) : what;
           case CrashEventKind.DiskError:
-            return (Count > 1 ? Count.ToString(c) + " × disk error" : "Disk error") + (Device != null ? " on " + Device : "");
-          case CrashEventKind.FileSystemError: return "File system error" + (Device != null ? " on " + Device : "");
-          default: return "OHM Bench crashed";
+            if (Count > 1)
+              return Device != null ? TrF("{0} × disk error on {1}", Count.ToString(c), Device) : TrF("{0} × disk error", Count.ToString(c));
+            return Device != null ? TrF("Disk error on {0}", Device) : Tr("Disk error");
+          case CrashEventKind.FileSystemError: return Device != null ? TrF("File system error on {0}", Device) : Tr("File system error");
+          default: return Tr("OHM Bench crashed");
         }
       }
     }
@@ -228,13 +232,13 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       incidents.Sort((a, b) => b.TimeUtc.CompareTo(a.TimeUtc));
 
       List<HealthItem> findings = new List<HealthItem>();
-      string historyName = input.History?.Name ?? "no sensor history";
+      string historyName = input.History?.Name ?? Tr("no sensor history");
       List<CrashIncident> restarts = incidents.FindAll(i => i.Kind == CrashEventKind.StopError || i.Kind == CrashEventKind.UnexpectedRestart);
       if (input.Problem != null && events.Count == 0) {
         findings.Add(new HealthItem {
-          Area = Area, Name = "Crashes and restarts", Verdict = HealthVerdict.NotEnoughData, Headline = input.Problem,
-          Limits = "Without the Windows logs, crashes and restarts cannot be seen."
-        });
+          Area = Area, Verdict = HealthVerdict.NotEnoughData, Headline = input.Problem,
+          Limits = Tr("Without the Windows logs, crashes and restarts cannot be seen.")
+        }.Named(() => Tr("Crashes and restarts")));
       } else {
         findings.Add(RestartFinding(restarts, input, historyName));
         AddStopCodes(findings, restarts, input.Days);
@@ -273,7 +277,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     internal static void Settle(HealthItem item) {
       if (item.Verdict == HealthVerdict.Problem && item.Confidence <= HealthConfidence.Low) {
         item.Verdict = HealthVerdict.Watch;
-        item.Evidence.Add("Shown as one to keep an eye on rather than a problem: there is too little data to be sure.");
+        item.Evidence.Add(Tr("Shown as one to keep an eye on rather than a problem: there is too little data to be sure."));
       }
       if (item.Verdict == HealthVerdict.NotEnoughData)
         item.Confidence = HealthConfidence.None;
@@ -361,7 +365,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       DateTime timeUtc, double maxGapMinutes, DateTime nowUtc) {
       (string? app, string? held) = Throttle(throttling, timeUtc, maxGapMinutes);
       if (history == null)
-        return new IncidentContext { Missing = "No sensor history was available.", App = app, Throttling = held };
+        return new IncidentContext { Missing = Tr("No sensor history was available."), App = app, Throttling = held };
       DateTime oldest = timeUtc.AddMinutes(-maxGapMinutes - CrashThresholds.WindowMinutes);
       DateTime last = DateTime.MinValue;
       Dictionary<DoctorSignal, IReadOnlyList<SignalSample>> series = new Dictionary<DoctorSignal, IReadOnlyList<SignalSample>>();
@@ -378,10 +382,10 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       if (series.Count == 0) {
         bool covered = timeUtc >= nowUtc - history.Retention;
         return new IncidentContext {
-          Missing = !covered ? "No readings: this is older than " + history.Name + " reaches."
+          Missing = !covered ? TrF("No readings: this is older than {0} reaches.", history.Name)
             : maxGapMinutes >= CrashThresholds.MaxGapRestart
-            ? "No readings from just before: OHM Bench was not recording, or the readings were not saved before the PC went down."
-            : "No readings from just before: OHM Bench was not recording then."
+            ? Tr("No readings from just before: OHM Bench was not recording, or the readings were not saved before the PC went down.")
+            : Tr("No readings from just before: OHM Bench was not recording then.")
             ,
           App = app, Throttling = held
         };
@@ -413,11 +417,11 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       bool high = false;
       if (psu != null) {
         power = psu.Max;
-        basis = "power supply output";
+        basis = Tr("power supply output");
         high = psu.Max >= CrashThresholds.HighSystemPower;
       } else if (cpuPower != null || gpuPower != null) {
         power = (cpuPower?.Max ?? 0) + (gpuPower?.Max ?? 0);
-        basis = cpuPower != null && gpuPower != null ? "processor and graphics card together" : cpuPower != null ? "processor" : "graphics card";
+        basis = cpuPower != null && gpuPower != null ? Tr("processor and graphics card together") : cpuPower != null ? Tr("processor") : Tr("graphics card");
         high = power >= CrashThresholds.HighComponentPower;
       }
       bool heavyCpu = cpuLoad != null && cpuLoad.Mean >= CrashThresholds.HeavyLoad;
@@ -445,8 +449,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       }
       if (best == null)
         return (null, null);
-      string held = "the " + (best.Device == ThrottleDevice.Gpu ? "graphics card" : "processor") + " was " +
-        ThrottleText.Verb(best.Reason);
+      string held = best.Device == ThrottleDevice.Gpu ? TrF("the graphics card was {0}", ThrottleText.Verb(best.Reason))
+        : TrF("the processor was {0}", ThrottleText.Verb(best.Reason));
       return (best.App, held);
     }
 
@@ -487,91 +491,106 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         ? HealthConfidence.Medium : HealthConfidence.Low;
     }
 
-    private static string ConfidenceWord(HealthConfidence c) => c == HealthConfidence.Medium ? "medium confidence"
-      : c == HealthConfidence.High ? "high confidence" : "low confidence";
+    private static string ConfidenceWord(HealthConfidence c) => c == HealthConfidence.Medium ? Tr("medium confidence")
+      : c == HealthConfidence.High ? Tr("high confidence") : Tr("low confidence");
 
     private static (string Condition, string Cause) PatternWords(CrashPattern pattern, IReadOnlyList<CrashIncident> incidents) {
       double minPower = double.MaxValue;
       foreach (CrashIncident i in incidents)
         if (i.Context.HasReadings && i.Context.HighPower && i.Context.Power.HasValue)
           minPower = Math.Min(minPower, i.Context.Power.Value);
-      string watts = minPower < double.MaxValue ? " at " + (Math.Floor(minPower / 50) * 50).ToString("0", C) + "+ W" : " at high power";
+      string? watts = minPower < double.MaxValue ? (Math.Floor(minPower / 50) * 50).ToString("0", C) : null;
       switch (pattern) {
         case CrashPattern.GpuHeavyHighPower:
-          return ("under heavy GPU load" + watts, "a power supply or GPU stability issue is possible");
+          return (watts != null ? TrF("under heavy GPU load at {0}+ W", watts) : Tr("under heavy GPU load at high power"),
+            Tr("a power supply or GPU stability issue is possible"));
         case CrashPattern.CpuHeavyHighPower:
-          return ("under heavy processor load" + watts,
-            "a power supply, processor overclock or undervolt, or motherboard power delivery issue is possible");
+          return (watts != null ? TrF("under heavy processor load at {0}+ W", watts) : Tr("under heavy processor load at high power"),
+            Tr("a power supply, processor overclock or undervolt, or motherboard power delivery issue is possible"));
         case CrashPattern.HeavyHighPower:
-          return ("under heavy load" + watts, "a power supply or stability issue under load is possible");
+          return (watts != null ? TrF("under heavy load at {0}+ W", watts) : Tr("under heavy load at high power"),
+            Tr("a power supply or stability issue under load is possible"));
         case CrashPattern.Hot:
-          return ("with the processor or graphics card at its temperature limit", "overheating is possible");
+          return (Tr("with the processor or graphics card at its temperature limit"), Tr("overheating is possible"));
         case CrashPattern.Idle:
-          return ("at idle or light load",
-            "load does not seem to be the trigger; drivers, memory settings or power-saving states are more likely than the power supply");
+          return (Tr("at idle or light load"),
+            Tr("load does not seem to be the trigger; drivers, memory settings or power-saving states are more likely than the power supply"));
         default:
           return ("", "");
       }
     }
 
-    private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : n.ToString(C) + " times";
+    private static string Times(int n) => n == 1 ? Tr("once") : n == 2 ? Tr("twice") : TrN(n, "{0} times", "{0} times");
 
-    private static string Period(int days) => days == 30 ? "this month" : "in the last " + days.ToString(C) + " days";
+    private static string Period(int days) => days == 30 ? Tr("this month") : TrN(days, "in the last {0} days", "in the last {0} days");
+
+    /// <summary>A plural format with the count as {0} and pre-formatted values after it.</summary>
+    private static string Plural(int n, string format, params object[] values) {
+      object[] args = new object[values.Length + 1];
+      args[0] = n.ToString(C);
+      Array.Copy(values, 0, args, 1, values.Length);
+      return string.Format(C, format, args);
+    }
 
     private static HealthItem RestartFinding(List<CrashIncident> restarts, CrashAnalysisInput input, string historyName) {
-      HealthItem item = new HealthItem { Area = Area, Name = "Unexpected restarts" };
+      HealthItem item = new HealthItem { Area = Area }.Named(() => Tr("Unexpected restarts"));
       string period = Period(input.Days);
       int n = restarts.Count;
       if (n == 0) {
         item.Verdict = HealthVerdict.Good;
-        item.Headline = "No unexpected restarts or blue screens " + period + ".";
-        item.Evidence.Add("The Windows System log has no Kernel-Power 41 or stop error record in the last " +
-          input.Days.ToString(C) + " days.");
+        item.Headline = TrF("No unexpected restarts or blue screens {0}.", period);
+        item.Evidence.Add(TrN(input.Days, "The Windows System log has no Kernel-Power 41 or stop error record in the last {0} days.",
+          "The Windows System log has no Kernel-Power 41 or stop error record in the last {0} days."));
         item.Confidence = HealthConfidence.Medium;
-        item.Limits = "Only what Windows logged. A PC that freezes and is reset may log nothing at all.";
+        item.Limits = Tr("Only what Windows logged. A PC that freezes and is reset may log nothing at all.");
         return item;
       }
       int stops = restarts.FindAll(r => r.Kind == CrashEventKind.StopError).Count;
       int buttons = restarts.FindAll(r => r.PowerButton).Count;
       (CrashPattern pattern, int matches, int withReadings) = FindPattern(restarts);
-      string count = n.ToString(C) + (n == 1 ? " unexpected restart " : " unexpected restarts ") + period;
+      string count = TrN(n, "{0} unexpected restart", "{0} unexpected restarts") + " " + period;
       if (stops > 0)
-        count += " (" + (stops == n ? (n == 1 ? "a blue screen" : "all blue screens") : stops.ToString(C) + (stops == 1 ? " blue screen" : " blue screens")) + ")";
+        count += " (" + (stops == n ? (n == 1 ? Tr("a blue screen") : Tr("all blue screens"))
+          : TrN(stops, "{0} blue screen", "{0} blue screens")) + ")";
       if (pattern != CrashPattern.None) {
         HealthConfidence confidence = PatternConfidence(matches, withReadings);
         (string condition, string cause) = PatternWords(pattern, restarts);
-        string share = matches == n ? (n == 2 ? "both " : "each ") : matches.ToString(C) + " of them ";
-        item.Headline = count + ", " + share + condition + ": " + cause + " (" + ConfidenceWord(confidence) + ").";
+        string share = matches == n ? (n == 2 ? Tr("both") : Tr("each")) : TrF("{0} of them", matches.ToString(C));
+        item.Headline = TrF("{0}, {1} {2}: {3} ({4}).", count, share, condition, cause, ConfidenceWord(confidence));
         item.Confidence = confidence;
-        item.Evidence.Add(matches.ToString(C) + " of the " + withReadings.ToString(C) +
-          (withReadings == 1 ? " restart" : " restarts") + " with readings from just before share this pattern" +
-          (withReadings < n ? "; " + (n - withReadings).ToString(C) + " had no readings" : "") + ".");
+        item.Evidence.Add(Plural(withReadings, TrNFormat(withReadings, "{1} of the {0} restart with readings from just before share this pattern",
+          "{1} of the {0} restarts with readings from just before share this pattern"), matches.ToString(C)) +
+          (withReadings < n ? "; " + TrN(n - withReadings, "{0} had no readings", "{0} had no readings") : "") + ".");
       } else {
         item.Headline = count + "." + (withReadings >= CrashThresholds.MinPatternMatches
-          ? " They have no load, power or temperature pattern in common."
-          : withReadings == 1 ? " Only one had readings from just before, too few to see a pattern." : "");
+          ? " " + Tr("They have no load, power or temperature pattern in common.")
+          : withReadings == 1 ? " " + Tr("Only one had readings from just before, too few to see a pattern.") : "");
         item.Confidence = n >= CrashThresholds.ProblemRestarts ? HealthConfidence.High : n >= 2 ? HealthConfidence.Medium : HealthConfidence.Low;
       }
       item.Verdict = n >= CrashThresholds.ProblemRestarts ? HealthVerdict.Problem : HealthVerdict.Watch;
       if (item.Verdict == HealthVerdict.Problem)
         item.Confidence = HealthConfidence.High; // the count is certain; the cause is not, and the headline says so
       if (buttons > 0)
-        item.Evidence.Add(Times(buttons).Substring(0, 1).ToUpperInvariant() + Times(buttons).Substring(1) +
-          " the power button was pressed or held before the restart: the PC may have frozen, or was switched off on purpose.");
+        item.Evidence.Add(buttons == 1
+          ? Tr("Once the power button was pressed or held before the restart: the PC may have frozen, or was switched off on purpose.")
+          : buttons == 2
+          ? Tr("Twice the power button was pressed or held before the restart: the PC may have frozen, or was switched off on purpose.")
+          : TrN(buttons, "{0} times the power button was pressed or held before the restart: the PC may have frozen, or was switched off on purpose.",
+            "{0} times the power button was pressed or held before the restart: the PC may have frozen, or was switched off on purpose."));
       int listed = 0;
       foreach (CrashIncident r in restarts) {
         if (listed++ >= 6)
           break;
         string line = r.TimeUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", C) + ", " + r.Title + ": " + r.Context.Summary;
         if (r.Context.App != null)
-          line += "; " + r.Context.App + " in front";
+          line += "; " + TrF("{0} in front", r.Context.App);
         if (r.Context.Throttling != null)
           line += "; " + r.Context.Throttling;
         item.Evidence.Add(line + ".");
       }
-      item.Limits = "A shared pattern is a correlation, not proof of a cause. Readings come from " + historyName +
+      item.Limits = TrF("A shared pattern is a correlation, not proof of a cause. Readings come from {0}" +
         ", saved every ten minutes, so the last minutes before a sudden restart can be missing and older restarts have none. " +
-        "A restart can also be a power cut or a held power button.";
+        "A restart can also be a power cut or a held power button.", historyName);
       return item;
     }
 
@@ -591,18 +610,18 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       StopCodeInfo top = codes[0].Value[0].Stop!;
       int topCount = codes[0].Value.Count;
       HealthItem item = new HealthItem {
-        Area = Area, Name = "Stop errors",
+        Area = Area,
         Verdict = HealthVerdict.Watch,
-        Headline = "Blue screen " + top.Title + " " + Times(topCount) + " " + Period(days) + ": " + LowerFirst(top.Hint),
+        Headline = TrF("Blue screen {0} {1} {2}: {3}", top.Title, Times(topCount), Period(days), LowerFirst(top.Hint)),
         Confidence = topCount >= 2 ? HealthConfidence.Medium : HealthConfidence.Low
-      };
+      }.Named(() => Tr("Stop errors"));
       foreach (KeyValuePair<long, List<CrashIncident>> pair in codes) {
         StopCodeInfo info = pair.Value[0].Stop!;
-        item.Evidence.Add(info.Title + " (" + info.Category.ToLowerInvariant() + "): " + Times(pair.Value.Count) + ", latest " +
-          pair.Value[0].TimeUtc.ToString("yyyy-MM-dd", C) + ".");
+        item.Evidence.Add(TrF("{0} ({1}): {2}, latest {3}.", info.Title, StopCodes.CategoryText(info.Category), Times(pair.Value.Count),
+          pair.Value[0].TimeUtc.ToString("yyyy-MM-dd", C)));
       }
-      item.Limits = "The stop code says where Windows stopped, not always why. The memory dump in C:\\Windows\\Minidump " +
-        "names the driver involved; tools like WinDbg read it.";
+      item.Limits = Tr("The stop code says where Windows stopped, not always why. The memory dump in C:\\Windows\\Minidump " +
+        "names the driver involved; tools like WinDbg read it.");
       findings.Add(item);
     }
 
@@ -613,26 +632,27 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         return;
       int n = resets.Count;
       (CrashPattern pattern, int matches, int withReadings) = FindPattern(resets);
-      HealthItem item = new HealthItem { Area = Area, Name = "Display driver resets" };
-      string driver = resets[0].Device ?? "the graphics driver";
-      item.Headline = "The display driver (" + driver + ") stopped responding and was reset " + Times(n) + " " + Period(days) + ".";
+      HealthItem item = new HealthItem { Area = Area }.Named(() => Tr("Display driver resets"));
+      string driver = resets[0].Device ?? Tr("the graphics driver");
+      item.Headline = TrF("The display driver ({0}) stopped responding and was reset {1} {2}.", driver, Times(n), Period(days));
       if (n >= CrashThresholds.WatchDisplayResets) {
         item.Verdict = HealthVerdict.Watch;
         item.Confidence = HealthConfidence.Medium;
       } else {
         item.Verdict = HealthVerdict.Good;
         item.Confidence = HealthConfidence.Low;
-        item.Headline += " An occasional reset is common and not a sign of a fault.";
+        item.Headline += " " + Tr("An occasional reset is common and not a sign of a fault.");
       }
       if (pattern == CrashPattern.Hot || pattern == CrashPattern.GpuHeavyHighPower || pattern == CrashPattern.HeavyHighPower) {
         (string condition, string cause) = PatternWords(pattern, resets);
-        item.Evidence.Add(matches.ToString(C) + " of the " + withReadings.ToString(C) + " resets with readings happened " + condition +
-          ": " + cause + " (" + ConfidenceWord(PatternConfidence(matches, withReadings)) + ").");
+        item.Evidence.Add(Plural(withReadings, TrNFormat(withReadings, "{1} of the {0} resets with readings happened {2}: {3} ({4}).",
+          "{1} of the {0} resets with readings happened {2}: {3} ({4})."), matches.ToString(C), condition, cause,
+          ConfidenceWord(PatternConfidence(matches, withReadings))));
       }
       for (int i = 0; i < resets.Count && i < 5; i++)
         item.Evidence.Add(resets[i].TimeUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", C) + ": " + resets[i].Context.Summary +
-          (resets[i].Context.App != null ? "; " + resets[i].Context.App + " in front" : "") + ".");
-      item.Limits = "Display 4101 records only. A reset is often the driver, sometimes an unstable, overheating or underpowered graphics card.";
+          (resets[i].Context.App != null ? "; " + TrF("{0} in front", resets[i].Context.App) : "") + ".");
+      item.Limits = Tr("Display 4101 records only. A reset is often the driver, sometimes an unstable, overheating or underpowered graphics card.");
       findings.Add(item);
     }
 
@@ -641,31 +661,34 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         return;
       int corrected = errors.FindAll(e => e.Corrected).Count;
       int fatal = errors.Count - corrected;
-      HealthItem item = new HealthItem { Area = Area, Name = "Hardware errors (WHEA)" };
+      HealthItem item = new HealthItem { Area = Area }.Named(() => Tr("Hardware errors (WHEA)"));
       if (fatal > 0) {
         item.Verdict = HealthVerdict.Problem;
         item.Confidence = fatal >= 2 ? HealthConfidence.High : HealthConfidence.Medium;
-        item.Headline = "Windows logged " + fatal.ToString(C) + (fatal == 1 ? " hardware error" : " hardware errors") +
-          " the hardware could not correct " + Period(days) + ".";
+        item.Headline = Plural(fatal, TrNFormat(fatal, "Windows logged {0} hardware error the hardware could not correct {1}.",
+          "Windows logged {0} hardware errors the hardware could not correct {1}."), Period(days));
       } else if (corrected >= CrashThresholds.WatchCorrectedErrors) {
         item.Verdict = HealthVerdict.Watch;
         item.Confidence = HealthConfidence.Medium;
-        item.Headline = "The hardware corrected " + corrected.ToString(C) + " errors itself " + Period(days) +
-          "; often a sign of an unstable overclock or undervolt, or a device link problem.";
+        item.Headline = Plural(corrected, TrNFormat(corrected,
+          "The hardware corrected {0} errors itself {1}; often a sign of an unstable overclock or undervolt, or a device link problem.",
+          "The hardware corrected {0} errors itself {1}; often a sign of an unstable overclock or undervolt, or a device link problem."),
+          Period(days));
       } else {
         item.Verdict = HealthVerdict.Good;
         item.Confidence = HealthConfidence.Low;
-        item.Headline = "The hardware corrected " + (corrected == 1 ? "an error" : corrected.ToString(C) + " errors") + " itself " +
-          Period(days) + "; a few are harmless.";
+        item.Headline = corrected == 1 ? TrF("The hardware corrected an error itself {0}; a few are harmless.", Period(days))
+          : Plural(corrected, TrNFormat(corrected, "The hardware corrected {0} errors itself {1}; a few are harmless.",
+            "The hardware corrected {0} errors itself {1}; a few are harmless."), Period(days));
       }
       Dictionary<string, int> components = new Dictionary<string, int>();
       foreach (CrashEvent e in errors) {
-        string key = (e.Device ?? "Unknown component") + (e.Corrected ? " (corrected)" : "");
+        string key = (e.Device ?? Tr("Unknown component")) + (e.Corrected ? Tr(" (corrected)") : "");
         components[key] = components.TryGetValue(key, out int c) ? c + 1 : 1;
       }
       foreach (KeyValuePair<string, int> pair in components)
         item.Evidence.Add(pair.Key + ": " + pair.Value.ToString(C) + ".");
-      item.Limits = "Only what the hardware reported to Windows (WHEA-Logger).";
+      item.Limits = Tr("Only what the hardware reported to Windows (WHEA-Logger).");
       findings.Add(item);
     }
 
@@ -684,40 +707,46 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       }
       foreach (KeyValuePair<string, (int Serious, int Retried, int FileSystem, DateTime Latest)> pair in devices) {
         (int serious, int retried, int fs, DateTime latest) = pair.Value;
-        HealthItem item = new HealthItem { Area = Area, Name = "Disk errors (" + pair.Key + ")", Verdict = HealthVerdict.Watch };
+        string where = DiskWhere(pair.Key);
+        HealthItem item = new HealthItem { Area = Area, Verdict = HealthVerdict.Watch }.Named(() => TrF("Disk errors ({0})", DiskWhere(pair.Key)));
         if (serious > 0) {
-          item.Headline = "Windows logged " + serious.ToString(C) + (serious == 1 ? " disk error" : " disk errors") + " on " + pair.Key +
-            " " + Period(days) + " (bad blocks, controller or paging errors): back up what matters on it.";
+          item.Headline = Plural(serious, TrNFormat(serious,
+            "Windows logged {0} disk error on {1} {2} (bad blocks, controller or paging errors): back up what matters on it.",
+            "Windows logged {0} disk errors on {1} {2} (bad blocks, controller or paging errors): back up what matters on it."),
+            where, Period(days));
           item.Confidence = serious >= 3 ? HealthConfidence.Medium : HealthConfidence.Low;
         } else if (fs > 0) {
-          item.Headline = "NTFS found file system damage on " + pair.Key + " " + Times(fs) + " " + Period(days) + ".";
+          item.Headline = TrF("NTFS found file system damage on {0} {1} {2}.", where, Times(fs), Period(days));
           item.Confidence = HealthConfidence.Low;
         } else {
-          item.Headline = "Windows had to retry reads or writes on " + pair.Key + " " + Times(retried) + " " + Period(days) + ".";
+          item.Headline = TrF("Windows had to retry reads or writes on {0} {1} {2}.", where, Times(retried), Period(days));
           item.Confidence = HealthConfidence.Low;
         }
-        if (serious > 0) item.Evidence.Add("Bad block, controller or paging errors (disk 7, 11, 51): " + serious.ToString(C) + ".");
-        if (retried > 0) item.Evidence.Add("Retried operations (disk 153, storahci 129): " + retried.ToString(C) + ".");
-        if (fs > 0) item.Evidence.Add("File system errors (NTFS 55, 98): " + fs.ToString(C) + ".");
-        item.Evidence.Add("Latest: " + latest.ToString("yyyy-MM-dd HH:mm 'UTC'", C) + ".");
-        item.Limits = "Windows names the disk by number (Harddisk1 is the second disk in Disk Management). A loose cable, " +
-          "a USB drive unplugged or a sleeping external disk also log these; the drive's SMART data on the Health page says more.";
+        if (serious > 0) item.Evidence.Add(TrF("Bad block, controller or paging errors (disk 7, 11, 51): {0}.", serious.ToString(C)));
+        if (retried > 0) item.Evidence.Add(TrF("Retried operations (disk 153, storahci 129): {0}.", retried.ToString(C)));
+        if (fs > 0) item.Evidence.Add(TrF("File system errors (NTFS 55, 98): {0}.", fs.ToString(C)));
+        item.Evidence.Add(TrF("Latest: {0}.", latest.ToString("yyyy-MM-dd HH:mm 'UTC'", C)));
+        item.Limits = Tr("Windows names the disk by number (Harddisk1 is the second disk in Disk Management). A loose cable, " +
+          "a USB drive unplugged or a sleeping external disk also log these; the drive's SMART data on the Health page says more.");
         findings.Add(item);
       }
     }
+
+    /// <summary>The disk a group is about; the placeholders for an unnamed one are kept in English as keys.</summary>
+    private static string DiskWhere(string key) => key == "a volume" ? Tr("a volume") : key == "a disk" ? Tr("a disk") : key;
 
     private static void AddAppCrashes(List<HealthItem> findings, List<CrashIncident> crashes, int days) {
       if (crashes.Count == 0)
         return;
       findings.Add(new HealthItem {
-        Area = "OHM Bench", Name = "OHM Bench crashes",
+        Area = "OHM Bench",
         Verdict = HealthVerdict.Watch,
         Confidence = HealthConfidence.Medium,
-        Headline = "OHM Bench itself crashed " + Times(crashes.Count) + " " + Period(days) +
-          ". This is a problem in the app, not your PC; Report a problem sends us the details if you want.",
-        Evidence = new List<string> { "Latest: " + crashes[0].TimeUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", C) + "." },
-        Limits = "From the Application log and OHM Bench's own crash reports."
-      });
+        Headline = TrF("OHM Bench itself crashed {0} {1}. This is a problem in the app, not your PC; Report a problem sends us the details if you want.",
+          Times(crashes.Count), Period(days)),
+        Evidence = new List<string> { TrF("Latest: {0}.", crashes[0].TimeUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", C)) },
+        Limits = Tr("From the Application log and OHM Bench's own crash reports.")
+      }.Named(() => Tr("OHM Bench crashes")));
     }
   }
 }

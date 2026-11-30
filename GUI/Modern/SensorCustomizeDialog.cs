@@ -43,7 +43,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// closes the dialog with <see cref="DialogResult.Retry"/> and the owner opens the wizard.</param>
     public SensorCustomizeDialog(Theme theme, SensorNode node, UnitManager units, Action<Action> runLocked,
       bool canCalibrate)
-      : base(theme, "Customize sensor", node.Sensor.Hardware != null
+      : base(theme, Tr("Customize sensor"), node.Sensor.Hardware != null
           ? node.Sensor.Hardware.Name + " › " + node.Sensor.Name : node.Sensor.Name) {
       this.node = node;
       this.sensor = node.Sensor;
@@ -59,9 +59,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       reading.AddInfo("Now", () => NowText());
       reading.AddInfo("Source", () => SensorText.SourceSentence(sensor, units));
       reading.AddInfo("Quality", () => sensor.QualityReason ??
-        "Nothing unusual in the recent readings: no gaps, sudden jumps, stuck or impossible values.");
+        Tr("Nothing unusual in the recent readings: no gaps, sudden jumps, stuck or impossible values."));
       reading.AddInfo("Minimum · maximum · average", () => node.Min + "  ·  " + node.Max + "  ·  " + node.Average +
-        "  (since start or the last reset)");
+        "  " + Tr("(since start or the last reset)"));
       reading.AddButton("Reset minimum, maximum and average", "Start recording lows, highs and the average again.",
         "Reset", () => {
           runLocked(() => {
@@ -74,7 +74,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       string original = sensor.DefaultName;
       SettingsSection naming = sheet.AddSection("Name and list",
-        "The hardware calls this sensor “" + original + "”. That name stays in its tooltip.");
+        TrF("The hardware calls this sensor “{0}”. That name stays in its tooltip.", original));
       name = new ModernTextField { LogicalWidth = 240, TextAlign = HorizontalAlignment.Left, Text = sensor.Name };
       naming.AddEditor("Name", "Leave empty for the hardware's name.", name);
       naming.AddToggle("Show in the list", "Off hides it on the Sensors page until you show hidden sensors.",
@@ -89,11 +89,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         factor = new ModernTextField { LogicalWidth = 110, Text = c.Multiplier.ToString("0.###", CultureInfo.CurrentCulture) };
         offset = new ModernTextField { LogicalWidth = 110, Text = DisplayOffset(c.Offset).ToString("0.##", CultureInfo.CurrentCulture) };
         correction.AddEditor("Factor", "1 leaves the scale as it is.", factor);
-        correction.AddEditor("Offset (" + UnitText() + ")", "0 adds nothing; a negative number subtracts.", offset);
+        correction.AddEditor(TrF("Offset ({0})", UnitText()), "0 adds nothing; a negative number subtracts.", offset);
         correction.AddInfo("Preview", () => PreviewText());
         if (c.CalibratedUtc.HasValue)
-          correction.AddInfo("Calibrated", () => SensorText.Date(c.CalibratedUtc!.Value) +
-            (c.Method != null ? ", with a " + c.Method.ToLowerInvariant() : ""));
+          correction.AddInfo("Calibrated", () => c.Method == null ? SensorText.Date(c.CalibratedUtc!.Value)
+            : c.Method == "Probe thermometer" ? TrF("{0}, with a probe thermometer", SensorText.Date(c.CalibratedUtc!.Value))
+            : TrF("{0}, with a {1}", SensorText.Date(c.CalibratedUtc!.Value), c.Method.ToLowerInvariant()));
         if (canCalibrate)
           correction.AddButton("Calibrate step by step",
             "Compare the reading with a trusted instrument and let the correction be worked out.",
@@ -111,8 +112,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       SetContent(sheet);
-      save = AddButton("Save", ButtonKind.Primary, Save);
-      AddButton("Cancel", ButtonKind.Secondary, Close);
+      save = AddButton(Tr("Save"), ButtonKind.Primary, Save);
+      AddButton(Tr("Cancel"), ButtonKind.Secondary, Close);
 
       timer = new Timer { Interval = 1000 };
       timer.Tick += delegate { sheet.RefreshValues(); };
@@ -136,7 +137,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string NowText() {
       string now = node.Value;
       if (sensor.Source == SensorSource.Calibrated && !sensor.Correction.IsNone && sensor.RawValue.HasValue)
-        now += "  (the hardware reads " + node.ValueToString(sensor.RawValue) + ")";
+        now += "  " + TrF("(the hardware reads {0})", node.ValueToString(sensor.RawValue));
       return now;
     }
 
@@ -159,15 +160,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string PreviewText() {
       SensorCorrection? c = Typed();
       if (c == null)
-        return "Type a factor between " + CalibrationMath.MinMultiplier.ToString("0.0", CultureInfo.CurrentCulture) +
-          " and " + CalibrationMath.MaxMultiplier.ToString("0.0", CultureInfo.CurrentCulture) + " and an offset.";
+        return TrF("Type a factor between {0} and {1} and an offset.",
+          CalibrationMath.MinMultiplier.ToString("0.0", CultureInfo.CurrentCulture),
+          CalibrationMath.MaxMultiplier.ToString("0.0", CultureInfo.CurrentCulture));
       float? raw = sensor.RawValue;
       if (!raw.HasValue)
-        return "No reading at the moment.";
+        return Tr("No reading at the moment.");
       if (c.Value.IsNone)
-        return node.ValueToString(raw) + " as the hardware reads it.";
-      return node.ValueToString(raw) + " from the hardware  →  " + node.ValueToString(c.Value.Apply(raw.Value)) +
-        " shown.";
+        return TrF("{0} as the hardware reads it.", node.ValueToString(raw));
+      return TrF("{0} from the hardware  →  {1} shown.", node.ValueToString(raw), node.ValueToString(c.Value.Apply(raw.Value)));
     }
 
     private void OnCorrectionEdited() {

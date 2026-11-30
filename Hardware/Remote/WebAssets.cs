@@ -43,6 +43,12 @@ namespace OpenHardwareMonitor.Hardware.Remote {
     };
 
     /// <summary>
+    /// The page's texts in the language chosen in the app (built by the web
+    /// server, not a file): {"language", "culture", "plural", "strings"}.
+    /// </summary>
+    public const string LanguagePath = "i18n.json";
+
+    /// <summary>
     /// Whether a request path is part of the page shell (the files above and
     /// the root). Other devices may load the shell without the token: it
     /// holds no readings, and the phone app, opened from its home-screen icon
@@ -50,7 +56,8 @@ namespace OpenHardwareMonitor.Hardware.Remote {
     /// Every reading still needs the token.
     /// </summary>
     public static bool IsShellFile(string path) {
-      if (path.Length == 0)
+      // The page's texts in the app's language hold no readings either.
+      if (path.Length == 0 || string.Equals(path, LanguagePath, StringComparison.Ordinal))
         return true;
       foreach (string file in Files)
         if (string.Equals(file, path, StringComparison.Ordinal))

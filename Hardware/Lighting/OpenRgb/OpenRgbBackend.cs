@@ -163,7 +163,7 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
         SemaphoreSlim signal = wake;
         // The state is set before the supervisor runs so a fast connection
         // cannot be overwritten by "Looking for OpenRGB".
-        SetState(LightingBackendState.Connecting, "Looking for OpenRGB…");
+        SetState(LightingBackendState.Connecting, Tr("Looking for OpenRGB…"));
         supervisor = Task.Run(() => SuperviseAsync(signal, token));
       }
     }
@@ -243,7 +243,7 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
         }
         Volatile.Write(ref devices, Array.Empty<LightingDevice>());
         if (state != LightingBackendState.Unavailable)
-          SetState(LightingBackendState.Unavailable, "The connection to OpenRGB was lost. Retrying…");
+          SetState(LightingBackendState.Unavailable, Tr("The connection to OpenRGB was lost. Retrying…"));
         else
           RaiseChanged();
 
@@ -259,10 +259,10 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
     private static string Describe(Exception ex, string host, int port) {
       string address = host + ":" + port.ToString(CultureInfo.InvariantCulture);
       if (ex is SocketException || ex is TimeoutException)
-        return "OpenRGB is not running, or its SDK server is off (" + address + ").";
+        return TrF("OpenRGB is not running, or its SDK server is off ({0}).", address);
       if (ex is OpenRgbProtocolException)
-        return "The program at " + address + " does not speak the OpenRGB SDK protocol.";
-      return "OpenRGB could not be reached at " + address + ": " + ex.Message;
+        return TrF("The program at {0} does not speak the OpenRGB SDK protocol.", address);
+      return TrF("OpenRGB could not be reached at {0}: {1}", address, ex.Message);
     }
 
     private void PublishDevices(IReadOnlyList<OpenRgbController> controllers) {
@@ -283,9 +283,8 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
       }
       Volatile.Write(ref devices, list);
       SetState(LightingBackendState.Connected, list.Count == 0
-        ? "OpenRGB is running but has not found any devices."
-        : "Connected to OpenRGB (" + list.Count.ToString(CultureInfo.CurrentCulture) +
-          (list.Count == 1 ? " device)." : " devices)."));
+        ? Tr("OpenRGB is running but has not found any devices.")
+        : TrN(list.Count, "Connected to OpenRGB ({0} device).", "Connected to OpenRGB ({0} devices)."));
     }
 
     private sealed class Handle {

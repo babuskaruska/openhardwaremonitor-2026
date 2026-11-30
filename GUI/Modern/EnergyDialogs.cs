@@ -29,7 +29,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly ModernButton calibrate;
 
     public EnergyCalibrateDialog(Theme theme, Func<double> estimate, bool calibrated)
-      : base(theme, "Calibrate with a wall meter", "Makes the figure from the wall match a real measurement.") {
+      : base(theme, Tr("Calibrate with a wall meter"), Tr("Makes the figure from the wall match a real measurement.")) {
       this.estimate = estimate;
       ClientSize = new Size(Px(600), Px(470));
       MinimumSize = new Size(Px(480), Px(400));
@@ -42,19 +42,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
         "Plug only the PC into the meter, or add the monitor's watts in Settings › Energy as well.");
       section.AddInfo("OHM Bench estimates", () => {
         double w = estimate();
-        return double.IsNaN(w) ? "No reading yet." : EnergyText.Watts(w) + (calibrated ? ", with the current calibration" : "");
+        return double.IsNaN(w) ? Tr("No reading yet.") : calibrated ? TrF("{0}, with the current calibration", EnergyText.Watts(w)) : EnergyText.Watts(w);
       });
-      section.AddEditor("The meter shows (W)", "Watts, for example " + 182.5.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture) + ".", meter);
+      section.AddEditor("The meter shows (W)", TrF("Watts, for example {0}.", 182.5.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)), meter);
       SetContent(sheet);
 
-      calibrate = AddButton("Calibrate", ButtonKind.Primary, () => {
+      calibrate = AddButton(Tr("Calibrate"), ButtonKind.Primary, () => {
         if (TryWatts(out double watts)) {
           Watts = watts;
           DialogResult = DialogResult.OK;
           Close();
         }
       });
-      AddButton("Cancel", ButtonKind.Secondary, Close);
+      AddButton(Tr("Cancel"), ButtonKind.Secondary, Close);
       meter.TextChanged += delegate { calibrate.Enabled = TryWatts(out _); };
       calibrate.Enabled = false;
 

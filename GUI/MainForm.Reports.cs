@@ -23,6 +23,7 @@ using OpenHardwareMonitor.Hardware.Diagnostics;
 using OpenHardwareMonitor.Hardware.Integrations;
 using OpenHardwareMonitor.Hardware.Maintenance;
 using OpenHardwareMonitor.Hardware.Reports;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -49,10 +50,10 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>Called from ShowMoreMenu: the report entries as one group.</summary>
     private void AddReportMenuItems(ContextMenuStrip menu) {
-      menu.Items.Add(new ToolStripMenuItem("Hardware report…", null, delegate { ShowHardwareReport(); }));
-      menu.Items.Add(new ToolStripMenuItem("PC health report…", null, delegate { MakeHealthReport(); }));
-      menu.Items.Add(new ToolStripMenuItem("Compare health reports…", null, delegate { CompareHealthReports(); }));
-      menu.Items.Add(new ToolStripMenuItem("Diagnostic bundle…", null, delegate { ShowDiagnosticBundle(); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("Hardware report…"), null, delegate { ShowHardwareReport(); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("PC health report…"), null, delegate { MakeHealthReport(); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("Compare health reports…"), null, delegate { CompareHealthReports(); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("Diagnostic bundle…"), null, delegate { ShowDiagnosticBundle(); }));
     }
 
     /// <summary>Settings › About › Reports.</summary>
@@ -83,7 +84,10 @@ namespace OpenHardwareMonitor.GUI {
 
     // ---- hardware report ------------------------------------------------------------------
 
-    private InventoryReport BuildInventory(bool serials) {
+    private InventoryReport BuildInventory(bool serials) => BuildInventory(serials, false);
+
+    private InventoryReport BuildInventory(bool serials, bool english) {
+      // Read before an English scope: drive wear keeps the report it evaluates, and shows it.
       Hardware.Health.DriveWearReport? wear = TryGet(DiagnosticsExport.DriveWearReport, "Drive wear");
       Hardware.LowLevel.PawnIoSetupStatus? pawn = null;
       try {
@@ -91,9 +95,10 @@ namespace OpenHardwareMonitor.GUI {
       } catch (Exception ex) {
         NonFatalErrors.Report("PawnIO status", ex);
       }
-      return poller.RunLocked(() => InventoryBuilder.Build(computer, new InventoryOptions {
-        IncludeSerialNumbers = serials, DriveWear = wear, PawnIo = pawn
-      }));
+      using (english ? Translations.Scope(Catalog.English) : null)
+        return poller.RunLocked(() => InventoryBuilder.Build(computer, new InventoryOptions {
+          IncludeSerialNumbers = serials, DriveWear = wear, PawnIo = pawn
+        }));
     }
 
     private void ShowHardwareReport() {
@@ -114,9 +119,9 @@ namespace OpenHardwareMonitor.GUI {
     private void SaveHardwareReport(IWin32Window owner, InventoryReport report) {
       string name = InventoryReport.FileName(DateTime.Now, "");
       using (SaveFileDialog dialog = new SaveFileDialog {
-        Title = "Save the hardware report",
+        Title = Tr("Save the hardware report"),
         FileName = name,
-        Filter = "Web page (*.html)|*.html|Spreadsheet (*.csv)|*.csv|XML (*.xml)|*.xml",
+        Filter = Tr("Web page (*.html)|*.html|Spreadsheet (*.csv)|*.csv|XML (*.xml)|*.xml"),
         DefaultExt = "html",
         AddExtension = true,
         InitialDirectory = DocumentsReports
@@ -136,14 +141,14 @@ namespace OpenHardwareMonitor.GUI {
             default: File.WriteAllText(path, report.ToHtml(), utf8); break;
           }
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-          ModernMessage.Show(owner, "Hardware report", "The report could not be saved: " + ex.Message, "Not saved", Severity.Hot);
+          ModernMessage.Show(owner, Tr("Hardware report"), TrF("The report could not be saved: {0}", ex.Message), Tr("Not saved"), Severity.Hot);
           return;
         }
-        using (MessageSheet sheet = new MessageSheet(uiTheme, "Hardware report saved",
-          report.IncludesSerialNumbers ? "It includes serial numbers: share it only with people who need them."
-            : "No user name, computer name or serial numbers are in it.")) {
-          sheet.Files("File", ("Hardware report", path));
-          sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+        using (MessageSheet sheet = new MessageSheet(uiTheme, Tr("Hardware report saved"),
+          report.IncludesSerialNumbers ? Tr("It includes serial numbers: share it only with people who need them.")
+            : Tr("No user name, computer name or serial numbers are in it."))) {
+          sheet.Files(Tr("File"), (Tr("Hardware report"), path));
+          sheet.Button(Tr("Done"), ButtonKind.Primary, DialogResult.OK);
           sheet.Ask(owner);
         }
       }
@@ -277,8 +282,8 @@ namespace OpenHardwareMonitor.GUI {
       Theme t = uiTheme;
       Severity state = report.Overall == HealthVerdict.Problem ? Severity.Hot
         : report.Overall == HealthVerdict.Watch ? Severity.Warm : Severity.Normal;
-      using (MessageSheet sheet = new MessageSheet(t, "PC health report", "Saved with a checksum. Every verdict lists its evidence, " +
-        "how sure it is and what it cannot tell.")) {
+      using (MessageSheet sheet = new MessageSheet(t, Tr("PC health report"), Tr("Saved with a checksum. Every verdict lists its evidence, " +
+        "how sure it is and what it cannot tell."))) {
         sheet.Lamp(HealthReport.VerdictText(report.Overall), state, report.OverallText, report.Overall != HealthVerdict.NotEnoughData);
         List<FactList.Item> items = new List<FactList.Item>();
         foreach (HealthItem item in report.Items) {
@@ -287,13 +292,13 @@ namespace OpenHardwareMonitor.GUI {
           items.Add(new FactList.Item(item.Name, item.Headline, dot, HealthReport.VerdictText(item.Verdict)));
         }
         sheet.Facts(items);
-        List<(string, string)> list = new List<(string, string)> { ("Report (web page)", files.Html) };
+        List<(string, string)> list = new List<(string, string)> { (Tr("Report (web page)"), files.Html) };
         if (files.Png != null)
-          list.Add(("Image, for a listing or a message", files.Png));
-        list.Add(("Data with checksum (JSON)", files.Json));
-        sheet.Files("Files", list.ToArray());
-        sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
-        sheet.Button("Compare…", ButtonKind.Secondary, DialogResult.Retry);
+          list.Add((Tr("Image, for a listing or a message"), files.Png));
+        list.Add((Tr("Data with checksum (JSON)"), files.Json));
+        sheet.Files(Tr("Files"), list.ToArray());
+        sheet.Button(Tr("Done"), ButtonKind.Primary, DialogResult.OK);
+        sheet.Button(Tr("Compare…"), ButtonKind.Secondary, DialogResult.Retry);
         if (sheet.Ask(ReportOwner) == DialogResult.Retry)
           CompareHealthReports();
       }
@@ -311,8 +316,8 @@ namespace OpenHardwareMonitor.GUI {
           try {
             return (HealthReport.Load(path), path);
           } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is FormatException) {
-            ModernMessage.Show(picker, "Compare health reports", "This file is not a PC health report that can be read: " + ex.Message,
-              "Not opened", Severity.Warm);
+            ModernMessage.Show(picker, Tr("Compare health reports"), TrF("This file is not a PC health report that can be read: {0}", ex.Message),
+              Tr("Not opened"), Severity.Warm);
             return null;
           }
         };
@@ -354,9 +359,9 @@ namespace OpenHardwareMonitor.GUI {
 
     private void SaveComparison(IWin32Window owner, ReportComparison comparison) {
       using (SaveFileDialog dialog = new SaveFileDialog {
-        Title = "Save the comparison",
+        Title = Tr("Save the comparison"),
         FileName = "OHM-report-comparison-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture),
-        Filter = "Web page (*.html)|*.html",
+        Filter = Tr("Web page (*.html)|*.html"),
         DefaultExt = "html",
         AddExtension = true,
         InitialDirectory = ReportsFolder
@@ -367,7 +372,7 @@ namespace OpenHardwareMonitor.GUI {
           File.WriteAllText(dialog.FileName, comparison.ToHtml(), new UTF8Encoding(false));
           ShellLauncher.OpenFile(dialog.FileName);
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-          ModernMessage.Show(owner, "Comparison", "The page could not be saved: " + ex.Message, "Not saved", Severity.Hot);
+          ModernMessage.Show(owner, Tr("Comparison"), TrF("The page could not be saved: {0}", ex.Message), Tr("Not saved"), Severity.Hot);
         }
       }
     }
@@ -376,15 +381,15 @@ namespace OpenHardwareMonitor.GUI {
 
     internal static List<BundlePart> BundleParts() {
       return new List<BundlePart> {
-        new BundlePart(DiagnosticBundle.Inventory, "Hardware report", "Every part with its spec sheet (HTML and CSV).", true),
-        new BundlePart(DiagnosticBundle.Health, "PC health report", "Verdicts with evidence, coverage, tests (HTML and JSON).", true),
-        new BundlePart(DiagnosticBundle.History, "Sensor history", "Readings of the last 24 hours as a CSV file.", false),
-        new BundlePart(DiagnosticBundle.Tests, "Benchmarks and test history", "Benchmark, storage speed and stability test results.", true),
-        new BundlePart(DiagnosticBundle.Certificates, "Certificates", "Stability certificates with their checksums.", true),
-        new BundlePart(DiagnosticBundle.WindowsErrors, "Windows hardware errors",
-          "WHEA records, unexpected restarts (Kernel-Power 41) and stop errors of the last 30 days.", true),
-        new BundlePart(DiagnosticBundle.ApplicationLog, "Application log", "What OHM Bench did and any errors, scrubbed.", true),
-        new BundlePart(DiagnosticBundle.ExportForAi, "Export for AI", "Every sensor with automatic findings, as Markdown and JSON.", false)
+        new BundlePart(DiagnosticBundle.Inventory, Tr("Hardware report"), Tr("Every part with its spec sheet (HTML and CSV)."), true),
+        new BundlePart(DiagnosticBundle.Health, Tr("PC health report"), Tr("Verdicts with evidence, coverage, tests (HTML and JSON)."), true),
+        new BundlePart(DiagnosticBundle.History, Tr("Sensor history"), Tr("Readings of the last 24 hours as a CSV file."), false),
+        new BundlePart(DiagnosticBundle.Tests, Tr("Benchmarks and test history"), Tr("Benchmark, storage speed and stability test results."), true),
+        new BundlePart(DiagnosticBundle.Certificates, Tr("Certificates"), Tr("Stability certificates with their checksums."), true),
+        new BundlePart(DiagnosticBundle.WindowsErrors, Tr("Windows hardware errors"),
+          Tr("WHEA records, unexpected restarts (Kernel-Power 41) and stop errors of the last 30 days."), true),
+        new BundlePart(DiagnosticBundle.ApplicationLog, Tr("Application log"), Tr("What OHM Bench did and any errors, scrubbed."), true),
+        new BundlePart(DiagnosticBundle.ExportForAi, Tr("Export for AI"), Tr("Every sensor with automatic findings, as Markdown and JSON."), false)
       };
     }
 
@@ -392,8 +397,11 @@ namespace OpenHardwareMonitor.GUI {
     private IReadOnlyList<BundleFile> CollectBundlePart(string id, int historyChoice) {
       switch (id) {
         case DiagnosticBundle.Inventory: {
-          InventoryReport inventory = BuildInventory(false);
-          return new[] { new BundleFile("hardware-report.html", inventory.ToHtml()), new BundleFile("hardware-report.csv", inventory.ToCsv()) };
+          // The bundle is for maintainers: in English.
+          InventoryReport inventory = BuildInventory(false, true);
+          using (Translations.Scope(Catalog.English)) {
+            return new[] { new BundleFile("hardware-report.html", inventory.ToHtml()), new BundleFile("hardware-report.csv", inventory.ToCsv()) };
+          }
         }
         case DiagnosticBundle.Health: {
           HealthReport report = Sealed(BuildHealthReport());
@@ -411,9 +419,11 @@ namespace OpenHardwareMonitor.GUI {
           return DiagnosticBundle.DataFiles(Path.Combine(AppDataPaths.Root, Hardware.Stress.StressService.CertificatesFolder),
             "certificates/", "OHM-*.json", "OHM-*.html");
         case DiagnosticBundle.WindowsErrors: {
-          DateTime since = DateTime.UtcNow.AddDays(-30);
-          (List<WindowsErrorRecord> records, string? problem) = WindowsErrorLog.Read(since);
-          return new[] { new BundleFile("windows-errors.txt", WindowsErrorLog.ToText(records, since, problem)) };
+          using (Translations.Scope(Catalog.English)) {
+            DateTime since = DateTime.UtcNow.AddDays(-30);
+            (List<WindowsErrorRecord> records, string? problem) = WindowsErrorLog.Read(since);
+            return new[] { new BundleFile("windows-errors.txt", WindowsErrorLog.ToText(records, since, problem)) };
+          }
         }
         case DiagnosticBundle.ApplicationLog:
           ApplicationLog.Flush();
@@ -483,9 +493,9 @@ namespace OpenHardwareMonitor.GUI {
 
     private void SaveDiagnosticBundle(Form owner, List<BundleFile> files) {
       using (SaveFileDialog dialog = new SaveFileDialog {
-        Title = "Save the diagnostic bundle",
+        Title = Tr("Save the diagnostic bundle"),
         FileName = DiagnosticBundle.FileName(DateTime.Now),
-        Filter = "ZIP archive (*.zip)|*.zip",
+        Filter = Tr("ZIP archive (*.zip)|*.zip"),
         DefaultExt = "zip",
         AddExtension = true,
         InitialDirectory = DocumentsReports
@@ -500,7 +510,7 @@ namespace OpenHardwareMonitor.GUI {
         try {
           written = DiagnosticBundle.Write(dialog.FileName, files, HealthReportBuilder.CurrentVersion(), DateTime.UtcNow);
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException) {
-          ModernMessage.Show(owner, "Diagnostic bundle", "The ZIP could not be saved: " + ex.Message, "Not saved", Severity.Hot);
+          ModernMessage.Show(owner, Tr("Diagnostic bundle"), TrF("The ZIP could not be saved: {0}", ex.Message), Tr("Not saved"), Severity.Hot);
           return;
         }
         owner.DialogResult = DialogResult.OK;
@@ -510,11 +520,11 @@ namespace OpenHardwareMonitor.GUI {
           size = new FileInfo(dialog.FileName).Length;
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         }
-        using (MessageSheet sheet = new MessageSheet(uiTheme, "Diagnostic bundle saved",
-          written.Count.ToString(CultureInfo.CurrentCulture) + " files, " + DiagnosticBundle.Size(size) +
-          ". Its README lists what is inside. Nothing was sent anywhere.")) {
-          sheet.Files("File", ("Diagnostic bundle", dialog.FileName));
-          sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+        using (MessageSheet sheet = new MessageSheet(uiTheme, Tr("Diagnostic bundle saved"),
+          string.Format(CultureInfo.CurrentCulture, TrNFormat(written.Count, "{0} file, {1}. Its README lists what is inside. Nothing was sent anywhere.",
+            "{0} files, {1}. Its README lists what is inside. Nothing was sent anywhere."), written.Count, DiagnosticBundle.Size(size)))) {
+          sheet.Files(Tr("File"), (Tr("Diagnostic bundle"), dialog.FileName));
+          sheet.Button(Tr("Done"), ButtonKind.Primary, DialogResult.OK);
           sheet.Ask(ReportOwner);
         }
       }
@@ -523,7 +533,7 @@ namespace OpenHardwareMonitor.GUI {
     private void ReportFailed(string caption, Exception ex) {
       NonFatalErrors.Report(caption, ex);
       try {
-        ModernMessage.Show(ReportOwner, caption, "It could not be made: " + ex.Message, "Not made", Severity.Hot);
+        ModernMessage.Show(ReportOwner, Tr(caption), TrF("It could not be made: {0}", ex.Message), Tr("Not made"), Severity.Hot);
       } catch (Exception) {
         // Nothing more can be done without a working message box.
       }

@@ -168,12 +168,11 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public static string DescribeMemoryError(MemoryError e) {
       CultureInfo c = CultureInfo.InvariantCulture;
       uint bits = (uint)(e.Expected ^ e.Actual);
-      var sb = new StringBuilder("Video memory error at ");
-      sb.Append((e.ByteOffset / (1024.0 * 1024.0)).ToString("#,0.0", c)).Append(" MiB: wrote 0x")
-        .Append(((uint)e.Expected).ToString("X8", c)).Append(", read 0x").Append(((uint)e.Actual).ToString("X8", c));
       int count = BitOperations.PopCount(bits);
-      sb.Append(" (").Append(count.ToString(c)).Append(count == 1 ? " bit wrong)." : " bits wrong).");
-      return sb.ToString();
+      return string.Format(c, TrNFormat(count, "Video memory error at {1} MiB: wrote 0x{2}, read 0x{3} ({0} bit wrong).",
+        "Video memory error at {1} MiB: wrote 0x{2}, read 0x{3} ({0} bits wrong)."), count.ToString(c),
+        (e.ByteOffset / (1024.0 * 1024.0)).ToString("#,0.0", c), ((uint)e.Expected).ToString("X8", c),
+        ((uint)e.Actual).ToString("X8", c));
     }
   }
 
@@ -400,22 +399,22 @@ void check(uint3 id : SV_DispatchThreadID) {
       int wrong = GpuResultComparer.Compare(results, settings.SeedCount, majority, mismatches, 4);
       if (wrong > 0) {
         GpuResultComparer.Mismatch first = mismatches[0];
-        error("Wrong result on the graphics card: " + wrong.ToString("#,0", CultureInfo.InvariantCulture) +
-          " of " + threads.ToString("#,0", CultureInfo.InvariantCulture) + " threads disagreed with the other copies (thread " +
-          first.Thread.ToString(CultureInfo.InvariantCulture) + ", 0x" + first.Actual.ToString("X8", CultureInfo.InvariantCulture) +
-          " instead of 0x" + first.Expected.ToString("X8", CultureInfo.InvariantCulture) + ").");
+        error(TrF("Wrong result on the graphics card: {0} of {1} threads disagreed with the other copies (thread {2}, " +
+          "0x{3} instead of 0x{4}).", wrong.ToString("#,0", CultureInfo.InvariantCulture),
+          threads.ToString("#,0", CultureInfo.InvariantCulture), first.Thread.ToString(CultureInfo.InvariantCulture),
+          first.Actual.ToString("X8", CultureInfo.InvariantCulture), first.Expected.ToString("X8", CultureInfo.InvariantCulture)));
       } else {
         int sample = (int)(dispatchCounter % (ulong)settings.SeedCount);
         if (Arithmetic == GpuArithmetic.Unknown) {
           Arithmetic = GpuResultComparer.Detect(seedData, sample, iterations, majority[sample]);
           if (Arithmetic == GpuArithmetic.NotReproducible)
-            info?.Invoke("The graphics driver's rounding could not be reproduced on the processor; results are compared between copies on the card.");
+            info?.Invoke(Tr("The graphics driver's rounding could not be reproduced on the processor; results are compared between copies on the card."));
         } else if (Arithmetic != GpuArithmetic.NotReproducible) {
           uint cpu = GpuResultComparer.Reproduce(seedData, sample, iterations, Arithmetic == GpuArithmetic.Fused);
           if (cpu != majority[sample])
-            error("Wrong result on the graphics card: every copy of a work unit differs from the processor's result (0x" +
-              majority[sample].ToString("X8", CultureInfo.InvariantCulture) + " instead of 0x" +
-              cpu.ToString("X8", CultureInfo.InvariantCulture) + ").");
+            error(TrF("Wrong result on the graphics card: every copy of a work unit differs from the processor's result " +
+              "(0x{0} instead of 0x{1}).", majority[sample].ToString("X8", CultureInfo.InvariantCulture),
+              cpu.ToString("X8", CultureInfo.InvariantCulture)));
         }
       }
 
@@ -471,7 +470,7 @@ void check(uint3 id : SV_DispatchThreadID) {
         if (count > 0) {
           string message = GpuResultComparer.DescribeMemoryError(list[0]);
           if (count > 1)
-            message += " " + count.ToString("#,0", CultureInfo.InvariantCulture) + " wrong words in this block.";
+            message += " " + TrF("{0} wrong words in this block.", count.ToString("#,0", CultureInfo.InvariantCulture));
           error(message);
         }
       }
@@ -486,18 +485,18 @@ void check(uint3 id : SV_DispatchThreadID) {
           AllocateVideoMemory();
         } catch (Exception ex) when (ex is D3D11Exception || ex is DllNotFoundException ||
           ex is EntryPointNotFoundException || ex is OutOfMemoryException) {
-          run.CouldNotRun("Direct3D 11 compute is not available on this graphics card: " + ex.Message);
+          run.CouldNotRun(TrF("Direct3D 11 compute is not available on this graphics card: {0}", ex.Message));
           return;
         }
-        Detail = AdapterName + (VideoMemoryTestedBytes > 0 ? " · " + MemoryStressEngine.FormatBytes(VideoMemoryTestedBytes) +
-          " video memory checked" : "");
+        Detail = AdapterName + (VideoMemoryTestedBytes > 0 ? " · " + TrF("{0} video memory checked",
+          MemoryStressEngine.FormatBytes(VideoMemoryTestedBytes)) : "");
         // Calibrate before the clock starts.
         for (int i = 0; i < 6 && !run.Token.IsCancellationRequested; i++)
           DispatchOnce(m => run.Error(m), run.Info);
         run.EngineReady();
         Stopwatch sinceMemory = Stopwatch.StartNew();
         int pass = 0;
-        VideoMemoryPass(pass++, m => run.Error(m));
+        VideoMemoryPass(pass++, m => run.MemoryError(m));
         while (!run.Token.IsCancellationRequested) {
           double flops = DispatchOnce(m => run.Error(m), run.Info);
           run.AddGpuWork(flops / 1e9);
@@ -505,7 +504,7 @@ void check(uint3 id : SV_DispatchThreadID) {
           if (pause > 0 && run.Token.WaitHandle.WaitOne(pause))
             break;
           if (sinceMemory.Elapsed >= settings.MemoryPassInterval) {
-            VideoMemoryPass(pass++, m => run.Error(m));
+            VideoMemoryPass(pass++, m => run.MemoryError(m));
             sinceMemory.Restart();
           }
         }
@@ -517,7 +516,7 @@ void check(uint3 id : SV_DispatchThreadID) {
         run.AddEvent("warning", text);
         run.RequestStop(StressOutcome.CouldNotRun, text);
       } catch (D3D11Exception ex) {
-        run.CouldNotRun("The graphics card test stopped: " + ex.Message);
+        run.CouldNotRun(TrF("The graphics card test stopped: {0}", ex.Message));
       }
     }
 
@@ -525,9 +524,9 @@ void check(uint3 id : SV_DispatchThreadID) {
 
     /// <summary>The result when the graphics driver was reset during the test.</summary>
     internal static string DeviceResetMessage(string detail) {
-      return "The graphics driver was reset during the test (by this test or another program; " + detail.TrimEnd('.') +
-        "). This is not proof that the graphics card is unstable: run the test again with other programs closed. " +
-        "If the reset happens again during the test, the card is not stable at these settings.";
+      return TrF("The graphics driver was reset during the test (by this test or another program; {0}). This is not " +
+        "proof that the graphics card is unstable: run the test again with other programs closed. If the reset happens " +
+        "again during the test, the card is not stable at these settings.", detail.TrimEnd('.'));
     }
 
     /// <summary>The adapter a benchmark measures: the one with the most dedicated video memory (a discrete card before integrated graphics).</summary>

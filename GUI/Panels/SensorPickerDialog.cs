@@ -29,7 +29,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private readonly Font rowFont, captionFont;
 
     public SensorPickerDialog(Theme theme, List<ISensor> sensors, ISensor? current)
-      : base(theme, "Choose a sensor", "The panel remembers the sensor itself, so renaming it later changes nothing.") {
+      : base(theme, Tr("Choose a sensor"), Tr("The panel remembers the sensor itself, so renaming it later changes nothing.")) {
       this.sensors = sensors;
       rowFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       captionFont = Theme.CaptionFont(DeviceDpi);
@@ -38,11 +38,11 @@ namespace OpenHardwareMonitor.GUI.Panels {
 
       Panel content = new Panel { BackColor = theme.Background, Padding = new Padding(Px(24), Px(4), Px(24), Px(8)) };
       search = new ModernTextField { Theme = theme, Dock = DockStyle.Top, TextAlign = HorizontalAlignment.Left,
-        Placeholder = "Search sensors", AccessibleName = "Search sensors", Height = Px(32) };
+        Placeholder = Tr("Search sensors"), AccessibleName = Tr("Search sensors"), Height = Px(32) };
       search.TextChanged += delegate { Fill(); };
       list = new ListBox {
         Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = theme.Surface, ForeColor = theme.Text,
-        DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(30), IntegralHeight = false, AccessibleName = "Sensors"
+        DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(30), IntegralHeight = false, AccessibleName = Tr("Sensors")
       };
       list.DrawItem += DrawItem;
       list.DoubleClick += delegate {
@@ -56,13 +56,13 @@ namespace OpenHardwareMonitor.GUI.Panels {
       content.Controls.Add(gap);
       content.Controls.Add(search);
       SetContent(content);
-      AddButton("Choose", ButtonKind.Primary, () => {
+      AddButton(Tr("Choose"), ButtonKind.Primary, () => {
         if (list.SelectedItem is ISensor) {
           DialogResult = DialogResult.OK;
           Close();
         }
       });
-      AddButton("Cancel", ButtonKind.Secondary, () => {
+      AddButton(Tr("Cancel"), ButtonKind.Secondary, () => {
         DialogResult = DialogResult.Cancel;
         Close();
       });
@@ -82,8 +82,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
       list.Items.Clear();
       IHardware? last = null;
       foreach (ISensor s in sensors) {
-        string text = s.Hardware?.Name + " " + s.Name + " " + s.DefaultName + " " + s.SensorType +
-          (s.Hardware?.HardwareType == HardwareType.HDD ? " drive disk storage" : "");
+        string text = s.Hardware?.Name + " " + s.Name + " " + s.DefaultName + " " + s.SensorType + " " +
+          SensorTypeInfo.Title(s.SensorType, false) + (s.Hardware?.HardwareType == HardwareType.HDD ? " " + Tr("drive disk storage") : "");
         if (query.Length > 0 && text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) < 0)
           continue;
         if (s.Hardware != last) {
@@ -110,7 +110,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
         Size vs = TextRenderer.MeasureText(value, rowFont);
         TextRenderer.DrawText(e.Graphics, s.Name + (s.Name != s.DefaultName ? "  (" + s.DefaultName + ")" : ""), rowFont,
           new Rectangle(b.X + Px(12), b.Y, b.Width - vs.Width - Px(110), b.Height), UiTheme.Text, flags);
-        TextRenderer.DrawText(e.Graphics, Theme.Caption(s.SensorType.ToString()), captionFont,
+        TextRenderer.DrawText(e.Graphics, Theme.Caption(SensorTypeInfo.Title(s.SensorType, false)), captionFont,
           new Rectangle(b.Right - vs.Width - Px(100), b.Y, Px(90), b.Height), UiTheme.TextTertiary, flags);
         TextRenderer.DrawText(e.Graphics, value, rowFont, new Rectangle(b.Right - vs.Width, b.Y, vs.Width, b.Height),
           UiTheme.TextSecondary, flags | TextFormatFlags.Right);

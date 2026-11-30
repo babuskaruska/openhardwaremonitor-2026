@@ -118,3 +118,107 @@ test('text keeps whole code points', () => {
   assert.strictEqual(View.text('\u{1F600}'.repeat(10), 5), '\u{1F600}'.repeat(4) + '…');
   assert.strictEqual(View.text('a​b⁦c', 10), 'a b c');
 });
+
+// ---- the language (i18n.json) ------------------------------------------------------------
+
+const POLISH = {
+  language: 'pl', culture: 'pl-PL', plural: 'pl',
+  strings: {
+    'Good': 'Dobrze',
+    'Estimated from the parts': 'Oszacowane z części',
+    '{0} min ago': '{0} min temu',
+    '{0} so far': 'jak dotąd {0}',
+    '{0} · hottest: {1}': '{0} · najgorętszy: {1}',
+    '{0} sensors': { one: '{0} czujnik', few: '{0} czujniki', many: '{0} czujników', other: '{0} czujnika' },
+    '{0} drives': { one: 'jeden dysk', other: '{0} dysku' }
+  }
+};
+
+test('without a language, or with a broken one: English', () => {
+  for (const doc of [undefined, null, 42, 'pl', [], { strings: 'x' }, { strings: { a: 5, b: [] } }]) {
+    View.setStrings(doc);
+    assert.strictEqual(View.t('Good'), 'Good');
+    assert.strictEqual(View.tf('{0} so far', 'x'), 'x so far');
+    assert.strictEqual(View.tn(1, '{0} sensor', '{0} sensors'), '1 sensor');
+    assert.strictEqual(View.tn(5, '{0} sensor', '{0} sensors'), '5 sensors');
+    assert.strictEqual(View.culture(), undefined);
+    assert.strictEqual(View.language(), 'en');
+  }
+  // English from the server: no strings, no culture (the browser's own).
+  View.setStrings({ language: 'en', culture: '', plural: 'en', strings: {} });
+  assert.strictEqual(View.t('Good'), 'Good');
+  assert.strictEqual(View.culture(), undefined);
+});
+
+test('t and tf: the translation, else the English text; placeholders filled', () => {
+  View.setStrings(POLISH);
+  assert.strictEqual(View.language(), 'pl');
+  assert.strictEqual(View.culture(), 'pl-PL');
+  assert.strictEqual(View.t('Good'), 'Dobrze');
+  assert.strictEqual(View.t('Watch'), 'Watch');   // missing: English
+  assert.strictEqual(View.t('__proto__'), '__proto__');
+  assert.strictEqual(View.t('constructor'), 'constructor');
+  assert.strictEqual(View.tf('{0} · hottest: {1}', 'A', 'B'), 'A · najgorętszy: B');
+  assert.strictEqual(View.tf('Disconnected: {0}', 'x'), 'Disconnected: x');
+  assert.strictEqual(View.tf('{0} and {1}', 'a'), 'a and {1}');   // a missing argument stays visible
+  assert.strictEqual(View.tf('{{0}} {0}', '$&'), '{0} $&');     // braces escape; no replacement patterns
+  View.setStrings(null);
+});
+
+test('tn: Polish one, few and many, with the culture\'s number format', () => {
+  View.setStrings(POLISH);
+  const sensors = (n) => View.tn(n, '{0} sensor', '{0} sensors');
+  assert.strictEqual(sensors(1), '1 czujnik');
+  for (const n of [2, 3, 4, 22, 24, 102]) assert.strictEqual(sensors(n), n + ' czujniki', String(n));
+  for (const n of [0, 5, 11, 12, 13, 14, 21, 25, 112]) assert.strictEqual(sensors(n), n + ' czujników', String(n));
+  assert.strictEqual(sensors(1234), (1234).toLocaleString('pl-PL') + ' czujniki');   // 34: few
+  assert.strictEqual(sensors(12345), (12345).toLocaleString('pl-PL') + ' czujników');
+  // Forms that are missing fall back to "other"; a form may leave out the number.
+  assert.strictEqual(View.tn(1, '{0} drive', '{0} drives'), 'jeden dysk');
+  assert.strictEqual(View.tn(3, '{0} drive', '{0} drives'), '3 dysku');
+  // An untranslated counted text: the English forms.
+  assert.strictEqual(View.tn(1, '{0} fan', '{0} fans'), '1 fan');
+  assert.strictEqual(View.tn(2, '{0} fan', '{0} fans'), '2 fans');
+  View.setStrings(null);
+});
+
+test('plural rules match Hardware/Localization/PluralRules.cs', () => {
+  const pick = (rule, list) => list.map((n) => View.pluralCategory(rule, n));
+  assert.deepStrictEqual(pick('en', [0, 1, 2, -1]), ['other', 'one', 'other', 'one']);
+  assert.deepStrictEqual(pick('fr', [0, 1, 2]), ['one', 'one', 'other']);
+  assert.deepStrictEqual(pick('ru', [1, 21, 11, 2, 22, 12, 5]), ['one', 'one', 'many', 'few', 'few', 'many', 'many']);
+  assert.deepStrictEqual(pick('cs', [1, 2, 4, 5, 22]), ['one', 'few', 'few', 'other', 'other']);
+  assert.deepStrictEqual(pick('ja', [1, 2]), ['other', 'other']);
+  assert.deepStrictEqual(pick('xx', [1, 2]), ['one', 'other']);
+  // An unknown rule in the document means English.
+  View.setStrings({ ...POLISH, plural: 'klingon' });
+  assert.strictEqual(View.tn(2, '{0} sensor', '{0} sensors'), '2 czujnika');   // "other" under the English rule
+  View.setStrings(null);
+});
+
+test('the summary in another language', () => {
+  View.setStrings(POLISH);
+  const view = View.summaryView({
+    ...base(), power: { watts: 1500, source: 'Estimated' },
+    energyToday: { kWh: 1.5, cost: 0.4, currency: 'PLN' }, healthVerdict: 'Good',
+    alerts: [{ time: '2026-11-30T11:48:00Z', severity: 'Warning', title: 'T', message: 'M' }]
+  }, NOW);
+  assert.strictEqual(view.powerSource, 'Oszacowane z części');
+  assert.strictEqual(view.power, (1500).toLocaleString('pl-PL', { maximumFractionDigits: 0 }));
+  assert.strictEqual(view.energy, (1.5).toLocaleString('pl-PL', { minimumFractionDigits: 2 }));
+  assert.ok(view.cost.startsWith('jak dotąd '));
+  assert.strictEqual(view.verdict, 'Dobrze');
+  assert.strictEqual(view.verdictClass, 'good');
+  assert.strictEqual(view.alerts[0].when, '12 min temu');
+  View.setStrings(null);
+});
+
+test('a hostile culture is ignored', () => {
+  for (const culture of ['not a culture!', 'x'.repeat(100), 5, {}]) {
+    View.setStrings({ language: 'pl', culture, plural: 'pl', strings: {} });
+    assert.strictEqual(View.culture(), undefined, String(culture));
+  }
+  View.setStrings({ language: '<script>', strings: {} });
+  assert.strictEqual(View.language(), 'en');
+  View.setStrings(null);
+});

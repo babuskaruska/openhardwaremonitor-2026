@@ -25,8 +25,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     internal SettingsCategory(string id, string title, string description, SettingsGlyph glyph,
       Action<SettingsPanel>? build, int index) {
       Id = id;
-      Title = title;
-      Description = description;
+      // The settings API translates its own texts (docs/translation.md).
+      Title = Tr(title);
+      Description = Tr(description);
       Glyph = glyph;
       Build = build;
       Index = index;
@@ -37,8 +38,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public string Description { get; }
     public SettingsGlyph Glyph { get; }
 
-    /// <summary>More words the category is found by in the search.</summary>
-    public string? Keywords { get; set; }
+    /// <summary>More words the category is found by in the search (in English and the language in use).</summary>
+    public string? Keywords {
+      get { return keywords; }
+      set { keywords = SettingsPanel.Bilingual(value); }
+    }
+    private string? keywords;
 
     /// <summary>
     /// Resets this category's settings to their defaults; null when the
@@ -47,7 +52,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public Action? Reset { get; set; }
 
     /// <summary>What Reset changes, in a sentence for the confirmation.</summary>
-    public string? ResetSummary { get; set; }
+    public string? ResetSummary {
+      get { return resetSummary; }
+      set { resetSummary = value == null ? null : Tr(value); }
+    }
+    private string? resetSummary;
 
     internal Action<SettingsPanel>? Build { get; }
     internal bool Built { get; set; }
@@ -93,8 +102,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
       header = new PageHeader {
         Dock = DockStyle.Top,
-        Title = "Settings",
-        Subtitle = "Changes apply immediately unless noted."
+        Title = Tr("Settings"),
+        Subtitle = Tr("Changes apply immediately unless noted.")
       };
       scroller = new BufferedScrollPanel { Dock = DockStyle.Fill, AutoScroll = true, TabIndex = 3 };
       scroller.Resize += delegate { LayoutSections(); };
@@ -258,8 +267,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private SettingsSection? FindSection(SettingsCategory category, string title) {
+      // Callers name the section in English; the section holds its translated title.
+      string translated = Tr(title);
       foreach (SettingsSection section in sections)
-        if (section.Category == category && string.Equals(section.Title, title, StringComparison.OrdinalIgnoreCase))
+        if (section.Category == category && (string.Equals(section.Title, title, StringComparison.OrdinalIgnoreCase) ||
+          string.Equals(section.Title, translated, StringComparison.OrdinalIgnoreCase)))
           return section;
       return null;
     }
@@ -322,9 +334,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SettingsCategory? category = SelectedCategory;
       if (category?.Reset == null)
         return;
-      if (!ModernMessage.Confirm(FindForm(), "Reset " + category.Title + " to defaults?",
-        (category.ResetSummary ?? "The settings in this category go back to how they were when OHM Bench was new.") +
-        " Settings in other categories and everything learned stay as they are.", "Reset"))
+      if (!ModernMessage.Confirm(FindForm(), TrF("Reset {0} to defaults?", category.Title),
+        (category.ResetSummary ?? Tr("The settings in this category go back to how they were when OHM Bench was new.")) +
+        " " + Tr("Settings in other categories and everything learned stay as they are."), Tr("Reset")))
         return;
       category.Reset();
       RefreshValues();
@@ -404,11 +416,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (IsSearching) {
         string query = (search?.Text ?? "").Trim();
-        categoryHeader!.Set(total == 0 ? "No results" : "Search results",
+        categoryHeader!.Set(total == 0 ? Tr("No results") : Tr("Search results"),
           total == 0
-            ? "Nothing matches “" + query + "”. Try a shorter word, or one such as fan, tray, price or backup."
-            : (total == 1 ? "1 setting matches" : total.ToString(CultureInfo.CurrentCulture) + " settings match") +
-              " “" + query + "”. Each one works right here; its category is named above it.",
+            ? TrF("Nothing matches “{0}”. Try a shorter word, or one such as fan, tray, price or backup.", query)
+            : string.Format(CultureInfo.CurrentCulture, TrNFormat(total,
+              "{0} setting matches “{1}”. Each one works right here; its category is named above it.",
+              "{0} settings match “{1}”. Each one works right here; its category is named above it."), total, query),
           false);
       } else if (selected != null) {
         categoryHeader!.Set(selected.Title, selected.Description, selected.Reset != null);
@@ -419,8 +432,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     // ---- sections ---------------------------------------------------------------------
 
+    /// <summary>
+    /// Search words in English and, when another language is in use, in that
+    /// language too, so "fahrenheit" finds the unit in any language.
+    /// </summary>
+    internal static string? Bilingual(string? english) {
+      if (english == null)
+        return null;
+      string translated = Tr(english);
+      return ReferenceEquals(translated, english) || translated == english ? english : english + " " + translated;
+    }
+
     public SettingsSection AddSection(string title, string? description = null) {
-      SettingsSection section = new SettingsSection(title, description) { Theme = theme };
+      SettingsSection section = new SettingsSection(Tr(title), description == null ? null : Tr(description)) { Theme = theme };
       section.Category = building ?? (HasCategories ? categories[categories.Count - 1] : null);
       section.HeightChanged += delegate { LayoutSections(); };
       section.EyebrowClicked += delegate {
@@ -665,6 +689,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void AddToggle(string title, string? description, Func<bool> get, Action<bool> set,
       Func<bool>? enabled = null) {
+      title = Tr(title);
+      description = TrOrNull(description);
       ToggleSwitch toggle = new ToggleSwitch { AccessibleName = title };
       SettingRow row = null!;
       row = AddRow(title, description, toggle, () => {
@@ -683,6 +709,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void AddChoice(string title, string? description, string[] options, Func<int> get,
       Action<int> set) {
+      title = Tr(title);
+      description = TrOrNull(description);
+      options = Array.ConvertAll(options, Tr);
       SegmentedControl choice = new SegmentedControl { Items = options, AccessibleName = title };
       SettingRow row = null!;
       row = AddRow(title, description, choice, () => row.Sync(() => choice.SelectedIndex = get()));
@@ -702,6 +731,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void AddButton(string title, string? description, string buttonText, Action action,
       ButtonKind kind = ButtonKind.Secondary, Func<bool>? visible = null,
       Func<string>? describe = null) {
+      title = Tr(title);
+      description = TrOrNull(description);
+      buttonText = Tr(buttonText);
       ModernButton button = new ModernButton { Text = buttonText, Kind = kind };
       SettingRow row = AddRow(title, describe != null ? describe() : description, button,
         visible == null ? null : () => button.Visible = visible());
@@ -714,12 +746,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>A row with any shared control as its editor, such as a text field.</summary>
     public void AddEditor(string title, string? description, ModernControl editor) {
+      title = Tr(title);
+      description = TrOrNull(description);
       if (string.IsNullOrEmpty(editor.AccessibleName))
         editor.AccessibleName = title;
       AddRow(title, description, editor, null);
     }
 
     public void AddInfo(string title, Func<string> text) {
+      title = Tr(title);
       SettingRow row = AddRow(title, text(), null, null);
       row.DescriptionProvider = text;
     }
@@ -729,6 +764,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// true, for actions that apply only sometimes (such as downloading an
     /// available update). Re-evaluated whenever the values are refreshed.
     /// </summary>
+    private static string? TrOrNull(string? text) => text == null ? null : Tr(text);
+
     public void ShowLastRowWhen(Func<bool> visible) {
       LastRow.ShownProvider = visible;
       RefreshValues();
@@ -742,7 +779,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>More words the row added last is found by, such as "fahrenheit" for the unit.</summary>
     public void KeywordsForLastRow(string keywords) {
-      LastRow.Keywords = keywords;
+      LastRow.Keywords = SettingsPanel.Bilingual(keywords);
     }
 
     /// <summary>
@@ -750,7 +787,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// "Restart to apply"; null hides it. Re-read on every refresh.
     /// </summary>
     public void BadgeForLastRow(Func<string?> badge) {
-      LastRow.BadgeProvider = badge;
+      LastRow.BadgeProvider = () => {
+        string? text = badge();
+        return text == null ? null : Tr(text);
+      };
       LastRow.RefreshValues();
     }
 

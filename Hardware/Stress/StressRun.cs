@@ -118,7 +118,11 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     }
 
     public void AddEvent(string kind, string message, int? core = null, int? logical = null) {
-      StressEvent e = new StressEvent(Elapsed, kind, message, core) { LogicalProcessor = logical };
+      // Whether the message already names the core (by its label, which is not translated).
+      bool namesCore = core.HasValue && core.Value >= 0 && core.Value < Topology.Cores.Count &&
+        Topology.Cores[core.Value].Label.Length > 0 &&
+        message.IndexOf(Topology.Cores[core.Value].Label, StringComparison.Ordinal) >= 0;
+      StressEvent e = new StressEvent(Elapsed, kind, message, core) { LogicalProcessor = logical, NamesCore = namesCore };
       lock (sync) {
         if (events.Count < MaxEvents)
           events.Add(e);
@@ -139,6 +143,17 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       if (Options.StopOnError)
         RequestStop(StressOutcome.Failed, message);
     }
+
+    /// <summary>A memory error (main or video memory): an <see cref="Error"/> kept as the run's first memory error.</summary>
+    public void MemoryError(string message, int? logical = null) {
+      Interlocked.CompareExchange(ref firstMemoryError, message, null);
+      Error(message, logical);
+    }
+
+    private string? firstMemoryError;
+
+    /// <summary>The first memory error's message, or null.</summary>
+    public string? FirstMemoryError => Volatile.Read(ref firstMemoryError);
 
     /// <summary>A Windows hardware error record. Always fails the run (it does not have to stop).</summary>
     public void Whea(string message, int? logical) {

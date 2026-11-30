@@ -119,7 +119,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         StopSession();
       }
       if (running != null && running != Thread.CurrentThread && !running.Join(TimeSpan.FromSeconds(3)))
-        problem = "The capture thread did not stop in time.";
+        problem = Tr("The capture thread did not stop in time.");
       lock (sync) {
         if (state == CaptureState.Running || state == CaptureState.Starting)
           state = CaptureState.Off;
@@ -168,9 +168,9 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         state = CaptureState.Running;
         int status = EtwNative.ProcessTrace(&handle, 1, IntPtr.Zero, IntPtr.Zero);
         if (status != EtwNative.ErrorSuccess && status != EtwNative.ErrorCancelled && !stopRequested)
-          Fail(CaptureState.Unavailable, "Reading the events stopped (error " + Code(status) + ").");
+          Fail(CaptureState.Unavailable, TrF("Reading the events stopped (error {0}).", Code(status)));
       } catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) {
-        Fail(CaptureState.Unavailable, "Event tracing is not available on this system.");
+        Fail(CaptureState.Unavailable, Tr("Event tracing is not available on this system."));
       } finally {
         lock (sync) {
           Interlocked.CompareExchange(ref active, null, this);
@@ -203,12 +203,12 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
             status = EtwNative.StartTrace(out handle, SessionName, properties);
           }
           if (status == EtwNative.ErrorAccessDenied) {
-            Fail(CaptureState.NeedsAdministrator, "Frame rate capture needs OHM Bench to run as administrator " +
-              "(or your account in the Performance Log Users group).");
+            Fail(CaptureState.NeedsAdministrator, Tr("Frame rate capture needs OHM Bench to run as administrator " +
+              "(or your account in the Performance Log Users group)."));
             return false;
           }
           if (status != EtwNative.ErrorSuccess) {
-            Fail(CaptureState.Unavailable, "Windows did not start the event session (error " + Code(status) + ").");
+            Fail(CaptureState.Unavailable, TrF("Windows did not start the event session (error {0}).", Code(status)));
             return false;
           }
           sessionHandle = handle;
@@ -219,7 +219,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         bool d3d9 = Enable(PresentEvents.D3d9Provider, PresentEvents.D3d9Events);
         bool kernel = Enable(PresentEvents.DxgKrnlProvider, PresentEvents.KernelEvents, KernelKeywords);
         if (!dxgi && !d3d9 && !kernel) {
-          Fail(CaptureState.Unavailable, "Windows did not enable the graphics events.");
+          Fail(CaptureState.Unavailable, Tr("Windows did not enable the graphics events."));
           return false;
         }
 
@@ -236,7 +236,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
           if (trace == EtwNative.InvalidProcessTraceHandle) {
             int error = Marshal.GetLastPInvokeError();
             Fail(error == EtwNative.ErrorAccessDenied ? CaptureState.NeedsAdministrator : CaptureState.Unavailable,
-              "Windows did not open the event session (error " + Code(error) + ").");
+              TrF("Windows did not open the event session (error {0}).", Code(error)));
             return false;
           }
           lock (sync) {

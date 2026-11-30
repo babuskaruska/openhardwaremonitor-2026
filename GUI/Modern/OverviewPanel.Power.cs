@@ -55,9 +55,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
   partial class OverviewHeader {
 
-    private const string PowerLabelMeasured = "PC POWER  ›";
-    private const string PowerLabelEstimated = "PC POWER · EST  ›";
-    private const string PowerLabelCalibrated = "PC POWER · CAL  ›";
+    private static string PowerLabelMeasured => Tr("PC POWER  ›");
+    private static string PowerLabelEstimated => Tr("PC POWER · EST  ›");
+    private static string PowerLabelCalibrated => Tr("PC POWER · CAL  ›");
     private string PowerLabel = PowerLabelMeasured;
 
     /// <summary>Marks the figure as estimated ("EST") or calibrated ("CAL"); null for measured.</summary>

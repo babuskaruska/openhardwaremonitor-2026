@@ -106,7 +106,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     public static string Kilometres(double km, CultureInfo? culture = null) {
       CultureInfo c = culture ?? CultureInfo.InvariantCulture;
       if (km < 1)
-        return "under 1 km";
+        return Tr("under 1 km");
       return km.ToString(km < 10 ? "0.#" : "0", c) + " km";
     }
 
@@ -114,11 +114,13 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     public static string Basis(Co2Report r, CultureInfo? culture = null) {
       CultureInfo c = culture ?? CultureInfo.InvariantCulture;
       string average = Math.Round(r.AverageGramsPerKWh).ToString("0", c) + " g/kWh";
-      string place = r.Country == "WORLD" ? "The world average" : Possessive(r.CountryName) + " grid";
+      // English says "Estonia's grid"; other languages get the plain name for their own grammar.
+      string place = r.Country == "WORLD" ? Tr("The world average")
+        : TrF("{0} grid", OpenHardwareMonitor.Localization.Translations.Current.IsSource ? Possessive(r.CountryName) : Tr(r.CountryName));
       if (r.Mode == Co2Mode.Hourly)
-        return place + " hour by hour from " + HourlySourceName + " where known, else " + average + " (" +
-          r.AverageYear.ToString(c) + " average, Ember)";
-      return place + ", " + average + " on average in " + r.AverageYear.ToString(c) + " (Ember)";
+        return TrF("{0} hour by hour from {1} where known, else {2} ({3} average, Ember)", place, HourlySourceName,
+          average, r.AverageYear.ToString(c));
+      return TrF("{0}, {1} on average in {2} (Ember)", place, average, r.AverageYear.ToString(c));
     }
 
     private static string Possessive(string name) {

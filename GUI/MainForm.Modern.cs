@@ -52,12 +52,12 @@ namespace OpenHardwareMonitor.GUI {
       ToolStripManager.Renderer = new ModernMenuRenderer(uiTheme);
       ModernMenuRenderer.Apply(mainMenu, uiTheme);
 
-      overviewMenuItem = new ToolStripMenuItem("Overview", null,
+      overviewMenuItem = new ToolStripMenuItem(Tr("Overview"), null,
         delegate { ShowOverview(); }) {
         ShortcutKeys = Keys.Control | Keys.D1,
         Checked = true
       };
-      allSensorsMenuItem = new ToolStripMenuItem("All sensors", null,
+      allSensorsMenuItem = new ToolStripMenuItem(Tr("All sensors"), null,
         delegate { ShowDetails(null); }) {
         ShortcutKeys = Keys.Control | Keys.D2
       };

@@ -177,22 +177,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void UpdateState() {
       bool sessions = summaries.Count > 0;
       if (live.Mode == CaptureMode.Off) {
-        SetState("Game lab is off", "Turn it on to see the frame rate of the game you play and keep a record of each " +
-          "session: frame rate, lows, temperatures, power and cost. Sessions recorded earlier stay below.", "Turn on",
+        SetState(Tr("Game lab is off"), Tr("Turn it on to see the frame rate of the game you play and keep a record of each " +
+          "session: frame rate, lows, temperatures, power and cost. Sessions recorded earlier stay below."), Tr("Turn on"),
           () => TurnOnRequested?.Invoke(this, EventArgs.Empty));
       } else if (live.Capture == CaptureState.NeedsAdministrator) {
-        SetState("Frame rate capture needs administrator rights",
-          "Windows lets a program read its graphics events (the method PresentMon uses, nothing is injected into games) " +
+        SetState(Tr("Frame rate capture needs administrator rights"),
+          Tr("Windows lets a program read its graphics events (the method PresentMon uses, nothing is injected into games) " +
           "only with administrator rights or as a member of the Performance Log Users group. Start OHM Bench as " +
-          "administrator, then start the game." + (live.Checking != null ? " In front now: " + live.Checking + "." : ""),
+          "administrator, then start the game.") + (live.Checking != null ? " " + TrF("In front now: {0}.", live.Checking) : ""),
           null, null);
       } else if (live.Capture == CaptureState.Unavailable) {
-        SetState("Frame rate capture is not available", live.CaptureProblem ?? "Windows did not start the event session.",
+        SetState(Tr("Frame rate capture is not available"), live.CaptureProblem ?? Tr("Windows did not start the event session."),
           null, null);
       } else if (!live.Playing && !sessions) {
-        SetState("No game yet", "Start a game in full screen or borderless. Game lab notices it after a few seconds, " +
+        SetState(Tr("No game yet"), Tr("Start a game in full screen or borderless. Game lab notices it after a few seconds, " +
           "shows its frame rate here and keeps a record of each session. A windowed game counts once you add it to " +
-          "your list of games.", "Game lab settings", () => SettingsRequested?.Invoke(this, EventArgs.Empty));
+          "your list of games."), Tr("Game lab settings"), () => SettingsRequested?.Invoke(this, EventArgs.Empty));
       } else {
         SetState(null, null, null, null);
       }
@@ -258,9 +258,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class GameLabHeader : Control {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
-    private const string TitleText = "Game lab";
-    private const string SubtitleText = "Frame rate, lows and what held them back, for every game you play. " +
-      "Measured from Windows' own graphics events; nothing is injected into games.";
+    private static string TitleText => Tr("Game lab");
+    private static string SubtitleText => Tr("Frame rate, lows and what held them back, for every game you play. " +
+      "Measured from Windows' own graphics events; nothing is injected into games.");
 
     private readonly ModernButton back;
     private Theme theme = Theme.Current;
@@ -268,7 +268,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Font? titleFont, subtitleFont, lampFont;
     private string lamp = "";
     private HealthLamp lampKind;
-    private string backText = "Overview";
+    private string backText = Tr("Overview");
     private int rightInset;
 
     public GameLabHeader() {
@@ -277,7 +277,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.Selectable, false);
       TabStop = false;
       // Outlined, like Back on the sensor history and PCs pages; a real button, so Tab reaches it.
-      back = new ModernButton { Kind = ButtonKind.Secondary, Text = "‹  " + backText, AccessibleName = "Back" };
+      back = new ModernButton { Kind = ButtonKind.Secondary, Text = "‹  " + backText, AccessibleName = Tr("Back") };
       back.Click += delegate { BackClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(back);
     }
@@ -287,7 +287,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public string BackText {
       get { return backText; }
       set {
-        backText = string.IsNullOrEmpty(value) ? "Back" : value;
+        backText = string.IsNullOrEmpty(value) ? Tr("Back") : value;
         back.Text = "‹  " + backText;
         UpdateHeight();
       }
@@ -426,13 +426,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class GameLabFooter : Control {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak;
-    private const string Text1 =
+    private static string Text1 => Tr(
       "Frame times are the time between two presents of the game's swap chain, from Windows' DXGI, Direct3D 9 and " +
       "graphics kernel events (the PresentMon method). Average FPS is frames over time. The 1 % and 0.1 % lows are " +
       "1000 divided by the 99th and 99.9th percentile frame time (PresentMon's percentile, CapFrameX's P1 and P0.1). " +
       "Stability is the 1 % low as a share of the average. Per game, the 1 % low is the average of its sessions' lows, " +
       "weighted by playing time. Energy and cost come from the Energy page's figure, so they are as exact as it is. " +
-      "Sessions shorter than a minute are not kept. Everything stays on this PC, in game-sessions.json in the data folder.";
+      "Sessions shorter than a minute are not kept. Everything stays on this PC, in game-sessions.json in the data folder.");
 
     private readonly ModernButton settingsButton;
     private Theme theme = Theme.Current;
@@ -445,7 +445,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       SetStyle(ControlStyles.Selectable, false);
       TabStop = false;
-      settingsButton = new ModernButton { Text = "Game lab settings", Kind = ButtonKind.Subtle };
+      settingsButton = new ModernButton { Text = Tr("Game lab settings"), Kind = ButtonKind.Subtle };
       settingsButton.Click += delegate { SettingsClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(settingsButton);
     }

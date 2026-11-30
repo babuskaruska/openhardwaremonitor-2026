@@ -433,7 +433,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
           string device = b.Device == ThrottleDevice.Cpu ? "CPU" : "GPU";
           string what = ThrottleText.Noun(b.Reason) +
             (b.Detail != null && b.Reason != ThrottleReason.Other ? " (" + b.Detail + ")" : "") +
-            (b.Threshold > 1 ? " (from its temperature limit)" : "");
+            (b.Threshold > 1 ? " " + Tr("(from its temperature limit)") : "");
           int at = watched.FindIndex(w => w.StartsWith(device + ": ", StringComparison.Ordinal));
           if (at < 0)
             watched.Add(device + ": " + what);

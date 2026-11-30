@@ -113,25 +113,25 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     public static string KindName(SensorType type) {
       switch (type) {
-        case SensorType.Temperature: return "Temperatures";
-        case SensorType.Clock: return "Clocks";
-        case SensorType.Load: return "Loads";
-        case SensorType.Power: return "Power";
-        case SensorType.Voltage: return "Voltages";
-        case SensorType.Current: return "Currents";
-        case SensorType.Fan: return "Fan speeds";
-        case SensorType.Control: return "Fan controls";
-        case SensorType.Flow: return "Flow";
-        case SensorType.Level: return "Levels";
-        case SensorType.Energy: return "Energy";
+        case SensorType.Temperature: return Tr("Temperatures");
+        case SensorType.Clock: return Tr("Clocks");
+        case SensorType.Load: return Tr("Loads");
+        case SensorType.Power: return Tr("Power");
+        case SensorType.Voltage: return Tr("Voltages");
+        case SensorType.Current: return Tr("Currents");
+        case SensorType.Fan: return Tr("Fan speeds");
+        case SensorType.Control: return Tr("Fan controls");
+        case SensorType.Flow: return Tr("Flow");
+        case SensorType.Level: return Tr("Levels");
+        case SensorType.Energy: return Tr("Energy");
         case SensorType.Data:
-        case SensorType.SmallData: return "Memory use";
-        case SensorType.Throughput: return "Throughput";
-        case SensorType.Timing: return "Timings";
-        case SensorType.Factor: return "Counters";
-        case SensorType.Frequency: return "Frequencies";
-        case SensorType.TimeSpan: return "Times";
-        case SensorType.Limit: return "Limits";
+        case SensorType.SmallData: return Tr("Memory use");
+        case SensorType.Throughput: return Tr("Throughput");
+        case SensorType.Timing: return Tr("Timings");
+        case SensorType.Factor: return Tr("Counters");
+        case SensorType.Frequency: return Tr("Frequencies");
+        case SensorType.TimeSpan: return Tr("Times");
+        case SensorType.Limit: return Tr("Limits");
         default: return type.ToString();
       }
     }
@@ -207,15 +207,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         string? note = null;
         if (unsupported.Count > 0 && tier != AccessTier.Deep &&
           (h.HardwareType == HardwareType.CPU || h.HardwareType == HardwareType.Mainboard || h.HardwareType == HardwareType.RAM))
-          note = "Needs the PawnIO driver and administrator rights (Settings › Hardware access).";
+          note = Tr("Needs the PawnIO driver and administrator rights (Settings › Hardware access).");
         else if (h.HardwareType == HardwareType.CPU && energy != null && energy.CpuPowerEstimated)
-          note = "Processor power is estimated from its load and limits.";
+          note = Tr("Processor power is estimated from its load and limits.");
         if (h.HardwareType == HardwareType.PowerMonitor)
           note = energy?.Now?.Source == Energy.PowerSource.MeasuredPsu
-            ? "Wall power comes from the power supply's own telemetry."
+            ? Tr("Wall power comes from the power supply's own telemetry.")
             : energy?.Now?.Source == Energy.PowerSource.Calibrated
-              ? "Computed from the parts and corrected against your wall meter reading."
-              : "Computed from the parts plus rules of thumb for the rest; a plug-in wall meter is more accurate.";
+              ? Tr("Computed from the parts and corrected against your wall meter reading.")
+              : Tr("Computed from the parts plus rules of thumb for the rest; a plug-in wall meter is more accurate.");
         if (measured.Count + estimated.Count + calibrated.Count + unsupported.Count == 0)
           continue;
         rows.Add(new CoverageRow {
@@ -236,10 +236,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// <summary>"12 measured · 2 estimated".</summary>
     public static string Count(CoverageRow row) {
       CultureInfo c = CultureInfo.InvariantCulture;
-      string text = row.MeasuredCount.ToString(c) + " measured";
-      if (row.EstimatedCount > 0)
-        text += " · " + row.EstimatedCount.ToString(c) + " estimated";
-      return text;
+      return row.EstimatedCount > 0
+        ? TrF("{0} measured · {1} estimated", row.MeasuredCount.ToString(c), row.EstimatedCount.ToString(c))
+        : TrF("{0} measured", row.MeasuredCount.ToString(c));
     }
   }
 }

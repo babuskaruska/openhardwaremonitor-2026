@@ -1,0 +1,724 @@
+# Texts the coverage report should not count as untranslated interface text:
+# machine output, ids, names from the hardware, texts for maintainers.
+# One per line: a file (the whole file is not interface text), or
+# file<TAB>text for one literal. Paths are relative to the repository root.
+Hardware/Localization/Catalog.cs
+Hardware/Localization/Translations.cs
+Utilities/HttpServer.cs	Bad request.
+Utilities/HttpServer.cs	Method not allowed.
+Utilities/HttpServer.cs	Remote connections are disabled.
+Utilities/HttpServer.cs	An access token is required.
+Utilities/HttpServer.cs	Not found.
+Utilities/HttpServer.cs	Authorization
+Utilities/HttpServer.cs	Sensor data is temporarily unavailable.
+Utilities/HttpServer.cs	OHM Bench
+Utilities/HttpServer.cs	The diagnostics could not be generated.
+Utilities/HttpServer.cs	Cooling health is not available.
+Utilities/HttpServer.cs	The cooling report could not be generated.
+Utilities/HttpServer.cs	Energy is not available.
+Utilities/HttpServer.cs	The energy report could not be generated.
+Utilities/HttpServer.cs	Network data usage is not available.
+Utilities/HttpServer.cs	The network usage report could not be generated.
+Utilities/HttpServer.cs	Stress tests are not available.
+Utilities/HttpServer.cs	The stress test status could not be generated.
+Utilities/HttpServer.Summary.cs	Sensor data is temporarily unavailable.
+Utilities/HttpServer.Summary.cs	The summary could not be generated.
+GUI/MainForm.cs	OHM Bench 
+GUI/CrashForm.cs	OHM Bench
+GUI/DiagnosticsExport.cs	Drive wear
+GUI/DiagnosticsExport.cs	Throttling log
+GUI/DiagnosticsExport.cs	Network data usage
+GUI/DiagnosticsExport.cs	Stress tests
+GUI/DiagnosticsExport.cs	OHM Bench
+GUI/ProblemReporter.cs	OHM Bench problem report (the diagnostics export failed: 
+GUI/ProblemReporter.cs	Last application log entries:
+GUI/ProblemReporter.cs	OHM Bench problem report. The details could not be collected (
+GUI/FanCurveTunerService.cs	test load.
+GUI/FanCurveTunerService.cs	the user's own load.
+GUI/ReportFile.cs	OHM Bench 
+GUI/LightingService.cs	lights switched off
+GUI/LightingService.cs	devices back on their own effects
+GUI/LightingService.cs	devices keep their last colours
+GUI/CrashReporter.cs	Unnamed thread
+GUI/CrashReporter.cs	(The report could not be created.)
+GUI/CrashReporter.cs	OHM Bench
+GUI/SensorPoller.cs	 (the same error occurred 
+GUI/SensorPoller.cs	 more times since it was last logged).
+GUI/SensorPoller.cs	Deep (
+GUI/SensorPoller.cs	Base
+GUI/SystemTray.cs	OHM Bench
+GUI/StartupManager.cs	Open Hardware Monitor
+GUI/StartupManager.cs	Startup
+Program.cs	; the replaced files are in 
+Program.cs	as administrator.
+Program.cs	not as administrator.
+GUI/FanControlService.cs	GPU Core
+GUI/FanControlService.cs	CPU Package
+GUI/ShellLauncher.cs	the browser
+GUI/ShellLauncher.cs	Windows Settings
+GUI/SensorNode.cs	Active
+GUI/MainForm.Reports.cs	Drive wear
+GUI/MainForm.Reports.cs	Cooling health
+GUI/MainForm.Reports.cs	Throttling log
+GUI/MainForm.Reports.cs	Network data usage
+GUI/MainForm.Reports.cs	Stress tests
+GUI/MainForm.Reports.cs	OHM-*.json
+GUI/MainForm.Reports.cs	OHM-*.html
+GUI/MainForm.Reports.cs	OHM Bench
+GUI/MainForm.Reports.cs	GPU Core
+GUI/MainForm.Reports.cs	Memory
+GUI/MainForm.Reports.cs	CPU Core #1
+GUI/MainForm.PhoneNotifications.cs	Phone notifications
+GUI/MainForm.PhoneNotifications.cs	 turned on.
+GUI/MainForm.PhoneNotifications.cs	 turned off.
+GUI/MainForm.PhoneNotifications.cs	, notify.
+GUI/MainForm.PhoneNotifications.cs	MQTT and Home Assistant
+GUI/MainForm.Maintenance.cs	runs normally
+GUI/MainForm.Maintenance.cs	closed normally
+GUI/MainForm.Maintenance.cs	Deep (
+GUI/MainForm.Maintenance.cs	Base
+GUI/MainForm.Integrations.cs	, TLS
+GUI/MainForm.Community.cs	Cooling health
+GUI/MainForm.Community.cs	Drive wear
+GUI/MainForm.Community.cs	Throttling log
+GUI/MainForm.Extras.cs	Drive wear
+GUI/MainForm.Extras.cs	Network data usage
+GUI/MainForm.Extras.cs	Throttling log
+GUI/MainForm.LongHistory.cs	Sensor history
+GUI/MainForm.LongHistory.cs	Timeline
+GUI/MainForm.LongHistory.cs	50 MB
+GUI/MainForm.LongHistory.cs	100 MB
+GUI/MainForm.LongHistory.cs	200 MB
+GUI/MainForm.LongHistory.cs	500 MB
+GUI/MainForm.LongHistory.cs	1 GB
+GUI/MainForm.Recording.cs	; minimum and maximum reset.
+GUI/MainForm.GameLab.cs	Game lab
+GUI/MainForm.GameLab.cs	game.exe; other.exe
+GUI/MainForm.GameLab.cs	player.exe
+GUI/MainForm.Stress.cs	OHM Bench
+GUI/MainForm.Stress.cs	not available
+GUI/MainForm.Stress.cs	benchmark running
+GUI/MainForm.Stress.cs	storage benchmark running
+GUI/MainForm.Stress.cs	(could not be read)
+GUI/MainForm.Health.cs	Cleaned or repasted
+GUI/MainForm.Health.cs	Cleaned
+GUI/MainForm.Widgets.cs	Your widgets
+GUI/MainForm.SensorCustomization.cs	Average
+GUI/MainForm.SensorCustomization.cs	EST
+GUI/MainForm.SensorCustomization.cs	CAL
+GUI/MainForm.Resilience.cs
+GUI/Modern/Theme.cs	Segoe UI Variable Text
+GUI/Modern/Theme.cs	Segoe UI
+GUI/Modern/Theme.cs	Segoe UI Variable Text Semibold
+GUI/Modern/Theme.cs	Segoe UI Semibold
+GUI/Modern/Theme.cs	Bahnschrift SemiLight
+GUI/Modern/Theme.cs	Bahnschrift
+GUI/Modern/Theme.cs	Segoe UI Variable Display Semibold
+GUI/Modern/Theme.cs	Segoe UI Variable Display Semib
+GUI/Modern/Theme.cs	Bahnschrift SemiBold SemiConden
+GUI/Modern/Theme.cs	Bahnschrift SemiBold SemiCondensed
+GUI/Modern/Theme.cs	Bahnschrift SemiBold
+GUI/Modern/Theme.cs	Cascadia Mono
+GUI/Modern/Theme.cs	Consolas
+GUI/Modern/Theme.cs	Courier New
+GUI/Modern/Theme.cs	Explorer
+GUI/Modern/Dialogs.cs	OHM Bench
+GUI/Modern/NavigationBar.cs	OHM Bench
+GUI/Modern/OverviewPanel.Devices.cs	Charge Level
+GUI/Modern/OverviewPanel.Devices.cs	Charge Rate
+GUI/Modern/OverviewPanel.Devices.cs	Data Downloaded
+GUI/Modern/OverviewPanel.Devices.cs	Data Uploaded
+GUI/Modern/OverviewPanel.Devices.cs	Designed Capacity
+GUI/Modern/OverviewPanel.Devices.cs	Discharge Rate
+GUI/Modern/OverviewPanel.Devices.cs	Download Speed
+GUI/Modern/OverviewPanel.Devices.cs	Efficiency
+GUI/Modern/OverviewPanel.Devices.cs	Fully-Charged Capacity
+GUI/Modern/OverviewPanel.Devices.cs	Input
+GUI/Modern/OverviewPanel.Devices.cs	Network Utilization
+GUI/Modern/OverviewPanel.Devices.cs	Output
+GUI/Modern/OverviewPanel.Devices.cs	Remaining Time
+GUI/Modern/OverviewPanel.Devices.cs	Upload Speed
+GUI/Modern/OverviewPanel.Devices.cs	Voltage
+GUI/Modern/OverviewPanel.Devices.cs	Wear Level
+GUI/Modern/OverviewPanel.Specs.cs	CPU Core
+GUI/Modern/OverviewPanel.cs	0 RPM
+GUI/Modern/OverviewPanel.cs	Available Memory
+GUI/Modern/OverviewPanel.cs	Available Spare
+GUI/Modern/OverviewPanel.cs	CPU Package
+GUI/Modern/OverviewPanel.cs	CPU Total
+GUI/Modern/OverviewPanel.cs	D3D Dedicated Memory Total
+GUI/Modern/OverviewPanel.cs	D3D Dedicated Memory Used
+GUI/Modern/OverviewPanel.cs	D3D Shared Memory Total
+GUI/Modern/OverviewPanel.cs	D3D Shared Memory Used
+GUI/Modern/OverviewPanel.cs	GPU Core
+GUI/Modern/OverviewPanel.cs	GPU Memory Total
+GUI/Modern/OverviewPanel.cs	GPU Memory Used
+GUI/Modern/OverviewPanel.cs	Memory
+GUI/Modern/OverviewPanel.cs	Microarchitecture
+GUI/Modern/OverviewPanel.cs	Remaining Life
+GUI/Modern/OverviewPanel.cs	Used Memory
+GUI/Modern/OverviewPanel.cs	Used Space
+GUI/Modern/OverviewPanel.cs	Virtual Memory
+GUI/Modern/SettingsSearch.cs
+GUI/Modern/PcsPanel.cs	OHM Bench
+GUI/Modern/PcsPanel.cs	Critical
+GUI/Modern/PcsPanel.cs	Warning
+GUI/Modern/ReportSheets.cs	Key readings
+GUI/Modern/ReportSheets.cs	Logged sensors
+GUI/Modern/ReportSheets.cs	All sensors
+GUI/Modern/ReportSheets.cs	This part could not be collected: 
+GUI/Modern/ReportSheets.cs	1 KB
+GUI/Modern/AlertRulesDialog.cs	1 min
+GUI/Modern/AlertRulesDialog.cs	5 min
+GUI/Modern/AlertActionsDialog.cs	None
+GUI/Modern/AlertActionsDialog.cs	Chime
+GUI/Modern/AlertActionsDialog.cs	Warning
+GUI/Modern/AlertActionsDialog.cs	Critical
+GUI/Modern/AlertActionsDialog.cs	Nothing
+GUI/Modern/AlertActionsDialog.cs	Sleep
+GUI/Modern/AlertActionsDialog.cs	Shut down
+GUI/Modern/TestBench.cs	256 MB
+GUI/Modern/TestBench.cs	1 GB
+GUI/Modern/TestBench.cs	4 GB
+GUI/Modern/TestBench.cs	SEQ1M Q8T1
+GUI/Modern/TestBench.cs	RND4K Q32T1
+GUI/Modern/TestBench.cs	RND4K Q1T1
+GUI/Modern/TestBench.cs	Processor
+GUI/Modern/TestBench.cs	Graphics
+GUI/Modern/TestChooser.cs	5 min
+GUI/Modern/TestChooser.cs	10 min
+GUI/Modern/TestChooser.cs	30 min
+GUI/Modern/TestChooser.cs	60 min
+GUI/Modern/TestCertificate.cs	OHM Bench
+GUI/Modern/TestCertificate.cs	OHM Bench 
+GUI/Modern/TestPaint.cs	60 min
+GUI/Modern/CalibrationWizard.cs	Probe thermometer
+GUI/Modern/SensorCustomizeDialog.cs	Probe thermometer
+GUI/Modern/LightingCards.cs	All devices
+GUI/Modern/LightingCards.cs	All
+GUI/Modern/LightingControls.cs	Strip
+# Group C2: sensor names the widgets look up, undo step names (never shown), syntax examples, product names.
+GUI/Modern/GameLabText.cs	Kernel
+GUI/Modern/HealthReportImage.cs	OHM Bench
+GUI/Modern/HealthReportImage.cs	OHM Bench 
+GUI/Modern/HealthText.cs	0 min
+GUI/Panels/PanelDesignerCanvas.cs	Move
+GUI/Panels/PanelDesignerCanvas.cs	Resize
+GUI/Panels/PanelDesignerCanvas.cs	Nudge
+GUI/Panels/PanelDesignerProperties.cs	Edit 
+GUI/Panels/PanelDesignerProperties.cs	Remove background
+GUI/Panels/PanelDesignerProperties.cs	70 @warm; 85 @hot
+GUI/Widgets/WidgetFeed.cs	CPU Package
+GUI/Widgets/WidgetFeed.cs	Core (Tctl/Tdie)
+GUI/Widgets/WidgetFeed.cs	CPU Tctl
+GUI/Widgets/WidgetFeed.cs	Core (Tctl)
+GUI/Widgets/WidgetFeed.cs	Tctl
+GUI/Widgets/WidgetFeed.cs	Tdie
+GUI/Widgets/WidgetFeed.cs	CPU Core Max
+GUI/Widgets/WidgetFeed.cs	Core Max
+GUI/Widgets/WidgetFeed.cs	Package
+GUI/Widgets/WidgetFeed.cs	CPU PPT
+GUI/Widgets/WidgetFeed.cs	GPU Core
+GUI/Widgets/WidgetFeed.cs	GPU Package
+GUI/Widgets/WidgetFeed.cs	GPU Temperature
+GUI/Widgets/WidgetFeed.cs	GPU Edge
+GUI/Widgets/WidgetFeed.cs	GPU Hot Spot
+GUI/Widgets/WidgetFeed.cs	GPU Hotspot
+GUI/Widgets/WidgetFeed.cs	GPU Junction
+GUI/Widgets/WidgetFeed.cs	Hot Spot
+GUI/Widgets/WidgetFeed.cs	GPU Power
+GUI/Widgets/WidgetFeed.cs	GPU PPT
+GUI/Widgets/WidgetFeed.cs	GPU Total
+GUI/Widgets/WidgetFeed.cs	GPU Board Power
+GUI/Widgets/WidgetFeed.cs	Temperature
+GUI/Widgets/WidgetFeed.cs	Composite Temperature
+GUI/Widgets/WidgetFeed.cs	Drive Temperature
+GUI/Widgets/WidgetFeed.cs	Airflow Temperature
+GUI/Widgets/WidgetFeed.cs	Total Activity
+GUI/Widgets/WidgetFeed.cs	Activity
+GUI/Widgets/WidgetFeed.cs	Memory
+GUI/Widgets/WidgetFeed.cs	CPU Total
+GUI/Widgets/WidgetFeed.cs	Total
+GUI/Widgets/WidgetFeed.cs	GPU Memory Used
+GUI/Widgets/WidgetFeed.cs	D3D Dedicated Memory Used
+GUI/Widgets/WidgetFeed.cs	GPU Memory Total
+GUI/Widgets/WidgetFeed.cs	D3D Dedicated Memory Total
+GUI/Widgets/WidgetFeed.cs	Used Memory
+GUI/Widgets/WidgetFeed.cs	Available Memory
+GUI/Widgets/WidgetFeed.cs	Virtual Memory
+GUI/Widgets/WidgetFeed.cs	Used Space
+GUI/Widgets/WidgetFeed.cs	Read Rate
+GUI/Widgets/WidgetFeed.cs	Read Speed
+GUI/Widgets/WidgetFeed.cs	Write Rate
+GUI/Widgets/WidgetFeed.cs	Write Speed
+GUI/Widgets/WidgetFeed.cs	Remaining Life
+GUI/Widgets/WidgetFeed.cs	Download Speed
+GUI/Widgets/WidgetFeed.cs	Upload Speed
+GUI/Widgets/WidgetFeed.cs	Data Downloaded
+GUI/Widgets/WidgetFeed.cs	Data Uploaded
+GUI/Widgets/WidgetFeed.cs	Network Utilization
+GUI/Widgets/WidgetFeed.cs	PC power (wall)
+GUI/Widgets/WidgetFeed.cs	Today
+GUI/Widgets/WidgetFeed.cs	Rest
+GUI/Widgets/WidgetManager.cs	Progman
+GUI/Widgets/WidgetManager.cs	OHM Bench widget hotkey
+# Group D: reports, PC doctor, recording (ids, keys matched in code, sensor names, maintainer text)
+Hardware/Reports/HardwareVerification.cs
+Hardware/Reports/DiagnosticBundle.cs
+Hardware/Reports/ReportHtml.cs
+Hardware/Recording/RecordingReport.cs
+Hardware/Reports/HealthReport.cs	Reports
+Hardware/Reports/HealthReport.cs	OHM Bench 
+Hardware/Reports/HealthReportBuilder.cs	Designed Capacity
+Hardware/Reports/HealthReportBuilder.cs	Fully-Charged Capacity
+Hardware/Reports/HealthReportBuilder.cs	Wear Level
+Hardware/Reports/HealthReportBuilder.cs	Windows
+Hardware/Reports/HealthReportBuilder.cs	Version
+Hardware/Reports/HealthReportBuilder.cs	Build
+Hardware/Reports/HealthReportBuilder.cs	BIOS version
+Hardware/Reports/HealthReportBuilder.cs	BIOS date
+Hardware/Reports/HealthReportBuilder.cs	Installed
+Hardware/Reports/HealthReportBuilder.cs	Speed
+Hardware/Reports/HealthReportBuilder.cs	Video memory
+Hardware/Reports/HealthReportBuilder.cs	Capacity
+Hardware/Reports/HealthReportBuilder.cs	Access
+Hardware/Reports/HealthReportBuilder.cs	Idle
+Hardware/Reports/HealthReportBuilder.cs	Light
+Hardware/Reports/HealthReportBuilder.cs	Medium
+Hardware/Reports/HealthReportBuilder.cs	Heavy
+Hardware/Reports/HealthReportBuilder.cs	Cooling
+Hardware/Reports/HealthReportBuilder.cs	Drives
+Hardware/Reports/HealthReportBuilder.cs	Battery
+Hardware/Reports/HealthReportBuilder.cs	Throttling
+Hardware/Reports/HealthReportBuilder.cs	Stability
+Hardware/Reports/HealthReportBuilder.cs	Windows errors
+Hardware/Reports/HealthReportBuilder.cs	Performance
+Hardware/Reports/HealthReportBuilder.cs	Processor, one core
+Hardware/Reports/HealthReportBuilder.cs	Processor, all cores
+Hardware/Reports/HealthReportBuilder.cs	Memory read
+Hardware/Reports/HealthReportBuilder.cs	Memory write
+Hardware/Reports/HealthReportBuilder.cs	Memory copy
+Hardware/Reports/HealthReportBuilder.cs	Memory latency
+Hardware/Reports/HealthReportBuilder.cs	Graphics card
+Hardware/Reports/InventoryBuilder.cs	Module
+Hardware/Reports/InventoryBuilder.cs	System
+Hardware/Reports/InventoryBuilder.cs	Windows
+Hardware/Reports/InventoryBuilder.cs	Version
+Hardware/Reports/InventoryBuilder.cs	Build
+Hardware/Reports/InventoryBuilder.cs	Architecture
+Hardware/Reports/InventoryBuilder.cs	Running for
+Hardware/Reports/InventoryBuilder.cs	Logical processors
+Hardware/Reports/InventoryBuilder.cs	OHM Bench
+Hardware/Reports/InventoryBuilder.cs	Runtime
+Hardware/Reports/InventoryBuilder.cs	Process
+Hardware/Reports/InventoryBuilder.cs	Computer
+Hardware/Reports/InventoryBuilder.cs	Manufacturer
+Hardware/Reports/InventoryBuilder.cs	Product
+Hardware/Reports/InventoryBuilder.cs	Family
+Hardware/Reports/InventoryBuilder.cs	Serial number
+Hardware/Reports/InventoryBuilder.cs	Motherboard and BIOS
+Hardware/Reports/InventoryBuilder.cs	Firmware
+Hardware/Reports/InventoryBuilder.cs	BIOS version
+Hardware/Reports/InventoryBuilder.cs	BIOS date
+Hardware/Reports/InventoryBuilder.cs	Board
+Hardware/Reports/InventoryBuilder.cs	Embedded controller
+Hardware/Reports/InventoryBuilder.cs	Sensor chip
+Hardware/Reports/InventoryBuilder.cs	Chip 1
+Hardware/Reports/InventoryBuilder.cs	Sensor chips
+Hardware/Reports/InventoryBuilder.cs	Processor
+Hardware/Reports/InventoryBuilder.cs	Identification
+Hardware/Reports/InventoryBuilder.cs	Base clock
+Hardware/Reports/InventoryBuilder.cs	Caches
+Hardware/Reports/InventoryBuilder.cs	Instruction sets
+Hardware/Reports/InventoryBuilder.cs	Supported
+Hardware/Reports/InventoryBuilder.cs	Memory
+Hardware/Reports/InventoryBuilder.cs	Used Memory
+Hardware/Reports/InventoryBuilder.cs	Available Memory
+Hardware/Reports/InventoryBuilder.cs	Summary
+Hardware/Reports/InventoryBuilder.cs	Installed
+Hardware/Reports/InventoryBuilder.cs	Modules
+Hardware/Reports/InventoryBuilder.cs	Speed
+Hardware/Reports/InventoryBuilder.cs	Usable by Windows
+Hardware/Reports/InventoryBuilder.cs	Graphics
+Hardware/Reports/InventoryBuilder.cs	Graphics card
+Hardware/Reports/InventoryBuilder.cs	Vendor
+Hardware/Reports/InventoryBuilder.cs	Intel
+Hardware/Reports/InventoryBuilder.cs	GPU Memory Total
+Hardware/Reports/InventoryBuilder.cs	Video memory
+Hardware/Reports/InventoryBuilder.cs	Type
+Hardware/Reports/InventoryBuilder.cs	Sensors
+Hardware/Reports/InventoryBuilder.cs	Storage
+Hardware/Reports/InventoryBuilder.cs	Drive
+Hardware/Reports/InventoryBuilder.cs	Capacity
+Hardware/Reports/InventoryBuilder.cs	Interface
+Hardware/Reports/InventoryBuilder.cs	Network
+Hardware/Reports/InventoryBuilder.cs	Adapter
+Hardware/Reports/InventoryBuilder.cs	Name
+Hardware/Reports/InventoryBuilder.cs	Addresses
+Hardware/Reports/InventoryBuilder.cs	Battery
+Hardware/Reports/InventoryBuilder.cs	Designed Capacity
+Hardware/Reports/InventoryBuilder.cs	Fully-Charged Capacity
+Hardware/Reports/InventoryBuilder.cs	Wear Level
+Hardware/Reports/InventoryBuilder.cs	Charge Level
+Hardware/Reports/InventoryBuilder.cs	Designed capacity
+Hardware/Reports/InventoryBuilder.cs	Full charge capacity
+Hardware/Reports/InventoryBuilder.cs	Wear
+Hardware/Reports/InventoryBuilder.cs	Charge now
+Hardware/Reports/InventoryBuilder.cs	Coolers, power supplies and controllers
+Hardware/Reports/InventoryBuilder.cs	Device
+Hardware/Reports/InventoryBuilder.cs	Kind
+Hardware/Reports/InventoryBuilder.cs	Sensor access
+Hardware/Reports/InventoryBuilder.cs	Access
+Hardware/Reports/InventoryBuilder.cs	Through
+Hardware/Reports/InventoryBuilder.cs	Administrator
+Hardware/Reports/InventoryBuilder.cs	Missing
+Hardware/Reports/InventoryBuilder.cs	PawnIO driver
+Hardware/Reports/InventoryBuilder.cs	SPD timings
+Hardware/Reports/InventoryBuilder.cs	Timings
+Hardware/Reports/InventoryBuilder.cs	Readings
+Hardware/Reports/InventoryBuilder.cs	Health (SMART)
+Hardware/Reports/InventoryBuilder.cs	Remaining Life
+Hardware/Reports/InventoryBuilder.cs	Available Spare
+Hardware/Reports/InventoryBuilder.cs	Health
+Hardware/Reports/InventoryBuilder.cs	Life remaining
+Hardware/Reports/InventoryBuilder.cs	Written
+Hardware/Reports/InventoryBuilder.cs	Powered on
+Hardware/Reports/InventoryBuilder.cs	Media errors
+Hardware/Reports/InventoryBuilder.cs	Unsafe shutdowns
+Hardware/Reports/InventoryBuilder.cs	Available spare
+Hardware/Reports/InventoryBuilder.cs	Temperature now
+Hardware/Reports/InventoryBuilder.cs	Driver
+Hardware/Reports/InventoryBuilder.cs	Driver date
+Hardware/Reports/InventoryBuilder.cs	PCI Express
+Hardware/Reports/InventoryBuilder.cs	Link supported
+Hardware/Reports/InventoryBuilder.cs	Link now
+Hardware/Reports/InventoryBuilder.cs	to be filled by o.e.m.
+Hardware/Reports/InventoryBuilder.cs	default string
+Hardware/Reports/InventoryBuilder.cs	system serial number
+Hardware/Reports/InventoryBuilder.cs	not specified
+Hardware/Reports/InventoryReport.cs	Windows
+Hardware/Reports/InventoryReport.cs	left out
+Hardware/Reports/InventoryReport.cs	OHM Bench 
+Hardware/Reports/PcCheck.cs	CPU Package
+Hardware/Reports/PcCheck.cs	Core Max
+Hardware/Reports/PcCheck.cs	Core (Tctl/Tdie)
+Hardware/Reports/PcCheck.cs	CPU Cores
+Hardware/Reports/PcCheck.cs	Core (Tctl)
+Hardware/Reports/PcCheck.cs	Core (Tdie)
+Hardware/Reports/PcCheck.cs	GPU Core
+Hardware/Reports/PcCheck.cs	GPU Hot Spot
+Hardware/Reports/PcCheck.cs	GPU Hotspot
+Hardware/Reports/SystemFacts.cs	Graphics adapter
+Hardware/Reports/SystemFacts.cs	Instruction
+Hardware/Reports/SystemFacts.cs	Data
+Hardware/Reports/SystemFacts.cs	Unified
+Hardware/Reports/TrustCenter.cs	Prometheus
+Hardware/Reports/WindowsErrorLog.cs	Corrected hardware error (WHEA)
+Hardware/Reports/WindowsErrorLog.cs	Fatal hardware error (WHEA)
+Hardware/Reports/WindowsErrorLog.cs	Hardware error (WHEA)
+Hardware/Reports/WindowsErrorLog.cs	Unexpected restart (Kernel-Power 41)
+Hardware/Reports/WindowsErrorLog.cs	Stop error (blue screen)
+Hardware/Reports/WindowsErrorLog.cs	 and EventID=
+Hardware/Reports/WindowsErrorLog.cs	 and TimeCreated[@SystemTime>='
+Hardware/Doctor/BeforeAfter.cs	Updates
+Hardware/Doctor/CrashAnalyzer.cs	Crashes
+Hardware/Doctor/CrashAnalyzer.cs	a volume
+Hardware/Doctor/CrashAnalyzer.cs	a disk
+Hardware/Doctor/CrashAnalyzer.cs	OHM Bench
+Hardware/Doctor/CrashEvents.cs	Harddisk
+Hardware/Doctor/CrashEvents.cs	Driver
+Hardware/Doctor/CrashEvents.cs	Memory
+Hardware/Doctor/CrashEvents.cs	Storage
+Hardware/Doctor/CrashEvents.cs	Hardware
+Hardware/Doctor/CrashEvents.cs	Power
+Hardware/Doctor/CrashEvents.cs	System
+Hardware/Doctor/CrashEvents.cs	Graphics
+Hardware/Doctor/CrashEvents.cs	Display
+Hardware/Doctor/CrashEvents.cs	Ntfs
+Hardware/Doctor/CrashEvents.cs	Application Error
+Hardware/Doctor/CrashEvents.cs	Application
+Hardware/Doctor/CrashEvents.cs	 and (
+Hardware/Doctor/CrashEvents.cs	 and Level<=
+Hardware/Doctor/CrashEvents.cs	 and Level>=1
+Hardware/Doctor/CrashEvents.cs	 and TimeCreated[@SystemTime>='
+Hardware/Doctor/CrashEvents.cs	OHM Bench crash report
+Hardware/Doctor/DoctorHistory.cs	CPU Package
+Hardware/Doctor/DoctorHistory.cs	Core (Tctl/Tdie)
+Hardware/Doctor/DoctorHistory.cs	CPU Tctl
+Hardware/Doctor/DoctorHistory.cs	Core (Tctl)
+Hardware/Doctor/DoctorHistory.cs	Tctl
+Hardware/Doctor/DoctorHistory.cs	CPU Core Max
+Hardware/Doctor/DoctorHistory.cs	Core Max
+Hardware/Doctor/DoctorHistory.cs	CPU Cores
+Hardware/Doctor/DoctorHistory.cs	CPU CCD Max
+Hardware/Doctor/DoctorHistory.cs	GPU Core
+Hardware/Doctor/DoctorHistory.cs	GPU Package
+Hardware/Doctor/DoctorHistory.cs	GPU Temperature
+Hardware/Doctor/DoctorHistory.cs	GPU Edge
+Hardware/Doctor/DoctorHistory.cs	CPU PPT
+Hardware/Doctor/DoctorHistory.cs	Package
+Hardware/Doctor/DoctorHistory.cs	Package Power
+Hardware/Doctor/DoctorHistory.cs	GPU Power
+Hardware/Doctor/DoctorHistory.cs	GPU Board Power
+Hardware/Doctor/DoctorHistory.cs	GPU PPT
+Hardware/Doctor/DoctorHistory.cs	GPU Total
+Hardware/Doctor/DoctorHistory.cs	CPU Total
+Hardware/Doctor/DoctorHistory.cs	Total
+Hardware/Doctor/DoctorHistory.cs	CPU Core
+Hardware/Doctor/DoctorHistory.cs	Vcore
+Hardware/Doctor/DoctorHistory.cs	CPU VCore
+Hardware/Doctor/DoctorHistory.cs	Core
+Hardware/Doctor/DoctorHistory.cs	Input
+Hardware/Doctor/DoctorHistory.cs	Input Power
+Hardware/Doctor/DoctorHistory.cs	Power In
+Hardware/Doctor/DoctorHistory.cs	Total Input
+Hardware/Doctor/DoctorHistory.cs	AC Input
+Hardware/Doctor/DoctorHistory.cs	Output
+Hardware/Doctor/DoctorHistory.cs	Output Power
+Hardware/Doctor/DoctorHistory.cs	Power Out
+Hardware/Doctor/DoctorHistory.cs	Total Output
+Hardware/Doctor/DoctorHistory.cs	+12V Rail
+Hardware/Doctor/DoctorHistory.cs	+5V Rail
+Hardware/Doctor/DoctorHistory.cs	+3.3V Rail
+Hardware/Doctor/DoctorHistory.cs	Case
+Hardware/Doctor/DoctorHistory.cs	Temperature
+Hardware/Doctor/DoctorHistory.cs	PSU Fan
+Hardware/Doctor/DoctorHistory.cs	Fan
+Hardware/Doctor/DoctorHistory.cs	Efficiency
+Hardware/Doctor/PcDoctor.cs	Hardware errors (WHEA)
+Hardware/Doctor/PcDoctor.cs	Unexpected restarts
+Hardware/Doctor/PsuDoctor.cs	Case
+Hardware/Doctor/PsuDoctor.cs	Temperature
+Hardware/Doctor/PsuDoctor.cs	 (Super I/O)
+Hardware/Doctor/PsuDoctor.cs	Power supply
+Hardware/Doctor/PsuDoctor.cs	Rail drift
+Hardware/Doctor/PsuDoctor.cs	Rail droop
+Hardware/Doctor/PsuDoctor.cs	Efficiency
+Hardware/Doctor/VersionChanges.cs	BIOS update
+Hardware/Doctor/VersionChanges.cs	graphics driver update
+Hardware/Doctor/VersionChanges.cs	seen at start
+Hardware/Doctor/VersionChanges.cs	from the stability test history
+Hardware/Doctor/VersionChanges.cs	BIOS and driver changes
+Hardware/Doctor/VersionChanges.cs	Motherboard
+
+# Group E (sensor engine): exports (JSON, Export for AI), log lines, sensor names from the
+# hardware, file kinds in load problems, and timeline titles kept in English in timeline.json
+# (TimelineEvent.DisplayTitle translates them when shown).
+Hardware/Health/CoolingFormat.cs
+Hardware/Health/DriveWearFormat.cs
+Hardware/Energy/EnergyFormat.cs
+Hardware/Health/CoolingDetector.cs	CPU Package
+Hardware/Health/CoolingDetector.cs	Core (Tctl/Tdie)
+Hardware/Health/CoolingDetector.cs	CPU Tctl
+Hardware/Health/CoolingDetector.cs	Core (Tctl)
+Hardware/Health/CoolingDetector.cs	Tctl
+Hardware/Health/CoolingDetector.cs	CPU Core Max
+Hardware/Health/CoolingDetector.cs	Core Max
+Hardware/Health/CoolingDetector.cs	CPU Cores
+Hardware/Health/CoolingDetector.cs	CPU CCD Max
+Hardware/Health/CoolingDetector.cs	GPU Core
+Hardware/Health/CoolingDetector.cs	GPU Package
+Hardware/Health/CoolingDetector.cs	GPU Temperature
+Hardware/Health/CoolingDetector.cs	GPU Edge
+Hardware/Health/CoolingDetector.cs	GPU Hot Spot
+Hardware/Health/CoolingDetector.cs	GPU Hotspot
+Hardware/Health/CoolingDetector.cs	GPU Junction
+Hardware/Health/CoolingDetector.cs	Hot Spot
+Hardware/Health/CoolingDetector.cs	GPU Power
+Hardware/Health/CoolingDetector.cs	GPU PPT
+Hardware/Health/CoolingDetector.cs	GPU Total
+Hardware/Health/CoolingDetector.cs	Temperature
+Hardware/Health/CoolingDetector.cs	Drive Temperature
+Hardware/Health/CoolingDetector.cs	Composite Temperature
+Hardware/Health/CoolingDetector.cs	Airflow Temperature
+Hardware/Health/CoolingDetector.cs	CPU Total
+Hardware/Health/CoolingDetector.cs	Package
+Hardware/Health/CoolingDetector.cs	CPU PPT
+Hardware/Health/CoolingDetector.cs	cpu fan
+Hardware/History/TimelineService.cs	Stability test passed: 
+Hardware/History/TimelineService.cs	Stability test failed: 
+Hardware/History/TimelineService.cs	Stability test stopped for safety: 
+Hardware/History/TimelineService.cs	processor, one core at a time
+Hardware/History/TimelineService.cs	graphics card
+Hardware/History/TimelineService.cs	processor and graphics card
+Hardware/History/TimelineService.cs	Quick benchmark
+Hardware/History/TimelineService.cs	Processor 
+Hardware/History/TimelineService.cs	 on one core, 
+Hardware/History/TimelineService.cs	 on all cores; memory 
+Hardware/History/TimelineService.cs	Cooling health started over
+Hardware/History/TimelineService.cs	New cooling baseline
+Hardware/History/TimelineService.cs	Hardware error reported by Windows
+Hardware/History/TimelineService.cs	Windows restarted without shutting down
+Hardware/History/TimelineService.cs	Windows stopped with an error (blue screen)
+Hardware/History/TimelineService.cs	A corrected hardware error reported by Windows
+Hardware/History/TimelineService.cs	 corrected hardware errors reported by Windows
+Hardware/History/TimelineService.cs	The timeline starts
+Hardware/History/TimelineService.cs	BIOS updated
+Hardware/History/TimelineService.cs	Windows updated
+Hardware/History/TimelineService.cs	Build 
+Hardware/History/TimelineService.cs	PawnIO driver changed
+Hardware/History/TimelineService.cs	Processor microcode changed
+Hardware/History/TimelineService.cs	Graphics driver updated
+Hardware/History/TimelineService.cs	Memory changed
+Hardware/History/TimelineService.cs	 found again: 
+Hardware/History/TimelineService.cs	New 
+Hardware/History/TimelineService.cs	 no longer found: 
+Hardware/History/TimelineService.cs	Last seen 
+Hardware/History/TimelineEvent.cs	Stability test passed: 
+Hardware/History/TimelineEvent.cs	Stability test failed: 
+Hardware/History/TimelineEvent.cs	Stability test stopped for safety: 
+Hardware/History/TimelineEvent.cs	New processor: 
+Hardware/History/TimelineEvent.cs	Processor found again: 
+Hardware/History/TimelineEvent.cs	Processor no longer found: 
+Hardware/History/TimelineEvent.cs	New graphics card: 
+Hardware/History/TimelineEvent.cs	Graphics card found again: 
+Hardware/History/TimelineEvent.cs	Graphics card no longer found: 
+Hardware/History/TimelineEvent.cs	New memory: 
+Hardware/History/TimelineEvent.cs	Memory found again: 
+Hardware/History/TimelineEvent.cs	Memory no longer found: 
+Hardware/History/TimelineEvent.cs	New drive: 
+Hardware/History/TimelineEvent.cs	Drive found again: 
+Hardware/History/TimelineEvent.cs	Drive no longer found: 
+Hardware/History/TimelineEvent.cs	New motherboard: 
+Hardware/History/TimelineEvent.cs	Motherboard found again: 
+Hardware/History/TimelineEvent.cs	Motherboard no longer found: 
+Hardware/History/TimelineEvent.cs	Processor 
+Hardware/History/TimelineEvent.cs	 on one core, 
+Hardware/History/TimelineEvent.cs	 on all cores; memory 
+Hardware/History/TimelineEvent.cs	Last seen 
+Hardware/History/TimelineEvent.cs	Build 
+Hardware/Health/DriveWearService.cs	Total Bytes Written
+Hardware/Health/DriveWearService.cs	Host Writes
+Hardware/Health/DriveWearService.cs	Host Writes To Controller
+Hardware/Health/DriveWearService.cs	Remaining Life
+Hardware/Health/DriveWearService.cs	Available Spare
+Hardware/Health/DriveWearService.cs	Available Spare Threshold
+Hardware/Health/DriveWearService.cs	Media Errors
+Hardware/Health/DriveWearService.cs	Unsafe Shutdowns
+Hardware/Health/DriveWearService.cs	Thermal Throttle Events
+Hardware/Health/DriveWearService.cs	Power On Hours
+Hardware/Health/DriveWearService.cs	Temperature
+Hardware/Health/DriveWearService.cs	drive wear history
+Hardware/Health/HealthFile.cs	The file was written by a newer version (format 
+Hardware/Health/HealthFile.cs	 The previous save was restored.
+Hardware/Health/HealthFile.cs	 The backup could not be read either.
+Hardware/Health/HealthFile.cs	The 
+Hardware/Health/HealthFile.cs	 could not be read: 
+Hardware/Health/HealthFile.cs	 It was kept as 
+Hardware/Health/HealthFile.cs	; recording starts over.
+Hardware/FanSafety/FanRestorer.cs	no fans
+Hardware/FanSafety/FanRestorer.cs	back on automatic
+Hardware/FanSafety/FanRestorer.cs	set to full speed (its automatic state was not known)
+Hardware/FanSafety/FanRestorer.cs	automatic state loaded
+Hardware/FanSafety/FanRestorer.cs	not found
+Hardware/FanSafety/FanRestorer.cs	left as it is (cannot be handed back from here)
+Hardware/FanSafety/FanRestorer.cs	left as it is (different chip)
+Hardware/Health/CoolingHealthService.cs	 The previous save was restored.
+Hardware/Health/CoolingHealthService.cs	 The backup could not be read either.
+Hardware/Health/CoolingHealthService.cs	The cooling history could not be read: 
+Hardware/Health/CoolingHealthService.cs	 It was kept as 
+Hardware/Health/CoolingHealthService.cs	; learning starts over.
+Hardware/Health/CoolingRecordingComparison.cs	CPU Package
+Hardware/Health/CoolingRecordingComparison.cs	Package
+Hardware/Health/CoolingRecordingComparison.cs	CPU PPT
+Hardware/Health/CoolingRecordingComparison.cs	GPU Power
+Hardware/Health/CoolingRecordingComparison.cs	GPU Package
+Hardware/Health/CoolingRecordingComparison.cs	GPU PPT
+Hardware/Health/CoolingRecordingComparison.cs	GPU Total
+Hardware/Health/ThrottleLogService.cs	CPU Power Limit PL1
+Hardware/Health/ThrottleLogService.cs	CPU Power Limit PL2
+Hardware/Health/ThrottleLogService.cs	CPU Package
+Hardware/Health/ThrottleLogService.cs	GPU Power
+Hardware/Health/ThrottleLogService.cs	Package
+Hardware/Health/ThrottleLogService.cs	throttling log
+Hardware/FanSafety/FanSafetyStartup.cs	the fan watchdog already handed them back
+Hardware/FanSafety/FanSafetyStartup.cs	Windows has restarted since, which reset them
+Hardware/FanSafety/FanSafetyStartup.cs	they are handed back as soon as the hardware is open
+Hardware/FanSafety/FanSafetyStartup.cs	, and fan control stays paused until it is turned on again.
+Hardware/FanSafety/FanSafetyStartup.cs	, and the saved fan settings are applied (as chosen in the settings).
+Hardware/Energy/Co2Report.cs	US EPA, typical passenger vehicle (about 400 g CO₂ per mile)
+Hardware/Energy/Co2Report.cs	Energy-Charts (Fraunhofer ISE)
+Hardware/Energy/Co2Report.cs	The 
+Hardware/Health/ThrottleReport.cs	Today
+Hardware/Health/ThrottleReport.cs	Last 7 days
+Hardware/Health/ThrottleReport.cs	Last 30 days
+Hardware/FanSafety/FanSafetyHost.cs	 fan is
+Hardware/FanSafety/FanSafetyHost.cs	 fans are
+Hardware/Health/CoolingSampler.cs	Room temperature now from 
+Hardware/Health/CoolingSampler.cs	Room temperature sensor found: 
+Hardware/FanSafety/FanSafetyDebug.cs	, holding the Super I/O bus lock
+Hardware/FanSafety/FanWatchdog.cs	1 fan
+Hardware/Health/CoolingStore.cs	The history file was written by a newer version (format 
+Hardware/History/ProblemFinder.cs	drive wear history
+Hardware/Lighting/OpenRgb/OpenRgbClient.cs	OHM Bench
+Hardware/Stress/Benchmarks.cs	benchmark history
+Hardware/Stress/StressService.cs	Certificates
+# Group F1: area ids of health items (shown through HealthReport.AreaText), names matched on HealthItem.Id in KeyOf, verified model names.
+Hardware/Health/FanWear.cs	Fans
+Hardware/Reports/CheckSources.cs	Changes over time
+Hardware/Reports/CheckSources.cs	Updates
+Hardware/Reports/CheckSources.cs	Drives
+Hardware/Reports/CheckSources.cs	Windows errors
+Hardware/Reports/CheckSources.cs	Crashes
+Hardware/Reports/CheckSources.cs	Cooling
+Hardware/Reports/CheckSources.cs	Unusual lately: 
+Hardware/Reports/CheckSources.cs	Processor cooling
+Hardware/Reports/CheckSources.cs	Graphics card cooling
+Hardware/Reports/CheckSources.cs	Unexpected restarts
+Hardware/Reports/CheckSources.cs	Crashes and restarts
+Hardware/Reports/CheckSources.cs	Hardware errors (WHEA)
+Hardware/Reports/CheckSources.cs	After the BIOS update
+Hardware/Reports/CheckSources.cs	After the driver update
+Hardware/Reports/HardwareSupport.cs	RTX 3070
+Hardware/Reports/HardwareSupport.cs	B760M GAMING PLUS WIFI DDR4
+Hardware/Reports/HardwareSupport.cs	990 PRO
+# Backup file kinds and layout presets: ids, translated where shown (display-keys.txt).
+GUI/Modern/BackupSheets.cs	Settings
+GUI/Modern/BackupSheets.cs	Cooling health
+GUI/Modern/BackupSheets.cs	Energy history
+GUI/Modern/BackupSheets.cs	Electricity prices
+GUI/Modern/BackupSheets.cs	Drive wear
+GUI/Modern/BackupSheets.cs	Network data usage
+GUI/Modern/BackupSheets.cs	Throttling log
+GUI/Modern/BackupSheets.cs	Game sessions
+GUI/Modern/BackupSheets.cs	Benchmark results
+GUI/Modern/BackupSheets.cs	Stability test history
+GUI/Modern/BackupSheets.cs	Timeline
+GUI/Modern/BackupSheets.cs	Sensor history
+GUI/Modern/BackupSheets.cs	Sensor panels
+GUI/Modern/BackupSheets.cs	Test certificates
+GUI/Modern/OverviewLayout.cs	Standard
+GUI/Modern/OverviewLayout.cs	Every module in the usual order.
+GUI/Modern/OverviewLayout.cs	Gaming
+GUI/Modern/OverviewLayout.cs	Graphics and processor first, the frame rate when a game runs; true black.
+GUI/Modern/OverviewLayout.cs	Troubleshooting
+GUI/Modern/OverviewLayout.cs	Temperatures, limits and every module open, densely set.
+GUI/Modern/OverviewLayout.cs	Everyday
+GUI/Modern/OverviewLayout.cs	Temperatures, load, power and storage, and nothing else.
+GUI/Modern/OverviewLayout.cs	Small screen
+GUI/Modern/OverviewLayout.cs	Compact strips with big figures, for a small window or a second screen.
+# Panel designer undo step names (Commit ignores its text), a threshold syntax; sensor names from the hardware; a theme name; a separator between translated texts.
+GUI/Panels/PanelDesigner.cs	Add 
+GUI/Panels/PanelDesigner.cs	Add image
+GUI/Panels/PanelDesigner.cs	Choose image
+GUI/Panels/PanelDesigner.cs	Background image
+GUI/Panels/PanelDesigner.cs	80 @warm; 90 @hot
+GUI/Panels/PanelDesigner.cs	Choose sensor
+GUI/Panels/PanelDesigner.cs	Align
+GUI/Panels/PanelDesigner.cs	Distribute
+GUI/Panels/PanelDesigner.cs	Same size
+GUI/Panels/PanelDesigner.cs	Centre
+GUI/Panels/PanelDesigner.cs	Arrange
+GUI/Panels/PanelDesigner.cs	Delete
+GUI/Panels/PanelDesigner.cs	Paste
+GUI/Modern/OverviewPanel.cs	Total Activity
+GUI/Modern/OverviewPanel.cs	Read Rate
+GUI/Modern/OverviewPanel.cs	Write Rate
+GUI/Panels/PanelSampleValues.cs	Total Activity
+GUI/Modern/BenchComboBox.cs	Explorer
+Hardware/History/TimelineEvent.cs	not installed
+Hardware/History/TimelineEvent.cs	 GB usable
+Hardware/History/TimelineEvent.cs	 modules
+Hardware/History/TimelineEvent.cs	 module
+GUI/Modern/SensorText.cs	Probe thermometer
+GUI/MainForm.Energy.cs	Electricity price

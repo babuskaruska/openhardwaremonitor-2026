@@ -16,6 +16,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Energy {
 
@@ -27,6 +28,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
   public static class EnergyFormat {
 
     public static byte[] ToUtf8Bytes(EnergyReport report) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       using (MemoryStream stream = new MemoryStream())
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true })) {
         Write(w, report, true);
@@ -37,6 +39,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
 
     /// <summary>Writes the report as one JSON object; <paramref name="full"/> adds the hour, day, month and price lists.</summary>
     public static void Write(Utf8JsonWriter w, EnergyReport r, bool full) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       w.WriteStartObject();
       w.WriteString("generated", Utc(r.GeneratedUtc));
       w.WriteString("currency", r.CurrencyCode);
@@ -245,6 +248,13 @@ namespace OpenHardwareMonitor.Hardware.Energy {
 
     /// <summary>A short Markdown section for Export for AI and bug reports.</summary>
     public static string ToMarkdown(EnergyReport r) {
+      using IDisposable english = Translations.Scope(Catalog.English);
+      // Export for AI stays English whatever the interface language.
+      using (OpenHardwareMonitor.Localization.Translations.Scope(OpenHardwareMonitor.Localization.Catalog.English))
+        return Markdown(r);
+    }
+
+    private static string Markdown(EnergyReport r) {
       CultureInfo c = CultureInfo.InvariantCulture;
       StringBuilder md = new StringBuilder();
       md.Append("## Energy\n\n");

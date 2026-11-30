@@ -19,6 +19,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Reports {
 
@@ -57,6 +58,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// <summary>Cooling, Drives, Battery, Throttling, Stability, Windows errors, Performance.</summary>
     public string Area { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>
+    /// The English name when <see cref="Name"/> is in another language, so
+    /// reports in different languages still match; null when the name is English.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Key { get; set; }
+    /// <summary>The name to match on: the English one.</summary>
+    [JsonIgnore]
+    public string Id => Key ?? Name;
     public HealthVerdict Verdict { get; set; }
     /// <summary>One plain sentence.</summary>
     public string Headline { get; set; } = "";
@@ -64,6 +74,17 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public HealthConfidence Confidence { get; set; }
     /// <summary>What the verdict cannot tell, in plain words.</summary>
     public string Limits { get; set; } = "";
+
+    /// <summary>
+    /// Sets <see cref="Name"/> from a text made with Tr, and <see cref="Key"/>
+    /// to the same text in English when it differs. Returns this item.
+    /// </summary>
+    public HealthItem Named(Func<string> name) {
+      Name = name();
+      string english = HealthReport.English(name);
+      Key = string.Equals(english, Name, StringComparison.Ordinal) ? null : english;
+      return this;
+    }
   }
 
   /// <summary>A part with its kind code, for comparing two reports.</summary>
@@ -146,6 +167,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public string Id { get; set; } = "";
     public DateTime CreatedUtc { get; set; }
     public string AppVersion { get; set; } = "";
+    /// <summary>The language the report's texts are in; null for English (and reports made before languages existed).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Language { get; set; }
     public HealthVerdict Overall { get; set; }
     public string OverallText { get; set; } = "";
     public List<ReportFact> System { get; set; } = new List<ReportFact>();
@@ -237,14 +261,14 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       try {
         report = JsonSerializer.Deserialize<HealthReport>(json, Compact);
       } catch (JsonException ex) {
-        throw new FormatException("The report file is damaged: " + ex.Message, ex);
+        throw new FormatException(TrF("The report file is damaged: {0}", ex.Message), ex);
       } catch (NotSupportedException ex) {
-        throw new FormatException("The report file is damaged: " + ex.Message, ex);
+        throw new FormatException(TrF("The report file is damaged: {0}", ex.Message), ex);
       }
       if (report == null || report.Format != FormatName)
-        throw new FormatException("Not a PC health report.");
+        throw new FormatException(Tr("Not a PC health report."));
       if (report.Version > FormatVersion)
-        throw new FormatException("The report was written by a newer version of OHM Bench.");
+        throw new FormatException(Tr("The report was written by a newer version of OHM Bench."));
       return report;
     }
 
@@ -259,7 +283,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         int a = html.IndexOf(EmbedStart, StringComparison.Ordinal);
         int b = a < 0 ? -1 : html.IndexOf(EmbedEnd, a + EmbedStart.Length, StringComparison.Ordinal);
         if (a < 0 || b < 0)
-          throw new FormatException("This page is not a PC health report.");
+          throw new FormatException(Tr("This page is not a PC health report."));
         a += EmbedStart.Length;
         data = Encoding.UTF8.GetBytes(html.Substring(a, b - a));
       } else if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) {
@@ -289,21 +313,92 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     // ---- words -------------------------------------------------------------------------
 
+    /// <summary>A text made with Tr, in English (the text itself when English is in use).</summary>
+    internal static string English(Func<string> text) {
+      if (Translations.Current.IsSource)
+        return text();
+      using (Translations.Scope(Catalog.English))
+        return text();
+    }
+
+    /// <summary>The catalog the report's own texts are in.</summary>
+    private Catalog LanguageCatalog() {
+      return Language == null ? Catalog.English : Translations.Get(Language) ?? Catalog.English;
+    }
+
     public static string VerdictText(HealthVerdict verdict) {
       switch (verdict) {
-        case HealthVerdict.Good: return "Good";
-        case HealthVerdict.Watch: return "Keep an eye on it";
-        case HealthVerdict.Problem: return "Problem";
-        default: return "Not enough data";
+        case HealthVerdict.Good: return Tr("Good");
+        case HealthVerdict.Watch: return Tr("Keep an eye on it");
+        case HealthVerdict.Problem: return Tr("Problem");
+        default: return Tr("Not enough data");
       }
     }
 
     public static string ConfidenceText(HealthConfidence confidence) {
       switch (confidence) {
-        case HealthConfidence.High: return "High confidence";
-        case HealthConfidence.Medium: return "Medium confidence";
-        case HealthConfidence.Low: return "Low confidence";
-        default: return "No verdict possible";
+        case HealthConfidence.High: return Tr("High confidence");
+        case HealthConfidence.Medium: return Tr("Medium confidence");
+        case HealthConfidence.Low: return Tr("Low confidence");
+        default: return Tr("No verdict possible");
+      }
+    }
+
+    /// <summary>
+    /// An item's area (stored in English, as it is matched on) in the
+    /// current language.
+    /// </summary>
+    public static string AreaText(string area) {
+      switch (area) {
+        case "Cooling": return Tr("Cooling");
+        case "Drives": return Tr("Drives");
+        case "Battery": return Tr("Battery");
+        case "Throttling": return Tr("Throttling");
+        case "Stability": return Tr("Stability");
+        case "Windows errors": return Tr("Windows errors");
+        case "Performance": return Tr("Performance");
+        case "Crashes": return Tr("Crashes");
+        case "Power supply": return Tr("Power supply");
+        case "Updates": return Tr("Updates");
+        case "Fans": return Tr("Fans");
+        case "Changes over time": return Tr("Changes over time");
+        default: return area;
+      }
+    }
+
+    /// <summary>A load band (stored in English, as it is matched on) in the current language.</summary>
+    public static string BandText(string band) {
+      switch (band) {
+        case "Idle": return TrC("load", "Idle");
+        case "Light": return TrC("load", "Light");
+        case "Medium": return TrC("load", "Medium");
+        case "Heavy": return TrC("load", "Heavy");
+        default: return band;
+      }
+    }
+
+    /// <summary>"idle load" and so on, for a band stored in English.</summary>
+    public static string BandLoadText(string band) {
+      switch (band) {
+        case "Idle": return Tr("idle load");
+        case "Light": return Tr("light load");
+        case "Medium": return Tr("medium load");
+        case "Heavy": return Tr("heavy load");
+        default: return band.ToLowerInvariant() + " load";
+      }
+    }
+
+    /// <summary>A benchmark figure's name (stored in English, as it is matched on) in the current language.</summary>
+    public static string FigureText(string name) {
+      switch (name) {
+        case "Processor, one core": return Tr("Processor, one core");
+        case "Processor, all cores": return Tr("Processor, all cores");
+        case "Memory read": return Tr("Memory read");
+        case "Memory write": return Tr("Memory write");
+        case "Memory copy": return Tr("Memory copy");
+        case "Memory latency": return Tr("Memory latency");
+        case "Graphics card": return Tr("Graphics card");
+        default: return name;
       }
     }
 
@@ -320,65 +415,78 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     /// <summary>The certificate-like page. The same report always gives the same bytes.</summary>
     public string ToHtml() {
+      // In the report's own language, so a saved page can be checked whatever language is in use now.
+      using (Translations.Scope(LanguageCatalog()))
+        return Html();
+    }
+
+    private string Html() {
       CultureInfo c = CultureInfo.InvariantCulture;
       StringBuilder sb = new StringBuilder();
       string E(string? s) => ReportHtml.E(s);
-      ReportHtml.Begin(sb, "PC health report " + Id, "PC health report",
+      string T(string s) => ReportHtml.T(s);
+      ReportHtml.Begin(sb, TrF("PC health report {0}", Id), Tr("PC health report"),
         "OHM Bench " + AppVersion + " · " + Id);
 
       sb.Append("<section class=\"card ").Append(VerdictClass(Overall)).Append("\"><div class=\"verdict\"><span class=\"lamp\"></span>")
         .Append(E(VerdictText(Overall))).Append("</div>\n<p class=\"muted\" style=\"margin:6px 0 0\">").Append(E(OverallText)).Append("</p>\n");
-      sb.Append("<p class=\"caption\" style=\"margin:6px 0 0\">Made ").Append(E(ReportHtml.Date(CreatedUtc)))
-        .Append(" on this PC. Every verdict below lists what it rests on, how sure it is and what it cannot tell.</p></section>\n");
+      sb.Append("<p class=\"caption\" style=\"margin:6px 0 0\">")
+        .Append(ReportHtml.F(Tr("Made {0} on this PC. Every verdict below lists what it rests on, how sure it is and what it cannot tell."),
+          ReportHtml.Date(CreatedUtc))).Append("</p></section>\n");
 
       Reliability?.AppendHtml(sb);
 
-      sb.Append("<div class=\"grid\">\n<section class=\"card\"><h2>This PC</h2><table>");
+      sb.Append("<div class=\"grid\">\n<section class=\"card\"><h2>").Append(T(Tr("This PC"))).Append("</h2><table>");
       foreach (ReportFact f in System)
         sb.Append("<tr><td class=\"k\">").Append(E(f.Label)).Append("</td><td>").Append(E(f.Value)).Append("</td></tr>");
-      sb.Append("</table></section>\n<section class=\"card\"><h2>At a glance</h2><table>");
+      sb.Append("</table></section>\n<section class=\"card\"><h2>").Append(T(Tr("At a glance"))).Append("</h2><table>");
       foreach (HealthItem item in Items)
         sb.Append("<tr class=\"").Append(VerdictClass(item.Verdict)).Append("\"><td class=\"k\"><span class=\"lamp\"></span>")
           .Append(E(item.Name)).Append("</td><td>").Append(E(VerdictText(item.Verdict))).Append("</td></tr>");
       sb.Append("</table></section>\n</div>\n");
 
       List<HealthItem> problems = Problems;
-      sb.Append("<section class=\"card\" style=\"margin-top:12px\"><h2>Problems found</h2>");
+      sb.Append("<section class=\"card\" style=\"margin-top:12px\"><h2>").Append(T(Tr("Problems found"))).Append("</h2>");
       if (problems.Count == 0)
-        sb.Append("<p class=\"muted\" style=\"margin:0\">None in what could be measured. Parts without enough data are listed below as such.</p>");
+        sb.Append("<p class=\"muted\" style=\"margin:0\">")
+          .Append(T(Tr("None in what could be measured. Parts without enough data are listed below as such."))).Append("</p>");
       foreach (HealthItem p in problems)
         Item(sb, p);
       sb.Append("</section>\n");
 
-      sb.Append("<section class=\"card\"><h2>Component health</h2>");
+      sb.Append("<section class=\"card\"><h2>").Append(T(Tr("Component health"))).Append("</h2>");
       foreach (HealthItem item in Items)
         if (item.Verdict != HealthVerdict.Watch && item.Verdict != HealthVerdict.Problem)
           Item(sb, item);
       if (problems.Count > 0)
-        sb.Append("<p class=\"caption\">The parts with problems are described above.</p>");
+        sb.Append("<p class=\"caption\">").Append(T(Tr("The parts with problems are described above."))).Append("</p>");
       sb.Append("</section>\n");
 
       if (Coverage.Count > 0) {
-        sb.Append("<section class=\"card\"><h2>Sensor coverage</h2><p class=\"caption\" style=\"margin:0 0 8px\">")
-          .Append("Measured readings come from the part's own sensor. Estimated ones are worked out by OHM Bench. ")
-          .Append("Unsupported means the part cannot report it here.</p><table><tr><th>Part</th><th>Measured</th><th>Estimated</th><th>Unsupported</th></tr>");
+        sb.Append("<section class=\"card\"><h2>").Append(T(Tr("Sensor coverage"))).Append("</h2><p class=\"caption\" style=\"margin:0 0 8px\">")
+          .Append(T(Tr("Measured readings come from the part's own sensor. Estimated ones are worked out by OHM Bench. " +
+            "Unsupported means the part cannot report it here."))).Append("</p><table><tr><th>").Append(T(Tr("Part")))
+          .Append("</th><th>").Append(T(Tr("Measured"))).Append("</th><th>").Append(T(Tr("Estimated"))).Append("</th><th>")
+          .Append(T(Tr("Unsupported"))).Append("</th></tr>");
         foreach (CoverageRow row in Coverage) {
           sb.Append("<tr><td><span class=\"chip\">").Append(E(row.Kind)).Append("</span> ").Append(E(row.Part));
           if (!string.IsNullOrEmpty(row.Note))
             sb.Append("<div class=\"caption\">").Append(E(row.Note)).Append("</div>");
           sb.Append("</td><td class=\"small\">").Append(E(Join(row.Measured))).Append("</td><td class=\"small note\">")
-            .Append(E(Join(Concat(row.Estimated, row.Calibrated, " (calibrated)")))).Append("</td><td class=\"small muted\">")
+            .Append(E(Join(Concat(row.Estimated, row.Calibrated, Tr(" (calibrated)"))))).Append("</td><td class=\"small muted\">")
             .Append(E(Join(row.Unsupported))).Append("</td></tr>");
         }
         sb.Append("</table></section>\n");
       }
 
       if (Temperatures.Count > 0) {
-        sb.Append("<section class=\"card\"><h2>Temperatures by load</h2><p class=\"caption\" style=\"margin:0 0 8px\">")
-          .Append("Averages over the recent days at each load, learned by cooling health. Measured.</p>")
-          .Append("<table><tr><th>Part</th><th>Load</th><th class=\"n\">Average</th><th class=\"n\">Highest</th><th class=\"n\">Hours</th></tr>");
+        sb.Append("<section class=\"card\"><h2>").Append(T(Tr("Temperatures by load"))).Append("</h2><p class=\"caption\" style=\"margin:0 0 8px\">")
+          .Append(T(Tr("Averages over the recent days at each load, learned by cooling health. Measured."))).Append("</p>")
+          .Append("<table><tr><th>").Append(T(Tr("Part"))).Append("</th><th>").Append(T(Tr("Load"))).Append("</th><th class=\"n\">")
+          .Append(T(Tr("Average"))).Append("</th><th class=\"n\">").Append(T(Tr("Highest"))).Append("</th><th class=\"n\">")
+          .Append(T(Tr("Hours"))).Append("</th></tr>");
         foreach (LoadTemperature t in Temperatures)
-          sb.Append("<tr><td>").Append(E(t.Component)).Append("</td><td>").Append(E(t.Band)).Append("</td><td class=\"n\">")
+          sb.Append("<tr><td>").Append(E(t.Component)).Append("</td><td>").Append(E(BandText(t.Band))).Append("</td><td class=\"n\">")
             .Append(t.MeanCelsius.ToString("0.0", c)).Append(" °C</td><td class=\"n\">").Append(t.MaxCelsius.ToString("0", c))
             .Append(" °C</td><td class=\"n\">").Append(t.Hours.ToString("0.#", c)).Append("</td></tr>");
         sb.Append("</table></section>\n");
@@ -387,7 +495,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       CoolingEfficiencySection.AppendHtml(sb, CoolingEfficiency);
 
       if (Drives.Count > 0) {
-        sb.Append("<section class=\"card\"><h2>Drives</h2><table><tr><th>Drive</th><th>Health</th><th class=\"n\">Life left</th><th class=\"n\">Written</th><th class=\"n\">Powered on</th><th class=\"n\">Media errors</th></tr>");
+        sb.Append("<section class=\"card\"><h2>").Append(T(Tr("Drives"))).Append("</h2><table><tr><th>").Append(T(Tr("Drive")))
+          .Append("</th><th>").Append(T(Tr("Health"))).Append("</th><th class=\"n\">").Append(T(Tr("Life left")))
+          .Append("</th><th class=\"n\">").Append(T(Tr("Written"))).Append("</th><th class=\"n\">").Append(T(Tr("Powered on")))
+          .Append("</th><th class=\"n\">").Append(T(Tr("Media errors"))).Append("</th></tr>");
         foreach (DriveHealthFacts d in Drives)
           sb.Append("<tr class=\"").Append(VerdictClass(d.Verdict)).Append("\"><td>").Append(E(d.Name)).Append("</td><td><span class=\"lamp\"></span>")
             .Append(E(VerdictText(d.Verdict))).Append("</td><td class=\"n\">").Append(d.LifeRemainingPercent.HasValue ? d.LifeRemainingPercent.Value.ToString("0", c) + " %" : "–")
@@ -398,20 +509,25 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
 
       if (Tests.Count > 0 || Certificates.Count > 0) {
-        sb.Append("<section class=\"card\"><h2>Stability tests</h2>");
+        sb.Append("<section class=\"card\"><h2>").Append(T(Tr("Stability tests"))).Append("</h2>");
         if (Certificates.Count > 0) {
-          sb.Append("<table><tr><th>Certificate</th><th>Test</th><th class=\"n\">Length</th><th>Issued</th><th>Checksum</th></tr>");
+          sb.Append("<table><tr><th>").Append(T(Tr("Certificate"))).Append("</th><th>").Append(T(Tr("Test")))
+            .Append("</th><th class=\"n\">").Append(T(Tr("Length"))).Append("</th><th>").Append(T(Tr("Issued")))
+            .Append("</th><th>").Append(T(Tr("Checksum"))).Append("</th></tr>");
           foreach (CertificateEntry cert in Certificates)
             sb.Append("<tr><td><code>").Append(E(cert.Id)).Append("</code></td><td>").Append(E(cert.Test)).Append("</td><td class=\"n\">")
-              .Append(cert.Minutes.ToString("0", c)).Append(" min</td><td>").Append(cert.IssuedUtc.ToString("yyyy-MM-dd", c))
-              .Append("</td><td>").Append(cert.ChecksumValid ? "<span class=\"up\">Valid</span>" : "<span class=\"down\">Does not match</span>").Append("</td></tr>");
+              .Append(ReportHtml.F(Tr("{0} min"), cert.Minutes.ToString("0", c))).Append("</td><td>").Append(cert.IssuedUtc.ToString("yyyy-MM-dd", c))
+              .Append("</td><td>").Append(cert.ChecksumValid ? "<span class=\"up\">" + T(Tr("Valid")) + "</span>"
+                : "<span class=\"down\">" + T(Tr("Does not match")) + "</span>").Append("</td></tr>");
           sb.Append("</table>");
         }
         if (Tests.Count > 0) {
-          sb.Append("<table style=\"margin-top:10px\"><tr><th>Date</th><th>Test</th><th>Result</th><th class=\"n\">Length</th><th class=\"n\">Errors</th><th class=\"n\">WHEA</th></tr>");
+          sb.Append("<table style=\"margin-top:10px\"><tr><th>").Append(T(Tr("Date"))).Append("</th><th>").Append(T(Tr("Test")))
+            .Append("</th><th>").Append(T(Tr("Result"))).Append("</th><th class=\"n\">").Append(T(Tr("Length")))
+            .Append("</th><th class=\"n\">").Append(T(Tr("Errors"))).Append("</th><th class=\"n\">WHEA</th></tr>");
           foreach (TestEntry t in Tests)
             sb.Append("<tr><td>").Append(t.StartedUtc.ToString("yyyy-MM-dd", c)).Append("</td><td>").Append(E(t.Test)).Append("</td><td>")
-              .Append(E(t.Result)).Append("</td><td class=\"n\">").Append(t.Minutes.ToString("0", c)).Append(" min</td><td class=\"n\">")
+              .Append(E(t.Result)).Append("</td><td class=\"n\">").Append(ReportHtml.F(Tr("{0} min"), t.Minutes.ToString("0", c))).Append("</td><td class=\"n\">")
               .Append(t.Errors.ToString(c)).Append("</td><td class=\"n\">").Append(t.WheaErrors.ToString(c)).Append("</td></tr>");
           sb.Append("</table>");
         }
@@ -419,12 +535,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
 
       if (Benchmarks.Count > 0) {
-        sb.Append("<section class=\"card\"><h2>Benchmarks</h2><p class=\"caption\" style=\"margin:0 0 8px\">Latest run")
-          .Append(BenchmarkUtc.HasValue ? ", " + E(BenchmarkUtc.Value.ToString("yyyy-MM-dd", c)) : "")
-          .Append(", against the median of up to five earlier runs. A few per cent either way is normal.</p>")
-          .Append("<table><tr><th>Figure</th><th class=\"n\">Latest</th><th class=\"n\">Earlier</th><th class=\"n\">Change</th></tr>");
+        sb.Append("<section class=\"card\"><h2>").Append(T(Tr("Benchmarks"))).Append("</h2><p class=\"caption\" style=\"margin:0 0 8px\">")
+          .Append(BenchmarkUtc.HasValue
+            ? ReportHtml.F(Tr("Latest run, {0}, against the median of up to five earlier runs. A few per cent either way is normal."),
+              BenchmarkUtc.Value.ToString("yyyy-MM-dd", c))
+            : T(Tr("Latest run, against the median of up to five earlier runs. A few per cent either way is normal."))).Append("</p>")
+          .Append("<table><tr><th>").Append(T(Tr("Figure"))).Append("</th><th class=\"n\">").Append(T(Tr("Latest")))
+          .Append("</th><th class=\"n\">").Append(T(Tr("Earlier"))).Append("</th><th class=\"n\">").Append(T(Tr("Change"))).Append("</th></tr>");
         foreach (BenchmarkFigure b in Benchmarks) {
-          sb.Append("<tr><td>").Append(E(b.Name)).Append("</td><td class=\"n\">").Append(b.Latest.ToString("#,0.#", c)).Append(' ').Append(E(b.Unit))
+          sb.Append("<tr><td>").Append(E(FigureText(b.Name))).Append("</td><td class=\"n\">").Append(b.Latest.ToString("#,0.#", c)).Append(' ').Append(E(b.Unit))
             .Append("</td><td class=\"n\">").Append(b.Earlier.HasValue ? b.Earlier.Value.ToString("#,0.#", c) + " " + E(b.Unit) : "–").Append("</td><td class=\"n\">");
           if (b.Earlier.HasValue && b.Earlier.Value > 0) {
             double change = (b.Latest - b.Earlier.Value) / b.Earlier.Value * 100;
@@ -440,23 +559,23 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
 
       if (Energy.Count > 0) {
-        sb.Append("<section class=\"card\"><h2>Energy</h2><table>");
+        sb.Append("<section class=\"card\"><h2>").Append(T(Tr("Energy"))).Append("</h2><table>");
         foreach (ReportFact f in Energy)
           sb.Append("<tr><td class=\"k\">").Append(E(f.Label)).Append("</td><td>").Append(E(f.Value)).Append("</td></tr>");
         sb.Append("</table></section>\n");
       }
 
       if (Limits.Count > 0) {
-        sb.Append("<section class=\"card\"><h2>What this report cannot tell</h2><ul>");
+        sb.Append("<section class=\"card\"><h2>").Append(T(Tr("What this report cannot tell"))).Append("</h2><ul>");
         foreach (string l in Limits)
           sb.Append("<li>").Append(E(l)).Append("</li>");
         sb.Append("</ul></section>\n");
       }
 
-      sb.Append("<footer><p>Checksum (SHA-256 over the report's data): <code>").Append(E(Checksum)).Append("</code></p>\n");
-      sb.Append("<p>The checksum shows whether this file was changed after it was written. It is not a signature: it cannot ")
-        .Append("prove who made the file. OHM Bench checks it when you compare or open a report. No user name, ")
-        .Append("computer name or serial numbers are in this report.</p></footer>\n");
+      sb.Append("<footer><p>").Append(T(Tr("Checksum (SHA-256 over the report's data):"))).Append(" <code>").Append(E(Checksum)).Append("</code></p>\n");
+      sb.Append("<p>").Append(T(Tr("The checksum shows whether this file was changed after it was written. It is not a signature: it cannot " +
+        "prove who made the file. OHM Bench checks it when you compare or open a report. No user name, " +
+        "computer name or serial numbers are in this report."))).Append("</p></footer>\n");
       sb.Append(EmbedStart).Append(Encoding.UTF8.GetString(ToJson(false))).Append(EmbedEnd).Append('\n');
       ReportHtml.End(sb);
       return sb.ToString();
@@ -466,7 +585,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       string E(string? s) => ReportHtml.E(s);
       sb.Append("<div class=\"").Append(VerdictClass(item.Verdict)).Append("\" style=\"padding:10px 0;border-top:1px solid var(--border)\">");
       sb.Append("<div><span class=\"lamp\"></span><strong>").Append(E(item.Name)).Append("</strong> <span class=\"chip\">")
-        .Append(E(item.Area)).Append("</span> <span class=\"chip\">").Append(E(ConfidenceText(item.Confidence))).Append("</span></div>");
+        .Append(E(AreaText(item.Area))).Append("</span> <span class=\"chip\">").Append(E(ConfidenceText(item.Confidence))).Append("</span></div>");
       sb.Append("<p style=\"margin:4px 0 0\">").Append(E(item.Headline)).Append("</p>");
       if (item.Evidence.Count > 0) {
         sb.Append("<ul class=\"small\">");
@@ -475,7 +594,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         sb.Append("</ul>");
       }
       if (!string.IsNullOrEmpty(item.Limits))
-        sb.Append("<p class=\"caption\" style=\"margin:4px 0 0\">Limits: ").Append(E(item.Limits)).Append("</p>");
+        sb.Append("<p class=\"caption\" style=\"margin:4px 0 0\">").Append(ReportHtml.F(Tr("Limits: {0}"), item.Limits)).Append("</p>");
       sb.Append("</div>");
     }
 

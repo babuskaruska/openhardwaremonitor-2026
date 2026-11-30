@@ -27,13 +27,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   internal sealed class SupportDialog : BlockDialog {
 
-    public const string Title = "What is supported on this PC";
+    public static string Title => Tr("What is supported on this PC");
 
     public SupportDialog(Theme theme, IReadOnlyList<PartSupport> parts)
       : base(theme, Title, Subtitle(parts), 680) {
       TextBlock intro = new TextBlock(theme, TextBlock.Role.Body,
-        "Verified: someone ran it on that hardware and checked the readings. Recognised: the code knows it and tests " +
-        "cover it, but no report from a real PC yet; it will probably read right. A hardware report moves it to verified.");
+        Tr("Verified: someone ran it on that hardware and checked the readings. Recognised: the code knows it and tests " +
+        "cover it, but no report from a real PC yet; it will probably read right. A hardware report moves it to verified."));
       Add(intro, w => intro.MeasureHeight(w));
       SupportTable table = new SupportTable(theme, parts);
       Add(table, w => table.MeasureHeight(w), 16);
@@ -59,12 +59,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
           recognised++;
       }
       int other = parts.Count - verified - recognised;
-      StringBuilder b = new StringBuilder();
-      b.Append(parts.Count).Append(parts.Count == 1 ? " part" : " parts").Append(": ")
-        .Append(verified).Append(" verified, ").Append(recognised).Append(" recognised");
+      string counts = TrF("{0} verified, {1} recognised", verified, recognised);
       if (other > 0)
-        b.Append(", ").Append(other).Append(" not on the list");
-      return b.ToString();
+        counts = TrF("{0} verified, {1} recognised, {2} not on the list", verified, recognised, other);
+      return TrN(parts.Count, "{0} part: ", "{0} parts: ") + counts;
     }
   }
 
@@ -85,7 +83,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
         ControlStyles.ResizeRedraw, true);
       AccessibleRole = AccessibleRole.List;
-      AccessibleName = "Parts and their support";
+      AccessibleName = Tr("Parts and their support");
       StringBuilder text = new StringBuilder();
       foreach (PartSupport p in parts)
         text.Append(p.Part).Append(": ").Append(HardwareSupport.LevelName(p.Level)).Append(". ");
@@ -112,12 +110,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static List<(string Text, int Tone)> Lines(PartSupport p) {
       List<(string, int)> lines = new List<(string, int)> { (p.Basis, 0) };
       foreach (SupportChip chip in p.Chips)
-        lines.Add(("Sensor chip: " + chip.Name + "  ·  " + HardwareSupport.LevelName(chip.Level), 1));
-      lines.Add((p.Reads.Count > 0 ? "Reads: " + string.Join(", ", p.Reads) : "Reads nothing yet.", 1));
+        lines.Add((TrF("Sensor chip: {0}  ·  {1}", chip.Name, HardwareSupport.LevelName(chip.Level)), 1));
+      lines.Add((p.Reads.Count > 0 ? TrF("Reads: {0}", string.Join(", ", p.Reads)) : Tr("Reads nothing yet."), 1));
       if (p.Estimated.Count > 0)
-        lines.Add(("Estimated: " + string.Join(", ", p.Estimated), 1));
+        lines.Add((TrF("Estimated: {0}", string.Join(", ", p.Estimated)), 1));
       if (p.Missing.Count > 0)
-        lines.Add(("Not read: " + string.Join(", ", p.Missing), p.NeedsDeepAccess ? 2 : 1));
+        lines.Add((TrF("Not read: {0}", string.Join(", ", p.Missing)), p.NeedsDeepAccess ? 2 : 1));
       lines.Add((p.Access, p.NeedsDeepAccess ? 2 : 0));
       return lines;
     }
@@ -157,7 +155,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Graphics g = e.Graphics;
       g.Clear(theme.Background);
       if (parts.Count == 0) {
-        TextRenderer.DrawText(g, "No parts were found.", bodyFont!, new Point(0, Px(8)), theme.TextTertiary, Flags);
+        TextRenderer.DrawText(g, Tr("No parts were found."), bodyFont!, new Point(0, Px(8)), theme.TextTertiary, Flags);
         return;
       }
       int y = 0, width = Width;

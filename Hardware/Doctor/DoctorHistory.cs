@@ -70,7 +70,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public double? TemperatureLimit { get; init; }
 
     /// <summary>"+12V on Nuvoton NCT6798D".</summary>
-    public string Source => SensorName + " on " + HardwareName;
+    public string Source => TrF("{0} on {1}", SensorName, HardwareName);
   }
 
   /// <summary>
@@ -164,7 +164,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
 
     public static readonly TimeSpan BucketSize = TimeSpan.FromSeconds(30);
 
-    private SensorTreeHistorySource() : base("the 24-hour sensor history", SensorHistory.Retention) { }
+    private SensorTreeHistorySource() : base(Tr("the 24-hour sensor history"), SensorHistory.Retention) { }
 
     /// <summary>Copies the history of every signal's sensor. Call on the thread that owns the sensor tree (under the poller lock).</summary>
     public static SensorTreeHistorySource Capture(IComputer computer) {
@@ -321,21 +321,21 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     /// <summary>"processor temperature", for sentences.</summary>
     public static string Noun(DoctorSignal signal) {
       switch (signal) {
-        case DoctorSignal.CpuTemperature: return "processor temperature";
-        case DoctorSignal.GpuTemperature: return "graphics card temperature";
-        case DoctorSignal.CpuPower: return "processor power";
-        case DoctorSignal.GpuPower: return "graphics card power";
-        case DoctorSignal.CpuLoad: return "processor load";
-        case DoctorSignal.GpuLoad: return "graphics card load";
-        case DoctorSignal.CpuVoltage: return "processor core voltage";
-        case DoctorSignal.PsuOutputPower: return "power supply output";
-        case DoctorSignal.PsuInputPower: return "power supply input";
-        case DoctorSignal.PsuTemperature: return "power supply temperature";
-        case DoctorSignal.PsuFan: return "power supply fan";
-        case DoctorSignal.PsuEfficiency: return "power supply efficiency";
-        case DoctorSignal.Rail12V: return "+12 V rail";
-        case DoctorSignal.Rail5V: return "+5 V rail";
-        default: return "+3.3 V rail";
+        case DoctorSignal.CpuTemperature: return Tr("processor temperature");
+        case DoctorSignal.GpuTemperature: return Tr("graphics card temperature");
+        case DoctorSignal.CpuPower: return Tr("processor power");
+        case DoctorSignal.GpuPower: return Tr("graphics card power");
+        case DoctorSignal.CpuLoad: return Tr("processor load");
+        case DoctorSignal.GpuLoad: return Tr("graphics card load");
+        case DoctorSignal.CpuVoltage: return Tr("processor core voltage");
+        case DoctorSignal.PsuOutputPower: return Tr("power supply output");
+        case DoctorSignal.PsuInputPower: return Tr("power supply input");
+        case DoctorSignal.PsuTemperature: return Tr("power supply temperature");
+        case DoctorSignal.PsuFan: return Tr("power supply fan");
+        case DoctorSignal.PsuEfficiency: return Tr("power supply efficiency");
+        case DoctorSignal.Rail12V: return Tr("+12 V rail");
+        case DoctorSignal.Rail5V: return Tr("+5 V rail");
+        default: return Tr("+3.3 V rail");
       }
     }
   }

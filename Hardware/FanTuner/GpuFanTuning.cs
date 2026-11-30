@@ -104,17 +104,17 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     public string Description {
-      get { return "Graphics card stress test, moderate (the card works about 70 % of the time)"; }
+      get { return Tr("Graphics card stress test, moderate (the card works about 70 % of the time)"); }
     }
 
     public bool Start(out string? problem) {
       problem = null;
       if (service.IsRunning) {
-        problem = "a stability test is already running";
+        problem = Tr("a stability test is already running");
         return false;
       }
       if (adapter < 0) {
-        problem = "no graphics card can run the test";
+        problem = Tr("no graphics card can run the test");
         return false;
       }
       try {

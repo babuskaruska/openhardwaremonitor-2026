@@ -22,6 +22,7 @@ using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Alerts;
 using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -32,7 +33,7 @@ namespace OpenHardwareMonitor.GUI {
   /// </summary>
   internal static class DiagnosticsExport {
 
-    private const string Caption = "Export for AI";
+    private static string Caption => Tr("Export for AI");
 
     /// <summary>Supplies the cooling-health report to include; set by the application.</summary>
     internal static Func<Hardware.Health.CoolingReport?>? CoolingReport;
@@ -121,11 +122,15 @@ namespace OpenHardwareMonitor.GUI {
       try {
         Cursor.Current = Cursors.WaitCursor;
         // Cooling health keeps its own copy of its data; read it outside the hardware lock.
+        // The engines that keep their latest report are read in the app's
+        // language (an English evaluation would be kept and shown); the
+        // rest, built just for this, and the files are English.
         Hardware.Health.CoolingReport? cooling = TryGetCoolingReport();
-        Hardware.Energy.EnergyReport? energy = TryGetEnergyReport();
         Hardware.Health.DriveWearReport? driveWear = TryGet(DriveWearReport, "Drive wear");
         Hardware.Health.ThrottleReport? throttling = TryGet(ThrottleReport, "Throttling log");
         Hardware.Network.NetworkUsageReport? networkUsage = TryGet(NetworkUsageReport, "Network data usage");
+        using IDisposable english = Translations.Scope(Catalog.English);
+        Hardware.Energy.EnergyReport? energy = TryGetEnergyReport();
         string? stress = TryGet(StressSummary, "Stress tests");
         DiagnosticSnapshot snapshot;
         lock (hardwareLock ?? new object())
@@ -161,26 +166,26 @@ namespace OpenHardwareMonitor.GUI {
       int notes = s.CountFindings(DiagnosticSeverity.Info);
       CultureInfo c = CultureInfo.CurrentCulture;
       Theme theme = Theme.Current;
-      string findings = critical + warnings + notes == 0 ? "Nothing stands out."
-        : critical.ToString(c) + " critical  ·  " + warnings.ToString(c) +
-          (warnings == 1 ? " warning" : " warnings") + "  ·  " + notes.ToString(c) + " for information";
+      string findings = critical + warnings + notes == 0 ? Tr("Nothing stands out.")
+        : TrN(critical, "{0} critical", "{0} critical") + "  ·  " + TrN(warnings, "{0} warning", "{0} warnings") +
+          "  ·  " + TrN(notes, "{0} for information", "{0} for information");
 
       using (MessageSheet sheet = new MessageSheet(theme, Caption,
-        "Every sensor with automatic findings, as text an AI assistant understands.")) {
-        sheet.Lamp(copied ? "Copied" : "Clipboard busy", copied ? Severity.Normal : Severity.Warm,
+        Tr("Every sensor with automatic findings, as text an AI assistant understands."))) {
+        sheet.Lamp(copied ? Tr("Copied") : Tr("Clipboard busy"), copied ? Severity.Normal : Severity.Warm,
           copied
-            ? "The report is on the clipboard. Paste it into your AI assistant and describe " +
-              "the problem you are seeing."
-            : "The report was saved, but the clipboard was busy. Open it and copy its contents " +
-              "into your AI assistant.");
+            ? Tr("The report is on the clipboard. Paste it into your AI assistant and describe " +
+              "the problem you are seeing.")
+            : Tr("The report was saved, but the clipboard was busy. Open it and copy its contents " +
+              "into your AI assistant."));
         sheet.Facts(new[] {
-          new FactList.Item("Findings", findings,
+          new FactList.Item(Tr("Findings"), findings,
             critical > 0 ? theme.Hot : warnings > 0 ? theme.Warm : theme.Signal)
         });
-        sheet.Files("Files", ("Report for an AI assistant", result.MarkdownPath),
-          ("Structured data (JSON)", result.JsonPath));
-        sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
-        sheet.Button("Copy again", ButtonKind.Secondary, DialogResult.None,
+        sheet.Files(Tr("Files"), (Tr("Report for an AI assistant"), result.MarkdownPath),
+          (Tr("Structured data (JSON)"), result.JsonPath));
+        sheet.Button(Tr("Done"), ButtonKind.Primary, DialogResult.OK);
+        sheet.Button(Tr("Copy again"), ButtonKind.Secondary, DialogResult.None,
           () => TryCopyToClipboard(result.Markdown));
         sheet.Ask(owner);
       }
@@ -213,9 +218,9 @@ namespace OpenHardwareMonitor.GUI {
 
     private static void ShowError(IWin32Window? owner, Exception ex) {
       try {
-        ModernMessage.Show(owner, Caption, "The diagnostics could not be exported: " + ex.Message +
-          " Folder: " + MessageSheet.DisplayPath(DiagnosticExporter.DefaultDirectory) + ".",
-          "Not exported", Severity.Hot);
+        ModernMessage.Show(owner, Caption, TrF("The diagnostics could not be exported: {0} Folder: {1}.", ex.Message,
+          MessageSheet.DisplayPath(DiagnosticExporter.DefaultDirectory)),
+          Tr("Not exported"), Severity.Hot);
       } catch (Exception) {
         // Nothing more can be done without a working message box.
       }

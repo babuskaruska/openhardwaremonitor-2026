@@ -63,14 +63,14 @@ namespace OpenHardwareMonitor.Hardware.History {
         try {
           insights.Anomalies = history.FindAnomalies();
         } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) {
-          limits.Add("The long history could not be read: " + ex.Message);
+          limits.Add(TrF("The long history could not be read: {0}", ex.Message));
         }
         if (!history.Enabled)
-          limits.Add("The long sensor history is switched off, so temperatures and power are not compared over time.");
+          limits.Add(Tr("The long sensor history is switched off, so temperatures and power are not compared over time."));
         else if (insights.HistorySinceUtc == null || insights.HistorySinceUtc > now.AddDays(-7))
-          limits.Add("The long sensor history is less than a week old; comparisons over time need more days.");
+          limits.Add(Tr("The long sensor history is less than a week old; comparisons over time need more days."));
       } else {
-        limits.Add("No long sensor history, so temperatures and power are not compared over time.");
+        limits.Add(Tr("No long sensor history, so temperatures and power are not compared over time."));
       }
       if (timeline != null) {
         IReadOnlyList<TimelineEvent> events = timeline.Events;
@@ -84,10 +84,10 @@ namespace OpenHardwareMonitor.Hardware.History {
         try {
           insights.Findings = timeline.FindProblems(history != null && history.IsLoaded ? history : null, fahrenheit);
         } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) {
-          limits.Add("The timeline could not be read: " + ex.Message);
+          limits.Add(TrF("The timeline could not be read: {0}", ex.Message));
         }
       } else {
-        limits.Add("No timeline, so changes such as a BIOS or driver update are not known.");
+        limits.Add(Tr("No timeline, so changes such as a BIOS or driver update are not known."));
       }
       insights.Limits = limits;
       return insights;

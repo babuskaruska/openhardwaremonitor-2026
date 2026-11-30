@@ -52,8 +52,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string BadgeText() {
       CoolingEfficiencyScore e = efficiency!;
       return e.Ready
-        ? "EFFICIENCY  " + e.Score.ToString(CultureInfo.CurrentCulture) + "  ·  " + Theme.Caption(e.Word)
-        : "EFFICIENCY  ·  LEARNING " + Math.Round(e.Progress * 100).ToString(CultureInfo.CurrentCulture) + " %";
+        ? Tr("EFFICIENCY") + "  " + e.Score.ToString(CultureInfo.CurrentCulture) + "  ·  " + Theme.Caption(e.Word)
+        : Tr("EFFICIENCY") + "  ·  " + TrF("LEARNING {0} %", Math.Round(e.Progress * 100).ToString(CultureInfo.CurrentCulture));
     }
 
     /// <summary>Draws the badge with its right edge at <paramref name="right"/>; returns its left edge (right when not drawn).</summary>
@@ -111,12 +111,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Rule(g, y, left, left + width);
       y += S(14);
       if (g != null)
-        Write(g, "COOLING EFFICIENCY", captionFont!, new Rectangle(left, y, width, captionFont!.Height), theme.TextSecondary);
+        Write(g, Tr("COOLING EFFICIENCY"), captionFont!, new Rectangle(left, y, width, captionFont!.Height), theme.TextSecondary);
       y += captionFont!.Height + S(8);
 
       string head = e.Ready
         ? e.Score.ToString(CultureInfo.CurrentCulture) + "  " + e.Word + "  ·  " + CoolingEfficiency.ConfidenceWord(e.Confidence)
-        : "Learning  ·  " + Math.Round(e.Progress * 100).ToString(CultureInfo.CurrentCulture) + " %";
+        : Tr("Learning") + "  ·  " + Math.Round(e.Progress * 100).ToString(CultureInfo.CurrentCulture) + " %";
       if (g != null)
         Write(g, head, valueFont!, new Rectangle(left, y, width, valueFont!.Height), theme.Text);
       y += valueFont!.Height + S(6);
@@ -136,8 +136,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (!e.Ready) {
         Paragraph(e.ProgressText, theme.TextSecondary);
-        Paragraph("The score compares how warm this part runs above room temperature per watt with typical " +
-          "values for its class, once enough steady load is recorded.", theme.TextTertiary);
+        Paragraph(Tr("The score compares how warm this part runs above room temperature per watt with typical " +
+          "values for its class, once enough steady load is recorded."), theme.TextTertiary);
         return y - top;
       }
       Paragraph(e.Headline, theme.TextSecondary);
@@ -146,9 +146,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Paragraph(e.ConfidenceReason, theme.TextTertiary);
       y += S(4);
       foreach (string line in e.Improvements)
-        Paragraph((e.Rating < EfficiencyRating.Good ? "To improve: " : "") + line, theme.TextSecondary);
-      Paragraph("Basis: " + e.Basis + " The reference ranges are rough, rounded from cooler and graphics card " +
-        "reviews.", theme.TextTertiary);
+        Paragraph(e.Rating < EfficiencyRating.Good ? TrF("To improve: {0}", line) : line, theme.TextSecondary);
+      Paragraph(TrF("Basis: {0}", e.Basis) + " " + Tr("The reference ranges are rough, rounded from cooler and graphics card " +
+        "reviews."), theme.TextTertiary);
       return y - top;
     }
   }

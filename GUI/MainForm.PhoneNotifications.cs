@@ -134,7 +134,7 @@ namespace OpenHardwareMonitor.GUI {
         if (record.Kind != AlertKind.Raised || record.Time.UtcDateTime < since)
           continue;
         raised++;
-        latest = record.Title;
+        latest = record.DisplayTitle;
       }
       double? kWh = null, cost = null, co2 = null;
       string? symbol = null;
@@ -161,8 +161,10 @@ namespace OpenHardwareMonitor.GUI {
             break;
           if (run.Outcome == StressOutcome.Passed || run.Outcome == StressOutcome.Failed ||
             run.Outcome == StressOutcome.StoppedForSafety) {
-            stability = "Stability test (" + TestKindName(run.Kind) + "): " + (run.Outcome == StressOutcome.Passed ? "passed"
-              : run.Outcome == StressOutcome.Failed ? "found errors" : "stopped for safety") + ".";
+            string kindName = TestKindName(run.Kind);
+            stability = run.Outcome == StressOutcome.Passed ? TrF("Stability test ({0}): passed.", kindName)
+              : run.Outcome == StressOutcome.Failed ? TrF("Stability test ({0}): found errors.", kindName)
+              : TrF("Stability test ({0}): stopped for safety.", kindName);
             break;
           }
         }
@@ -171,7 +173,7 @@ namespace OpenHardwareMonitor.GUI {
         AlertsRaised = raised,
         AlertsActive = alerts.ActiveCount,
         LatestAlert = latest,
-        Health = coolingStatus.Text != null ? "Cooling: " + coolingStatus.Text + "." : null,
+        Health = coolingStatus.Text != null ? TrF("Cooling: {0}.", coolingStatus.Text) : null,
         EnergyKWh = kWh,
         EnergyCost = cost,
         CurrencySymbol = symbol,
@@ -182,11 +184,11 @@ namespace OpenHardwareMonitor.GUI {
 
     private static string TestKindName(StressKind kind) {
       switch (kind) {
-        case StressKind.CpuCoreCycle: return "core by core";
-        case StressKind.Memory: return "memory";
-        case StressKind.Gpu: return "graphics card";
-        case StressKind.Power: return "processor and graphics card";
-        default: return "processor";
+        case StressKind.CpuCoreCycle: return Tr("core by core");
+        case StressKind.Memory: return Tr("memory");
+        case StressKind.Gpu: return Tr("graphics card");
+        case StressKind.Power: return Tr("processor and graphics card");
+        default: return Tr("processor");
       }
     }
 
@@ -232,12 +234,12 @@ namespace OpenHardwareMonitor.GUI {
             });
           section.ShowLastRowWhen(() => s.Load(current).Enabled);
         }
-        section.AddButton(name + " settings", null, "Change", () => {
+        section.AddButton(TrF("{0} settings", name), null, "Change", () => {
           ChangePhoneChannel(current);
           section.RefreshValues();
         }, describe: () => DescribePhoneChannel(s.Load(current)));
         section.ShowLastRowWhen(() => s.Load(current).Enabled);
-        section.AddChoice("Send to " + name, null, new[] { "Warnings and critical", "Critical only" },
+        section.AddChoice(TrF("Send to {0}", name), null, new[] { "Warnings and critical", "Critical only" },
           () => s.Load(current).MinLevel == NotificationLevel.Critical ? 1 : 0,
           index => {
             NotificationChannel c = s.Load(current);
@@ -274,8 +276,8 @@ namespace OpenHardwareMonitor.GUI {
           ApplyPhoneSettings();
         });
       section.AddButton("Send a test notification", null, "Send test", SendPhoneTest,
-        describe: () => phoneTestResult ?? "Sends “Test from OHM Bench” to every service that is on, or to the one you " +
-          "set up last, and shows what each answered.");
+        describe: () => phoneTestResult ?? Tr("Sends “Test from OHM Bench” to every service that is on, or to the one you " +
+          "set up last, and shows what each answered."));
       section.KeywordsForLastRow("try check");
       section.AddInfo("Limits", () => DescribePhoneLimits());
     }
@@ -300,48 +302,51 @@ namespace OpenHardwareMonitor.GUI {
     private static string PhoneServiceBlurb(NotificationService service) {
       switch (service) {
         case NotificationService.Ntfy:
-          return "Free phone app; ntfy.sh or a server of your own. Anyone who knows the topic can read it, so pick a long, random one.";
+          return Tr("Free phone app; ntfy.sh or a server of your own. Anyone who knows the topic can read it, so pick a long, random one.");
         case NotificationService.Discord:
-          return "A message in a Discord channel through its webhook.";
+          return Tr("A message in a Discord channel through its webhook.");
         case NotificationService.HomeAssistant:
-          return "The Home Assistant companion app, or an event for your automations.";
+          return Tr("The Home Assistant companion app, or an event for your automations.");
         default:
-          return "A JSON POST to an address of your own, for automation tools and scripts.";
+          return Tr("A JSON POST to an address of your own, for automation tools and scripts.");
       }
     }
 
     private static string PhoneKeywords(NotificationService service) {
       switch (service) {
-        case NotificationService.Ntfy: return "ntfy push phone android ios topic";
-        case NotificationService.Discord: return "discord webhook chat";
-        case NotificationService.HomeAssistant: return "home assistant hass companion mqtt event";
-        default: return "webhook http post json automation n8n";
+        case NotificationService.Ntfy: return Tr("ntfy push phone android ios topic");
+        case NotificationService.Discord: return Tr("discord webhook chat");
+        case NotificationService.HomeAssistant: return Tr("home assistant hass companion mqtt event");
+        default: return Tr("webhook http post json automation n8n");
       }
     }
 
     private static string DescribePhoneChannel(NotificationChannel c) {
       if (c.SecretUnreadable)
-        return "The saved address or token was encrypted for another Windows user or PC. Enter it again.";
+        return Tr("The saved address or token was encrypted for another Windows user or PC. Enter it again.");
       string where;
       switch (c.Service) {
-        case NotificationService.Ntfy:
-          where = NotificationUrlPolicy.Describe(NotificationUrlPolicy.Check(c.Url).Uri) + ", topic " + MaskTopic(c.Topic) +
-            (c.Token.Length > 0 ? ", with an access token" : "");
+        case NotificationService.Ntfy: {
+          string host = NotificationUrlPolicy.Describe(NotificationUrlPolicy.Check(c.Url).Uri);
+          where = c.Token.Length > 0 ? TrF("{0}, topic {1}, with an access token", host, MaskTopic(c.Topic))
+            : TrF("{0}, topic {1}", host, MaskTopic(c.Topic));
           break;
+        }
         case NotificationService.HomeAssistant:
-          where = c.HomeAssistantRoute == HomeAssistantRoute.Mqtt ? "over MQTT (Integrations › MQTT)"
+          where = c.HomeAssistantRoute == HomeAssistantRoute.Mqtt ? Tr("over MQTT (Integrations › MQTT)")
             : NotificationUrlPolicy.Describe(NotificationUrlPolicy.Check(c.Url).Uri) + ", notify." +
               c.HomeAssistantService.Replace("notify.", "");
           break;
-        default:
-          where = NotificationUrlPolicy.Describe(NotificationUrlPolicy.Check(c.Url).Uri) +
-            (c.Token.Length > 0 ? ", with a token" : "");
+        default: {
+          string host = NotificationUrlPolicy.Describe(NotificationUrlPolicy.Check(c.Url).Uri);
+          where = c.Token.Length > 0 ? TrF("{0}, with a token", host) : host;
           break;
+        }
       }
       UrlCheck check = NotificationUrlPolicy.Check(c.Url);
       string warning = check.Warning != null && !(c.Service == NotificationService.HomeAssistant &&
-        c.HomeAssistantRoute == HomeAssistantRoute.Mqtt) ? " Not encrypted: plain http on your network." : "";
-      return where + ". Stored encrypted for your Windows account." + warning;
+        c.HomeAssistantRoute == HomeAssistantRoute.Mqtt) ? " " + Tr("Not encrypted: plain http on your network.") : "";
+      return TrF("{0}. Stored encrypted for your Windows account.", where) + warning;
     }
 
     /// <summary>"ohm-…f3a9": enough to recognize the topic, not enough to subscribe to it.</summary>
@@ -362,28 +367,28 @@ namespace OpenHardwareMonitor.GUI {
           off++;
       if (excluded.Contains(AlertEngine.CustomRuleId))
         off++;
-      return off == 0 ? "Every alert that notifies on this PC, including your own rules. A repeat inside the " +
-        alerts.Cooldown.TotalMinutes.ToString("0", CultureInfo.CurrentCulture) + "-minute wait is not sent."
-        : (total - off).ToString(CultureInfo.CurrentCulture) + " of " + total.ToString(CultureInfo.CurrentCulture) +
-          " kinds of alert go to the phone.";
+      return off == 0 ? TrF("Every alert that notifies on this PC, including your own rules. A repeat inside the " +
+        "{0}-minute wait is not sent.", alerts.Cooldown.TotalMinutes.ToString("0", CultureInfo.CurrentCulture))
+        : TrF("{0} of {1} kinds of alert go to the phone.", (total - off).ToString(CultureInfo.CurrentCulture),
+          total.ToString(CultureInfo.CurrentCulture));
     }
 
     private string DescribePhoneSender() {
       if (phoneSettings == null)
         return "";
       string? sender = phoneSettings.Sender(Environment.MachineName);
-      return sender == null ? "None: messages do not say which PC sent them. Set a name if you have several."
-        : "Messages start with “" + sender + ": ”.";
+      return sender == null ? Tr("None: messages do not say which PC sent them. Set a name if you have several.")
+        : TrF("Messages start with “{0}: ”.", sender);
     }
 
     private string DescribePhoneLimits() {
       NotificationDispatcher? dispatcher = phone;
       StringBuilder b = new StringBuilder();
-      b.Append("At most ").Append(NotificationRateLimiter.BurstCount.ToString(CultureInfo.CurrentCulture))
-        .Append(" messages in 10 minutes and ").Append(NotificationRateLimiter.DailyCount.ToString(CultureInfo.CurrentCulture))
-        .Append(" a day per service; the same alert once in 30 minutes. What is held back is counted in the next message.");
+      b.Append(TrF("At most {0} messages in 10 minutes and {1} a day per service; the same alert once in 30 minutes. " +
+        "What is held back is counted in the next message.", NotificationRateLimiter.BurstCount.ToString(CultureInfo.CurrentCulture),
+        NotificationRateLimiter.DailyCount.ToString(CultureInfo.CurrentCulture)));
       if (SafeMode.IsActive)
-        b.Append(" Safe mode: nothing is sent this session.");
+        b.Append(' ').Append(Tr("Safe mode: nothing is sent this session."));
       if (dispatcher != null) {
         foreach (NotificationService service in NotificationSettings.Services) {
           ChannelStatus? status = dispatcher.StatusOf(service);
@@ -406,7 +411,7 @@ namespace OpenHardwareMonitor.GUI {
         if (!c.Enabled || !c.IsConfigured)
           continue;
         string host = c.Service == NotificationService.HomeAssistant && c.HomeAssistantRoute == HomeAssistantRoute.Mqtt
-          ? "your MQTT broker" : NotificationUrlPolicy.Describe(NotificationUrlPolicy.Check(c.Url).Uri);
+          ? Tr("your MQTT broker") : NotificationUrlPolicy.Describe(NotificationUrlPolicy.Check(c.Url).Uri);
         on.Add(NotificationSettings.Name(c.Service) + " (" + host + ")");
       }
       string? last = null;
@@ -416,8 +421,8 @@ namespace OpenHardwareMonitor.GUI {
           ChannelStatus? status = phone.StatusOf(service);
           if (status != null && status.TimeUtc > newest) {
             newest = status.TimeUtc;
-            last = "Last: " + status.TimeUtc.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ", " +
-              (status.Ok ? "delivered" : "failed") + ".";
+            string time = status.TimeUtc.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+            last = status.Ok ? TrF("Last: {0}, delivered.", time) : TrF("Last: {0}, failed.", time);
           }
         }
       return (string.Join(", ", on), last);
@@ -437,48 +442,48 @@ namespace OpenHardwareMonitor.GUI {
         }
         return true;
       }
-      const string Keep = " Leave a secret field empty to keep the saved one.";
+      string Keep = " " + Tr("Leave a secret field empty to keep the saved one.");
       (string Label, string Value)[] fields;
       string title = NotificationSettings.Name(service), subtitle;
       int[] masked;
       switch (service) {
         case NotificationService.Ntfy:
-          subtitle = "Install the ntfy app on your phone and subscribe to the same topic." + Keep;
-          fields = new[] { ("Server", c.Url.Length > 0 ? c.Url : NotificationSettings.DefaultNtfyServer),
-            ("Topic (letters, digits, - and _)", ""), ("Access token (optional)", "") };
+          subtitle = Tr("Install the ntfy app on your phone and subscribe to the same topic.") + Keep;
+          fields = new[] { (Tr("Server"), c.Url.Length > 0 ? c.Url : NotificationSettings.DefaultNtfyServer),
+            (Tr("Topic (letters, digits, - and _)"), ""), (Tr("Access token (optional)"), "") };
           masked = new[] { 1, 2 };
           break;
         case NotificationService.Discord:
-          subtitle = "In Discord: channel settings › Integrations › Webhooks › Copy webhook URL." + Keep;
-          fields = new[] { ("Webhook address", "") };
+          subtitle = Tr("In Discord: channel settings › Integrations › Webhooks › Copy webhook URL.") + Keep;
+          fields = new[] { (Tr("Webhook address"), "") };
           masked = new[] { 0 };
           break;
         case NotificationService.HomeAssistant:
-          subtitle = "Your Home Assistant's address, a notify service such as mobile_app_your_phone, and a long-lived " +
-            "token from your profile › Security." + Keep;
-          fields = new[] { ("Address", c.Url.Length > 0 ? c.Url : "https://homeassistant.local:8123"),
-            ("Notify service", c.HomeAssistantService), ("Long-lived access token", "") };
+          subtitle = Tr("Your Home Assistant's address, a notify service such as mobile_app_your_phone, and a long-lived " +
+            "token from your profile › Security.") + Keep;
+          fields = new[] { (Tr("Address"), c.Url.Length > 0 ? c.Url : "https://homeassistant.local:8123"),
+            (Tr("Notify service"), c.HomeAssistantService), (Tr("Long-lived access token"), "") };
           masked = new[] { 2 };
           break;
         default:
-          subtitle = "OHM Bench sends a JSON POST with kind, level, title, message and time." + Keep;
-          fields = new[] { ("Address", ""), ("Bearer token (optional)", "") };
+          subtitle = Tr("OHM Bench sends a JSON POST with kind, level, title, message and time.") + Keep;
+          fields = new[] { (Tr("Address"), ""), (Tr("Bearer token (optional)"), "") };
           masked = new[] { 0, 1 };
           break;
       }
       // Secrets are never shown again; an empty field keeps them.
-      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, title, subtitle, fields, "Save", values => {
+      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, title, subtitle, fields, Tr("Save"), values => {
         NotificationChannel test = Merge(c, service, values);
         UrlCheck check = NotificationUrlPolicy.Check(test.Url);
         if (!check.Ok)
           return check.Error;
         if (service == NotificationService.Ntfy && !NotificationPayloads.IsValidTopic(test.Topic))
-          return "Enter a topic of letters, digits, - and _ (up to 64).";
+          return Tr("Enter a topic of letters, digits, - and _ (up to 64).");
         if (service == NotificationService.HomeAssistant) {
           if (!NotificationPayloads.IsValidServiceName(test.HomeAssistantService))
-            return "The notify service is a name such as mobile_app_pixel_8.";
+            return Tr("The notify service is a name such as mobile_app_pixel_8.");
           if (test.Token.Length == 0)
-            return "Enter a long-lived access token.";
+            return Tr("Enter a long-lived access token.");
         }
         return null;
       })) {
@@ -539,11 +544,11 @@ namespace OpenHardwareMonitor.GUI {
     private void ChangePhoneAlias() {
       if (phoneSettings == null)
         return;
-      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, "Name of this PC",
-        "A short name at the start of every message, such as Studio PC, so you know which PC it is about. Empty for none.",
-        new[] { ("Name", phoneSettings.Alias) }, "Save",
+      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, Tr("Name of this PC"),
+        Tr("A short name at the start of every message, such as Studio PC, so you know which PC it is about. Empty for none."),
+        new[] { (Tr("Name"), phoneSettings.Alias) }, Tr("Save"),
         values => values[0].Length > NotificationSettings.MaxAliasLength
-          ? "At most " + NotificationSettings.MaxAliasLength.ToString(CultureInfo.CurrentCulture) + " characters." : null)) {
+          ? TrN(NotificationSettings.MaxAliasLength, "At most {0} character.", "At most {0} characters.") : null)) {
         if (dialog.ShowDialog(this) != DialogResult.OK)
           return;
         phoneSettings.Alias = dialog.Values[0];
@@ -571,25 +576,25 @@ namespace OpenHardwareMonitor.GUI {
           if (c.IsConfigured && (target == null || c.Service == target))
             only ??= c;
         if (only == null) {
-          phoneTestResult = "Set up a service first.";
+          phoneTestResult = Tr("Set up a service first.");
           settingsPage?.RefreshValues();
           return;
         }
       }
       if (SafeMode.IsActive) {
-        phoneTestResult = "Safe mode: nothing is sent this session.";
+        phoneTestResult = Tr("Safe mode: nothing is sent this session.");
         settingsPage?.RefreshValues();
         return;
       }
       phoneTesting = true;
-      phoneTestResult = "Sending…";
+      phoneTestResult = Tr("Sending…");
       settingsPage?.RefreshValues();
       Task.Run(async () => {
         string result;
         try {
           result = await dispatcher.SendTestAsync(only, CancellationToken.None).ConfigureAwait(false);
         } catch (Exception ex) {
-          result = "The test could not be sent: " + ex.Message;
+          result = TrF("The test could not be sent: {0}", ex.Message);
         }
         phoneTestResult = result;
         phoneTesting = false;

@@ -50,7 +50,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static readonly CultureInfo Culture = CultureInfo.CurrentCulture;
     private const string Minus = "−";
 
-    public static readonly string[] BandNames = { "Idle", "Light", "Medium", "Heavy" };
+    private static string[]? bandNames;
+
+    /// <summary>The load band names, translated once (the language does not change while running).</summary>
+    public static string[] BandNames => bandNames ??= new[] { TrC("load", "Idle"), TrC("load", "Light"), TrC("load", "Medium"), TrC("load", "Heavy") };
 
     public static string Band(LoadBand band) {
       return BandNames[(int)band];
@@ -70,10 +73,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static string Verdict(CoolingVerdict verdict) {
       switch (verdict) {
-        case CoolingVerdict.Good: return "Good";
-        case CoolingVerdict.Watch: return "Watch";
-        case CoolingVerdict.Worse: return "Worse";
-        default: return "Learning";
+        case CoolingVerdict.Good: return Tr("Good");
+        case CoolingVerdict.Watch: return Tr("Watch");
+        case CoolingVerdict.Worse: return Tr("Worse");
+        default: return Tr("Learning");
       }
     }
 
@@ -141,11 +144,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public static string Date(DateTime date) {
-      return date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+      return date.ToString(Tr("d MMM yyyy"), EnergyText.DateCulture);
     }
 
     public static string ShortDate(DateTime date) {
-      return date.ToString("d MMM", CultureInfo.InvariantCulture);
+      return date.ToString(Tr("d MMM"), EnergyText.DateCulture);
     }
 
     // ---- what each comparison is measured against -------------------------------------
@@ -153,16 +156,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>"above room", "above the other parts" or nothing (absolute temperatures).</summary>
     public static string Over(CoolingReference reference) {
       switch (reference) {
-        case CoolingReference.Ambient: return "above room";
-        case CoolingReference.OtherComponents: return "above the other parts";
-        case CoolingReference.SameDayIdle: return "above idle";
+        case CoolingReference.Ambient: return Tr("above room");
+        case CoolingReference.OtherComponents: return Tr("above the other parts");
+        case CoolingReference.SameDayIdle: return Tr("above idle");
         default: return "";
       }
     }
 
     /// <summary>What a baseline is: the first week or the user's new start.</summary>
     public static string Versus(ComponentHealth c) {
-      return c.Learning.FromUser ? "vs new baseline" : "vs first week";
+      return c.Learning.FromUser ? Tr("vs new baseline") : Tr("vs first week");
     }
 
     // ---- the headline ------------------------------------------------------------------
@@ -174,8 +177,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static HealthHero Hero(ComponentHealth c, bool fahrenheit) {
       if (!c.Learning.Ready)
         return new HealthHero(c.Learning.BaselineDays.ToString(Culture),
-          "of " + c.Learning.RequiredDays.ToString(Culture) + " days",
-          "Learning your normal", CoolingVerdict.Learning, false);
+          TrN(c.Learning.RequiredDays, "of {0} day", "of {0} days"),
+          Tr("Learning your normal"), CoolingVerdict.Learning, false);
 
       CoolingFinding? lead = null;
       foreach (CoolingFinding f in c.Findings)
@@ -201,7 +204,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           break;
         }
       if (shown == null)
-        return new HealthHero("—", "", "Waiting for recent days", c.Verdict, false);
+        return new HealthHero("—", "", Tr("Waiting for recent days"), c.Verdict, false);
       string over = Over(shown.Reference);
       string caption = Band(shown.Band) + (over.Length > 0 ? ", " + over : "") + ", " + Versus(c);
       return new HealthHero(Signed(ShownChange(shown, fahrenheit)), fahrenheit ? "°F" : "°C", caption, c.Verdict, false);
@@ -229,22 +232,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
       switch (f.Metric) {
         case CoolingMetric.ThermalResistance:
           return new HealthHero(Signed(f.Change * 100), "%",
-            "Hotter per watt, " + band.ToLowerInvariant() + " load, " + versus, verdict, improved);
+            TrF("Hotter per watt, {0} load, {1}", band.ToLowerInvariant(), versus), verdict, improved);
         case CoolingMetric.HotSpotGap:
           return new HealthHero(Signed(degrees), unit,
-            "Hot spot above core, " + band.ToLowerInvariant() + ", " + versus, verdict, improved);
+            TrF("Hot spot above core, {0}, {1}", band.ToLowerInvariant(), versus), verdict, improved);
         case CoolingMetric.FanSpeedAtTemperature:
           return new HealthHero(Signed(f.Change * 100), "%",
-            "Fan speed at the same temperature, " + versus, verdict, improved);
+            TrF("Fan speed at the same temperature, {0}", versus), verdict, improved);
         case CoolingMetric.FanSpeedAtDuty:
           return new HealthHero(Signed(f.Change * 100), "%",
-            "Fan speed at the same setting, " + versus, verdict, improved);
+            TrF("Fan speed at the same setting, {0}", versus), verdict, improved);
         default:
           string over = Over(f.Reference);
           if (f.Kind == CoolingFindingKind.AfterBaselineReset)
             return new HealthHero(Signed(degrees), unit,
-              band + (over.Length > 0 ? ", " + over : "") + ", since " +
-              (f.Since.HasValue ? ShortDate(f.Since.Value) : "the new baseline"), verdict, improved);
+              band + (over.Length > 0 ? ", " + over : "") + ", " +
+              (f.Since.HasValue ? TrF("since {0}", ShortDate(f.Since.Value)) : Tr("since the new baseline")), verdict, improved);
           return new HealthHero(Signed(degrees), unit,
             band + (over.Length > 0 ? ", " + over : "") + ", " + versus, verdict, improved);
       }
@@ -279,9 +282,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (worst == null)
         return (null, Severity.Normal, null);
-      string state = worst.Verdict == CoolingVerdict.Worse ? "worse" : "to watch";
-      string who = count == 1 ? Badge(worst.Kind) : count.ToString(Culture) + " parts";
-      return ("Cooling: " + who + " " + state, SeverityOf(worst.Verdict), worst.Id);
+      bool worse = worst.Verdict == CoolingVerdict.Worse;
+      string text = count == 1
+        ? (worse ? TrF("Cooling: {0} worse", Badge(worst.Kind)) : TrF("Cooling: {0} to watch", Badge(worst.Kind)))
+        : worse ? TrN(count, "Cooling: {0} part worse", "Cooling: {0} parts worse")
+        : TrN(count, "Cooling: {0} part to watch", "Cooling: {0} parts to watch");
+      return (text, SeverityOf(worst.Verdict), worst.Id);
     }
   }
 }

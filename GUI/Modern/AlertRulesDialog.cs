@@ -104,7 +104,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       DateTime local = time.LocalDateTime;
       return local.Date == DateTime.Today
         ? local.ToString("T", CultureInfo.CurrentCulture)
-        : local.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+        : local.ToString(Tr("d MMM yyyy, HH:mm"), CultureInfo.InvariantCulture);
     }
   }
 
@@ -156,8 +156,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public AlertRulesDialog(Theme theme, AlertEngine engine,
       IReadOnlyList<AlertSensorChoice> sensors, UnitManager unitManager)
-      : base(theme, "Custom alert rules",
-        "Get an alert when a sensor stays above or below a value. Rules are checked after every sensor update.") {
+      : base(theme, Tr("Custom alert rules"),
+        Tr("Get an alert when a sensor stays above or below a value. Rules are checked after every sensor update.")) {
       this.engine = engine;
       this.unitManager = unitManager;
       foreach (AlertSensorChoice sensor in sensors)
@@ -187,12 +187,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         list.Dispose();
       }
       IReadOnlyList<CustomAlertRule> rules = engine.CustomRules;
-      list = new SettingsSection("Your rules",
-        rules.Count == 0 ? "No custom rules yet. Add one below." : null) { Theme = UiTheme };
+      list = new SettingsSection(Tr("Your rules"),
+        rules.Count == 0 ? Tr("No custom rules yet. Add one below.") : null) { Theme = UiTheme };
       foreach (CustomAlertRule rule in rules) {
         CustomAlertRule current = rule;
         // Rebuilding disposes the button, so it must not happen inside its own click.
-        list.AddButton(Title(rule), Detail(rule) + "  ·  " + rule.Actions.Describe(), "Edit…",
+        list.AddButton(Title(rule), TrF("{0}  ·  {1}", Detail(rule), rule.Actions.Describe()), "Edit…",
           () => BeginInvoke((Action)(() => EditRule(current))));
       }
       scroller.Controls.Add(list);
@@ -213,22 +213,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private string Title(CustomAlertRule rule) {
-      string direction = rule.Direction == AlertDirection.Above ? " above " : " below ";
-      if (sensorsById.TryGetValue(rule.SensorIdentifier, out AlertSensorChoice? sensor))
-        return sensor.Name + direction +
-          AlertValueFormat.Format(rule.Threshold, sensor.Type, unitManager.TemperatureUnit);
-      return "Sensor not found" + direction +
-        rule.Threshold.ToString("0.##", CultureInfo.CurrentCulture);
+      bool above = rule.Direction == AlertDirection.Above;
+      if (sensorsById.TryGetValue(rule.SensorIdentifier, out AlertSensorChoice? sensor)) {
+        string limit = AlertValueFormat.Format(rule.Threshold, sensor.Type, unitManager.TemperatureUnit);
+        return above ? TrF("{0} above {1}", sensor.Name, limit) : TrF("{0} below {1}", sensor.Name, limit);
+      }
+      string threshold = rule.Threshold.ToString("0.##", CultureInfo.CurrentCulture);
+      return above ? TrF("Sensor not found above {0}", threshold) : TrF("Sensor not found below {0}", threshold);
     }
 
     private string Detail(CustomAlertRule rule) {
       string duration = rule.DurationSeconds == 0
-        ? "Alerts right away"
-        : "For " + AlertValueFormat.Duration(rule.DurationSeconds);
+        ? Tr("Alerts right away")
+        : TrF("For {0}", AlertValueFormat.Duration(rule.DurationSeconds));
       if (!sensorsById.TryGetValue(rule.SensorIdentifier, out AlertSensorChoice? sensor))
         return rule.SensorIdentifier + "  ·  " + duration;
       string now = sensor.Value.HasValue
-        ? "  ·  Now " + AlertValueFormat.Format(sensor.Value.Value, sensor.Type, unitManager.TemperatureUnit)
+        ? "  ·  " + TrF("Now {0}", AlertValueFormat.Format(sensor.Value.Value, sensor.Type, unitManager.TemperatureUnit))
         : "";
       return sensor.HardwareName + now + "  ·  " + duration;
     }
@@ -255,7 +256,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
-    private static readonly string[] Labels = { "Sensor", "When", "Value", "For" };
+    private readonly string[] Labels = { Tr("Sensor"), Tr("When"), Tr("Value"), Tr("For") };
     private static readonly int[] DurationSeconds = { 0, 10, 30, 60, 300 };
 
     private sealed class GroupItem {
@@ -313,7 +314,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ForeColor = theme.Text,
         IntegralHeight = false,
         MaxDropDownItems = 18,
-        AccessibleName = "Sensor"
+        AccessibleName = Tr("Sensor")
       };
       string? group = null;
       foreach (AlertSensorChoice choice in sensors) {
@@ -327,10 +328,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       sensorBox.SelectedIndexChanged += delegate { OnSensorChanged(); };
 
       directionBox = new SegmentedControl {
-        Items = new[] { "Above", "Below" },
+        Items = new[] { Tr("Above"), Tr("Below") },
         Theme = theme,
         SurfaceColor = theme.Surface,
-        AccessibleName = "When"
+        AccessibleName = Tr("When")
       };
       directionBox.SelectedIndex = 0;
       directionBox.SelectedIndexChanged += delegate { Invalidate(previewBounds); };
@@ -339,7 +340,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         BorderStyle = BorderStyle.None,
         BackColor = theme.SurfaceSunken,
         ForeColor = theme.Text,
-        AccessibleName = "Value"
+        AccessibleName = Tr("Value")
       };
       valueBox.TextChanged += delegate {
         SetError(null);
@@ -356,16 +357,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       };
 
       durationBox = new SegmentedControl {
-        Items = new[] { "Right away", "10 s", "30 s", "1 min", "5 min" },
+        Items = new[] { Tr("Right away"), "10 s", "30 s", "1 min", "5 min" },
         Theme = theme,
         SurfaceColor = theme.Surface,
-        AccessibleName = "For"
+        AccessibleName = Tr("For")
       };
       durationBox.SelectedIndex = 2;
       durationBox.SelectedIndexChanged += delegate { Invalidate(previewBounds); };
 
       addButton = new ModernButton {
-        Text = "Add rule",
+        Text = Tr("Add rule"),
         Kind = ButtonKind.Primary,
         Theme = theme,
         SurfaceColor = theme.Surface
@@ -387,7 +388,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (sensorBox.Items.Count == 0) {
         sensorBox.Enabled = false;
         addButton.Enabled = false;
-        error = "No sensors have been detected yet.";
+        error = Tr("No sensors have been detected yet.");
       }
     }
 
@@ -449,12 +450,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void CreateRule() {
       if (!(sensorBox.SelectedItem is SensorItem item)) {
-        SetError("Choose a sensor.");
+        SetError(Tr("Choose a sensor."));
         return;
       }
       if (!float.TryParse(valueBox.Text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture,
         out float display) || !float.IsFinite(display)) {
-        SetError("Enter a number for the value.");
+        SetError(Tr("Enter a number for the value."));
         valueBox.Focus();
         return;
       }
@@ -466,7 +467,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           AlertValueFormat.FromDisplay(display, item.Choice.Type, unitManager.TemperatureUnit),
           DurationSeconds[Math.Max(0, durationBox.SelectedIndex)]);
       } catch (ArgumentException) {
-        SetError("This sensor cannot be used for an alert.");
+        SetError(Tr("This sensor cannot be used for an alert."));
         return;
       }
       SetError(null);
@@ -544,16 +545,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return "";
       if (!float.TryParse(valueBox.Text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture,
         out float value) || !float.IsFinite(value))
-        return "Enter the value to compare with.";
+        return Tr("Enter the value to compare with.");
       string unit = SelectedUnit;
       string limit = AlertValueFormat.Number(value, item.Choice.Type) +
         (unit.Length > 0 ? " " + unit : "");
-      string direction = directionBox.SelectedIndex == 1 ? "below " : "above ";
+      bool below = directionBox.SelectedIndex == 1;
       int seconds = DurationSeconds[Math.Max(0, durationBox.SelectedIndex)];
-      return seconds == 0
-        ? "Alerts as soon as " + item.Choice.Name + " is " + direction + limit + "."
-        : "Alerts when " + item.Choice.Name + " stays " + direction + limit + " for " +
-          AlertValueFormat.Duration(seconds) + ".";
+      if (seconds == 0)
+        return below
+          ? TrF("Alerts as soon as {0} is below {1}.", item.Choice.Name, limit)
+          : TrF("Alerts as soon as {0} is above {1}.", item.Choice.Name, limit);
+      string duration = AlertValueFormat.Duration(seconds);
+      return below
+        ? TrF("Alerts when {0} stays below {1} for {2}.", item.Choice.Name, limit, duration)
+        : TrF("Alerts when {0} stays above {1} for {2}.", item.Choice.Name, limit, duration);
     }
 
     private void DrawSensorItem(object? sender, DrawItemEventArgs e) {
@@ -613,7 +618,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       int pad = Px(22);
-      TextRenderer.DrawText(g, "Add a rule", titleFont!, new Point(pad, pad), theme.Text, Flags);
+      TextRenderer.DrawText(g, Tr("Add a rule"), titleFont!, new Point(pad, pad), theme.Text, Flags);
       for (int i = 0; i < labelBounds.Length; i++)
         TextRenderer.DrawText(g, Labels[i], labelFont!, labelBounds[i], theme.TextSecondary,
           Flags | TextFormatFlags.VerticalCenter);

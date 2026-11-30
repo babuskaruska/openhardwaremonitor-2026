@@ -35,7 +35,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool enabled;
 
     public NetworkUsageDialog(Theme theme, NetworkUsageService service, NetworkUsageReport report)
-      : base(theme, "Network data usage", "What this PC downloaded and uploaded, counted here and kept on this PC.") {
+      : base(theme, Tr("Network data usage"), Tr("What this PC downloaded and uploaded, counted here and kept on this PC.")) {
       this.service = service;
       ClientSize = new Size(Px(760), Px(900));
       MinimumSize = new Size(Px(520), Px(520));
@@ -90,13 +90,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       double capValue = 0;
       if (capText.Length > 0 && (!double.TryParse(capText, NumberStyles.Float, c, out capValue) || capValue < 0 ||
         capValue > 1e7)) {
-        ModernMessage.Show(this, "Network data usage", "The data cap must be a number of gigabytes, such as 500.",
-          "Not saved", Severity.Warm);
+        ModernMessage.Show(this, Tr("Network data usage"), Tr("The data cap must be a number of gigabytes, such as 500."),
+          Tr("Not saved"), Severity.Warm);
         return false;
       }
       if (!int.TryParse(cycleDay.Text.Trim(), NumberStyles.Integer, c, out int day) || day < 1 || day > 28) {
-        ModernMessage.Show(this, "Network data usage", "The billing cycle starts on a day from 1 to 28.",
-          "Not saved", Severity.Warm);
+        ModernMessage.Show(this, Tr("Network data usage"), Tr("The billing cycle starts on a day from 1 to 28."),
+          Tr("Not saved"), Severity.Warm);
         return false;
       }
       service.CapGigabytes = capValue;
@@ -119,7 +119,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void Bind(NetworkUsageReport value) {
       report = value;
-      AccessibleName = "Data usage: " + value.CycleLabel + " " + NetworkUsageFormat.DownUp(value.Cycle);
+      AccessibleName = TrF("Data usage: {0} {1}", value.CycleLabel, NetworkUsageFormat.DownUp(value.Cycle));
       Changed();
     }
 
@@ -138,7 +138,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       // Three figures side by side, or stacked when narrow.
       var figures = new (string Caption, UsageTotals Totals)[] {
-        ("Today", r.TodayTotals), (r.CycleLabel, r.Cycle), ("Last 30 days", r.Last30Days)
+        (Tr("Today"), r.TodayTotals), (r.CycleLabel, r.Cycle), (Tr("Last 30 days"), r.Last30Days)
       };
       bool row = width >= S(520);
       int column = row ? width / 3 : width;
@@ -161,8 +161,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (r.CapBytes > 0) {
         Color lit = r.CapState == DataCapState.Over ? T.Hot : r.CapState == DataCapState.Near ? T.Warm : T.Signal;
         if (g != null) {
-          Write(g, Theme.Caption("Data cap  ·  " + r.CycleStart.ToString("d MMM", CultureInfo.CurrentCulture) +
-            " to " + r.CycleEnd.AddDays(-1).ToString("d MMM", CultureInfo.CurrentCulture)), CaptionFont!,
+          Write(g, Theme.Caption(TrF("Data cap  ·  {0} to {1}", r.CycleStart.ToString(Tr("d MMM"), CultureInfo.CurrentCulture),
+            r.CycleEnd.AddDays(-1).ToString(Tr("d MMM"), CultureInfo.CurrentCulture))), CaptionFont!,
             new Rectangle(0, y, width, CaptionFont!.Height), T.TextTertiary);
           Meter(g, new Rectangle(0, y + CaptionFont.Height + S(8), width, S(12)), r.CapUsed, 40, lit);
         }
@@ -170,7 +170,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y += Paragraph(g, NetworkUsageFormat.CapSentence(r), BodyFont!, 0, y, width,
           r.CapState >= DataCapState.Near ? T.Text : T.TextSecondary);
       } else {
-        y += Paragraph(g, "No monthly data cap is set. Set one below to be told at 80 % and at 100 %.",
+        y += Paragraph(g, Tr("No monthly data cap is set. Set one below to be told at 80 % and at 100 %."),
           BodyFont!, 0, y, width, T.TextSecondary);
       }
 
@@ -181,7 +181,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         var days = new List<(DateTime, double, double)>();
         foreach (UsagePoint p in r.Daily)
           days.Add((p.Date, (p.Down + p.Up) / 1e9, p.Up / 1e9));
-        Bars(g, new Rectangle(0, y, width, chart), "Per day  ·  GB, uploads on top", days,
+        Bars(g, new Rectangle(0, y, width, chart), Tr("Per day  ·  GB, uploads on top"), days,
           Theme.Blend(T.Background, T.Text, T.IsDark ? 0.30f : 0.26f), Theme.Blend(T.Background, T.Text, 0.78f),
           v => v.ToString(v < 10 ? "0.#" : "0", CultureInfo.CurrentCulture));
       }
@@ -193,17 +193,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
         int col = Math.Min(S(120), width / 4);
         int c0 = width - 2 * col, c1 = width - col, c3 = width;
         if (g != null) {
-          Write(g, Theme.Caption("Adapter"), CaptionFont!, new Rectangle(0, y, S(160), CaptionFont!.Height), T.TextTertiary);
-          TextRight(g, Theme.Caption("Today"), CaptionFont, c0, y, T.TextTertiary);
+          Write(g, Theme.Caption(Tr("Adapter")), CaptionFont!, new Rectangle(0, y, S(160), CaptionFont!.Height), T.TextTertiary);
+          TextRight(g, Theme.Caption(Tr("Today")), CaptionFont, c0, y, T.TextTertiary);
           TextRight(g, Theme.Caption(r.CycleLabel), CaptionFont, c1, y, T.TextTertiary);
-          TextRight(g, Theme.Caption("30 days"), CaptionFont, c3, y, T.TextTertiary);
+          TextRight(g, Theme.Caption(Tr("30 days")), CaptionFont, c3, y, T.TextTertiary);
         }
         y += CaptionFont!.Height + S(6);
         foreach (AdapterUsage a in r.Adapters) {
           if (g != null) {
             Rule(g, y, 0, width);
             int ty = y + (RowHeight - RowFont!.Height) / 2, vy = y + (RowHeight - ValueFont!.Height) / 2;
-            Write(g, a.Name + (a.IsPresent ? "" : "  ·  not connected"), RowFont,
+            Write(g, a.IsPresent ? a.Name : TrF("{0}  ·  not connected", a.Name), RowFont,
               new Rectangle(0, ty, Math.Max(S(60), c0 - col), RowFont.Height), a.IsPresent ? T.Text : T.TextTertiary);
             TextRight(g, NetworkUsageFormat.Bytes(a.Today.Total), ValueFont, c0, vy, T.TextSecondary);
             TextRight(g, NetworkUsageFormat.Bytes(a.Cycle.Total), ValueFont, c1, vy, T.Text);
@@ -214,9 +214,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       y += S(16);
-      string since = r.FirstDate.HasValue ? "Counting since " + HealthText.Date(r.FirstDate.Value) + ". " : "";
-      y += Paragraph(g, since + "Counted from this PC's own network adapters, so other devices on your network " +
-        "are not included. Decimal units, as providers count. Stays on this PC, in network-usage.json.",
+      string since = r.FirstDate.HasValue ? TrF("Counting since {0}.", HealthText.Date(r.FirstDate.Value)) + " " : "";
+      y += Paragraph(g, since + Tr("Counted from this PC's own network adapters, so other devices on your network " +
+        "are not included. Decimal units, as providers count. Stays on this PC, in network-usage.json."),
         CaptionFont!, 0, y, width, T.TextTertiary);
       return y + S(8);
     }

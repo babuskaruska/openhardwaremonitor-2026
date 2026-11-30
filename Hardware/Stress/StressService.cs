@@ -203,7 +203,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       RunState? run;
       lock (sync)
         run = current;
-      run?.Run.RequestStop(StressOutcome.Cancelled, "Stopped by you.");
+      run?.Run.RequestStop(StressOutcome.Cancelled, Tr("Stopped by you."));
     }
 
     // ---- the run ----------------------------------------------------------------------
@@ -274,17 +274,17 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Run = new StressRun(options, topology);
         StartedUtc = DateTime.UtcNow;
         Series = new[] {
-          new SeriesBuffer("cpu-temp", "Processor temperature", "°C"),
-          new SeriesBuffer("cpu-power", "Processor power", "W"),
-          new SeriesBuffer("cpu-clock", "Processor clock (average)", "MHz"),
-          new SeriesBuffer("gpu-temp", "Graphics card temperature", "°C"),
-          new SeriesBuffer("gpu-hotspot", "Graphics card hot spot", "°C"),
-          new SeriesBuffer("gpu-power", "Graphics card power", "W"),
-          new SeriesBuffer("gpu-clock", "Graphics card clock", "MHz"),
-          new SeriesBuffer("fan", "Fastest fan", "RPM"),
-          new SeriesBuffer("wall-power", "Whole PC power", "W"),
-          new SeriesBuffer("memory-used", "Memory in use", "GB"),
-          new SeriesBuffer("throughput", "Verified work", "")
+          new SeriesBuffer("cpu-temp", Tr("Processor temperature"), "°C"),
+          new SeriesBuffer("cpu-power", Tr("Processor power"), "W"),
+          new SeriesBuffer("cpu-clock", Tr("Processor clock (average)"), "MHz"),
+          new SeriesBuffer("gpu-temp", Tr("Graphics card temperature"), "°C"),
+          new SeriesBuffer("gpu-hotspot", Tr("Graphics card hot spot"), "°C"),
+          new SeriesBuffer("gpu-power", Tr("Graphics card power"), "W"),
+          new SeriesBuffer("gpu-clock", Tr("Graphics card clock"), "MHz"),
+          new SeriesBuffer("fan", Tr("Fastest fan"), "RPM"),
+          new SeriesBuffer("wall-power", Tr("Whole PC power"), "W"),
+          new SeriesBuffer("memory-used", Tr("Memory in use"), "GB"),
+          new SeriesBuffer("throughput", Tr("Verified work"), "")
         };
       }
 
@@ -363,9 +363,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         if (LoadsGpu(options.Kind)) {
           List<GpuAdapterInfo> list = adapters.Value;
           if (list.Count == 0) {
-            run.CouldNotRun("No graphics card with Direct3D 11 was found.");
+            run.CouldNotRun(Tr("No graphics card with Direct3D 11 was found."));
           } else if (options.GpuAdapter < 0 || options.GpuAdapter >= list.Count) {
-            run.CouldNotRun("The chosen graphics card is not available.");
+            run.CouldNotRun(Tr("The chosen graphics card is not available."));
           } else {
             adapter = list[options.GpuAdapter];
           }
@@ -399,7 +399,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           TimeSpan now = run.Now;
           if (!run.LoadStarted) {
             if (now > PreparationLimit)
-              run.CouldNotRun("The test did not get ready within two minutes.");
+              run.CouldNotRun(Tr("The test did not get ready within two minutes."));
             continue;
           }
           double dt = lastSample.HasValue ? (now - lastSample.Value).TotalSeconds : SampleInterval.TotalSeconds;
@@ -429,8 +429,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
             state.Get("wall-power").Add(r.WallPower);
             state.Get("memory-used").Add(r.MemoryUsed);
             foreach (var started in throttle.Add(r, dt))
-              run.AddEvent("throttle", (started.Device == ThrottleDevice.Cpu ? "The processor" : "The graphics card") +
-                " is held back: " + started.Name + ".");
+              run.AddEvent("throttle", started.Device == ThrottleDevice.Cpu
+                ? TrF("The processor is held back: {0}.", started.Name)
+                : TrF("The graphics card is held back: {0}.", started.Name));
             string? stop = safety.Check(new SafetySample {
               CpuTemperature = Nullable(r.CpuTemperature),
               GpuTemperature = LoadsGpu(options.Kind) ? Nullable(r.GpuTemperature) : null,
@@ -467,13 +468,16 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         if (outcome == StressOutcome.Passed && (run.Errors > 0 || run.WheaErrors > 0)) {
           outcome = StressOutcome.Failed;
           message = run.Errors > 0
-            ? run.Errors.ToString("#,0", CultureInfo.InvariantCulture) + " wrong results: the system is not stable at these settings."
-            : "Windows logged hardware errors during the test: the system is not stable at these settings.";
+            ? string.Format(CultureInfo.InvariantCulture, TrNFormat(run.Errors,
+              "{0} wrong results: the system is not stable at these settings.",
+              "{0} wrong results: the system is not stable at these settings."),
+              run.Errors.ToString("#,0", CultureInfo.InvariantCulture))
+            : Tr("Windows logged hardware errors during the test: the system is not stable at these settings.");
         } else if (outcome != StressOutcome.CouldNotRun && outcome != StressOutcome.Failed && run.WheaErrors > 0) {
           outcome = StressOutcome.Failed;
-          message = "Windows logged hardware errors during the test: the system is not stable at these settings.";
+          message = Tr("Windows logged hardware errors during the test: the system is not stable at these settings.");
         } else if (outcome == StressOutcome.Passed) {
-          message = "Passed: no errors in " + StressText.Duration(options.Duration.TotalSeconds) + ".";
+          message = TrF("Passed: no errors in {0}.", StressText.Duration(options.Duration.TotalSeconds));
           foreach (string note in state.Notes)
             message += " " + note;
         }
@@ -481,7 +485,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           certificate = IssueCertificate(state, sensors, throttle);
       } catch (Exception ex) {
         outcome = StressOutcome.CouldNotRun;
-        message = "The test stopped because of an internal error: " + ex.Message;
+        message = TrF("The test stopped because of an internal error: {0}", ex.Message);
         run.RequestStop(StressOutcome.CouldNotRun, message);
         foreach (Thread t in engines)
           t.Join(TimeSpan.FromSeconds(30));
@@ -522,11 +526,22 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     private static float? Nullable(float v) => float.IsNaN(v) ? null : v;
 
+    /// <summary>The engine's name in "The … test stopped" (the thread name stays English).</summary>
+    private static string EngineName(string name) {
+      switch (name) {
+        case "processor": return Tr("processor");
+        case "core cycling": return Tr("core cycling");
+        case "memory": return Tr("memory");
+        case "graphics card": return Tr("graphics card");
+        default: return name;
+      }
+    }
+
     /// <summary>"Processor temperature not measured ...": a Base-tier run has no processor temperature limit.</summary>
-    internal const string CpuNotMeasured =
-      "Processor temperature not measured (no full sensor access); no temperature safety limit for the processor";
-    internal const string GpuNotMeasured =
-      "Graphics card temperature not measured; no temperature safety limit for the graphics card";
+    internal static string CpuNotMeasured =>
+      Tr("Processor temperature not measured (no full sensor access); no temperature safety limit for the processor");
+    internal static string GpuNotMeasured =>
+      Tr("Graphics card temperature not measured; no temperature safety limit for the graphics card");
 
     private static void PollWhea(WheaWatcher whea, RunState state, ref bool problemShown) {
       StressRun run = state.Run;
@@ -536,8 +551,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           state.DeviceWhea.TryGetValue(component, out int n);
           state.DeviceWhea[component] = n + 1;
           if (n == 0)
-            run.AddEvent("whea-device", component + " reported a corrected error (Windows event " +
-              r.EventId.ToString(CultureInfo.InvariantCulture) + "). A device report, not a processor or memory error: it does not fail the test.");
+            run.AddEvent("whea-device", TrF("{0} reported a corrected error (Windows event {1}). A device report, not a " +
+              "processor or memory error: it does not fail the test.", component, r.EventId.ToString(CultureInfo.InvariantCulture)));
           continue;
         }
         (string text, int logical) = WheaWatcher.Describe(r, run.Topology);
@@ -561,7 +576,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       // Only where the limit is known (TjMax) or a thermal flag was seen: else "0 s" would be a guess.
       if (LoadsCpu(state.Options.Kind) && throttle != null && state.CpuTemperatureMeasured &&
         (sensors?.CpuTjMax != null || throttle.CpuThermalSeconds > 0)) {
-        state.ExtraResults.Add(new KeyValuePair<string, string>("Time at thermal limit",
+        state.ExtraResults.Add(new KeyValuePair<string, string>(Tr("Time at thermal limit"),
           ThrottleTracker.ThermalShare(throttle.CpuThermalSeconds, runSeconds)));
         state.ThermalNote = ThrottleTracker.ThermalSentence(throttle.CpuThermalSeconds, runSeconds, sensors?.CpuTjMax);
         if (state.ThermalNote != null)
@@ -586,16 +601,16 @@ namespace OpenHardwareMonitor.Hardware.Stress {
             state.Run.AddEvent("warning", note);
           parts.Add(d.Value.ToString("#,0", c) + " (" + d.Key + ")");
         }
-        state.ExtraResults.Add(new KeyValuePair<string, string>("Corrected device errors (WHEA)", string.Join(", ", parts)));
+        state.ExtraResults.Add(new KeyValuePair<string, string>(Tr("Corrected device errors (WHEA)"), string.Join(", ", parts)));
       }
       if (!state.CpuTemperatureMeasured) {
         state.Notes.Add(CpuNotMeasured + ".");
-        state.ExtraResults.Add(new KeyValuePair<string, string>("Processor temperature",
-          "Not measured (no full sensor access); no temperature safety limit"));
+        state.ExtraResults.Add(new KeyValuePair<string, string>(Tr("Processor temperature"),
+          Tr("Not measured (no full sensor access); no temperature safety limit")));
       }
       if (!state.GpuTemperatureMeasured) {
         state.Notes.Add(GpuNotMeasured + ".");
-        state.ExtraResults.Add(new KeyValuePair<string, string>("Graphics card temperature", "Not measured; no temperature safety limit"));
+        state.ExtraResults.Add(new KeyValuePair<string, string>(Tr("Graphics card temperature"), Tr("Not measured; no temperature safety limit")));
       }
     }
 
@@ -607,7 +622,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           try {
             body();
           } catch (Exception ex) {
-            run.CouldNotRun("The " + name + " test stopped because of an internal error: " + ex.Message);
+            run.CouldNotRun(TrF("The {0} test stopped because of an internal error: {1}", EngineName(name), ex.Message));
           }
         }) { IsBackground = true, Priority = priority, Name = "Stress " + name };
         engines.Add(t);
@@ -622,12 +637,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
             state.ThroughputUnit = cpu.Workload.Unit;
             if (options.Kind == StressKind.Cpu) {
               List<LogicalProcessor> processors = CpuStressEngine.ChooseProcessors(run.Topology, options.Threads);
-              state.Detail = cpu.Workload.Description + " · " + processors.Count.ToString(CultureInfo.InvariantCulture) + " threads";
+              state.Detail = cpu.Workload.Description + " · " + TrN(processors.Count, "{0} threads", "{0} threads");
               Start("processor", () => cpu.RunAll(processors));
             } else {
               double seconds = CpuStressEngine.SecondsPerCore(options, run.Topology.Cores.Count);
-              state.Detail = cpu.Workload.Description + " · " + StressText.Duration(seconds) + " per core" +
-                (options.CoreCycleBothThreads ? ", both threads" : ", one thread");
+              state.Detail = cpu.Workload.Description + " · " + (options.CoreCycleBothThreads
+                ? TrF("{0} per core, both threads", StressText.Duration(seconds))
+                : TrF("{0} per core, one thread", StressText.Duration(seconds)));
               Start("core cycling", () => cpu.RunCycle());
             }
             break;
@@ -671,8 +687,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
             disposables.Add(gpu);
             state.ThroughputUnit = "GFLOPS";
             List<LogicalProcessor> processors = CpuStressEngine.ChooseProcessors(run.Topology, options.Threads);
-            state.Detail = cpu.Workload.Description + " · " + processors.Count.ToString(CultureInfo.InvariantCulture) +
-              " threads · " + adapter!.Name;
+            state.Detail = cpu.Workload.Description + " · " + TrN(processors.Count, "{0} threads", "{0} threads") +
+              " · " + adapter!.Name;
             Start("processor", () => cpu.RunAll(processors));
             Start("graphics card", () => gpu.Run(run, adapter.DxgiIndex), ThreadPriority.AboveNormal);
             break;
@@ -715,7 +731,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         }
         return c;
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-        state.Run.Info("The certificate could not be saved: " + ex.Message);
+        state.Run.Info(TrF("The certificate could not be saved: {0}", ex.Message));
         return null;
       }
     }
@@ -727,41 +743,41 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       StressRun run = state.Run;
       var systemPairs = system.ToPairs();
       if (!string.IsNullOrEmpty(state.Detail))
-        systemPairs.Add(new KeyValuePair<string, string>("Test load", state.Detail!));
+        systemPairs.Add(new KeyValuePair<string, string>(Tr("Test load"), state.Detail!));
 
       var results = new List<KeyValuePair<string, string>>();
       void Add(string key, string value) => results.Add(new KeyValuePair<string, string>(key, value));
-      Add("Wrong results", "0");
-      Add("Windows hardware errors (WHEA)", "0");
+      Add(Tr("Wrong results"), "0");
+      Add(Tr("Windows hardware errors (WHEA)"), "0");
       foreach (KeyValuePair<string, string> extra in state.ExtraResults)
         Add(extra.Key, extra.Value);
       if (o.Kind == StressKind.CpuCoreCycle) {
         IReadOnlyList<StressCoreResult> cores = run.CoreResults();
-        Add("Cores", cores.Count.ToString(c) + " of " + cores.Count.ToString(c) + " passed, " +
-          StressText.Duration(CpuStressEngine.SecondsPerCore(o, cores.Count)) + " each");
+        Add(Tr("Cores"), TrF("{0} of {1} passed, {2} each", cores.Count.ToString(c), cores.Count.ToString(c),
+          StressText.Duration(CpuStressEngine.SecondsPerCore(o, cores.Count))));
       }
-      void Stat(string id, string name, string unit, string format, bool average) {
+      void Stat(string id, string maxName, string? averageName, string unit, string format) {
         (double max, double avg) = state.Get(id).Stats();
         if (double.IsNaN(max))
           return;
-        Add(name + " max", max.ToString(format, c) + " " + unit);
-        if (average)
-          Add(name + " average", avg.ToString(format, c) + " " + unit);
+        Add(maxName, max.ToString(format, c) + " " + unit);
+        if (averageName != null)
+          Add(averageName, avg.ToString(format, c) + " " + unit);
       }
-      Stat("cpu-temp", "Processor temperature", "°C", "0", true);
-      Stat("cpu-power", "Processor power", "W", "0", true);
-      Stat("cpu-clock", "Processor clock", "MHz", "0", false);
+      Stat("cpu-temp", Tr("Processor temperature max"), Tr("Processor temperature average"), "°C", "0");
+      Stat("cpu-power", Tr("Processor power max"), Tr("Processor power average"), "W", "0");
+      Stat("cpu-clock", Tr("Processor clock max"), null, "MHz", "0");
       if (LoadsGpu(o.Kind)) {
-        Stat("gpu-temp", "Graphics card temperature", "°C", "0", true);
-        Stat("gpu-hotspot", "Graphics card hot spot", "°C", "0", false);
-        Stat("gpu-power", "Graphics card power", "W", "0", true);
-        Stat("gpu-clock", "Graphics card clock", "MHz", "0", false);
+        Stat("gpu-temp", Tr("Graphics card temperature max"), Tr("Graphics card temperature average"), "°C", "0");
+        Stat("gpu-hotspot", Tr("Graphics card hot spot max"), null, "°C", "0");
+        Stat("gpu-power", Tr("Graphics card power max"), Tr("Graphics card power average"), "W", "0");
+        Stat("gpu-clock", Tr("Graphics card clock max"), null, "MHz", "0");
       }
-      Stat("wall-power", "Whole PC power", "W", "0", true);
-      Stat("fan", "Fastest fan", "RPM", "0", false);
+      Stat("wall-power", Tr("Whole PC power max"), Tr("Whole PC power average"), "W", "0");
+      Stat("fan", Tr("Fastest fan max"), null, "RPM", "0");
       (double _, double work) = state.Get("throughput").Stats();
       if (!double.IsNaN(work) && work > 0)
-        Add("Verified work average", work.ToString("#,0", c) + " " + state.ThroughputUnit);
+        Add(Tr("Verified work average"), work.ToString("#,0", c) + " " + state.ThroughputUnit);
 
       var notes = new List<string>();
       if (throttle != null)
@@ -809,11 +825,10 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// temperature under test was measured; otherwise it says which was not.
     /// </summary>
     internal static string CertificateSummary(TimeSpan duration, bool cpuMeasured, bool gpuMeasured, string? thermal) {
-      string text = "No wrong results in " + StressText.Duration(duration.TotalSeconds) + " and no Windows hardware errors";
-      if (cpuMeasured && gpuMeasured)
-        text += ", and no safety limit reached.";
-      else
-        text += ". " + (!cpuMeasured ? CpuNotMeasured : GpuNotMeasured) + ".";
+      string time = StressText.Duration(duration.TotalSeconds);
+      string text = cpuMeasured && gpuMeasured
+        ? TrF("No wrong results in {0} and no Windows hardware errors, and no safety limit reached.", time)
+        : TrF("No wrong results in {0} and no Windows hardware errors. {1}.", time, !cpuMeasured ? CpuNotMeasured : GpuNotMeasured);
       if (thermal != null)
         text += " " + thermal;
       return text;
@@ -830,12 +845,10 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     private StressRunRecord Record(RunState state, StressStatus final, StressSensors? sensors, StressCertificate? certificate) {
       SystemSnapshot system = SystemSnapshot.Take(computer);
       var whea = new List<string>();
-      string? memoryError = null;
+      string? memoryError = state.Run.FirstMemoryError;
       foreach (StressEvent e in final.Events) {
         if (e.Kind == "whea" && whea.Count < 10)
           whea.Add(e.Message);
-        if (e.Kind == "error" && memoryError == null && e.Message.IndexOf("emory error", StringComparison.Ordinal) >= 0)
-          memoryError = e.Message;
       }
       var failed = new List<string>();
       foreach (StressCoreResult c in final.CoreResults)

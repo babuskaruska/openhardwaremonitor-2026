@@ -128,23 +128,23 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         // the test file (and the clean-up) into a folder of the attacker's
         // choosing, such as System32.
         if (IsRedirected(folder))
-          return Problem("The test folder " + folder + " is a link to another place, so no test file was written. " +
-            "Delete it and try again.");
+          return Problem(TrF("The test folder {0} is a link to another place, so no test file was written. " +
+            "Delete it and try again.", folder));
         if (!folder.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase))
           File.SetAttributes(folder, File.GetAttributes(folder) | FileAttributes.Hidden);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-        return Problem("A test file cannot be written on " + volume + ": " + ex.Message);
+        return Problem(TrF("A test file cannot be written on {0}: {1}", volume, ex.Message));
       }
       CleanUp(folder);
       long free;
       try {
         free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder)) ?? volume).AvailableFreeSpace;
       } catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException) {
-        return Problem("The free space on " + volume + " could not be read.");
+        return Problem(TrF("The free space on {0} could not be read.", volume));
       }
       if (free < DriveMath.RequiredFree(fileBytes))
-        return Problem("Not enough free space on " + volume + ": the test needs " + MemoryStressEngine.FormatBytes(DriveMath.RequiredFree(fileBytes)) +
-          " free, " + MemoryStressEngine.FormatBytes(free) + " is.");
+        return Problem(TrF("Not enough free space on {0}: the test needs {1} free, {2} is.", volume,
+          MemoryStressEngine.FormatBytes(DriveMath.RequiredFree(fileBytes)), MemoryStressEngine.FormatBytes(free)));
 
       string path = Path.Combine(folder, FilePrefix + Guid.NewGuid().ToString("N").Substring(0, 12) + ".tmp");
       SafeFileHandle handle;
@@ -152,26 +152,26 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
           FileOptions.Asynchronous | FileOptions.WriteThrough | FileOptions.DeleteOnClose | NoBuffering, fileBytes);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) {
-        return Problem("A test file cannot be written on " + volume + ": " + ex.Message);
+        return Problem(TrF("A test file cannot be written on {0}: {1}", volume, ex.Message));
       }
       using var pool = new AlignedBuffer(RandomPoolBytes);
       try {
         FillRandom(pool.Span, 0xD15C0B5ED1UL ^ (ulong)DateTime.UtcNow.Ticks);
         using (handle) {
-          progress?.Report("Preparing a " + MemoryStressEngine.FormatBytes(fileBytes) + " test file");
+          progress?.Report(TrF("Preparing a {0} test file", MemoryStressEngine.FormatBytes(fileBytes)));
           await Prepare(handle, fileBytes, pool, cancellation).ConfigureAwait(false);
 
-          progress?.Report("Sequential read, 1 MiB, queue depth 8");
+          progress?.Report(Tr("Sequential read, 1 MiB, queue depth 8"));
           var seqRead = await Measure(handle, fileBytes, pool, false, DriveMath.SequentialBlock, 8, true, cancellation).ConfigureAwait(false);
-          progress?.Report("Sequential write, 1 MiB, queue depth 8");
+          progress?.Report(Tr("Sequential write, 1 MiB, queue depth 8"));
           var seqWrite = await Measure(handle, fileBytes, pool, true, DriveMath.SequentialBlock, 8, true, cancellation).ConfigureAwait(false);
-          progress?.Report("Random read, 4 KiB, queue depth 32");
+          progress?.Report(Tr("Random read, 4 KiB, queue depth 32"));
           var q32Read = await Measure(handle, fileBytes, pool, false, DriveMath.RandomBlock, 32, false, cancellation).ConfigureAwait(false);
-          progress?.Report("Random write, 4 KiB, queue depth 32");
+          progress?.Report(Tr("Random write, 4 KiB, queue depth 32"));
           var q32Write = await Measure(handle, fileBytes, pool, true, DriveMath.RandomBlock, 32, false, cancellation).ConfigureAwait(false);
-          progress?.Report("Random read, 4 KiB, queue depth 1");
+          progress?.Report(Tr("Random read, 4 KiB, queue depth 1"));
           var q1Read = await Measure(handle, fileBytes, pool, false, DriveMath.RandomBlock, 1, false, cancellation).ConfigureAwait(false);
-          progress?.Report("Random write, 4 KiB, queue depth 1");
+          progress?.Report(Tr("Random write, 4 KiB, queue depth 1"));
           var q1Write = await Measure(handle, fileBytes, pool, true, DriveMath.RandomBlock, 1, false, cancellation).ConfigureAwait(false);
 
           return new DriveBenchmarkResult {
@@ -194,7 +194,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           };
         }
       } catch (IOException ex) {
-        return Problem("The storage benchmark stopped: " + ex.Message);
+        return Problem(TrF("The storage benchmark stopped: {0}", ex.Message));
       } finally {
         // Delete-on-close has removed it; this catches a file system that ignores the flag.
         try {

@@ -143,16 +143,16 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     public string Describe() {
       string text = "";
       if (Sound != AlertSound.None)
-        text = "plays a sound";
+        text = Tr("plays a sound");
       if (ProgramPath != null)
-        text += (text.Length > 0 ? ", " : "") + "runs " + System.IO.Path.GetFileName(ProgramPath);
+        text += (text.Length > 0 ? ", " : "") + TrF("runs {0}", System.IO.Path.GetFileName(ProgramPath));
       if (Power == AlertPowerAction.Sleep)
-        text += (text.Length > 0 ? ", " : "") + "puts the PC to sleep";
+        text += (text.Length > 0 ? ", " : "") + Tr("puts the PC to sleep");
       else if (Power == AlertPowerAction.ShutDown)
-        text += (text.Length > 0 ? ", " : "") + "shuts the PC down";
+        text += (text.Length > 0 ? ", " : "") + Tr("shuts the PC down");
       if (text.Length == 0)
-        return "Notification only";
-      return "Also " + text;
+        return Tr("Notification only");
+      return TrF("Also {0}", text);
     }
 
     public bool Equals(AlertActions? other) {
@@ -247,8 +247,8 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     /// <summary>"Shutting down in 42 s".</summary>
     public string Describe(DateTime nowUtc) {
       int seconds = (int)Math.Ceiling(Remaining(nowUtc).TotalSeconds);
-      return (Action == AlertPowerAction.Sleep ? "Going to sleep in " : "Shutting down in ") +
-        seconds.ToString(CultureInfo.CurrentCulture) + " s";
+      string n = seconds.ToString(CultureInfo.CurrentCulture);
+      return Action == AlertPowerAction.Sleep ? TrF("Going to sleep in {0} s", n) : TrF("Shutting down in {0} s", n);
     }
   }
 }

@@ -60,7 +60,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         sensorName.Substring(4) : sensorName;
       if (name.Length > 1)
         name = name.Substring(0, 1) + name.Substring(1).ToLowerInvariant();
-      return name.Replace("3d", "3D", StringComparison.Ordinal) + " engine";
+      return TrF("{0} engine", name.Replace("3d", "3D", StringComparison.Ordinal));
     }
 
     // ---- network ----------------------------------------------------------------
@@ -91,13 +91,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         cap == Hardware.Network.DataCapState.None ? (float?)null : (float)usage.CapUsed));
       if (networkCard == null || !networkCard.Expanded)
         return;
-      SpecGroup group = new SpecGroup("Data usage", "", "Today", usage.CycleLabel, "30 days");
+      SpecGroup group = new SpecGroup(Tr("Data usage"), "", Tr("Today"), usage.CycleLabel, Tr("30 days"));
       foreach (Hardware.Network.AdapterUsage a in usage.Adapters)
         group.AddRow(a.Name, Hardware.Network.NetworkUsageFormat.Bytes(a.Today.Total),
           Hardware.Network.NetworkUsageFormat.Bytes(a.Cycle.Total),
           Hardware.Network.NetworkUsageFormat.Bytes(a.Last30Days.Total));
       if (usage.Adapters.Count > 1)
-        group.AddRow("All", Hardware.Network.NetworkUsageFormat.Bytes(usage.TodayTotals.Total),
+        group.AddRow(Tr("All"), Hardware.Network.NetworkUsageFormat.Bytes(usage.TodayTotals.Total),
           Hardware.Network.NetworkUsageFormat.Bytes(usage.Cycle.Total),
           Hardware.Network.NetworkUsageFormat.Bytes(usage.Last30Days.Total));
       model.Specs.Add(group);
@@ -108,8 +108,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         .Where(h => h.HardwareType == HardwareType.Network).ToList();
       CardModel model = new CardModel {
         Badge = "NET",
-        Title = "Network",
-        Subtitle = adapters.Count == 1 ? adapters[0].Name : adapters.Count + " adapters"
+        Title = Tr("Network"),
+        Subtitle = adapters.Count == 1 ? adapters[0].Name : TrN(adapters.Count, "{0} adapter", "{0} adapters")
       };
 
       float? down = null, up = null, downloaded = null, uploaded = null;
@@ -149,17 +149,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       model.HeroDecimals = mbit >= 1000 || (mbit >= 1 && mbit < 10) ? 1 : 0;
       model.HeroValue = "–";
       model.HeroUnit = mbit >= 1000 ? "Gbit/s" : mbit >= 1 ? "Mbit/s" : "kbit/s";
-      model.HeroLabel = "Download";
+      model.HeroLabel = Tr("Download");
       model.HeroSeverity = Severity.Normal;
       model.Trend = Trend(trend);
       model.TrendSensor = trend;
-      model.TrendLabel = "Last 5 minutes";
+      model.TrendLabel = Tr("Last 5 minutes");
 
-      model.Metrics.Add(new CardMetric("Upload", Megabits(up)));
-      model.Metrics.Add(new CardMetric("Link use", Percent(busiest?.Value),
+      model.Metrics.Add(new CardMetric(Tr("Upload"), Megabits(up)));
+      model.Metrics.Add(new CardMetric(Tr("Link use"), Percent(busiest?.Value),
         AtLeast(busiest?.Value, 80, 95), busiest?.Value / 100));
-      model.Metrics.Add(new CardMetric("Received", Gigabytes(downloaded)));
-      model.Metrics.Add(new CardMetric("Sent", Gigabytes(uploaded)));
+      model.Metrics.Add(new CardMetric(Tr("Received"), Gigabytes(downloaded)));
+      model.Metrics.Add(new CardMetric(Tr("Sent"), Gigabytes(uploaded)));
       AddNetworkUsage(model);
       return model;
     }
@@ -187,31 +187,31 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       bool charging = (charge?.Value ?? 0) > 0;
       bool discharging = (discharge?.Value ?? 0) > 0;
-      model.Subtitle = "Battery  ·  " + (charging ? "charging" : discharging ? "on battery" :
-        "plugged in");
+      model.Subtitle = charging ? Tr("Battery  ·  charging") : discharging ? Tr("Battery  ·  on battery") :
+        Tr("Battery  ·  plugged in");
       if (HasValue(design))
-        model.Subtitle += "  ·  " + (design!.Value!.Value / 1000).ToString("F0",
-          CultureInfo.CurrentCulture) + " Wh design";
+        model.Subtitle += "  ·  " + TrF("{0} Wh design", (design!.Value!.Value / 1000).ToString("F0",
+          CultureInfo.CurrentCulture));
 
       // A low charge is the state worth colouring; a full battery is calm.
       Severity low = !HasValue(level) || charging ? Severity.Normal
         : level!.Value <= 10 ? Severity.Hot : level.Value <= 20 ? Severity.Warm : Severity.Normal;
-      SetHeroPercent(model, level?.Value, charging ? "Charge  ·  charging" : "Charge",
+      SetHeroPercent(model, level?.Value, charging ? Tr("Charge  ·  charging") : Tr("Charge"),
         low, level);
 
-      model.Metrics.Add(new CardMetric(charging ? "Charging at" : "Drawing",
+      model.Metrics.Add(new CardMetric(charging ? Tr("Charging at") : Tr("Drawing"),
         Watts(charging ? charge?.Value : discharge?.Value)));
-      model.Metrics.Add(FromSensor(discharging ? "Time left" : "Remaining time",
+      model.Metrics.Add(FromSensor(discharging ? Tr("Time left") : Tr("Remaining time"),
         Duration(remaining?.Value), remaining));
-      model.Metrics.Add(new CardMetric("Wear", Percent(wear?.Value),
+      model.Metrics.Add(new CardMetric(Tr("Wear"), Percent(wear?.Value),
         AtLeast(wear?.Value, 30, 50), wear?.Value / 100));
       if (HasValue(full) && HasValue(design))
-        model.Rows.Add(new CardMetric("Full charge capacity",
-          (full!.Value!.Value / 1000).ToString("F1", CultureInfo.CurrentCulture) + " of " +
-          (design!.Value!.Value / 1000).ToString("F1", CultureInfo.CurrentCulture) + " Wh",
+        model.Rows.Add(new CardMetric(Tr("Full charge capacity"),
+          TrF("{0} of {1} Wh", (full!.Value!.Value / 1000).ToString("F1", CultureInfo.CurrentCulture),
+            (design!.Value!.Value / 1000).ToString("F1", CultureInfo.CurrentCulture)),
           fraction: full.Value / design.Value));
       if (HasValue(voltage))
-        model.Rows.Add(new CardMetric("Voltage", Volts(voltage!.Value)));
+        model.Rows.Add(new CardMetric(Tr("Voltage"), Volts(voltage!.Value)));
       return model;
     }
 
@@ -220,7 +220,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private CardModel BuildPsu(IHardware psu) {
       List<ISensor> sensors = AllSensors(psu).ToList();
       CardModel model = new CardModel { Badge = "PSU", Title = psu.Name,
-        Subtitle = "Power supply" };
+        Subtitle = Tr("Power supply") };
 
       ISensor? output = Find(sensors, SensorType.Power, "Output");
       ISensor? input = Find(sensors, SensorType.Power, "Input");
@@ -234,22 +234,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
       model.HeroDecimals = 0;
       model.HeroValue = "–";
       model.HeroUnit = "W";
-      model.HeroLabel = output != null ? "Output power" : "Input power";
+      model.HeroLabel = output != null ? Tr("Output power") : Tr("Input power");
       model.HeroSeverity = Severity.Normal;
       ISensor? trend = output ?? input;
       model.Trend = Trend(trend);
       model.TrendSensor = trend;
-      model.TrendLabel = "Last 5 minutes";
+      model.TrendLabel = Tr("Last 5 minutes");
 
       float? eff = efficiency?.Value;
       if (!eff.HasValue && HasValue(output) && HasValue(input) && input!.Value > 1)
         eff = 100 * output!.Value / input.Value;
       if (HasValue(input))
-        model.Metrics.Add(new CardMetric("Input", Watts(input!.Value)));
-      model.Metrics.Add(new CardMetric("Efficiency", Percent(eff), fraction: eff / 100));
-      model.Metrics.Add(new CardMetric("Temperature", Temperature(temperature?.Value),
+        model.Metrics.Add(new CardMetric(Tr("Input"), Watts(input!.Value)));
+      model.Metrics.Add(new CardMetric(Tr("Efficiency"), Percent(eff), fraction: eff / 100));
+      model.Metrics.Add(new CardMetric(Tr("Temperature"), Temperature(temperature?.Value),
         AtLeast(temperature?.Value, 55, 70)));
-      model.Metrics.Add(new CardMetric("Fan", Rpm(fan?.Value)));
+      model.Metrics.Add(new CardMetric(Tr("Fan"), Rpm(fan?.Value)));
 
       foreach (ISensor rail in sensors.Where(s => s.SensorType == SensorType.Voltage &&
         HasValue(s))) {
@@ -274,7 +274,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private CardModel BuildCooler(IHardware cooler) {
       List<ISensor> sensors = AllSensors(cooler).ToList();
       CardModel model = new CardModel { Badge = "AIO", Title = cooler.Name,
-        Subtitle = "Liquid cooling" };
+        Subtitle = Tr("Liquid cooling") };
 
       List<ISensor> temperatures = sensors
         .Where(s => s.SensorType == SensorType.Temperature && HasValue(s)).ToList();
@@ -285,11 +285,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Coolant above about 40 °C means the loop is near its capacity.
       Severity Heat(float? value) => AtLeast(value, 40, 45);
       if (liquid != null) {
-        SetHero(model, liquid.Value, liquid.Name + " temperature", Heat(liquid.Value), liquid);
+        SetHero(model, liquid.Value, TrF("{0} temperature", liquid.Name), Heat(liquid.Value), liquid);
         SetScale(model, 20, 55, 40, 45);
       } else {
         model.HeroValue = "–";
-        model.HeroLabel = "No temperature";
+        model.HeroLabel = Tr("No temperature");
       }
       foreach (ISensor other in temperatures.Where(s => s != liquid).Take(3))
         model.Metrics.Add(new CardMetric(other.Name, Temperature(other.Value), Heat(other.Value)));
