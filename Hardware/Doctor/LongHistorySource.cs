@@ -28,8 +28,12 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
   /// the 24-hour history only. Bindings (which sensor carries a signal) come
   /// from the 24-hour source, which reads the sensor tree.</para>
   ///
-  /// <para>Reads are cached per signal and tier for the life of the source
-  /// (one analysis), so repeated windows cost one file pass. Thread-safe.</para>
+  /// <para>The analyses read several signals over the same window one after
+  /// the other, so the last few windows are kept for the life of the source
+  /// (one analysis): a window of up to two weeks (around a crash or an
+  /// update) is read for every recorded signal in one pass over the files;
+  /// a longer one (the power supply's months) per signal, so months of
+  /// unrelated readings are never held. Thread-safe.</para>
   /// </summary>
   public sealed class LongHistorySensorSource : ISensorHistorySource {
 
@@ -42,12 +46,18 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     private readonly object sync = new object();
     private readonly Dictionary<DoctorSignal, DateTime?> recentStart = new Dictionary<DoctorSignal, DateTime?>();
     private readonly Dictionary<DoctorSignal, bool> recorded = new Dictionary<DoctorSignal, bool>();
-    private readonly Dictionary<(DoctorSignal, HistoryTier), CachedRange> cache = new Dictionary<(DoctorSignal, HistoryTier), CachedRange>();
+    private readonly List<CachedRange> cache = new List<CachedRange>();
 
+    /// <summary>A window up to this long is read for every recorded signal at once (crashes, two weeks around an update); a longer one per signal.</summary>
+    private static readonly TimeSpan SharedWindow = TimeSpan.FromDays(15);
+    private const int CachedWindows = 6;
+
+    /// <summary>Samples of one tier over one window, per signal.</summary>
     private sealed class CachedRange {
+      public HistoryTier Tier;
       public DateTime From;
       public DateTime Until;
-      public List<SignalSample> Samples = new List<SignalSample>();
+      public Dictionary<DoctorSignal, List<SignalSample>> Samples = new Dictionary<DoctorSignal, List<SignalSample>>();
     }
 
     private LongHistorySensorSource(LongHistoryService history, ISensorHistorySource recent, DateTime nowUtc) {
@@ -135,46 +145,64 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     private void Slice(DoctorSignal signal, HistoryTier tier, DateTime fromUtc, DateTime untilUtc, List<SignalSample> into) {
       if (untilUtc <= fromUtc)
         return;
-      CachedRange range;
+      List<SignalSample>? list;
       lock (sync) {
-        if (!cache.TryGetValue((signal, tier), out CachedRange? cached) || fromUtc < cached.From || untilUtc > cached.Until) {
-          DateTime from = cached != null && cached.From < fromUtc ? cached.From : fromUtc;
-          DateTime until = cached != null && cached.Until > untilUtc ? cached.Until : untilUtc;
-          cached = new CachedRange { From = from, Until = until, Samples = Load(signal, tier, from, until) };
-          cache[(signal, tier)] = cached;
+        CachedRange? range = cache.Find(r => r.Tier == tier && r.From == fromUtc && r.Until == untilUtc);
+        if (range == null) {
+          range = new CachedRange { Tier = tier, From = fromUtc, Until = untilUtc };
+          cache.Add(range);
+          if (cache.Count > CachedWindows)
+            cache.RemoveAt(0);
         }
-        range = cached;
+        if (!range.Samples.TryGetValue(signal, out list)) {
+          Load(range, untilUtc - fromUtc <= SharedWindow ? (DoctorSignal?)null : signal);
+          range.Samples.TryGetValue(signal, out list);
+        }
       }
-      List<SignalSample> list = range.Samples;
-      int lo = 0, hi = list.Count;
-      while (lo < hi) {
-        int mid = (lo + hi) >> 1;
-        if (list[mid].TimeUtc < fromUtc)
-          lo = mid + 1;
-        else
-          hi = mid;
-      }
-      for (int i = lo; i < list.Count && list[i].TimeUtc < untilUtc; i++)
-        into.Add(list[i]);
+      if (list != null)
+        into.AddRange(list);
     }
 
-    private List<SignalSample> Load(DoctorSignal signal, HistoryTier tier, DateTime fromUtc, DateTime untilUtc) {
-      List<SignalSample> list = new List<SignalSample>();
-      SignalBinding? binding = recent.Binding(signal);
-      if (binding == null)
-        return list;
-      HistorySeries series;
-      try {
-        series = history.Query(binding.Identifier, fromUtc, untilUtc, tier);
-      } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) {
-        return list;
-      }
-      foreach (HistoryPoint p in series.Points) {
-        if (!float.IsFinite(p.Average) || p.TimeUtc < fromUtc || p.TimeUtc >= untilUtc)
+    /// <summary>One signal (or, with null, every recorded signal) over a window, in one pass over the files.</summary>
+    private void Load(CachedRange range, DoctorSignal? only) {
+      HistoryTier tier = range.Tier;
+      DateTime fromUtc = range.From, untilUtc = range.Until;
+      Dictionary<int, DoctorSignal> wanted = new Dictionary<int, DoctorSignal>();
+      foreach (DoctorSignal signal in only.HasValue ? new[] { only.Value } : (DoctorSignal[])Enum.GetValues(typeof(DoctorSignal))) {
+        range.Samples[signal] = new List<SignalSample>();
+        SignalBinding? binding = recent.Binding(signal);
+        if (binding == null || binding.Identifier.Length == 0)
           continue;
-        list.Add(new SignalSample(p.TimeUtc, p.Average, float.IsFinite(p.Maximum) ? p.Maximum : p.Average));
+        HistorySeriesInfo? info = history.FindSeries(binding.Identifier);
+        if (info != null && !wanted.ContainsKey(info.Id))
+          wanted[info.Id] = signal;
       }
-      return list;
+      if (wanted.Count == 0)
+        return;
+      DateTime from = fromUtc;
+      DateTime oldest = LongHistoryStore.TierCutoff(HistoryTier.Quarter, nowUtc, history.RetentionDays);
+      if (from < oldest)
+        from = oldest;
+      if (from >= untilUtc)
+        return;
+      Dictionary<int, List<HistoryPoint>> points = new Dictionary<int, List<HistoryPoint>>();
+      foreach (int id in wanted.Keys)
+        points[id] = new List<HistoryPoint>();
+      try {
+        history.Store.Scan(tier, from, untilUtc, wanted.ContainsKey, (id, p) => points[id].Add(p));
+      } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) {
+        return;
+      }
+      foreach (KeyValuePair<int, List<HistoryPoint>> pair in points) {
+        LongHistoryFormat.SortAndMerge(pair.Value);
+        List<SignalSample> list = new List<SignalSample>(pair.Value.Count);
+        foreach (HistoryPoint p in pair.Value) {
+          if (!float.IsFinite(p.Average) || p.TimeUtc < fromUtc || p.TimeUtc >= untilUtc)
+            continue;
+          list.Add(new SignalSample(p.TimeUtc, p.Average, float.IsFinite(p.Maximum) ? p.Maximum : p.Average));
+        }
+        range.Samples[wanted[pair.Key]] = list;
+      }
     }
   }
 }

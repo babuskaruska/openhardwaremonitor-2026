@@ -370,7 +370,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
           DateTime bFrom = first, bTo = beforeEnd;
           string when = When(bFrom, bTo, nowUtc);
           string sentence = fan.Name + ": " + Rpm(before) + " at " + pDuty.ToString("0", C) + " % " + when + ", " + Rpm(now) +
-            " now (" + Percent(primaryChange) + ").";
+            " now (" + (primarySignificant ? Percent(primaryChange) : "no clear change") + ").";
           List<string> evidence = new List<string> {
             Rpm(before) + " at about " + pDuty.ToString("0", C) + " % " + when + " (median of " +
               Duration(pb.Minutes) + " on " + DaysText(pb.Days.Count) + ").",

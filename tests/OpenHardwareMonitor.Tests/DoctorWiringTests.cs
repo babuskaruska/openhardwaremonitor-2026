@@ -293,10 +293,17 @@ namespace OpenHardwareMonitor.Tests {
         Points(from, TimeSpan.FromMinutes(1), 28 * 24 * 60, i => (float)(1100 - 140.0 * i / (28 * 24 * 60))));
       history.AppendPoints(control, "CPU Fan", "ITE IT8689E", SensorType.Control, "fan", null, null, HistoryTier.Minute,
         Points(from, TimeSpan.FromMinutes(1), 28 * 24 * 60, i => 60));
+      // The recorder writes quarter hours beside the minutes.
+      history.AppendPoints(fan, "CPU Fan", "ITE IT8689E", SensorType.Fan, "fan", null, null, HistoryTier.Quarter,
+        Points(from, TimeSpan.FromMinutes(15), 28 * 96, i => (float)(1100 - 140.0 * i / (28 * 96))));
+      history.AppendPoints(control, "CPU Fan", "ITE IT8689E", SensorType.Control, "fan", null, null, HistoryTier.Quarter,
+        Points(from, TimeSpan.FromMinutes(15), 28 * 96, i => 60));
       List<FanSeries> series = FanWearHistory.Read(history, Now);
       FanSeries cpu = Assert.Single(series);
       Assert.True(cpu.HasDuty);
-      Assert.Equal(28 * 24 * 60, cpu.Points.Count);
+      // Only what is compared: the first two weeks and the last 30 days in quarter hours, the last week in minutes.
+      Assert.InRange(cpu.Points.Count, 7 * 24 * 60, 7 * 24 * 60 + 28 * 96);
+      Assert.Equal(7 * 24 * 60, cpu.Points.Count(p => p.Minutes == 1));
       FanWearReport report = FanWearHistory.Analyze(history, null, Now);
       Assert.Equal(FanWearKind.Slower, report.Fans[0].Kind);
 

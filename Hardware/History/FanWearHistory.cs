@@ -41,22 +41,63 @@ namespace OpenHardwareMonitor.Hardware.History {
       DateTime from = LongHistoryStore.TierCutoff(HistoryTier.Quarter, nowUtc, days);
       DateTime split = LongHistoryStore.TierCutoff(HistoryTier.Minute, nowUtc, days);
       DateTime until = nowUtc.AddMinutes(1);
+      // Every fan and its setting, read in one pass over the files per tier.
+      List<(HistorySeriesInfo Fan, HistorySeriesInfo? Control)> pairs = new List<(HistorySeriesInfo, HistorySeriesInfo?)>();
+      Dictionary<int, List<HistoryPoint>>[] tiers = { new Dictionary<int, List<HistoryPoint>>(), new Dictionary<int, List<HistoryPoint>>(),
+        new Dictionary<int, List<HistoryPoint>>() };
       foreach (HistorySeriesInfo info in history.Series) {
         if (info.SensorType != SensorType.Fan)
           continue;
         string? controlId = ControlFor(info.Sensor);
         HistorySeriesInfo? control = controlId != null ? history.FindSeries(controlId) : null;
+        pairs.Add((info, control));
+        foreach (Dictionary<int, List<HistoryPoint>> t in tiers) {
+          t[info.Id] = new List<HistoryPoint>();
+          if (control != null)
+            t[control.Id] = new List<HistoryPoint>();
+        }
+      }
+      if (pairs.Count == 0)
+        return fans;
+      // Only what fan wear compares: the first two weeks of the history and
+      // the last 30 days (stops), in quarter hours; the last week in minutes.
+      DateTime first = until;
+      foreach ((HistorySeriesInfo fan, HistorySeriesInfo? _) in pairs)
+        if (fan.FirstUtc < first)
+          first = fan.FirstUtc;
+      if (first < from)
+        first = from;
+      DateTime week = nowUtc.AddDays(-FanWearThresholds.NowDays);
+      DateTime month = nowUtc.AddDays(-FanWearThresholds.StallDays);
+      DateTime early = first.AddDays(FanWearThresholds.BeforeDays + 1);
+      if (early > month)
+        early = month;
+      if (week < split)
+        week = split;
+      (HistoryTier Tier, DateTime From, DateTime To)[] spans = {
+        (HistoryTier.Quarter, first, early), (HistoryTier.Quarter, early > month ? early : month, week),
+        (HistoryTier.Minute, week, until)
+      };
+      for (int i = 0; i < spans.Length; i++) {
+        if (spans[i].To <= spans[i].From)
+          continue;
+        Dictionary<int, List<HistoryPoint>> lists = tiers[i];
+        history.Store.Scan(spans[i].Tier, spans[i].From, spans[i].To, lists.ContainsKey, (id, p) => lists[id].Add(p));
+        foreach (List<HistoryPoint> list in lists.Values)
+          LongHistoryFormat.SortAndMerge(list);
+      }
+      foreach ((HistorySeriesInfo info, HistorySeriesInfo? control) in pairs) {
         List<FanPoint> points = new List<FanPoint>();
-        foreach ((HistoryTier tier, DateTime a, DateTime b) in new[] { (HistoryTier.Quarter, from, split), (HistoryTier.Minute, split, until) }) {
+        for (int i = 0; i < spans.Length; i++) {
+          (HistoryTier tier, DateTime a, DateTime b) = spans[i];
           if (b <= a)
             continue;
-          IReadOnlyList<HistoryPoint> rpm = history.Query(info.Sensor, a, b, tier).Points;
           Dictionary<DateTime, HistoryPoint> duty = new Dictionary<DateTime, HistoryPoint>();
           if (control != null)
-            foreach (HistoryPoint p in history.Query(control.Sensor, a, b, tier).Points)
+            foreach (HistoryPoint p in tiers[i][control.Id])
               duty[p.TimeUtc] = p;
           double minutes = tier == HistoryTier.Quarter ? 15 : 1;
-          foreach (HistoryPoint p in rpm) {
+          foreach (HistoryPoint p in tiers[i][info.Id]) {
             if (!float.IsFinite(p.Average) || p.TimeUtc < a || p.TimeUtc >= b)
               continue;
             if (duty.TryGetValue(p.TimeUtc, out HistoryPoint d) && float.IsFinite(d.Average))
