@@ -4,3 +4,23 @@
 # file<TAB>text for one literal. Paths are relative to the repository root.
 Hardware/Localization/Catalog.cs
 Hardware/Localization/Translations.cs
+GUI/Modern/TestBench.cs	256 MB
+GUI/Modern/TestBench.cs	1 GB
+GUI/Modern/TestBench.cs	4 GB
+GUI/Modern/TestBench.cs	SEQ1M Q8T1
+GUI/Modern/TestBench.cs	RND4K Q32T1
+GUI/Modern/TestBench.cs	RND4K Q1T1
+GUI/Modern/TestBench.cs	Processor
+GUI/Modern/TestBench.cs	Graphics
+GUI/Modern/TestChooser.cs	5 min
+GUI/Modern/TestChooser.cs	10 min
+GUI/Modern/TestChooser.cs	30 min
+GUI/Modern/TestChooser.cs	60 min
+GUI/Modern/TestCertificate.cs	OHM Bench
+GUI/Modern/TestCertificate.cs	OHM Bench 
+GUI/Modern/TestPaint.cs	60 min
+GUI/Modern/CalibrationWizard.cs	Probe thermometer
+GUI/Modern/SensorCustomizeDialog.cs	Probe thermometer
+GUI/Modern/LightingCards.cs	All devices
+GUI/Modern/LightingCards.cs	All
+GUI/Modern/LightingControls.cs	Strip

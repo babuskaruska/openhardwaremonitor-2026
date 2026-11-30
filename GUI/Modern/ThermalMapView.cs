@@ -41,9 +41,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags WrapFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
       TextFormatFlags.WordBreak;
     private const float FanFull = 2000; // RPM for the longest arrow
-    private const string TitleText = "Thermal map";
-    private const string NoteText = "Live. Each part is coloured against its own limits. A schematic: positions " +
-      "are typical, not your exact board, and fan directions are assumed (front in, rear and top out).";
+    private static string TitleText => Tr("Thermal map");
+    private static string NoteText => Tr("Live. Each part is coloured against its own limits. A schematic: positions " +
+      "are typical, not your exact board, and fan directions are assumed (front in, rear and top out).");
 
     private Theme theme = Theme.Current;
     private ThermalMapLayout? layout;
@@ -297,7 +297,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, NoteText, bodyFont, noteBounds, theme.TextSecondary, WrapFlags);
 
       if (layout == null) {
-        TextRenderer.DrawText(g, "Reading the sensors…", bodyFont, mapBounds, theme.TextTertiary,
+        TextRenderer.DrawText(g, Tr("Reading the sensors…"), bodyFont, mapBounds, theme.TextTertiary,
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         return;
       }
@@ -309,7 +309,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           DrawPart(g, i);
       DrawMemoryLabel(g);
       if (layout.IntegratedGraphics)
-        DrawNote(g, new RectangleF(150, 368, 330, 24), "No graphics card: graphics on the processor");
+        DrawNote(g, new RectangleF(150, 368, 330, 24), Tr("No graphics card: graphics on the processor"));
       if (e.ClipRectangle.IntersectsWith(legendBounds))
         DrawLegend(g);
       if (!listBounds.IsEmpty && e.ClipRectangle.IntersectsWith(listBounds))
@@ -576,8 +576,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int x = legendBounds.Left, y = legendBounds.Top;
       int box = S(12);
       (string Text, HeatState State)[] items = {
-        ("Cool", HeatState.Cool), ("Warm: near its limit", HeatState.Warm), ("Hot: at its limit", HeatState.Hot),
-        ("No reading", HeatState.Unknown)
+        (Tr("Cool"), HeatState.Cool), (Tr("Warm: near its limit"), HeatState.Warm), (Tr("Hot: at its limit"), HeatState.Hot),
+        (Tr("No reading"), HeatState.Unknown)
       };
       foreach ((string text, HeatState state) in items) {
         Rectangle swatch = new Rectangle(x, y + (legendBounds.Height - box) / 2, box, box);
@@ -607,7 +607,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void DrawList(Graphics g) {
       Rectangle b = listBounds;
       int y = b.Top;
-      TextRenderer.DrawText(g, Theme.Caption("Parts"), captionFont, new Point(b.Left, y), theme.TextTertiary, Flags);
+      TextRenderer.DrawText(g, Theme.Caption(Tr("Parts")), captionFont, new Point(b.Left, y), theme.TextTertiary, Flags);
       y += captionFont!.Height + S(8);
       int row = Math.Max(S(24), figureFont!.Height + S(6));
       for (int pass = 3; pass >= 0; pass--) {
@@ -676,8 +676,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ty += titleFont.Height + S(2);
       ThermalReading r = readings[i];
       string state = part.Kind == ThermalPartKind.CaseFan
-        ? (fanRpm[i] < 0 ? "No reading" : part.Airflow == Airflow.Intake ? "Intake (assumed)" : "Exhaust (assumed)")
-        : ThermalHeat.Word(r.State) + (r.HotSpot ? " (hot spot)" : "");
+        ? (fanRpm[i] < 0 ? Tr("No reading") : part.Airflow == Airflow.Intake ? Tr("Intake (assumed)") : Tr("Exhaust (assumed)"))
+        : ThermalHeat.Word(r.State) + (r.HotSpot ? " " + Tr("(hot spot)") : "");
       TextRenderer.DrawText(g, Theme.Caption(state), captionFont, new Point(x + pad, ty),
         part.Kind == ThermalPartKind.CaseFan ? theme.TextTertiary
           : ThermalHeat.Stroke(r.State, theme.TextTertiary, Theme.Blend(theme.Signal, theme.Text, 0.25f),
@@ -694,14 +694,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ty += S(6);
         int lx = x + pad;
         if (history) {
-          const string text = "Temperature history ›";
+          string text = Tr("Temperature history ›");
           Size size = TextRenderer.MeasureText(text, linkFont, Size.Empty, Flags);
           historyLink = new Rectangle(lx, ty, size.Width, size.Height);
           TextRenderer.DrawText(g, text, linkFont, historyLink.Location, theme.Text, Flags);
           lx += size.Width + S(16);
         }
         if (module) {
-          const string text = "Cooling module ›";
+          string text = Tr("Cooling module ›");
           Size size = TextRenderer.MeasureText(text, linkFont, Size.Empty, Flags);
           moduleLink = new Rectangle(lx, ty, size.Width, size.Height);
           TextRenderer.DrawText(g, text, linkFont, moduleLink.Location, theme.Text, Flags);
@@ -718,22 +718,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<(string, string)> rows = new List<(string, string)>();
       ThermalSource? s = part.Source;
       if (part.Kind == ThermalPartKind.CaseFan) {
-        rows.Add(("Speed", fanRpm[i] < 0 ? "No reading" : labels[i] + " RPM"));
+        rows.Add((Tr("Speed"), fanRpm[i] < 0 ? Tr("No reading") : labels[i] + " RPM"));
         return rows;
       }
       if (s == null || s.Temperature == null) {
-        rows.Add(("Temperature", "No sensor"));
+        rows.Add((Tr("Temperature"), Tr("No sensor")));
         if (s == null)
-          rows.Add(("Detected", "No"));
+          rows.Add((Tr("Detected"), Tr("No")));
         return rows;
       }
-      rows.Add(("Temperature", readings[i].State == HeatState.Unknown ? "No reading" : labels[i]));
-      rows.Add(("Warm from", Degrees(part.WarmAt)));
-      rows.Add(("Hot from", Degrees(part.HotAt)));
-      Add(rows, "Hot spot", s.Secondary, v => Degrees(v));
-      Add(rows, "Load", s.Load, v => v.ToString("0", CultureInfo.CurrentCulture) + " %");
-      Add(rows, "Power", s.Power, v => v.ToString("0", CultureInfo.CurrentCulture) + " W");
-      Add(rows, "Fan", s.Fan, v => v.ToString("#,0", CultureInfo.CurrentCulture) + " RPM");
+      rows.Add((Tr("Temperature"), readings[i].State == HeatState.Unknown ? Tr("No reading") : labels[i]));
+      rows.Add((Tr("Warm from"), Degrees(part.WarmAt)));
+      rows.Add((Tr("Hot from"), Degrees(part.HotAt)));
+      Add(rows, Tr("Hot spot"), s.Secondary, v => Degrees(v));
+      Add(rows, Tr("Load"), s.Load, v => v.ToString("0", CultureInfo.CurrentCulture) + " %");
+      Add(rows, Tr("Power"), s.Power, v => v.ToString("0", CultureInfo.CurrentCulture) + " W");
+      Add(rows, Tr("Fan"), s.Fan, v => v.ToString("#,0", CultureInfo.CurrentCulture) + " RPM");
       return rows;
     }
 
@@ -848,7 +848,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             ThermalMapPart p = owner.layout.Parts[i];
             if (p.Kind == ThermalPartKind.CaseFan || !p.Detected)
               continue;
-            parts.Add(p.Name + " " + (owner.readings[i].State == HeatState.Unknown ? "no reading"
+            parts.Add(p.Name + " " + (owner.readings[i].State == HeatState.Unknown ? Tr("no reading")
               : owner.labels[i] + " " + ThermalHeat.Word(owner.readings[i].State).ToLowerInvariant()));
           }
           return string.Join(", ", parts);

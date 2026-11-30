@@ -50,7 +50,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public FanCurveSourceBar() {
       AccessibleRole = AccessibleRole.PageTabList;
-      AccessibleName = "Temperatures the curve follows";
+      AccessibleName = Tr("Temperatures the curve follows");
       Cursor = Cursors.Hand;
     }
 
@@ -80,7 +80,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       for (int i = 0; i < list.Count; i++)
         chips[i] = list[i];
       selected = Math.Clamp(selectedIndex, 0, Math.Max(0, chips.Length - 1));
-      AccessibleDescription = chips.Length == 0 ? "" : string.Format(CultureInfo.CurrentCulture,
+      AccessibleDescription = chips.Length == 0 ? "" : TrF(
         "{0} of {1}: {2}", selected + 1, chips.Length, chips[selected].Name);
       Invalidate();
     }
@@ -90,10 +90,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int h = Height - 1;
       int x = 0;
       int gap = (int)S(6);
-      Size optionsText = TextRenderer.MeasureText(g, "Options", SemiboldFont, Size.Empty, TextFlags);
+      Size optionsText = TextRenderer.MeasureText(g, Tr("Options"), SemiboldFont, Size.Empty, TextFlags);
       int optionsWidth = optionsText.Width + (int)S(20) + (int)S(10);
       optionsBounds = new Rectangle(Width - optionsWidth - 1, 0, optionsWidth, h);
-      Size addText = TextRenderer.MeasureText(g, "+ Temperature", RegularFont, Size.Empty, TextFlags);
+      Size addText = TextRenderer.MeasureText(g, Tr("+ Temperature"), RegularFont, Size.Empty, TextFlags);
       int addWidth = addText.Width + (int)S(16);
       int available = optionsBounds.Left - gap - (CanAdd ? addWidth + gap : 0);
       int closeWidth = chips.Length > 1 ? (int)S(18) : 0;
@@ -159,7 +159,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         using (GraphicsPath path = Theme.RoundedRect(r, radius))
         using (Pen pen = new Pen(hover == -2 ? Theme.BorderStrong : Theme.Border, line) { DashStyle = DashStyle.Dash })
           g.DrawPath(pen, path);
-        TextRenderer.DrawText(g, "+ Temperature", RegularFont, addBounds, dim,
+        TextRenderer.DrawText(g, Tr("+ Temperature"), RegularFont, addBounds, dim,
           TextFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       }
 
@@ -171,7 +171,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           g.DrawPath(PaintCache.Pen(hover == -3 ? Theme.BorderStrong : Theme.Border, line), path);
         }
         Rectangle text = new Rectangle(optionsBounds.X + (int)S(10), 0, optionsBounds.Width - (int)S(26), optionsBounds.Height);
-        TextRenderer.DrawText(g, "Options", SemiboldFont, text, Enabled ? Theme.Text : Theme.TextTertiary,
+        TextRenderer.DrawText(g, Tr("Options"), SemiboldFont, text, Enabled ? Theme.Text : Theme.TextTertiary,
           TextFlags | TextFormatFlags.VerticalCenter);
         float chevron = S(7), cx = optionsBounds.Right - S(13), cy = optionsBounds.Height / 2f;
         using (Pen pen = new Pen(dim, S(1.5f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })

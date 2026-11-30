@@ -116,7 +116,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
-    private static readonly string[] ColumnNames = { "Lowest", "Average", "Highest", "Now" };
+    private static string[]? columnNames;
+    private static string[] ColumnNames => columnNames ??= new[] { Tr("Lowest"), Tr("Average"), Tr("Highest"), Tr("Now") };
 
     private static readonly int[] TimeSteps = {
       60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200,
@@ -181,7 +182,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       AccessibleRole = AccessibleRole.Chart;
-      AccessibleName = "History chart";
+      AccessibleName = Tr("History chart");
     }
 
     public Theme Theme {
@@ -618,8 +619,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         LayOutTimeAxis();
 
         if (!hasData) {
-          string title = ActiveCount == 0 ? "Choose a sensor" : "No readings in this time range";
-          const string detail = "Readings are kept for 24 hours while OHM Bench is running.";
+          string title = ActiveCount == 0 ? Tr("Choose a sensor") : Tr("No readings in this time range");
+          string detail = Tr("Readings are kept for 24 hours while OHM Bench is running.");
           int middleY = plot.Top + plot.Height / 2;
           AddText(title, nameFont!,
             new Rectangle(plot.Left, middleY - nameFont!.Height, plot.Width, nameFont.Height),
@@ -918,7 +919,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           continue;
         int at = i == 0 ? primary : SnapColumn(item, column);
         if (at < 0) {
-          readoutText[i] = "No readings";
+          readoutText[i] = Tr("No readings");
         } else {
           HistoryBucket bucket = item.Buckets[at];
           float average = unit.ToDisplay(bucket.Average);
@@ -1021,13 +1022,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void UpdateAccessibleDescription() {
       Series item = series[0];
       if (!item.Active || !item.Statistics.HasData) {
-        AccessibleDescription = "No readings";
+        AccessibleDescription = Tr("No readings");
         return;
       }
       HistoryStatistics s = item.Statistics;
-      AccessibleDescription = item.Name + ": lowest " + unit.Format(unit.ToDisplay(s.Minimum)) +
-        ", average " + unit.Format(unit.ToDisplay(s.Average)) +
-        ", highest " + unit.Format(unit.ToDisplay(s.Maximum)) + " at " + FormatWhen(s.MaximumTime, false);
+      AccessibleDescription = TrF("{0}: lowest {1}, average {2}, highest {3} at {4}", item.Name,
+        unit.Format(unit.ToDisplay(s.Minimum)), unit.Format(unit.ToDisplay(s.Average)),
+        unit.Format(unit.ToDisplay(s.Maximum)), FormatWhen(s.MaximumTime, false));
     }
   }
 }

@@ -58,8 +58,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       header = new PageHeader {
         Dock = DockStyle.Top,
-        Title = "Lighting",
-        Subtitle = "Pick an effect for all devices, or click a device to give it its own. Changes apply instantly."
+        Title = Tr("Lighting"),
+        Subtitle = Tr("Pick an effect for all devices, or click a device to give it its own. Changes apply instantly.")
       };
       toolbar = new LightingToolbar { Dock = DockStyle.Top };
       toolbar.SwitchChanged += (sender, on) => {
@@ -180,7 +180,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       bool enabled = service.ControlEnabled;
       header.Note = enabled ? null
-        : "Lighting control is off: previews only, nothing is sent to your devices.";
+        : Tr("Lighting control is off: previews only, nothing is sent to your devices.");
       (LightingBackendState state, string status) = DescribeBackends(devices.Count);
       // Without devices the setup card shows the status next to the steps.
       toolbar.Sync(enabled, state, devices.Count > 0 ? status : "", devices.Count > 0);
@@ -201,7 +201,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private (LightingBackendState, string) DescribeBackends(int deviceCount) {
       if (service.OpenRgb != null && !service.OpenRgb.Enabled)
-        return (LightingBackendState.Stopped, "OpenRGB is turned off in Settings › Lighting.");
+        return (LightingBackendState.Stopped, Tr("OpenRGB is turned off in Settings › Lighting."));
       LightingBackendState best = LightingBackendState.Stopped;
       string? message = null;
       foreach (ILightingBackend backend in service.Engine.Backends) {
@@ -259,13 +259,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (LightingDeviceCard card in cards) {
         if (card.Device == null) {
           int leds = devices.Sum(d => d.LedCount);
-          card.SetText(Count(devices.Count, "device", "devices") + "  ·  " + Count(leds, "LED", "LEDs"),
+          card.SetText(TrN(devices.Count, "{0} device", "{0} devices") + "  ·  " + TrN(leds, "{0} LED", "{0} LEDs"),
             EffectName(service.AllDevicesEffect.Kind));
         } else {
           LightingDevice d = card.Device;
           string vendor = d.Vendor.Length > 0 ? "  ·  " + d.Vendor : "";
-          card.SetText(KindName(d.Kind) + vendor + "  ·  " + Count(d.LedCount, "LED", "LEDs"),
-            service.HasOwnEffect(d) ? "Own: " + EffectName(service.GetEffect(d).Kind) : "All devices");
+          card.SetText(KindName(d.Kind) + vendor + "  ·  " + TrN(d.LedCount, "{0} LED", "{0} LEDs"),
+            service.HasOwnEffect(d) ? TrF("Own: {0}", EffectName(service.GetEffect(d).Kind)) : Tr("All devices"));
         }
       }
     }
@@ -280,12 +280,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string sensorText = effect.UsesSensor
         ? service.DescribeSensor(effect.SensorId, effect.Kind == LightingEffectKind.Load) : "";
       if (device == null) {
-        editor.Bind("All devices", "The effect of every device that has no effect of its own.",
+        editor.Bind(Tr("All devices"), Tr("The effect of every device that has no effect of its own."),
           effect, false, false, sensorText);
       } else {
         bool own = service.HasOwnEffect(device);
-        editor.Bind(device.Name, own ? "This device has its own effect."
-          : "Follows all devices. Changing the effect here gives it its own.",
+        editor.Bind(device.Name, own ? Tr("This device has its own effect.")
+          : Tr("Follows all devices. Changing the effect here gives it its own."),
           effect, true, own, sensorText);
       }
     }
@@ -360,15 +360,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         menu.Items.Add(item);
       }
       if (profiles.Count == 0)
-        menu.Items.Add(new ToolStripMenuItem("No saved profiles yet") { Enabled = false });
+        menu.Items.Add(new ToolStripMenuItem(Tr("No saved profiles yet")) { Enabled = false });
       menu.Items.Add(new ToolStripSeparator());
-      ToolStripMenuItem save = new ToolStripMenuItem("Save current effects as a profile…") {
+      ToolStripMenuItem save = new ToolStripMenuItem(Tr("Save current effects as a profile…")) {
         Enabled = profiles.Count < LightingSettings.MaxProfiles || active != null
       };
       save.Click += delegate { SaveProfile(); };
       menu.Items.Add(save);
       if (profiles.Count > 0) {
-        ToolStripMenuItem delete = new ToolStripMenuItem("Delete profile");
+        ToolStripMenuItem delete = new ToolStripMenuItem(Tr("Delete profile"));
         foreach (LightingProfile profile in profiles) {
           string name = profile.Name;
           ToolStripMenuItem item = new ToolStripMenuItem(name);
@@ -382,10 +382,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private void SaveProfile() {
-      using (LightingInputDialog dialog = new LightingInputDialog(theme, "Save lighting profile",
-        "Saves the effect of all devices and every device's own effect.",
-        new[] { ("Name", service.ActiveProfile ?? "My lighting") }, "Save",
-        values => values[0].Length == 0 ? "Enter a name." : null)) {
+      using (LightingInputDialog dialog = new LightingInputDialog(theme, Tr("Save lighting profile"),
+        Tr("Saves the effect of all devices and every device's own effect."),
+        new[] { (Tr("Name"), service.ActiveProfile ?? Tr("My lighting")) }, Tr("Save"),
+        values => values[0].Length == 0 ? Tr("Enter a name.") : null)) {
         if (dialog.ShowDialog(FindForm()) == DialogResult.OK)
           service.SaveProfile(dialog.Values[0]);
       }
@@ -475,44 +475,40 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     // ---- text -------------------------------------------------------------------------
 
-    private static string Count(int n, string one, string many) {
-      return n.ToString(CultureInfo.CurrentCulture) + " " + (n == 1 ? one : many);
-    }
-
     internal static string EffectName(LightingEffectKind kind) {
       switch (kind) {
-        case LightingEffectKind.Static: return "Static";
-        case LightingEffectKind.Breathing: return "Breathing";
-        case LightingEffectKind.ColorCycle: return "Colour cycle";
-        case LightingEffectKind.RainbowWave: return "Rainbow";
-        case LightingEffectKind.Temperature: return "Temperature";
-        case LightingEffectKind.Load: return "Load";
-        default: return "Off";
+        case LightingEffectKind.Static: return Tr("Static");
+        case LightingEffectKind.Breathing: return Tr("Breathing");
+        case LightingEffectKind.ColorCycle: return Tr("Colour cycle");
+        case LightingEffectKind.RainbowWave: return Tr("Rainbow");
+        case LightingEffectKind.Temperature: return Tr("Temperature");
+        case LightingEffectKind.Load: return Tr("Load");
+        default: return Tr("Off");
       }
     }
 
     internal static string KindName(LightingDeviceKind kind) {
       switch (kind) {
-        case LightingDeviceKind.Motherboard: return "Motherboard";
-        case LightingDeviceKind.Memory: return "Memory";
-        case LightingDeviceKind.GraphicsCard: return "Graphics card";
-        case LightingDeviceKind.Cooler: return "Cooler";
-        case LightingDeviceKind.LedStrip: return "LED strip";
-        case LightingDeviceKind.Keyboard: return "Keyboard";
-        case LightingDeviceKind.Mouse: return "Mouse";
-        case LightingDeviceKind.Mousepad: return "Mouse pad";
-        case LightingDeviceKind.Headset: return "Headset";
-        case LightingDeviceKind.HeadsetStand: return "Headset stand";
-        case LightingDeviceKind.Gamepad: return "Gamepad";
-        case LightingDeviceKind.Light: return "Light";
-        case LightingDeviceKind.Speaker: return "Speaker";
-        case LightingDeviceKind.Storage: return "Storage";
-        case LightingDeviceKind.Case: return "Case";
-        case LightingDeviceKind.Microphone: return "Microphone";
-        case LightingDeviceKind.Accessory: return "Accessory";
-        case LightingDeviceKind.Keypad: return "Keypad";
-        case LightingDeviceKind.Virtual: return "Virtual device";
-        default: return "Device";
+        case LightingDeviceKind.Motherboard: return Tr("Motherboard");
+        case LightingDeviceKind.Memory: return Tr("Memory");
+        case LightingDeviceKind.GraphicsCard: return Tr("Graphics card");
+        case LightingDeviceKind.Cooler: return Tr("Cooler");
+        case LightingDeviceKind.LedStrip: return Tr("LED strip");
+        case LightingDeviceKind.Keyboard: return Tr("Keyboard");
+        case LightingDeviceKind.Mouse: return Tr("Mouse");
+        case LightingDeviceKind.Mousepad: return Tr("Mouse pad");
+        case LightingDeviceKind.Headset: return Tr("Headset");
+        case LightingDeviceKind.HeadsetStand: return Tr("Headset stand");
+        case LightingDeviceKind.Gamepad: return Tr("Gamepad");
+        case LightingDeviceKind.Light: return Tr("Light");
+        case LightingDeviceKind.Speaker: return Tr("Speaker");
+        case LightingDeviceKind.Storage: return Tr("Storage");
+        case LightingDeviceKind.Case: return Tr("Case");
+        case LightingDeviceKind.Microphone: return Tr("Microphone");
+        case LightingDeviceKind.Accessory: return Tr("Accessory");
+        case LightingDeviceKind.Keypad: return Tr("Keypad");
+        case LightingDeviceKind.Virtual: return Tr("Virtual device");
+        default: return Tr("Device");
       }
     }
 
