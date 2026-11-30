@@ -362,7 +362,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private int Render(Graphics? g) {
       EnsureFonts();
-      int margin = (int)S(24);
+      int margin = (int)S(Theme.PageMargin);
       int width = Math.Max(100, Width - 2 * margin);
       Size button = back.GetPreferredSize(Size.Empty);
       Rectangle backBounds = new Rectangle(margin - (int)S(10), (int)S(12), button.Width, button.Height);
