@@ -51,6 +51,10 @@ namespace OpenHardwareMonitor.Tests {
     public double PowerWander { get; }
     public bool LoadOn { get; set; }
     public bool SourceMissing { get; set; }
+    /// <summary>The processor safety reading stops while the tuned temperature still reports.</summary>
+    public bool CpuMissing { get; set; }
+    /// <summary>The graphics card safety reading (null: none).</summary>
+    public float? GpuReading { get; set; }
     public SimulatedFan Fan { get; }
     public double Temperature { get; private set; }
     public double Now { get; private set; } = 5000;
@@ -110,7 +114,7 @@ namespace OpenHardwareMonitor.Tests {
     public FanTunerSample Read() {
       Fan.ClearReading();
       float? t = SourceMissing ? null : (float)(Temperature + TemperatureNoise * (random.NextDouble() * 2 - 1));
-      return new FanTunerSample(t, t, null, null, Fan.Reading(), (float)(Power * (1 + 0.01 * (random.NextDouble() - 0.5))),
+      return new FanTunerSample(t, CpuMissing ? null : t, GpuReading, null, Fan.Reading(), (float)(Power * (1 + 0.01 * (random.NextDouble() - 0.5))),
         Fan.EffectiveDuty);
     }
   }
@@ -395,6 +399,43 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Contains("could no longer be read", tuner.Result.Message);
       Assert.False(pc.LoadOn);
       Assert.Equal(ControlMode.Default, pc.Fan.ControlMode);
+    }
+
+    [Fact]
+    public void StopsWhenAGraphicsCardSafetyTemperatureStopsReporting() {
+      SimulatedThermalPc pc = new SimulatedThermalPc(0.25, 0.20, 150, 100) { GpuReading = 55 };
+      FanCurveTuner tuner = Tuner(pc, new FakeTunerLoad(pc));
+      double stoppedAt = double.NaN;
+      Run(pc, tuner, t => {
+        if (t > 200)
+          pc.GpuReading = null;
+        if (!tuner.IsRunning && double.IsNaN(stoppedAt))
+          stoppedAt = t;
+      });
+      Assert.Equal(FanTunerOutcome.SafetyStop, tuner.Result!.Outcome);
+      Assert.Contains("graphics card temperature could no longer be read", tuner.Result.Message);
+      Assert.InRange(stoppedAt, 205, 208);   // missing for 5 s
+      Assert.False(pc.LoadOn);
+      Assert.Equal(ControlMode.Default, pc.Fan.ControlMode);
+    }
+
+    [Fact]
+    public void StopsWhenTheProcessorSafetyTemperatureStopsReporting() {
+      SimulatedThermalPc pc = new SimulatedThermalPc(0.25, 0.20, 150, 100);
+      FanCurveTuner tuner = Tuner(pc, new FakeTunerLoad(pc));
+      Run(pc, tuner, t => pc.CpuMissing = t > 200);
+      Assert.Equal(FanTunerOutcome.SafetyStop, tuner.Result!.Outcome);
+      Assert.Contains("processor temperature could no longer be read", tuner.Result.Message);
+      Assert.Equal(ControlMode.Default, pc.Fan.ControlMode);
+    }
+
+    [Fact]
+    public void ASafetyTemperatureThatNeverReportedDoesNotStopTheRun() {
+      // No graphics card reading at all (GpuReading null throughout): a gap only counts after a reading.
+      SimulatedThermalPc pc = new SimulatedThermalPc(0.25, 0.20, 150, 100);
+      FanCurveTuner tuner = Tuner(pc, new FakeTunerLoad(pc));
+      Run(pc, tuner);
+      Assert.Equal(FanTunerOutcome.Completed, tuner.Result!.Outcome);
     }
 
     [Fact]
