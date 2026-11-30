@@ -195,7 +195,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       switch (accent) {
         case AccentColor.Blue: return dark ? Hex(0x6AA8FF) : Hex(0x1F63C6);
         case AccentColor.Violet: return dark ? Hex(0xA98BFF) : Hex(0x6B47C8);
-        case AccentColor.Amber: return dark ? Hex(0xE8C04A) : Hex(0x8A6100);
+        case AccentColor.Amber: return dark ? Hex(0xE3CB4A) : Hex(0x7D6A00);
         case AccentColor.Rose: return dark ? Hex(0xFF7AAE) : Hex(0xBE2F6A);
         case AccentColor.Green: return dark ? Hex(0x6FD37A) : Hex(0x2B7A33);
         case AccentColor.Graphite: return dark ? Hex(0xA9ADB5) : Hex(0x575A60);
