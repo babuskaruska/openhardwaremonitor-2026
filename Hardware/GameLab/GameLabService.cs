@@ -545,6 +545,11 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
     public void Load() {
       loading = true;
       try {
+        // A capture session a crash left running (see EtwPresentSession.StopLeftover).
+        try {
+          (capture as EtwPresentSession)?.StopLeftover();
+        } catch (Exception) {
+        }
         GameSessionLog? loaded;
         string? problem;
         lock (fileSync)
@@ -613,7 +618,9 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
       GameSessionRecord? finished;
       lock (sync) {
         finished = End(clock());
-        switcher?.Release();
+        // Never apply a profile here: Close runs after the fans were handed
+        // back and the hardware closed (see GameProfileSwitcher.Forget).
+        switcher?.Forget();
       }
       if (finished != null) {
         lock (sync) {

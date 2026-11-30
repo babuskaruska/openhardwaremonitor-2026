@@ -267,6 +267,41 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void HotUsesEachChipsLimitAndTheFixedValuesOnlyWhenNothingIsKnown() {
+      SignalBinding cpuWithTjMax = new SignalBinding {
+        Signal = DoctorSignal.CpuTemperature, HardwareType = HardwareType.CPU, TemperatureLimit = 100
+      };
+      SignalBinding cpuWithout = new SignalBinding { Signal = DoctorSignal.CpuTemperature, HardwareType = HardwareType.CPU };
+      SignalBinding gpu = new SignalBinding { Signal = DoctorSignal.GpuTemperature, HardwareType = HardwareType.GpuNvidia };
+      SignalBinding unknown = new SignalBinding { Signal = DoctorSignal.GpuTemperature };
+      Assert.Equal(100, CrashThresholds.CpuHotLimit(cpuWithTjMax));
+      Assert.Equal(95, CrashThresholds.CpuHotLimit(cpuWithout));
+      Assert.Equal(90, CrashThresholds.CpuHotLimit(null));
+      Assert.Equal(StressService.DefaultGpuTemperatureLimit, CrashThresholds.GpuHotLimit(gpu));
+      Assert.Equal(85, CrashThresholds.GpuHotLimit(unknown));
+      Assert.Equal(85, CrashThresholds.GpuHotLimit(null));
+
+      // Three restarts at moderate load with the graphics card at 88 °C: hot only when nothing is known about it.
+      DateTime[] times = { Now.AddDays(-9), Now.AddDays(-6), Now.AddDays(-3) };
+      MemoryHistorySource stub = History(times.Select(t => (t, 50.0, 120.0, 50.0, 200.0, 88.0)).ToArray());
+      CrashAnalysis fallback = CrashAnalyzer.Analyze(new CrashAnalysisInput {
+        NowUtc = Now, Events = times.Select(t => Restart(t)).ToList(), History = stub
+      });
+      Assert.Contains("temperature limit", fallback.Findings[0].Headline);
+
+      MemoryHistorySource known = History(times.Select(t => (t, 50.0, 120.0, 50.0, 200.0, 88.0)).ToArray());
+      known.Set(new SignalBinding {
+        Signal = DoctorSignal.GpuTemperature, SensorName = "GPU Core", HardwareName = "Example GPU",
+        HardwareType = HardwareType.GpuNvidia, TemperatureLimit = StressService.DefaultGpuTemperatureLimit,
+        Identifier = "/gpu-nvidia/0/temperature/0"
+      }, stub.Read(DoctorSignal.GpuTemperature, DateTime.MinValue, DateTime.MaxValue));
+      CrashAnalysis byLimit = CrashAnalyzer.Analyze(new CrashAnalysisInput {
+        NowUtc = Now, Events = times.Select(t => Restart(t)).ToList(), History = known
+      });
+      Assert.DoesNotContain("temperature limit", byLimit.Findings[0].Headline);
+    }
+
+    [Fact]
     public void PatternConfidenceFollowsTheEvidenceThresholds() {
       Assert.Equal(HealthConfidence.None, CrashAnalyzer.PatternConfidence(1, 1));
       Assert.Equal(HealthConfidence.Low, CrashAnalyzer.PatternConfidence(2, 2));

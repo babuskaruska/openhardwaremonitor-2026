@@ -134,11 +134,17 @@ namespace OpenHardwareMonitor.Hardware {
     private double outputSeconds;
 
     /// <summary>
-    /// The duty for this update, or null when no source gives one (every
-    /// source missing or dropped: the caller's fail-safe applies).
+    /// The duty for this update, or null when no source reports (the
+    /// caller's fail-safe applies).
+    ///
+    /// <para>Sources that report are combined. A source that is missing -
+    /// for a gap, or lost for good and left out - is not combined, but the
+    /// duty it last asked for is a floor: the result never goes below it
+    /// while the source is missing (the ramp-up rate does not delay that),
+    /// and still rises with the sources that report.</para>
     /// </summary>
     /// <param name="temperatures">One reading per source, null or not a number when missing.</param>
-    /// <param name="dropped">Per source: true when it is lost and must be left out; null for none.</param>
+    /// <param name="dropped">Per source: true when it is lost and left out. A dropped source keeps its floor too; kept for the callers' bookkeeping.</param>
     /// <param name="nowSeconds">A monotonic time in seconds, for the ramp rates.</param>
     public float? Next(FanCurve curve, IReadOnlyList<float?> temperatures, IReadOnlyList<bool>? dropped,
       double nowSeconds) {
@@ -153,17 +159,14 @@ namespace OpenHardwareMonitor.Hardware {
         output = null;
       }
 
+      float floor = float.NegativeInfinity;
       for (int i = 0; i < count; i++) {
         duties[i] = null;
-        bool isDropped = dropped != null && i < dropped.Count && dropped[i];
         float? t = i < temperatures.Count ? temperatures[i] : null;
-        if (t.HasValue && float.IsFinite(t.Value)) {
+        if (t.HasValue && float.IsFinite(t.Value))
           duties[i] = states[i].Next(curve.Sources[i], curve.Hysteresis, t.Value);
-        } else if (isDropped) {
-          states[i].Reset();
-        } else if (states[i].HasValue) {
-          duties[i] = states[i].Duty;
-        }
+        else if (states[i].HasValue)
+          floor = Math.Max(floor, states[i].Duty);
       }
 
       float? combined = curve.CombineDuties(duties);
@@ -172,6 +175,9 @@ namespace OpenHardwareMonitor.Hardware {
       float result = output.HasValue
         ? curve.Ramp(output.Value, combined.Value, nowSeconds - outputSeconds)
         : combined.Value;
+      // The floor is the lost source's duty as Max would combine it (with the duty offset).
+      if (float.IsFinite(floor))
+        result = Math.Max(result, Math.Clamp(floor + curve.DutyOffset, 0, 100));
       output = result;
       outputSeconds = nowSeconds;
       return result;

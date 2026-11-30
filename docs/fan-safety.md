@@ -71,11 +71,20 @@ A curve can follow several temperatures (for example the processor package,
 the graphics core, the VRM and an NVMe drive), each with its own points. The
 rule then applies per source:
 
-- a source that misses a reading keeps the duty it last asked for, so a gap
-  in the hottest sensor never lowers the fan;
+- a source that misses a reading is not combined any more, but the duty it
+  last asked for is a floor: while it is missing the fan never goes below
+  that duty, so a gap in the hottest sensor never lowers the fan. It is a
+  floor, not a hold: the fan still rises with the sources that report, and a
+  slow ramp-up rate does not delay it;
 - a source missing for 5 seconds (and at least 2 updates) while another still
-  reports is left out, logged, and the user is told once; the fan follows the
-  others; it joins again as soon as it reports;
+  reports is left out, logged, and the user is told once; its floor stays
+  until it reports again, and then it joins at once;
+- when that source is the curve's processor temperature (the package or
+  Tctl reading if the curve follows several processor temperatures) and it
+  has been missing for 30 seconds, the fan goes to the same safe duty as
+  when every source is lost (full speed, or the graphics driver for a
+  graphics card fan), and the user is told; the curve takes over again when
+  the processor temperature reports;
 - when no source reports, the fail-safe above applies (full speed, or the
   graphics driver).
 

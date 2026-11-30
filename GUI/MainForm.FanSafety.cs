@@ -48,7 +48,8 @@ namespace OpenHardwareMonitor.GUI {
       // One of several temperatures a curve follows stopped reporting; the others still drive the fan.
       fanCurves.SourceIgnored += (sender, e) => BeginInvokeIfAlive(() => systemTray.ShowNotification(
         "Fan curve source left out", e.SourceName + " stopped reporting, so " + e.FanName +
-        " follows its other temperatures for now. It joins again when the sensor returns.",
+        " follows its other temperatures for now, never slower than that sensor last asked for. It joins again " +
+        "when the sensor returns.",
         ToolTipIcon.Info, () => ShowPage(2)));
       // Not disposed on close: the shared memory must outlive EndClean until
       // the process ends, and Windows frees it then.

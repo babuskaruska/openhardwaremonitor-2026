@@ -78,6 +78,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
     private volatile string? problem;
     private volatile bool stopRequested;
     private int pendingModelOffset = -1;
+    private bool leftoverChecked;
 
     public EtwPresentSession() {
       modelOffset = (id, version) => pendingModelOffset;
@@ -127,6 +128,34 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
 
     public void Dispose() {
       Stop();
+    }
+
+    /// <summary>
+    /// Stops a session of the same name that a crash or a killed process
+    /// left behind. Real-time sessions outlive their process: without this,
+    /// such a session keeps the graphics providers enabled (every present
+    /// on the PC still raises its events into buffers nobody reads) until
+    /// the next capture or a restart, and with capture off or without
+    /// administrator rights that next capture may never come. Does nothing
+    /// once this instance has started a session of its own, and runs at most
+    /// once. Call off the UI thread (stopping a session flushes it).
+    /// </summary>
+    public void StopLeftover() {
+      lock (sync) {
+        if (leftoverChecked || thread != null)
+          return;
+        leftoverChecked = true;
+        IntPtr properties = Marshal.AllocHGlobal(EtwNative.PropertiesBytes);
+        try {
+          EtwNative.WriteProperties(new Span<byte>((void*)properties, EtwNative.PropertiesBytes), SessionName, true);
+          int status = EtwNative.ControlTrace(0, SessionName, properties, EtwNative.EventTraceControlStop);
+          if (status == EtwNative.ErrorSuccess)
+            Maintenance.ApplicationLog.Info("Game lab: stopped a frame capture session left behind by an earlier run.");
+        } catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) {
+        } finally {
+          Marshal.FreeHGlobal(properties);
+        }
+      }
     }
 
     // ---- the capture thread -------------------------------------------------------

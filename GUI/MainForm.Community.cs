@@ -335,7 +335,9 @@ namespace OpenHardwareMonitor.GUI {
 
     // ---- before and after maintenance -----------------------------------------------------
 
-    private void StartMaintenance() {
+    private async void StartMaintenance() {
+      if (healthReportRunning)
+        return;
       MaintenanceKind kind;
       string? note;
       using (MaintenanceDialog dialog = new MaintenanceDialog(uiTheme)) {
@@ -347,11 +349,15 @@ namespace OpenHardwareMonitor.GUI {
       HealthReport report;
       (string Json, string Html, string? Png) files;
       MaintenanceRecord record;
+      healthReportRunning = true;
       try {
-        Cursor.Current = Cursors.WaitCursor;
+        UseWaitCursor = true;
         // In this order: the report and the cooling figures describe the PC
-        // before the new baseline is set.
-        report = BuildHealthReport();
+        // before the new baseline is set. The report reads the Windows logs:
+        // on the thread pool.
+        report = await BuildHealthReportAsync();
+        if (IsDisposed)
+          return;
         files = report.Save(ReportsFolder, DateTime.Now, WriteHealthImage);
         CoolingReport? cooling = coolingHealth != null ? FreshCoolingReport(coolingHealth) : null;
         record = MaintenanceRecord.Capture(kind, note, cooling, DateTime.UtcNow, DateTime.Now.Date, Path.GetFileName(files.Json));
@@ -361,10 +367,13 @@ namespace OpenHardwareMonitor.GUI {
         ApplicationLog.Info("Before maintenance: snapshot saved (" + MaintenanceRecord.KindText(kind) + ", " +
           record.Before.Count.ToString(CultureInfo.InvariantCulture) + " cooling figures); a new cooling baseline starts tomorrow.");
       } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
-        ReportFailed(MaintenanceDialog.Title, ex);
+        if (!IsDisposed)
+          ReportFailed(MaintenanceDialog.Title, ex);
         return;
       } finally {
-        Cursor.Current = Cursors.Default;
+        healthReportRunning = false;
+        if (!IsDisposed)
+          UseWaitCursor = false;
       }
       RefreshCommunityBlocks();
       using (MessageSheet sheet = new MessageSheet(uiTheme, "Snapshot saved",
@@ -432,21 +441,28 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     /// <summary>The before report against a fresh one, in the report comparison.</summary>
-    private void CompareMaintenanceReports() {
+    private async void CompareMaintenanceReports() {
       MaintenanceRecord? record = CurrentMaintenance();
       string? path = record == null ? null : BeforeReportPath(record);
-      if (path == null)
+      if (path == null || healthReportRunning)
         return;
       ReportComparison comparison;
+      healthReportRunning = true;
       try {
-        Cursor.Current = Cursors.WaitCursor;
-        comparison = ReportComparison.Compare(HealthReport.Load(path), Sealed(BuildHealthReport()));
+        UseWaitCursor = true;
+        HealthReport before = HealthReport.Load(path);
+        comparison = ReportComparison.Compare(before, Sealed(await BuildHealthReportAsync()));
       } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
-        ReportFailed("Compare health reports", ex);
+        if (!IsDisposed)
+          ReportFailed("Compare health reports", ex);
         return;
       } finally {
-        Cursor.Current = Cursors.Default;
+        healthReportRunning = false;
+        if (!IsDisposed)
+          UseWaitCursor = false;
       }
+      if (IsDisposed)
+        return;
       using (ComparisonDialog dialog = new ComparisonDialog(uiTheme, comparison)) {
         dialog.SaveRequested = c => SaveComparison(dialog, c);
         dialog.ShowDialog(ReportOwner);

@@ -227,18 +227,43 @@ namespace OpenHardwareMonitor.GUI {
       return HealthReportImage.Save(report, path);
     }
 
-    private void MakeHealthReport() {
+    private bool healthReportRunning;
+
+    /// <summary>
+    /// A fresh health report built on the thread pool from sources captured
+    /// here on the UI thread (it reads the Windows logs; see MakeHealthReport).
+    /// </summary>
+    private System.Threading.Tasks.Task<HealthReport> BuildHealthReportAsync() {
+      ReportSources sources = CaptureReportSources();
+      return System.Threading.Tasks.Task.Run(() => BuildHealthReport(sources));
+    }
+
+    /// <summary>
+    /// Builds the report on the thread pool: it reads the Windows logs twice
+    /// (errors, and the PC doctor's crash events when its analysis is older
+    /// than ten minutes), a few seconds on a busy PC, which froze the window.
+    /// The image is drawn and the files saved back on the UI thread.
+    /// </summary>
+    private async void MakeHealthReport() {
+      if (healthReportRunning)
+        return;
+      healthReportRunning = true;
       HealthReport report;
       (string Json, string Html, string? Png) files;
       try {
-        Cursor.Current = Cursors.WaitCursor;
-        report = BuildHealthReport();
+        UseWaitCursor = true;
+        report = await BuildHealthReportAsync();
+        if (IsDisposed)
+          return;
         files = report.Save(ReportsFolder, DateTime.Now, WriteHealthImage);
       } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
-        ReportFailed("PC health report", ex);
+        if (!IsDisposed)
+          ReportFailed("PC health report", ex);
         return;
       } finally {
-        Cursor.Current = Cursors.Default;
+        healthReportRunning = false;
+        if (!IsDisposed)
+          UseWaitCursor = false;
       }
       ShowHealthReportResult(report, files);
     }
@@ -271,7 +296,9 @@ namespace OpenHardwareMonitor.GUI {
 
     // ---- comparison -----------------------------------------------------------------------
 
-    private void CompareHealthReports() {
+    private async void CompareHealthReports() {
+      if (healthReportRunning)
+        return;
       List<(HealthReport Report, string Path)> saved = HealthReport.List(ReportsFolder);
       List<object?> picked;
       using (ReportPickDialog picker = new ReportPickDialog(uiTheme, saved)) {
@@ -288,19 +315,26 @@ namespace OpenHardwareMonitor.GUI {
           return;
         picked = picker.Picked;
       }
-      if (picked.Count != 2)
+      if (picked.Count != 2 || healthReportRunning)
         return;
       HealthReport[] reports = new HealthReport[2];
+      healthReportRunning = true;
       try {
-        Cursor.Current = Cursors.WaitCursor;
+        UseWaitCursor = true;
         for (int i = 0; i < 2; i++)
-          reports[i] = picked[i] == ReportPickDialog.NowTag ? Sealed(BuildHealthReport()) : HealthReport.Load((string)picked[i]!);
+          reports[i] = picked[i] == ReportPickDialog.NowTag ? Sealed(await BuildHealthReportAsync())
+            : HealthReport.Load((string)picked[i]!);
       } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
-        ReportFailed("Compare health reports", ex);
+        if (!IsDisposed)
+          ReportFailed("Compare health reports", ex);
         return;
       } finally {
-        Cursor.Current = Cursors.Default;
+        healthReportRunning = false;
+        if (!IsDisposed)
+          UseWaitCursor = false;
       }
+      if (IsDisposed)
+        return;
       ReportComparison comparison = ReportComparison.Compare(reports[0], reports[1]);
       using (ComparisonDialog dialog = new ComparisonDialog(uiTheme, comparison)) {
         dialog.SaveRequested = c => SaveComparison(dialog, c);

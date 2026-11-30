@@ -126,7 +126,11 @@ namespace OpenHardwareMonitor.Hardware {
     /// <summary>The whole run never takes longer.</summary>
     public double MaxSeconds { get; set; } = 22 * 60;
 
-    /// <summary>A temperature missing this long stops the run.</summary>
+    /// <summary>
+    /// The tuned temperature, or a processor or graphics card safety
+    /// temperature that reported earlier in the run, missing this long stops
+    /// the run.
+    /// </summary>
     public double MissingSeconds { get; set; } = 5;
 
     /// <summary>Below this the fan counts as stopped.</summary>
@@ -303,7 +307,9 @@ namespace OpenHardwareMonitor.Hardware {
   ///  - any processor or graphics card temperature within
   ///    <see cref="FanTunerOptions.NearLimitMargin"/> of the stress test's
   ///    limits, the tuned temperature <see cref="FanTunerOptions.AbortAboveTarget"/>
-  ///    above the target, a temperature that cannot be read, the fan
+  ///    above the target, the tuned temperature or a processor or graphics
+  ///    card safety temperature that stops reporting for
+  ///    <see cref="FanTunerOptions.MissingSeconds"/>, the fan
   ///    stopping, the load stopping by itself, an error, the time budget,
   ///    <see cref="Cancel"/> and <see cref="Release"/> all stop the run, stop
   ///    the load and give the fan its previous setting back;
@@ -340,6 +346,9 @@ namespace OpenHardwareMonitor.Hardware {
     private float previousValue;
     private float? idleTemperature;
     private double? missingSince, stallSince;
+    // The safety temperatures: whether each reported in this run, and since when it is missing.
+    private readonly bool[] safetySeen = new bool[3];
+    private readonly double?[] safetyMissingSince = new double?[3];
     private int nearLimitTicks;
     private FanTunerSample last;
     private FanTunerResult? result;
@@ -484,6 +493,7 @@ namespace OpenHardwareMonitor.Hardware {
           return;
         }
         idleTemperature = sample.Source;
+        SafetyTemperatureMissing(sample, now);
         previousMode = control.ControlMode;
         previousValue = control.SoftwareValue;
         if (load != null) {
@@ -508,6 +518,12 @@ namespace OpenHardwareMonitor.Hardware {
         }
       } else {
         missingSince = null;
+      }
+      string? gone = SafetyTemperatureMissing(sample, now);
+      if (gone != null) {
+        Abort(FanTunerOutcome.SafetyStop, "Stopped: " + gone + " could no longer be read, so overheating " +
+          "could not be noticed. The fan has its previous setting back.");
+        return;
       }
       string? near = NearLimit(sample, startCheck: false);
       if (near != null) {
@@ -582,6 +598,33 @@ namespace OpenHardwareMonitor.Hardware {
         else
           BeginStep(stepIndex + 1, now);
       }
+    }
+
+    /// <summary>
+    /// The safety temperature (processor, graphics core, graphics hot spot)
+    /// that reported earlier in this run and has now been missing for
+    /// <see cref="FanTunerOptions.MissingSeconds"/>, as words; else null. One
+    /// that never reported (no graphics card, or no processor temperature at
+    /// this access level) is not watched.
+    /// </summary>
+    private string? SafetyTemperatureMissing(FanTunerSample s, double now) {
+      float?[] values = { s.Cpu, s.Gpu, s.GpuHotSpot };
+      string[] names = { "the processor temperature", "the graphics card temperature",
+        "the graphics card's hot spot temperature" };
+      string? gone = null;
+      for (int i = 0; i < values.Length; i++) {
+        if (Valid(values[i])) {
+          safetySeen[i] = true;
+          safetyMissingSince[i] = null;
+          continue;
+        }
+        if (!safetySeen[i])
+          continue;
+        safetyMissingSince[i] ??= now;
+        if (gone == null && now - safetyMissingSince[i]!.Value >= options.MissingSeconds)
+          gone = names[i];
+      }
+      return gone;
     }
 
     private static bool Valid(float? value) {
