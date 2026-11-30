@@ -39,6 +39,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly HealthMessageCard stateCard;
     private readonly HealthMessageCard accessCard;
     private readonly HealthFooter footer;
+    private readonly SegmentedControl viewPicker;
+    private readonly ThermalMapView map;
+    private bool mapView;
     private readonly List<HealthCard> cards = new List<HealthCard>();
     private readonly List<HealthBlock> extras = new List<HealthBlock>();
     private readonly List<HealthBlock> tops = new List<HealthBlock>();
@@ -56,7 +59,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         shown.Add(control);
       else
         shown.Remove(control);
-      control.Visible = value;
+      control.Visible = value && (!mapView || control == accessCard);
     }
 
     protected override void OnVisibleChanged(EventArgs e) {
@@ -85,6 +88,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       footer = new HealthFooter { Visible = false };
       footer.BaselineClicked += delegate { NewBaselineRequested?.Invoke(this, null); };
 
+      viewPicker = new SegmentedControl { Items = new[] { "Modules", "Map" }, SelectedIndex = 0, AccessibleName = "View" };
+      viewPicker.SelectedIndexChanged += delegate { ShowMap(viewPicker.SelectedIndex == 1); };
+      map = new ThermalMapView { Visible = false };
+      map.LayoutChanged += delegate { LayoutContent(); };
+      scroller.Controls.Add(viewPicker);
+      scroller.Controls.Add(map);
       scroller.Controls.Add(stateCard);
       scroller.Controls.Add(accessCard);
       scroller.Controls.Add(footer);
@@ -123,6 +132,42 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    /// <summary>The thermal map; the owner gives it a layout and updates it after each poll while <see cref="MapShown"/>.</summary>
+    internal ThermalMapView Map {
+      get { return map; }
+    }
+
+    /// <summary>Whether the Map view is chosen (it may still be hidden with the page).</summary>
+    public bool MapShown {
+      get { return mapView; }
+    }
+
+    /// <summary>The view changed between Modules and Map.</summary>
+    public event EventHandler? MapShownChanged;
+
+    /// <summary>Switches between the modules and the thermal map.</summary>
+    public void ShowMap(bool value) {
+      if (mapView == value)
+        return;
+      mapView = value;
+      viewPicker.SelectedIndex = value ? 1 : 0;
+      scroller.AutoScrollPosition = Point.Empty;
+      ApplyView();
+      LayoutContent();
+      MapShownChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Shows what belongs to the chosen view; the rest stays bound but hidden.</summary>
+    private void ApplyView() {
+      map.Visible = mapView;
+      foreach (HealthCard card in cards)
+        card.Visible = !mapView;
+      foreach (HealthBlock block in extras)
+        block.Visible = !mapView;
+      stateCard.Visible = !mapView && shown.Contains(stateCard);
+      footer.Visible = !mapView && shown.Contains(footer);
+    }
+
     /// <summary>The report on screen, or null.</summary>
     public CoolingReport? Report {
       get { return report; }
@@ -135,6 +180,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       stateCard.Theme = theme;
       accessCard.Theme = theme;
       footer.Theme = theme;
+      viewPicker.Theme = theme;
+      viewPicker.SurfaceColor = theme.Background;
+      viewPicker.BackColor = theme.Background;
+      map.Theme = theme;
       foreach (HealthCard card in cards)
         card.Theme = theme;
       foreach (HealthBlock block in extras)
@@ -267,6 +316,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           card.HeightChanged += delegate { LayoutContent(); };
           HealthCard target = card;
           card.BaselineRequested += delegate { NewBaselineRequested?.Invoke(this, target.ComponentId); };
+          card.Visible = !mapView;
           scroller.Controls.Add(card);
         } else {
           old.Remove(c.Id);
@@ -328,6 +378,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Scrolls to the drives, or the throttling log when there are none.</summary>
     public void RevealDrives() {
+      ShowMap(false);
       Reveal(extras.Contains(drivesHeading) ? drivesHeading : throttleHeading);
     }
 
@@ -368,6 +419,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       extras.Clear();
       foreach (HealthBlock block in blocks) {
         block.Theme = theme;
+        block.Visible = !mapView;
         if (block.Parent != scroller)
           scroller.Controls.Add(block);
         extras.Add(block);
@@ -392,6 +444,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Scrolls to a component's module and marks it for a few seconds.</summary>
     public void Reveal(string? componentId) {
+      ShowMap(false);
       HealthCard? card = cards.FirstOrDefault(c => c.ComponentId == componentId) ??
         (componentId == null ? null : cards.FirstOrDefault());
       if (card == null)
@@ -422,6 +475,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (control.Bounds != bounds)
           control.Bounds = bounds;
         control.TabIndex = tab++;
+      }
+
+      Size picker = viewPicker.GetPreferredSize(Size.Empty);
+      Place(viewPicker, margin, y, picker.Width, picker.Height);
+      y += picker.Height + gap;
+
+      if (mapView) {
+        if (shown.Contains(accessCard)) {
+          int h = accessCard.MeasureHeight(width);
+          Place(accessCard, margin, y, width, h);
+          y += h + gap;
+        }
+        int mh = map.MeasureHeight(width);
+        Place(map, margin, y, width, mh);
+        scroller.AutoScrollMargin = new Size(0, margin);
+        scroller.ResumeLayout(true);
+        header.RightInset = Math.Max(0, scroller.Width - scroller.ClientSize.Width);
+        return;
       }
 
       foreach (HealthMessageCard notice in new[] { stateCard, accessCard }) {
@@ -476,7 +547,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get {
         int bottom = 0;
         foreach (Control control in scroller.Controls)
-          if (shown.Contains(control) || control is HealthCard || control is HealthBlock)
+          if (control == viewPicker || (mapView ? control == map || (control == accessCard && shown.Contains(control))
+            : control != map && (shown.Contains(control) || control is HealthCard || control is HealthBlock)))
             bottom = Math.Max(bottom, control.Bottom - scroller.AutoScrollPosition.Y);
         return header.Height + bottom + S(Theme.PageMargin);
       }

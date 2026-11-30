@@ -99,6 +99,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       };
       AddSystem(report, input.Inventory);
       AddCooling(report, input.Cooling);
+      report.CoolingEfficiency = CoolingEfficiencySection.Build(input.Cooling);
       AddDrives(report, input.DriveWear, input.Inventory);
       AddBatteries(report, input.Batteries);
       AddThrottling(report, input.Throttling, now);

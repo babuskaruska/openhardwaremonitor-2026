@@ -154,6 +154,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public List<HealthItem> Items { get; set; } = new List<HealthItem>();
     public List<CoverageRow> Coverage { get; set; } = new List<CoverageRow>();
     public List<LoadTemperature> Temperatures { get; set; } = new List<LoadTemperature>();
+    /// <summary>Cooling efficiency per part; null in reports made before it existed, so their checksum still holds.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<CoolingEfficiencyEntry>? CoolingEfficiency { get; set; }
     public List<DriveHealthFacts> Drives { get; set; } = new List<DriveHealthFacts>();
     public List<BenchmarkFigure> Benchmarks { get; set; } = new List<BenchmarkFigure>();
     public DateTime? BenchmarkUtc { get; set; }
@@ -375,6 +378,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
             .Append(" °C</td><td class=\"n\">").Append(t.Hours.ToString("0.#", c)).Append("</td></tr>");
         sb.Append("</table></section>\n");
       }
+
+      CoolingEfficiencySection.AppendHtml(sb, CoolingEfficiency);
 
       if (Drives.Count > 0) {
         sb.Append("<section class=\"card\"><h2>Drives</h2><table><tr><th>Drive</th><th>Health</th><th class=\"n\">Life left</th><th class=\"n\">Written</th><th class=\"n\">Powered on</th><th class=\"n\">Media errors</th></tr>");

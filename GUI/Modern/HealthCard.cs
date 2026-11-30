@@ -29,7 +29,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// Nothing here moves on its own: the module repaints when it is bound to
   /// a new report (every ten minutes at most) or the user interacts.
   /// </summary>
-  internal sealed class HealthCard : Control {
+  internal sealed partial class HealthCard : Control {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
       TextFormatFlags.SingleLine;
@@ -183,6 +183,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bandPicker.Visible = c.Learning.Ready;
       AccessibleName = c.Name + ", " + HealthText.Verdict(c.Verdict);
       AccessibleDescription = c.Summary;
+      BindEfficiency(c, owner);
       // The page re-reads the report about once a minute; most of the time
       // nothing on the module changed, and then nothing is repainted.
       string next = Signature(c, owner, useFahrenheit);
@@ -213,6 +214,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             .Append(':').Append(Math.Round(trend.Weeks[trend.Weeks.Count - 1].MeanTemperature, 1));
       }
       b.Append('|').Append(owner.Events.Count).Append('|').Append(c.DaysRecorded);
+      AppendEfficiencySignature(b);
       return b.ToString();
     }
 
@@ -552,7 +554,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TextRenderer.DrawText(g, badge, badgeFont, box, theme.TextSecondary,
         Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       int titleX = x + badgeWidth + S(10);
-      int titleWidth = Math.Max(S(40), lamp.Left - S(12) - titleX);
+      int efficiencyLeft = DrawEfficiencyBadge(g, lamp.Left - S(8), lamp.Top, lamp.Height, titleX + S(150));
+      int titleWidth = Math.Max(S(40), efficiencyLeft - S(12) - titleX);
       Write(g, c.Name, titleFont!, new Rectangle(titleX, y - S(2), titleWidth, titleFont!.Height), theme.Text);
       string subtitle = c.HardwareName.Length > 0 && c.HardwareName != c.Name
         ? c.HardwareName + "  ·  " + c.SensorName : c.SensorName;
@@ -974,7 +977,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int facts = DetailFacts().Count;
       int columns = width >= S(560) ? 2 : 1;
       int factRows = (facts + columns - 1) / columns;
-      return S(4) + captionFont.Height + S(10) + table + S(18) + factRows * (captionFont.Height + S(2) + rowFont!.Height + S(10));
+      return S(4) + captionFont.Height + S(10) + table + S(18) + factRows * (captionFont.Height + S(2) + rowFont!.Height + S(10)) +
+        RenderEfficiency(null, 0, 0, width);
     }
 
     private void DrawDetails(Graphics g, Rectangle b) {
@@ -1031,6 +1035,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Write(g, facts[i].Value, rowFont, new Rectangle(x, fy + captionFont.Height + S(2), columnWidth, rowFont.Height),
           theme.Text);
       }
+      RenderEfficiency(g, b.Left, y + (facts.Count + columns - 1) / columns * rowHeight, b.Width);
     }
 
     private static string PerWatt(double value) {
