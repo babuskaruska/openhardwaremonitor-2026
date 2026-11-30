@@ -53,7 +53,7 @@ namespace OpenHardwareMonitor.Utilities {
   ///    from the listener thread while the update timer mutated the tree;
   ///    they are now marshalled onto the UI thread.
   /// </summary>
-  public class HttpServer {
+  public partial class HttpServer {
 
     private const string RemoteSetting = "webServer.allowRemote";
     private const string TokenSetting = "webServer.accessToken";
@@ -72,14 +72,11 @@ namespace OpenHardwareMonitor.Utilities {
     private const int MaxQueuedSnapshots = 8;
     private int queuedSnapshots;
 
-    private const string ContentSecurityPolicy =
-      "default-src 'self'; img-src 'self'; style-src 'self'; " +
-      "script-src 'self'; connect-src 'self'; base-uri 'none'; " +
-      "form-action 'none'; frame-ancestors 'none'";
+    // The CSP, the fixed file list and the content types live in
+    // Hardware/Remote/WebAssets.cs, where the tests check them.
+    private const string ContentSecurityPolicy = Hardware.Remote.WebAssets.ContentSecurityPolicy;
 
-    private static readonly string[] WebFiles = {
-      "index.html", "app.js", "app.css", "images/transparent.png", "images/mark.png"
-    };
+    private static readonly IReadOnlyList<string> WebFiles = Hardware.Remote.WebAssets.Files;
 
     private readonly object sync = new object();
     private readonly Node root;
@@ -378,6 +375,9 @@ namespace OpenHardwareMonitor.Utilities {
           return;
         case "api/v1/stress":
           SendStress(response, headOnly);
+          return;
+        case Hardware.Remote.RemotePoller.SummaryPath:
+          SendSummary(response, headOnly); // HttpServer.Summary.cs
           return;
         case "api/v1/diagnostics":
           SendDiagnostics(response, false, headOnly);
@@ -741,21 +741,12 @@ namespace OpenHardwareMonitor.Utilities {
         }
       }
 
-      string extension = Path.GetExtension(path.Length == 0 ? "index.html" : path)
-        .ToLowerInvariant();
-      string contentType;
-      switch (extension) {
-        case ".html": contentType = "text/html; charset=utf-8"; break;
-        case ".js": contentType = "text/javascript; charset=utf-8"; break;
-        case ".css": contentType = "text/css; charset=utf-8"; break;
-        case ".png": contentType = "image/png"; break;
-        default: contentType = "application/octet-stream"; break;
-      }
-
-      if (extension == ".html")
+      string contentType = Hardware.Remote.WebAssets.ContentType(path);
+      if (Hardware.Remote.WebAssets.NeedsPolicy(path))
         response.AddHeader("Content-Security-Policy", ContentSecurityPolicy);
-      response.AddHeader("Cache-Control",
-        extension == ".png" ? "public, max-age=86400" : "no-cache");
+      response.AddHeader("Cache-Control", Hardware.Remote.WebAssets.CacheControl(path));
+      foreach (KeyValuePair<string, string> header in Hardware.Remote.WebAssets.ExtraHeaders(path))
+        response.AddHeader(header.Key, header.Value);
 
       Send(response, 200, contentType, body, headOnly);
     }
