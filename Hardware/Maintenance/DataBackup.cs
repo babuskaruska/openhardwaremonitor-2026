@@ -302,6 +302,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
             stream.Write(WriteManifest(manifest));
         }
         File.Move(temporary, zipPath, true);
+      } catch (DataBackupException) {
+        TryDelete(temporary);   // a file too large to back up: no half-written archive is left behind
+        throw;
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         TryDelete(temporary);
         throw new DataBackupException("The backup could not be written: " + ex.Message, ex);
@@ -604,9 +607,13 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           total += Size(name);
       }
       // The data files' names sort by date within a tier; the list goes first, then newest first.
-      history.Sort((a, b) => a.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? -1
-        : b.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? 1
-        : string.CompareOrdinal(b.Substring(b.Length - 12), a.Substring(a.Length - 12)));
+      history.Sort((a, b) => {
+        bool aCatalog = a.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+        bool bCatalog = b.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+        if (aCatalog || bCatalog)
+          return aCatalog == bCatalog ? 0 : aCatalog ? -1 : 1;
+        return string.CompareOrdinal(b.Substring(b.Length - 12), a.Substring(a.Length - 12));
+      });
       HashSet<string> keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
       long room = MaxTotalSize - 16L * 1024 * 1024 - total;
       foreach (string name in history) {

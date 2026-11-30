@@ -80,18 +80,28 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
     public string DedupeKey { get; }
 
     /// <summary>A copy with a sentence added to the message (for "3 more were held back").</summary>
+    /// <summary>
+    /// A recovery names the alerts it ends (the start of their key). Once
+    /// it has gone out, the same alert coming back is news again: without
+    /// this the phone would keep saying "recovered" while the alert is
+    /// active, for as long as the alert is treated as a repeat.
+    /// </summary>
+    public string? EndsKeyPrefix { get; init; }
+
     public PhoneNotification WithFootnote(string footnote) {
       if (string.IsNullOrEmpty(footnote))
         return this;
       return new PhoneNotification(Kind, Level, Title, Message + (Message.Length > 0 ? "\n" : "") + footnote,
-        TimeUtc, RuleId, DedupeKey);
+        TimeUtc, RuleId, DedupeKey) { EndsKeyPrefix = EndsKeyPrefix };
     }
 
     /// <summary>A copy whose title starts with the PC's alias: "Studio PC: Graphics card hot".</summary>
     public PhoneNotification WithSender(string? sender) {
       if (string.IsNullOrWhiteSpace(sender))
         return this;
-      return new PhoneNotification(Kind, Level, sender!.Trim() + ": " + Title, Message, TimeUtc, RuleId, DedupeKey);
+      return new PhoneNotification(Kind, Level, sender!.Trim() + ": " + Title, Message, TimeUtc, RuleId, DedupeKey) {
+        EndsKeyPrefix = EndsKeyPrefix
+      };
     }
 
     /// <summary>"warning", "critical", "info".</summary>

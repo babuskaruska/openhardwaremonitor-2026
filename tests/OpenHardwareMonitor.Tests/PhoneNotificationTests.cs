@@ -389,6 +389,25 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void AnAlertThatReturnsAfterItsRecoveryWentOutIsSentAgain() {
+      Func<string?, bool> all = _ => true;
+      PhoneNotification raised = NotificationComposer.FromAlert(Record(AlertKind.Raised, DiagnosticSeverity.Warning, true), true, all)!;
+      PhoneNotification recovered = NotificationComposer.FromAlert(Record(AlertKind.Recovered, DiagnosticSeverity.Warning, true), true, all)!;
+      NotificationRateLimiter limiter = new NotificationRateLimiter();
+      Assert.Equal(RateDecision.Send, limiter.Check(NotificationService.Ntfy, raised, T0));
+      Assert.Equal(RateDecision.Duplicate, limiter.Check(NotificationService.Ntfy, raised, T0.AddMinutes(1)));
+      Assert.Equal(RateDecision.Send, limiter.Check(NotificationService.Ntfy, recovered, T0.AddMinutes(2)));
+      // Otherwise the phone's last word would be "recovered" while the alert is active.
+      Assert.Equal(RateDecision.Send, limiter.Check(NotificationService.Ntfy, raised, T0.AddMinutes(3)));
+      // The sender and footnote copies keep it.
+      Assert.Equal(recovered.EndsKeyPrefix, recovered.WithSender("Desk").WithFootnote("1 more").EndsKeyPrefix);
+
+      // A channel the recovery never went to still treats the return as a repeat.
+      Assert.Equal(RateDecision.Send, limiter.Check(NotificationService.Discord, raised, T0));
+      Assert.Equal(RateDecision.Duplicate, limiter.Check(NotificationService.Discord, raised, T0.AddMinutes(3)));
+    }
+
+    [Fact]
     public void ABurstIsCappedAndWhatWasHeldBackIsCounted() {
       NotificationRateLimiter limiter = new NotificationRateLimiter();
       for (int i = 0; i < NotificationRateLimiter.BurstCount; i++)

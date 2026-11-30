@@ -494,6 +494,12 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     /// <summary>The hardware's own name when the user renamed the sensor, else null.</summary>
     public string? OriginalName { get; internal set; }
 
+    /// <summary>
+    /// The name the rules recognise a sensor by: the driver's own name, so
+    /// a sensor the user renamed is still checked.
+    /// </summary>
+    internal string RuleName { get { return OriginalName ?? Name; } }
+
     public IReadOnlyList<DiagnosticParameter> Parameters { get; internal set; } =
       Array.Empty<DiagnosticParameter>();
 

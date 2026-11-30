@@ -96,6 +96,15 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
       s.Sent.Enqueue(nowUtc);
       if (message.Kind != NotificationKind.Test)
         s.Keys[message.DedupeKey] = nowUtc;
+      if (!string.IsNullOrEmpty(message.EndsKeyPrefix)) {
+        // the recovery went out, so the alert it ends is no repeat when it returns
+        List<string> ended = new List<string>();
+        foreach (string key in s.Keys.Keys)
+          if (key.StartsWith(message.EndsKeyPrefix!, StringComparison.Ordinal))
+            ended.Add(key);
+        foreach (string key in ended)
+          s.Keys.Remove(key);
+      }
       return RateDecision.Send;
     }
 

@@ -232,6 +232,11 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
           candidate.Dispose();
           return;
         } catch (Exception ex) {
+          if (token.IsCancellationRequested) {
+            // stopped while waiting: the closed connection is no failure to report
+            candidate.Dispose();
+            return;
+          }
           SetState(LightingBackendState.Unavailable, Describe(ex, targetHost, targetPort));
         }
 
@@ -302,6 +307,10 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
     internal static LightingDevice ToDevice(OpenRgbController controller,
       Dictionary<string, int>? seenIds = null) {
       List<LightingZone> zones = new List<LightingZone>(controller.Zones.Count);
+      // A device carries at most 65535 LEDs (the count in a colour packet is
+      // 16 bits), so the zones together may not claim more: a server that
+      // announces billions would otherwise have the layout allocate them.
+      int room = ushort.MaxValue;
       foreach (OpenRgbZone zone in controller.Zones) {
         LightingZoneShape shape = zone.Type switch {
           0 => LightingZoneShape.Single,
@@ -314,7 +323,8 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
           for (int i = 0; i < map.Length; i++)
             map[i] = OpenRgbProtocol.MatrixCellToLed(zone.MatrixMap[i]);
         }
-        int count = (int)Math.Min(zone.LedCount, 65535u);
+        int count = (int)Math.Min(zone.LedCount, (uint)room);
+        room -= count;
         zones.Add(new LightingZone(zone.Name, shape, count, (int)zone.MatrixWidth,
           (int)zone.MatrixHeight, map));
       }

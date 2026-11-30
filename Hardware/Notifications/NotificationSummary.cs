@@ -66,7 +66,9 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
           if (!recoveries)
             return null;
           return new PhoneNotification(NotificationKind.Recovered, NotificationLevel.Info,
-            record.DisplayTitle, record.DisplayMessage, utc, rule, "recovered|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where);
+            record.DisplayTitle, record.DisplayMessage, utc, rule, "recovered|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where) {
+            EndsKeyPrefix = "alert|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where + "|"
+          };
         default:
           return null;
       }

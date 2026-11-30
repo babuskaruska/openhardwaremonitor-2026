@@ -85,6 +85,8 @@ namespace OpenHardwareMonitor.Tests {
         }
       }
       public string Name { get; set; }
+      public string? Original { get; set; }
+      public string DefaultName { get { return Original ?? Name; } }
       public int Index { get; }
       public bool IsDefaultHidden { get; set; }
       public IReadOnlyArray<IParameter> Parameters {
@@ -323,6 +325,25 @@ namespace OpenHardwareMonitor.Tests {
         Assert.Equal(expected, finding.Severity);
         Assert.Equal("GPU Core", Assert.Single(finding.Evidence).SensorName);
       }
+    }
+
+    [Fact]
+    public void ARenamedSensorIsStillChecked() {
+      StubComputer computer = new StubComputer();
+      StubHardware gpu = computer.Add("GPU", HardwareType.GpuNvidia, "nvidiagpu", "0");
+      StubSensor core = gpu.Add("GPU Core", SensorType.Temperature, 95);
+      core.Original = "GPU Core";
+      core.Name = "Graphics card";
+      StubHardware board = computer.Add("Chip", HardwareType.SuperIO, "lpc", "0");
+      // a generic input the user named after the rail it carries
+      StubSensor rail = board.Add("Voltage #4", SensorType.Voltage, 11.0f);
+      rail.Original = "Voltage #4";
+      rail.Name = "+12V";
+
+      DiagnosticSnapshot snapshot = Capture(computer);
+      DiagnosticFinding hot = Assert.Single(Findings(snapshot, DiagnosticRules.GpuTemperatureHigh));
+      Assert.Equal("Graphics card", Assert.Single(hot.Evidence).SensorName);
+      Assert.Single(Findings(snapshot, DiagnosticRules.VoltageOutOfRange));
     }
 
     // ---- storage --------------------------------------------------------------

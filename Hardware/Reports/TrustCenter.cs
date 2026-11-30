@@ -215,6 +215,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         case "logs": return Tr("Application log and sensor logs (CSV)");
         case "pawniomodules": return Tr("PawnIO modules you downloaded");
         case "restore-pending": return Tr("A restore that runs at the next start");
+        case "pc-changes.json": return Tr("BIOS and graphics driver versions seen, to compare before and after an update");
+        case "maintenance.json": return Tr("Maintenance log: what you noted and the readings before and after");
+        case "energy-co2.json": return Tr("Downloaded carbon intensity of your electricity");
+        case "fans-under-control.txt": return Tr("Which fans OHM Bench is controlling, so they can be handed back after a crash");
+        case "session-running.txt": return Tr("Marks a running session, to notice a start that did not finish");
+        case "session-problems.txt": return Tr("When a session ended badly, to start in safe mode after repeated crashes");
+        case "panels": return Tr("Sensor panel layouts and their pictures");
       }
       if (n.EndsWith(".bak", StringComparison.Ordinal))
         return TrF("Previous copy of {0}", Path.GetFileNameWithoutExtension(name));

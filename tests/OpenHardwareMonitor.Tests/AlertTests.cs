@@ -85,6 +85,8 @@ namespace OpenHardwareMonitor.Tests {
         }
       }
       public string Name { get; set; }
+      public string? Original { get; set; }
+      public string DefaultName { get { return Original ?? Name; } }
       public int Index { get; }
       public bool IsDefaultHidden { get; set; }
       public IReadOnlyArray<IParameter> Parameters {
@@ -219,6 +221,20 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     // ---- behaviour ------------------------------------------------------------
+
+    [Fact]
+    public void ARenamedSensorIsStillWatched() {
+      Harness h = new Harness();
+      StubHardware gpu = h.Computer.Add("RTX 3070", HardwareType.GpuNvidia, "nvidiagpu", "0");
+      StubSensor core = gpu.Add("GPU Core", SensorType.Temperature, 91);
+      core.Original = "GPU Core";
+      core.Name = "Graphics card";
+
+      h.Run(0, 30);
+      AlertRecord alert = Assert.Single(h.Raised);
+      Assert.Equal(DiagnosticRules.GpuTemperatureHigh, alert.RuleId);
+      Assert.Equal("RTX 3070: Graphics card is 91.0 °C (limit 90.0 °C).", alert.Message);
+    }
 
     [Fact]
     public void AnAlertWaitsForItsRuleDuration() {

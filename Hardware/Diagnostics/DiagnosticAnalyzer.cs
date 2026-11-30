@@ -239,7 +239,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
       foreach (DiagnosticSensor sensor in hardware.Sensors) {
         if (sensor.Type != SensorType.Temperature ||
-          !IsCpuCoreOrPackage(sensor.Name))
+          !IsCpuCoreOrPackage(sensor.RuleName))
           continue;
 
         float tjMax = GetTjMax(sensor, out bool fromParameter);
@@ -331,7 +331,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
       foreach (DiagnosticSensor sensor in hardware.Sensors) {
         if (sensor.Type != SensorType.Temperature ||
-          !IsGpuCoreTemperature(sensor.Name))
+          !IsGpuCoreTemperature(sensor.RuleName))
           continue;
 
         DiagnosticSeverity? current = GpuSeverity(sensor.Value);
@@ -404,7 +404,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       DiagnosticSensor? powerCycles = null;
 
       foreach (DiagnosticSensor sensor in hardware.Sensors) {
-        string n = DiagnosticFormat.Normalize(sensor.Name);
+        string n = DiagnosticFormat.Normalize(sensor.RuleName);
 
         if (n.Contains("spare")) {
           if (IsSpareThreshold(n))
@@ -717,13 +717,15 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
           continue;
         float value = sensor.Value.Value;
 
-        float? nominal = GetNominalRailVoltage(sensor.Name);
+        // either name: board inputs are often generic ("Voltage #4") until
+        // the user names the rail they carry
+        float? nominal = GetNominalRailVoltage(sensor.Name) ?? GetNominalRailVoltage(sensor.RuleName);
         if (nominal.HasValue) {
           CheckRail(hardware, sensor, value, nominal.Value, findings);
           continue;
         }
 
-        if (!IsCmosBattery(sensor.Name))
+        if (!IsCmosBattery(sensor.Name) && !IsCmosBattery(sensor.RuleName))
           continue;
 
         if (value < DiagnosticThresholds.CmosBatteryImplausibleBelow ||
@@ -808,7 +810,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       foreach (DiagnosticSensor sensor in hardware.Sensors) {
         if (sensor.Type != SensorType.Load || !sensor.Value.HasValue)
           continue;
-        string n = DiagnosticFormat.Normalize(sensor.Name);
+        string n = DiagnosticFormat.Normalize(sensor.RuleName);
 
         if (n.Contains("virtual") || n.Contains("commit")) {
           if (sensor.Value.Value < DiagnosticThresholds.VirtualMemoryLoadWarning)
@@ -842,7 +844,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       if (hardware.Type != HardwareType.Battery)
         return;
       DiagnosticSensor? wear = hardware.Sensors.FirstOrDefault(s =>
-        s.Type == SensorType.Level && DiagnosticFormat.Normalize(s.Name).Contains("wear"));
+        s.Type == SensorType.Level && DiagnosticFormat.Normalize(s.RuleName).Contains("wear"));
       if (wear?.Value == null || wear.Value.Value < DiagnosticThresholds.BatteryWearWarning)
         return;
       findings.Add(Finding(DiagnosticSeverity.Warning, DiagnosticRules.BatteryWearHigh,
@@ -860,7 +862,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
       foreach (DiagnosticSensor sensor in hardware.Sensors) {
         if (sensor.Type != SensorType.Temperature || !sensor.Value.HasValue)
           continue;
-        string n = DiagnosticFormat.Normalize(sensor.Name);
+        string n = DiagnosticFormat.Normalize(sensor.RuleName);
         if (!n.Contains("liquid") && !n.Contains("coolant") && !n.Contains("water"))
           continue;
         if (sensor.Value.Value < DiagnosticThresholds.CoolantWarning)

@@ -568,7 +568,8 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
       List<AlertWatch> watches) {
       List<ISensor> cores = new List<ISensor>();
       foreach (ISensor sensor in sensors)
-        if (IsTemperature(sensor) && DiagnosticAnalyzer.IsCpuCoreOrPackage(sensor.Name))
+        // by the driver's name: a sensor the user renamed is still watched
+        if (IsTemperature(sensor) && DiagnosticAnalyzer.IsCpuCoreOrPackage(sensor.DefaultName))
           cores.Add(sensor);
       if (cores.Count == 0)
         return;
@@ -597,7 +598,7 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
         if (!IsTemperature(sensor))
           continue;
         all.Add(sensor);
-        if (DiagnosticAnalyzer.IsGpuCoreTemperature(sensor.Name))
+        if (DiagnosticAnalyzer.IsGpuCoreTemperature(sensor.DefaultName))
           cores.Add(sensor);
       }
       return (cores.Count > 0 || !fallBackToAll ? cores : all).ToArray();
@@ -613,7 +614,7 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
           temperatures.Add(sensor);
           continue;
         }
-        string n = DiagnosticFormat.Normalize(sensor.Name);
+        string n = DiagnosticFormat.Normalize(sensor.DefaultName);
         if (DiagnosticAnalyzer.IsSpareThreshold(n))
           spareThreshold ??= sensor;
         else if (DiagnosticAnalyzer.IsAvailableSpare(n))
@@ -634,10 +635,12 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
       foreach (ISensor sensor in sensors) {
         if (sensor.SensorType != SensorType.Voltage || sensor.IsDefaultHidden)
           continue;
-        float? nominal = DiagnosticAnalyzer.GetNominalRailVoltage(sensor.Name);
+        // either name: board inputs are often generic until the user names the rail
+        float? nominal = DiagnosticAnalyzer.GetNominalRailVoltage(sensor.Name) ??
+          DiagnosticAnalyzer.GetNominalRailVoltage(sensor.DefaultName);
         if (nominal.HasValue)
           watches.Add(new RailWatch(hardware, sensor, nominal.Value));
-        else if (DiagnosticAnalyzer.IsCmosBattery(sensor.Name))
+        else if (DiagnosticAnalyzer.IsCmosBattery(sensor.Name) || DiagnosticAnalyzer.IsCmosBattery(sensor.DefaultName))
           watches.Add(new BatteryWatch(hardware, sensor));
       }
     }
