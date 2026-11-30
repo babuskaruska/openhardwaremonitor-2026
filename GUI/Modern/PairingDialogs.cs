@@ -96,7 +96,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         "Point the camera at the code. The link opens this PC's dashboard; in the browser's menu, Add to Home " +
         "screen keeps it as an app icon.");
       SettingsSection other = sheet.AddSection("Another PC",
-        "On the other PC: ⋯ › PCs › Add a PC, then type these or paste the link.");
+        "On the other PC: ⋯ › PCs on your network › Add a PC, then type these or paste the link.");
       other.AddInfo("Address", () => current == null ? "—" : address ?? "—");
       other.AddInfo("Pairing code", () => current == null ? "—" : code ?? "—");
       other.AddButton("Pairing link", "Contains the code. Send it only to your own devices.", "Copy", () => {

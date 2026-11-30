@@ -276,7 +276,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       SetStyle(ControlStyles.Selectable, false);
       TabStop = false;
-      back = new ModernButton { Kind = ButtonKind.Subtle, Text = "‹  " + backText, AccessibleName = "Back" };
+      // Outlined, like Back on the sensor history and PCs pages; a real button, so Tab reaches it.
+      back = new ModernButton { Kind = ButtonKind.Secondary, Text = "‹  " + backText, AccessibleName = "Back" };
       back.Click += delegate { BackClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(back);
     }
@@ -365,10 +366,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int margin = (int)S(Theme.PageMargin);
       int width = Math.Max(100, Width - 2 * margin);
       Size button = back.GetPreferredSize(Size.Empty);
-      Rectangle backBounds = new Rectangle(margin - (int)S(10), (int)S(12), button.Width, button.Height);
+      // The same row as the other drill-in pages: 16 px from the top, 34 px tall, the title 14 px below.
+      Rectangle backBounds = new Rectangle(margin, (int)(S(16) + (S(34) - button.Height) / 2), button.Width, button.Height);
       if (g == null && back.Bounds != backBounds)
         back.Bounds = backBounds;
-      float y = backBounds.Bottom + S(6);
+      float y = S(16) + S(34) + S(14);
       if (g != null) {
         TextRenderer.DrawText(g, TitleText, titleFont!, new Point(margin, (int)y), theme.Text, Flags | TextFormatFlags.SingleLine);
         if (lamp.Length > 0) {
