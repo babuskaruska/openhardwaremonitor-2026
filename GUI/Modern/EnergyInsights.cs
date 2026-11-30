@@ -116,6 +116,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
             EnergyText.Watts(r.LastMonth.AverageWatts) + ".";
         insights.Add(new Insight("Versus last month", new MoneyParts("", number, "%"), sentence, good: rounded <= -1));
       }
+      if (r.Co2 is Co2Report co2 && co2.ThisMonth >= 1) {
+        // A quiet tile: always called an estimate, with its comparison and its basis.
+        string mass = Co2Format.Mass(co2.ThisMonth, c);
+        int space = mass.LastIndexOf(' ');
+        // The small caption font has no legible subscript two, so CO₂ goes with the unit.
+        insights.Add(new Insight("Emissions this month, estimate",
+          new MoneyParts("≈" + EnergyText.Space, mass.Substring(0, space), mass.Substring(space + 1) + EnergyText.Space + "CO₂"),
+          "Like driving " + Co2Format.Kilometres(Co2Report.CarKilometres(co2.ThisMonth), c) + " in a typical car. " +
+          Co2Format.Basis(co2, c) + "."));
+      }
       if (insights.Count < 6 && r.Today != null && r.Today.PeakWatts > 0 && r.Today.CoveredHours > 0.25) {
         insights.Add(new Insight("Peak today", new MoneyParts("", EnergyText.WattsNumber(r.Today.PeakWatts), "W"),
           "The most the PC drew from the wall today, for example in a game or a long compile."));

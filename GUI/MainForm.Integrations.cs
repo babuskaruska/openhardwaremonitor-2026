@@ -36,6 +36,7 @@ namespace OpenHardwareMonitor.GUI {
         () => unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit);
       logger.SetSelection(IntegrationDefaults.ParseIdentifiers(
         settings.GetValue(LoggedSensorsSetting, "")), false);
+      InitializePhoneNotifications(); // MainForm.PhoneNotifications.cs
     }
 
     // ---- CSV log: which sensors (a row in the logging section) -------------------

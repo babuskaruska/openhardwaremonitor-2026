@@ -206,5 +206,11 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     public double? AveragePricePerKWh { get; init; }
     /// <summary>The wall meter factor (1 when not calibrated). It applies only to the estimate, not to a measuring power supply.</summary>
     public double CalibrationFactor { get; init; } = 1;
+
+    /// <summary>
+    /// The CO₂ estimate (Co2Service.cs), set by the engine once before the
+    /// report is handed out; null when the estimate is turned off.
+    /// </summary>
+    public Co2Report? Co2 { get; internal set; }
   }
 }

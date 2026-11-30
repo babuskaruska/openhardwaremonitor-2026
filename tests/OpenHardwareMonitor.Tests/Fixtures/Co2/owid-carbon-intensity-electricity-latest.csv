@@ -1,0 +1,58 @@
+# Ember (2026), Yearly Electricity Data, via Our World in Data, grapher carbon-intensity-electricity (CC BY 4.0), downloaded 2026-11-30. Latest year per country.
+entity,code,year,co2_intensity__gco2_kwh
+Argentina,ARG,2025,346
+Australia,AUS,2025,525.18
+Austria,AUT,2025,116.91
+Belgium,BEL,2025,149.82
+Bulgaria,BGR,2025,275.55
+Bosnia and Herzegovina,BIH,2025,570.64
+Brazil,BRA,2025,109.95
+Canada,CAN,2025,190.72
+Switzerland,CHE,2025,39.22
+Chile,CHL,2025,289.49
+China,CHN,2025,525.34
+Cyprus,CYP,2025,489
+Czechia,CZE,2025,401.46
+Germany,DEU,2025,329.65
+Denmark,DNK,2025,114.41
+Spain,ESP,2025,153.6
+Estonia,EST,2025,319.15
+EU (Ember),,2025,209.9
+Finland,FIN,2025,57.47
+France,FRA,2025,41.44
+United Kingdom,GBR,2025,217.41
+Georgia,GEO,2025,145.93
+Greece,GRC,2025,315.09
+Croatia,HRV,2025,158.5
+Hungary,HUN,2025,163.02
+India,IND,2025,670.13
+Ireland,IRL,2025,256.54
+Iceland,ISL,2024,27.82
+Italy,ITA,2025,284.78
+Japan,JPN,2025,477.26
+South Korea,KOR,2025,417.06
+Lithuania,LTU,2025,138.36
+Luxembourg,LUX,2025,123.38
+Latvia,LVA,2025,138.76
+Moldova,MDA,2025,633.12
+Mexico,MEX,2025,474.02
+North Macedonia,MKD,2025,441.35
+Malta,MLT,2025,484.02
+Montenegro,MNE,2025,264.23
+Netherlands,NLD,2025,253.56
+Norway,NOR,2025,28.11
+New Zealand,NZL,2025,92.76
+World,OWID_WRL,2025,458.29
+Poland,POL,2025,588.6
+Portugal,PRT,2025,127.91
+Romania,ROU,2025,250.75
+Singapore,SGP,2025,497.09
+Serbia,SRB,2025,695.8
+Slovakia,SVK,2025,94.85
+Slovenia,SVN,2025,183.29
+Sweden,SWE,2025,35.26
+Turkey,TUR,2025,474.74
+Taiwan,TWN,2025,633.21
+Ukraine,UKR,2022,250.47
+United States,USA,2025,384.4
+South Africa,ZAF,2025,699.29

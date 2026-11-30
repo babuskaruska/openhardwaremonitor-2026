@@ -44,6 +44,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public bool PrometheusOn { get; init; }
     public bool MqttOn { get; init; }
     public bool OpenRgbOn { get; init; }
+    /// <summary>The phone notification channels that are on, with their hosts: "ntfy (ntfy.sh), Discord (discord.com)"; empty when none.</summary>
+    public string PhoneNotifications { get; init; } = "";
+    /// <summary>The last delivery, such as "Delivered to ntfy.sh at 14:02"; null when nothing was sent yet.</summary>
+    public string? PhoneLastResult { get; init; }
+    /// <summary>Hourly grid CO₂ intensity downloads (Energy-Charts) are on.</summary>
+    public bool Co2HourlyOn { get; init; }
+    public string? Co2Country { get; init; }
   }
 
   /// <summary>One line of the Trust Center: what, whether it is on, and in plain words what it means.</summary>
@@ -146,6 +153,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         "Sensor values for Prometheus on the web server's /metrics address."));
       list.Add(new TrustLine("MQTT and Home Assistant", s.MqttOn, s.MqttOn ? "On" : "Off",
         s.MqttOn ? "Sends sensor values to the MQTT broker you set." : "Sends sensor values to an MQTT broker, when you turn it on."));
+      bool phone = s.PhoneNotifications.Length > 0;
+      list.Add(new TrustLine("Phone notifications", phone, phone ? "On" : "Off",
+        phone ? "Sends alerts you chose to " + s.PhoneNotifications + ". Messages name the alert and the reading, never " +
+          "your user name; the computer's name only if you allowed it." + (s.PhoneLastResult != null ? " " + s.PhoneLastResult : "")
+          : "Sends alerts to ntfy, Discord, Home Assistant or a webhook, when you set one up."));
+      list.Add(new TrustLine("Grid CO₂ intensity", s.Co2HourlyOn, s.Co2HourlyOn ? "On" : "Off",
+        s.Co2HourlyOn ? "Downloads the hourly carbon intensity of the grid for " + (string.IsNullOrEmpty(s.Co2Country) ? "your country" : s.Co2Country) +
+          " from Energy-Charts (api.energy-charts.info) about once an hour; only the country is sent."
+          : "The CO₂ estimate uses a built-in yearly average, with no network, unless you choose hourly values."));
       list.Add(new TrustLine("OpenRGB", s.OpenRgbOn, s.OpenRgbOn ? "On, this PC" : "Off",
         "Talks to the OpenRGB program on this PC (localhost) to set lighting."));
       list.Add(new TrustLine("PawnIO module download", false, "Only when you ask",

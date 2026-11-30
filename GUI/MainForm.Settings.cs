@@ -130,8 +130,11 @@ namespace OpenHardwareMonitor.GUI {
 
       SettingsCategory alertsCategory = page.AddCategory(SettingsCategories.Alerts, "Alerts",
         "Which problems OHM Bench watches for, and how it tells you.", SettingsGlyph.Alerts,
-        BuildAlertSettings);
-      alertsCategory.Keywords = "notifications";
+        p => {
+          BuildAlertSettings(p);
+          BuildPhoneNotificationSettings(p); // MainForm.PhoneNotifications.cs
+        });
+      alertsCategory.Keywords = "notifications phone ntfy discord webhook";
       alertsCategory.Reset = ResetAlertSettings;
       alertsCategory.ResetSummary = "Alerts and their notifications go on, and so does every built-in rule. Your " +
         "own rules and the recent alerts are kept.";
@@ -145,7 +148,10 @@ namespace OpenHardwareMonitor.GUI {
 
       SettingsCategory energyCategory = page.AddCategory(SettingsCategories.Energy, "Energy",
         "What the PC draws from the wall, the energy it uses and what that costs.", SettingsGlyph.Energy,
-        BuildEnergySettings); // MainForm.Energy.cs
+        p => {
+          BuildEnergySettings(p); // MainForm.Energy.cs
+          BuildCo2Settings(p); // MainForm.Co2.cs
+        });
       energyCategory.Reset = ResetEnergySettings; // MainForm.Energy.cs
       energyCategory.ResetSummary = "Energy tracking goes on and the power estimate goes back to automatic: " +
         "88 % power supply efficiency, the rest of the PC worked out from its parts, and no monitor. Your " +

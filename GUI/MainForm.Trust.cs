@@ -57,6 +57,7 @@ namespace OpenHardwareMonitor.GUI {
         controlled = 0;
       }
       string priceMode = settings.GetValue(Hardware.Energy.EnergyService.PriceModeSetting, "None");
+      (string phoneChannels, string? phoneLast) = DescribePhoneForTrust(); // MainForm.PhoneNotifications.cs
       return new TrustState {
         Tier = HardwareAccess.Tier,
         Backend = HardwareAccess.BackendName ?? "",
@@ -76,7 +77,11 @@ namespace OpenHardwareMonitor.GUI {
         WebServerPort = server.ListenerPort,
         PrometheusOn = server.PrometheusEnabled,
         MqttOn = integrations?.MqttEnabled == true,
-        OpenRgbOn = lighting?.ControlEnabled == true && lighting.OpenRgbEnabled
+        OpenRgbOn = lighting?.ControlEnabled == true && lighting.OpenRgbEnabled,
+        PhoneNotifications = phoneChannels,
+        PhoneLastResult = phoneLast,
+        Co2HourlyOn = Co2HourlyActive, // MainForm.Co2.cs
+        Co2Country = energy?.Co2.Country
       };
     }
 

@@ -95,6 +95,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         w.WriteString("priceProblem", r.PriceProblem);
       if (r.PricesUpdatedUtc.HasValue)
         w.WriteString("pricesUpdated", Utc(r.PricesUpdatedUtc.Value));
+      Co2(w, r.Co2, full);
 
       if (full) {
         PeriodList(w, "hours", r.Hours);
@@ -106,6 +107,60 @@ namespace OpenHardwareMonitor.Hardware.Energy {
           w.WriteString("start", Utc(p.StartUtc));
           w.WriteNumber("minutes", Math.Round(p.Length.TotalMinutes));
           w.WriteNumber("pricePerKWh", Math.Round(p.PricePerKWh, 5));
+          w.WriteEndObject();
+        }
+        w.WriteEndArray();
+      }
+      w.WriteEndObject();
+    }
+
+    /// <summary>
+    /// "co2": the CO₂ estimate in grams of CO₂-equivalent, with its basis
+    /// (country, intensity, source, year), or null when turned off.
+    /// </summary>
+    private static void Co2(Utf8JsonWriter w, Co2Report? c, bool full) {
+      if (c == null) {
+        w.WriteNull("co2");
+        return;
+      }
+      w.WriteStartObject("co2");
+      w.WriteBoolean("estimate", true);
+      w.WriteString("unit", "gCO2e");
+      w.WriteString("mode", c.Mode == Co2Mode.Hourly ? "hourly" : "average");
+      w.WriteString("country", c.Country);
+      w.WriteNumber("averageGramsPerKWh", Math.Round(c.AverageGramsPerKWh, 1));
+      w.WriteNumber("averageYear", c.AverageYear);
+      w.WriteString("averageSource", c.AverageSource);
+      if (c.HourlySource != null)
+        w.WriteString("hourlySource", c.HourlySource);
+      w.WriteNumber("hourlyShareThisMonth", Math.Round(c.HourlyShareThisMonth, 3));
+      w.WriteNumber("currentGramsPerKWh", Math.Round(c.CurrentGramsPerKWh, 1));
+      w.WriteBoolean("currentIsHourly", c.CurrentIsHourly);
+      Number(w, "gramsPerHourNow", c.GramsPerHourNow, 1);
+      Number(w, "gramsPerHourOfUse", c.GramsPerHourOfUse, 1);
+      w.WriteStartObject("periods");
+      w.WriteNumber("today", Math.Round(c.Today, 1));
+      w.WriteNumber("yesterday", Math.Round(c.Yesterday, 1));
+      w.WriteNumber("last7Days", Math.Round(c.Last7Days, 1));
+      w.WriteNumber("thisMonth", Math.Round(c.ThisMonth, 1));
+      w.WriteNumber("lastMonth", Math.Round(c.LastMonth, 1));
+      w.WriteNumber("thisYear", Math.Round(c.ThisYear, 1));
+      w.WriteNumber("allTime", Math.Round(c.AllTime, 1));
+      w.WriteEndObject();
+      Number(w, "monthProjection", c.MonthProjection, 0);
+      w.WriteNumber("carKmThisMonth", Math.Round(Co2Report.CarKilometres(c.ThisMonth), 1));
+      w.WriteNumber("carGramsPerKm", Math.Round(Co2Format.CarGramsPerKm, 1));
+      w.WriteString("carSource", Co2Format.CarSource);
+      if (c.Problem != null)
+        w.WriteString("problem", c.Problem);
+      if (c.HourlyUpdatedUtc.HasValue)
+        w.WriteString("hourlyUpdated", Utc(c.HourlyUpdatedUtc.Value));
+      if (full) {
+        w.WriteStartArray("months");
+        foreach (KeyValuePair<string, double> m in c.Months) {
+          w.WriteStartObject();
+          w.WriteString("month", m.Key);
+          w.WriteNumber("grams", Math.Round(m.Value, 1));
           w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -224,6 +279,14 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         md.Append("- Typical at rest: ").Append(r.TypicalIdleWatts.Value.ToString("0", c)).Append(" W\n");
       if (r.TypicalHeavyWatts.HasValue)
         md.Append("- Typical under heavy load: ").Append(r.TypicalHeavyWatts.Value.ToString("0", c)).Append(" W\n");
+      if (r.Co2 is Co2Report co2) {
+        md.Append("- CO₂ (estimate): today ").Append(Co2Format.Mass(co2.Today)).Append(", this month ")
+          .Append(Co2Format.Mass(co2.ThisMonth)).Append(" (like driving ")
+          .Append(Co2Format.Kilometres(Co2Report.CarKilometres(co2.ThisMonth))).Append(" in a typical car)");
+        if (co2.GramsPerHourOfUse is double perHour)
+          md.Append(", about ").Append(Co2Format.Mass(perHour)).Append(" per hour of use");
+        md.Append(". Basis: ").Append(Co2Format.Basis(co2)).Append('\n');
+      }
       if (Math.Abs(r.CalibrationFactor - 1) > 1e-6)
         md.Append("- Calibrated with a wall meter: factor ").Append(r.CalibrationFactor.ToString("0.###", c))
           .Append('\n');

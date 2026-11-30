@@ -11,6 +11,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -69,6 +70,11 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
     private MqttPublisherState state = MqttPublisherState.Stopped;
     private string status = "Off.";
     private string? lastLoggedError;
+    // Other messages (phone notifications as Home Assistant events), sent by the worker.
+    private readonly ConcurrentQueue<(string Topic, byte[] Payload, bool Retain)> extras =
+      new ConcurrentQueue<(string, byte[], bool)>();
+    private volatile (string Topic, byte[] Payload)[] announcements = Array.Empty<(string, byte[])>();
+    private const int MaxExtras = 16;
 
     public MqttPublisher(MqttPublisherOptions options) {
       this.options = options ?? throw new ArgumentNullException(nameof(options));
@@ -139,6 +145,33 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
       Stop(TimeSpan.FromSeconds(2));
     }
 
+    /// <summary>
+    /// Queues one more message (a notification event) for the worker. False
+    /// when not connected, or when 16 are already waiting. Never blocks.
+    /// </summary>
+    public bool TryEnqueue(string topic, byte[] payload, bool retain) {
+      if (thread == null || stopping || State != MqttPublisherState.Connected || extras.Count >= MaxExtras)
+        return false;
+      extras.Enqueue((topic, payload, retain));
+      wake.Set();
+      return true;
+    }
+
+    /// <summary>
+    /// Retained messages published on every connection after the
+    /// availability message (the notification event entity's discovery
+    /// config); published at once when connected now.
+    /// </summary>
+    public void SetAnnouncements(IReadOnlyList<(string Topic, byte[] Payload)> list) {
+      (string, byte[])[] copy = new (string, byte[])[list.Count];
+      for (int i = 0; i < list.Count; i++)
+        copy[i] = list[i];
+      announcements = copy;
+      if (State == MqttPublisherState.Connected)
+        foreach ((string topic, byte[] payload) in copy)
+          TryEnqueue(topic, payload, true);
+    }
+
     // ---- worker -------------------------------------------------------------------
 
     private MqttConnectionOptions ConnectionWithWill() {
@@ -158,6 +191,10 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
           client.Connect();
           client.Publish(AvailabilityTopic, HomeAssistantDiscovery.Online, MqttQos.AtLeastOnce, true);
           Interlocked.Increment(ref publishedCount);
+          foreach ((string topic, byte[] payload) in announcements) {
+            client.Publish(topic, payload, MqttQos.AtLeastOnce, true);
+            Interlocked.Increment(ref publishedCount);
+          }
           backoff = options.MinBackoff;
           lastLoggedError = null;
           SetStatus(MqttPublisherState.Connected, "Connected to " + where + ".");
@@ -243,8 +280,13 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
               announced.Remove(objectId);
             }
           }
-        } else if (client.PingDue) {
+        } else if (client.PingDue && extras.IsEmpty) {
           client.Ping();
+        }
+
+        while (extras.TryDequeue(out (string Topic, byte[] Payload, bool Retain) extra)) {
+          client.Publish(extra.Topic, extra.Payload, MqttQos.AtLeastOnce, extra.Retain);
+          Interlocked.Increment(ref publishedCount);
         }
 
         if (client.PeerClosed())
