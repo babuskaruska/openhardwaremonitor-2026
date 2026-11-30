@@ -95,8 +95,8 @@ namespace OpenHardwareMonitor.GUI {
       section.AddToggle("Watch for problems", "Check sensors against the rules below.",
         () => alerts.Enabled, value => alerts.Enabled = value);
       section.AddToggle("Show notifications",
-        "A Windows notification when an alert fires. The same alert repeats at most every " +
-        alerts.Cooldown.TotalMinutes.ToString("0", CultureInfo.CurrentCulture) + " minutes.",
+        TrF("A Windows notification when an alert fires. The same alert repeats at most every {0} minutes.",
+          alerts.Cooldown.TotalMinutes.ToString("0", CultureInfo.CurrentCulture)),
         () => settings.GetValue(AlertNotificationsSetting, true),
         value => settings.SetValue(AlertNotificationsSetting, value),
         () => alerts.Enabled);
@@ -107,8 +107,8 @@ namespace OpenHardwareMonitor.GUI {
       section.ShowLastRowWhen(() => !AlertsPaused);
       section.KeywordsForLastRow("mute silence quiet do not disturb");
       section.AddButton("Notifications paused", null, "Resume", ResumeAlerts,
-        describe: () => "Until " + new DateTime(System.Threading.Interlocked.Read(ref alertsPausedUntil),
-          DateTimeKind.Utc).ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ". Alerts are still recorded.");
+        describe: () => TrF("Until {0}. Alerts are still recorded.", new DateTime(System.Threading.Interlocked.Read(ref alertsPausedUntil),
+          DateTimeKind.Utc).ToLocalTime().ToString("t", CultureInfo.CurrentCulture)));
       section.ShowLastRowWhen(() => AlertsPaused);
 
       foreach (AlertRuleInfo rule in AlertEngine.BuiltInRules) {
@@ -126,8 +126,8 @@ namespace OpenHardwareMonitor.GUI {
       section.KeywordsForLastRow("sound sleep shut down shutdown program run action");
       section.AddInfo("Latest alert", DescribeLatestAlert);
       section.AddButton("Recent alerts",
-        "The last " + AlertEngine.MaxRecentAlerts.ToString(CultureInfo.CurrentCulture) +
-        " alerts since OHM Bench started.", "Show", ShowRecentAlerts);
+        TrF("The last {0} alerts since OHM Bench started.", AlertEngine.MaxRecentAlerts.ToString(CultureInfo.CurrentCulture)),
+        "Show", ShowRecentAlerts);
     }
 
     /// <summary>
@@ -146,39 +146,35 @@ namespace OpenHardwareMonitor.GUI {
       string duration = AlertValueFormat.Duration((int)rule.Duration.TotalSeconds);
       switch (rule.Id) {
         case DiagnosticRules.CpuTemperatureNearTjMax:
-          return "Within " + AlertValueFormat.TemperatureDifference(
-            DiagnosticThresholds.CpuTjMaxWarningMargin, unit) +
-            " of the throttling limit (TjMax) for " + duration + ".";
+          return TrF("Within {0} of the throttling limit (TjMax) for {1}.", AlertValueFormat.TemperatureDifference(
+            DiagnosticThresholds.CpuTjMaxWarningMargin, unit), duration);
         case DiagnosticRules.GpuTemperatureHigh:
-          return "Graphics core at " + AlertValueFormat.Format(DiagnosticThresholds.GpuCoreWarning,
-            SensorType.Temperature, unit) + " or hotter for " + duration + ".";
+          return TrF("Graphics core at {0} or hotter for {1}.", AlertValueFormat.Format(DiagnosticThresholds.GpuCoreWarning,
+            SensorType.Temperature, unit), duration);
         case DiagnosticRules.StorageTemperatureHigh:
-          return "A drive at " + AlertValueFormat.Format(DiagnosticThresholds.StorageTemperatureWarning,
-            SensorType.Temperature, unit) + " or hotter for " + duration + ".";
+          return TrF("A drive at {0} or hotter for {1}.", AlertValueFormat.Format(DiagnosticThresholds.StorageTemperatureWarning,
+            SensorType.Temperature, unit), duration);
         case DiagnosticRules.FanStoppedWhileHot:
-          return "A fan stays at 0 RPM for " + duration + " while its hardware is above " +
+          return TrF("A fan stays at 0 RPM for {0} while its hardware is above {1}.", duration,
             AlertValueFormat.Format(DiagnosticThresholds.FanHotTemperature,
-              SensorType.Temperature, unit) + ".";
+              SensorType.Temperature, unit));
         case DiagnosticRules.StorageMediaErrors:
-          return "A drive reports more media errors than last time. Errors it already had do not alert again.";
+          return Tr("A drive reports more media errors than last time. Errors it already had do not alert again.");
         case DiagnosticRules.StorageSpareLow:
-          return "SSD spare capacity below " + AlertValueFormat.Format(
-            DiagnosticThresholds.StorageSpareWarning, SensorType.Level, unit) +
-            " or below the drive's own limit.";
+          return TrF("SSD spare capacity below {0} or below the drive's own limit.", AlertValueFormat.Format(
+            DiagnosticThresholds.StorageSpareWarning, SensorType.Level, unit));
         case DiagnosticRules.VoltageOutOfRange:
-          return "A 3.3, 5 or 12 V supply rail more than " + AlertValueFormat.Format(
-            DiagnosticThresholds.RailTolerance * 100, SensorType.Level, unit) +
-            " off for " + duration + ".";
+          return TrF("A 3.3, 5 or 12 V supply rail more than {0} off for {1}.", AlertValueFormat.Format(
+            DiagnosticThresholds.RailTolerance * 100, SensorType.Level, unit), duration);
         case DiagnosticRules.CmosBatteryLow:
-          return "The motherboard coin cell below " + AlertValueFormat.Format(
-            DiagnosticThresholds.CmosBatteryLow, SensorType.Voltage, unit) +
-            " for " + duration + ".";
+          return TrF("The motherboard coin cell below {0} for {1}.", AlertValueFormat.Format(
+            DiagnosticThresholds.CmosBatteryLow, SensorType.Voltage, unit), duration);
         case DiagnosticRules.CoolingWorse:
-          return "Cooling health finds a part clearly warmer than its learned baseline (dust, paste, a fan). " +
-            "At most once a week per part.";
+          return Tr("Cooling health finds a part clearly warmer than its learned baseline (dust, paste, a fan). " +
+            "At most once a week per part.");
         case DiagnosticRules.DataCap:
-          return "This PC's downloads (and uploads, if they count) reach 80 % and then 100 % of the monthly data " +
-            "cap set under Network data usage. Once each per billing cycle.";
+          return Tr("This PC's downloads (and uploads, if they count) reach 80 % and then 100 % of the monthly data " +
+            "cap set under Network data usage. Once each per billing cycle.");
         default:
           return "";
       }
@@ -186,17 +182,17 @@ namespace OpenHardwareMonitor.GUI {
 
     private string DescribeCustomRules() {
       int count = alerts.CustomRules.Count;
-      const string What = "Alert when a sensor you choose goes above or below a value, with a sound, a program, " +
-        "sleep or shut down if you like.";
+      string What = Tr("Alert when a sensor you choose goes above or below a value, with a sound, a program, " +
+        "sleep or shut down if you like.");
       if (count == 0)
         return What;
-      return (count == 1 ? "1 rule. " : count.ToString(CultureInfo.CurrentCulture) + " rules. ") + What;
+      return TrN(count, "1 rule.", "{0} rules.") + " " + What;
     }
 
     private string DescribeLatestAlert() {
       AlertRecord? latest = alerts.LatestAlert;
       if (latest == null)
-        return alerts.Enabled ? "None since OHM Bench started." : "Alerts are off.";
+        return alerts.Enabled ? Tr("None since OHM Bench started.") : Tr("Alerts are off.");
       return AlertValueFormat.Time(latest.Time) + "  ·  " + latest.Title;
     }
 

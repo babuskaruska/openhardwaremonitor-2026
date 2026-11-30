@@ -50,9 +50,9 @@ namespace OpenHardwareMonitor.GUI {
         ShowSettings(SettingsCategories.Widgets, config == null ? null : "Your widgets");
       };
       manager.LockedFromWidget += delegate {
-        systemTray.ShowNotification("Widgets are locked",
-          "Clicks now go through the desktop widgets. Unlock them with " + WidgetManager.HotkeyText +
-          " or from the icon next to the clock.", ToolTipIcon.Info, null);
+        systemTray.ShowNotification(Tr("Widgets are locked"),
+          TrF("Clicks now go through the desktop widgets. Unlock them with {0} or from the icon next to the clock.",
+            WidgetManager.HotkeyText), ToolTipIcon.Info, null);
       };
       manager.Changed += delegate {
         if (settingsPage != null && settingsPage.Visible)
@@ -90,7 +90,7 @@ namespace OpenHardwareMonitor.GUI {
       List<WidgetConfig> custom = new List<WidgetConfig>(manager.CustomWidgets);
       if (custom.Count <= 1) {
         WidgetConfig? only = custom.Count == 1 ? custom[0] : null;
-        ToolStripMenuItem item = new ToolStripMenuItem("Show in widget") {
+        ToolStripMenuItem item = new ToolStripMenuItem(Tr("Show in widget")) {
           Checked = only != null && WidgetManager.Contains(only, sensor) && manager.Visible,
           Enabled = only != null || manager.CanAdd
         };
@@ -98,16 +98,16 @@ namespace OpenHardwareMonitor.GUI {
         menu.Items.Add(item);
         return;
       }
-      ToolStripMenuItem parent = new ToolStripMenuItem("Show in widget");
+      ToolStripMenuItem parent = new ToolStripMenuItem(Tr("Show in widget"));
       int number = 0;
       foreach (WidgetConfig config in custom) {
         number++;
         WidgetConfig target = config;
-        parent.DropDownItems.Add(new ToolStripMenuItem("Sensors widget " + number.ToString(CultureInfo.CurrentCulture), null,
+        parent.DropDownItems.Add(new ToolStripMenuItem(TrF("Sensors widget {0}", number.ToString(CultureInfo.CurrentCulture)), null,
           delegate { manager.ToggleSensor(target, sensor); }) { Checked = WidgetManager.Contains(config, sensor) });
       }
       parent.DropDownItems.Add(new ToolStripSeparator());
-      parent.DropDownItems.Add(new ToolStripMenuItem("New Sensors widget", null,
+      parent.DropDownItems.Add(new ToolStripMenuItem(Tr("New Sensors widget"), null,
         delegate { manager.ToggleSensor(null, sensor); }) { Enabled = manager.CanAdd });
       menu.Items.Add(parent);
     }
@@ -133,8 +133,8 @@ namespace OpenHardwareMonitor.GUI {
         });
       main.KeywordsForLastRow("gadget widget desktop");
       main.AddToggle("Click-through",
-        "The mouse goes through the widgets to what is under them, so they can never be in the way. Unlock them " +
-        "with " + WidgetManager.HotkeyText + " or from the icon next to the clock.",
+        TrF("The mouse goes through the widgets to what is under them, so they can never be in the way. Unlock them " +
+        "with {0} or from the icon next to the clock.", WidgetManager.HotkeyText),
         () => manager.ClickThrough, value => manager.ClickThrough = value);
       main.KeywordsForLastRow("lock unlock transparent mouse");
       main.AddToggle("Snap to edges and other widgets", "While dragging, a widget lines up with the screen edges " +
@@ -146,13 +146,14 @@ namespace OpenHardwareMonitor.GUI {
       main.KeywordsForLastRow("fullscreen game presentation");
 
       SettingsSection list = page.AddSection("Your widgets",
-        "Up to " + WidgetStore.MaxWidgets.ToString(CultureInfo.CurrentCulture) + " widgets. Each one remembers " +
-        "its place for every monitor setup, so docking and undocking a laptop puts them back.");
+        TrF("Up to {0} widgets. Each one remembers " +
+        "its place for every monitor setup, so docking and undocking a laptop puts them back.",
+          WidgetStore.MaxWidgets.ToString(CultureInfo.CurrentCulture)));
       for (int i = 0; i < WidgetStore.MaxWidgets; i++) {
         int slot = i;
         list.AddButton("Widget", null, "Edit", () => EditWidget(slot), ButtonKind.Secondary,
           describe: () => slot < manager.Widgets.Count ? manager.Widgets[slot].Summary() : "");
-        list.TitleForLastRow(() => slot < manager.Widgets.Count ? WidgetTitle(manager.Widgets[slot]) : "Widget");
+        list.TitleForLastRow(() => slot < manager.Widgets.Count ? WidgetTitle(manager.Widgets[slot]) : Tr("Widget"));
         list.ShowLastRowWhen(() => slot < manager.Widgets.Count);
       }
       list.AddButton("Add a widget",

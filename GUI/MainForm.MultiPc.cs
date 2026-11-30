@@ -132,7 +132,7 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>"⋯" › PCs on your network.</summary>
     private void ShowPcs() {
       EnsurePcsPage();
-      pcsPage!.BackText = currentPage < navigation.Tabs.Length ? navigation.Tabs[currentPage] : "Back";
+      pcsPage!.BackText = currentPage < navigation.Tabs.Length ? navigation.Tabs[currentPage] : Tr("Back");
       pcsPage.Fahrenheit = unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit;
       RefreshPcsPage();
       if (!pcsPage.Visible)
@@ -154,10 +154,10 @@ namespace OpenHardwareMonitor.GUI {
       bool listen = active && settings.GetValue(DiscoverSetting, false);
       if (listen && !Discovery.IsListening) {
         if (!Discovery.StartListening())
-          pcsPage.DiscoveryNote = "Finding PCs is on, but the port for it (" + LanDiscovery.Port +
-            ") is in use by another program.";
+          pcsPage.DiscoveryNote = TrF("Finding PCs is on, but the port for it ({0}) is in use by another program.",
+            LanDiscovery.Port);
         else
-          pcsPage.DiscoveryNote = "Looking for PCs that announce themselves (Settings › Integrations › Other PCs)…";
+          pcsPage.DiscoveryNote = Tr("Looking for PCs that announce themselves (Settings › Integrations › Other PCs)…");
       } else if (!listen && discovery != null && discovery.IsListening) {
         discovery.StopListening();
       }
@@ -203,8 +203,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private void AddRemotePc(string? address, string? name) {
       if (remotePeers.Count >= RemotePeerStore.MaxPeers) {
-        ModernMessage.Show(this, "Add a PC", "The page holds up to " + RemotePeerStore.MaxPeers + " PCs. " +
-          "Remove one first.", "Full", Severity.Warm);
+        ModernMessage.Show(this, Tr("Add a PC"), TrF("The page holds up to {0} PCs. " +
+          "Remove one first.", RemotePeerStore.MaxPeers), Tr("Full"), Severity.Warm);
         return;
       }
       using (AddPcDialog dialog = new AddPcDialog(uiTheme, address, name)) {
@@ -231,8 +231,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private void RemoveRemotePc(RemotePeer peer) {
       string name = peer.Alias.Length > 0 ? peer.Alias : peer.Address;
-      if (!ModernMessage.Confirm(this, "Remove " + name, "Its module and stored pairing code are removed from " +
-        "this PC. The other PC is not changed; add it again with its code at any time.", "Remove"))
+      if (!ModernMessage.Confirm(this, TrF("Remove {0}", name), Tr("Its module and stored pairing code are removed from " +
+        "this PC. The other PC is not changed; add it again with its code at any time."), Tr("Remove")))
         return;
       remotePeers.RemoveAll(p => p.Id == peer.Id);
       SavePeers();
@@ -342,8 +342,8 @@ namespace OpenHardwareMonitor.GUI {
           settings.SetValue(PcDisplayName.Setting, chosen);
       };
       section.AddEditor("Name for other devices",
-        "How this PC is listed when other PCs find it, and on paired phones and PCs. Empty: found PCs see " +
-        "\"" + PcDisplayName.GenericName + "\" with a code, paired devices see the computer name.", nameField);
+        TrF("How this PC is listed when other PCs find it, and on paired phones and PCs. Empty: found PCs see " +
+        "\"{0}\" with a code, paired devices see the computer name.", PcDisplayName.GenericName), nameField);
       section.KeywordsForLastRow("alias display name computer name");
       section.AddToggle("Let other PCs find this one",
         "While connections from other devices are allowed, announces the name above (never the computer " +

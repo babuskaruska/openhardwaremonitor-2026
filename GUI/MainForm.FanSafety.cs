@@ -37,19 +37,21 @@ namespace OpenHardwareMonitor.GUI {
         // On the sensor thread, under the hardware lock.
         FanSafetyHold.PauseAfterWatchdog(computer, fanCurves);
         BeginInvokeIfAlive(() => ShowFanPausedNotice(
-          "The app stopped responding for a while, so the fans were handed back to automatic control."));
+          Tr("The app stopped responding for a while, so the fans were handed back to automatic control.")));
       };
       fanCurves.SourceLost += (sender, e) => BeginInvokeIfAlive(() => systemTray.ShowNotification(
-        e.FullSpeed ? "Fan at full speed" : "Fan on automatic",
-        e.SourceName + " stopped reporting, so " + e.FanName + (e.FullSpeed
-          ? " was set to full speed." : " went back to automatic control.") +
-        " Its curve takes over again when the sensor returns.",
+        e.FullSpeed ? Tr("Fan at full speed") : Tr("Fan on automatic"),
+        e.FullSpeed
+          ? TrF("{0} stopped reporting, so {1} was set to full speed. Its curve takes over again when the sensor returns.",
+            e.SourceName, e.FanName)
+          : TrF("{0} stopped reporting, so {1} went back to automatic control. Its curve takes over again when the sensor returns.",
+            e.SourceName, e.FanName),
         ToolTipIcon.Warning, () => ShowPage(2)));
       // One of several temperatures a curve follows stopped reporting; the others still drive the fan.
       fanCurves.SourceIgnored += (sender, e) => BeginInvokeIfAlive(() => systemTray.ShowNotification(
-        "Fan curve source left out", e.SourceName + " stopped reporting, so " + e.FanName +
+        Tr("Fan curve source left out"), TrF("{0} stopped reporting, so {1}" +
         " follows its other temperatures for now, never slower than that sensor last asked for. It joins again " +
-        "when the sensor returns.",
+        "when the sensor returns.", e.SourceName, e.FanName),
         ToolTipIcon.Info, () => ShowPage(2)));
       // Not disposed on close: the shared memory must outlive EndClean until
       // the process ends, and Windows frees it then.
@@ -85,12 +87,12 @@ namespace OpenHardwareMonitor.GUI {
       FanStartupDecision decision = Program.FanStartup;
       if (!decision.FansWereControlled || !decision.Hold || !FanSafetyHold.IsActive)
         return;
-      ShowFanPausedNotice("The app did not close properly last time, so the fans are on automatic control.");
+      ShowFanPausedNotice(Tr("The app did not close properly last time, so the fans are on automatic control."));
     }
 
     private void ShowFanPausedNotice(string why) {
-      systemTray.ShowNotification("Fans on automatic", why +
-        " Click here, or turn fan control on in Settings, to use your fan settings again.",
+      systemTray.ShowNotification(Tr("Fans on automatic"), why + " " +
+        Tr("Click here, or turn fan control on in Settings, to use your fan settings again."),
         ToolTipIcon.Warning, () => {
           if (FanSafetyHold.IsActive)
             FanControlEnabled = true;

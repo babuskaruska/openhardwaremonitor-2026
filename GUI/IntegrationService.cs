@@ -152,11 +152,11 @@ namespace OpenHardwareMonitor.GUI {
     public string MqttStatus {
       get {
         if (!settings.MqttEnabled)
-          return "Off.";
+          return Tr("Off.");
         if (settings.MqttHost.Length == 0)
-          return "Set the broker address to start publishing.";
+          return Tr("Set the broker address to start publishing.");
         MqttPublisher? current = publisher;
-        return current != null ? current.Status : "Off.";
+        return current != null ? current.Status : Tr("Off.");
       }
     }
 
@@ -173,18 +173,18 @@ namespace OpenHardwareMonitor.GUI {
       if (testing)
         return;
       if (settings.MqttHost.Length == 0) {
-        testResult = "Set the broker address first.";
+        testResult = Tr("Set the broker address first.");
         RaiseChanged();
         return;
       }
       testing = true;
-      testResult = "Testing " + settings.CreatePublisherOptions(version).Connection.Describe() + "…";
+      testResult = TrF("Testing {0}…", settings.CreatePublisherOptions(version).Connection.Describe());
       RaiseChanged();
       MqttConnectionOptions options = settings.CreatePublisherOptions(version).Connection;
       options.Timeout = TimeSpan.FromSeconds(8);
       Task.Run(() => {
         (bool ok, string message) = MqttPublisher.TestConnection(options);
-        testResult = (ok ? "Success: " : "Failed: ") + message;
+        testResult = ok ? TrF("Success: {0}", message) : TrF("Failed: {0}", message);
         testing = false;
         RaiseChanged();
       });
@@ -258,16 +258,16 @@ namespace OpenHardwareMonitor.GUI {
     public bool TryPublish(PhoneNotification message, out string reason) {
       MqttPublisher? current = publisher;
       if (!settings.MqttEnabled || current == null) {
-        reason = "MQTT is off; turn it on under Integrations.";
+        reason = Tr("MQTT is off; turn it on under Integrations.");
         return false;
       }
       MqttPublisherOptions o = current.Options;
       string topic = NotificationPayloads.EventTopic(o.TopicPrefix, o.NodeId);
       if (!current.TryEnqueue(topic, NotificationPayloads.HomeAssistantEvent(message), false)) {
-        reason = "Not connected to the MQTT broker right now.";
+        reason = Tr("Not connected to the MQTT broker right now.");
         return false;
       }
-      reason = "Published to " + topic + " on " + o.Connection.Host + ".";
+      reason = TrF("Published to {0} on {1}.", topic, o.Connection.Host);
       return true;
     }
 
@@ -297,17 +297,17 @@ namespace OpenHardwareMonitor.GUI {
     public string RtssStatus {
       get {
         if (!rtssEnabled)
-          return "Off.";
+          return Tr("Off.");
         switch (overlayResult) {
           case RtssResult.Updated:
           case RtssResult.Busy:
-            return "Showing in games through RivaTuner Statistics Server.";
+            return Tr("Showing in games through RivaTuner Statistics Server.");
           case RtssResult.Unsupported:
-            return "This version of RivaTuner Statistics Server is not supported.";
+            return Tr("This version of RivaTuner Statistics Server is not supported.");
           case RtssResult.NoFreeSlot:
-            return "Every overlay slot of RivaTuner Statistics Server is in use by other programs.";
+            return Tr("Every overlay slot of RivaTuner Statistics Server is in use by other programs.");
           default:
-            return "Waiting for RivaTuner Statistics Server to start.";
+            return Tr("Waiting for RivaTuner Statistics Server to start.");
         }
       }
     }

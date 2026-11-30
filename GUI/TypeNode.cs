@@ -28,59 +28,59 @@ namespace OpenHardwareMonitor.GUI {
       switch (sensorType) {
         case SensorType.Voltage: 
           this.Image = Utilities.EmbeddedResources.GetImage("voltage.png");
-          this.Text = "Voltages";
+          this.Text = Tr("Voltages");
           break;
         case SensorType.Clock:
           this.Image = Utilities.EmbeddedResources.GetImage("clock.png");
-          this.Text = "Clocks";
+          this.Text = Tr("Clocks");
           break;
         case SensorType.Load:
           this.Image = Utilities.EmbeddedResources.GetImage("load.png");
-          this.Text = "Load";
+          this.Text = Tr("Load");
           break;
         case SensorType.Temperature:
           this.Image = Utilities.EmbeddedResources.GetImage("temperature.png");
-          this.Text = "Temperatures";
+          this.Text = Tr("Temperatures");
           break;
         case SensorType.Fan:
           this.Image = Utilities.EmbeddedResources.GetImage("fan.png");
-          this.Text = "Fans";
+          this.Text = Tr("Fans");
           break;
         case SensorType.Flow:
           this.Image = Utilities.EmbeddedResources.GetImage("flow.png");
-          this.Text = "Flows";
+          this.Text = Tr("Flows");
           break;
         case SensorType.Control:
           this.Image = Utilities.EmbeddedResources.GetImage("control.png");
-          this.Text = "Controls";
+          this.Text = Tr("Controls");
           break;
         case SensorType.Level:
           this.Image = Utilities.EmbeddedResources.GetImage("level.png");
-          this.Text = "Levels";
+          this.Text = Tr("Levels");
           break;
         case SensorType.Power:
           this.Image = Utilities.EmbeddedResources.GetImage("power.png");
-          this.Text = "Powers";
+          this.Text = Tr("Powers");
           break;
         case SensorType.Data:
           this.Image = Utilities.EmbeddedResources.GetImage("data.png");
-          this.Text = "Data";
+          this.Text = Tr("Data");
           break;
         case SensorType.SmallData :
           this.Image = Utilities.EmbeddedResources.GetImage("data.png");
-          this.Text = "Data";
+          this.Text = Tr("Data");
           break;
         case SensorType.Factor:
           this.Image = Utilities.EmbeddedResources.GetImage("factor.png");
-          this.Text = "Factors";
+          this.Text = Tr("Factors");
           break;
         case SensorType.Throughput:
           this.Image = Utilities.EmbeddedResources.GetImage("throughput.png");
-          this.Text = "Throughput";
+          this.Text = Tr("Throughput");
           break;
         case SensorType.Limit:
           this.Image = Utilities.EmbeddedResources.GetImage("factor.png");
-          this.Text = "Limits";
+          this.Text = Tr("Limits");
           break;
         default:
           this.Text = SensorTypeInfo.Title(sensorType, true);

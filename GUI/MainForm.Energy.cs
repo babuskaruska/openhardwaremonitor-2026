@@ -256,7 +256,7 @@ namespace OpenHardwareMonitor.GUI {
       EnergyPeriod? today = report.Today;
       if (today == null)
         return null;
-      string text = "Today " + EnergyText.Energy(today.KWh);
+      string text = TrF("Today {0}", EnergyText.Energy(today.KWh));
       if (report.PriceMode != PriceMode.None && today.Cost is double cost)
         text += "  ·  " + EnergyText.Money(cost, report.CurrencySymbol, report.CurrencyCode);
       return text;
@@ -310,10 +310,14 @@ namespace OpenHardwareMonitor.GUI {
       // The engine limits the correction to between half and double the estimate.
       double factor = EnergyCalibration();
       if (Math.Abs(factor - EnergyService.MaxCalibration) < 1e-6 || Math.Abs(factor - EnergyService.MinCalibration) < 1e-6)
-        ModernMessage.Show(this, "Calibration limited",
-          "The wall meter reading is far from the estimate, so the correction was limited to " +
-          (factor > 1 ? "double" : "half") + " the estimate. Check that only this PC (and the monitor, if you added " +
-          "its watts) is plugged into the meter, and that the PC was at a steady load.", "Limited", Severity.Warm);
+        ModernMessage.Show(this, Tr("Calibration limited"),
+          factor > 1
+            ? Tr("The wall meter reading is far from the estimate, so the correction was limited to double the estimate. " +
+              "Check that only this PC (and the monitor, if you added its watts) is plugged into the meter, and that the PC " +
+              "was at a steady load.")
+            : Tr("The wall meter reading is far from the estimate, so the correction was limited to half the estimate. " +
+              "Check that only this PC (and the monitor, if you added its watts) is plugged into the meter, and that the PC " +
+              "was at a steady load."), Tr("Limited"), Severity.Warm);
     }
 
     private double EnergyCalibration() {
@@ -376,13 +380,13 @@ namespace OpenHardwareMonitor.GUI {
           section.RefreshValues();
         });
       string currency = EnergyCurrency();
-      section.AddEditor("Price per kWh", "Everything included, in " + currency + " per kWh, for example " + Example(0.18) + ".",
+      section.AddEditor("Price per kWh", TrF("Everything included, in {0} per kWh, for example {1}.", currency, Example(0.18)),
         EnergyField(EnergyService.FixedPriceSetting, 90, v => v >= 0 && v < 100));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Fixed);
-      section.AddEditor("Day price", "Per kWh, everything included, in " + currency + ".",
+      section.AddEditor("Day price", TrF("Per kWh, everything included, in {0}.", currency),
         EnergyField(EnergyService.DayPriceSetting, 90, v => v >= 0 && v < 100));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.DayNight);
-      section.AddEditor("Night price", "Per kWh, everything included, in " + currency + ".",
+      section.AddEditor("Night price", TrF("Per kWh, everything included, in {0}.", currency),
         EnergyField(EnergyService.NightPriceSetting, 90, v => v >= 0 && v < 100));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.DayNight);
       section.AddEditor("Night starts", "When the night price begins.", EnergyHourPicker(EnergyService.NightStartSetting, 22));
@@ -399,21 +403,22 @@ namespace OpenHardwareMonitor.GUI {
 
       section.AddEditor("Price area", "The exchange's bidding zone, for example EE for Estonia.", EnergyAreaPicker());
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
-      section.AddEditor("Extra per kWh", "Added to the exchange price before VAT: your seller's margin, the network " +
-        "fee and excise, in euros per kWh, for example " + Example(0.09) + ".",
+      section.AddEditor("Extra per kWh", TrF("Added to the exchange price before VAT: your seller's margin, the network " +
+        "fee and excise, in euros per kWh, for example {0}.", Example(0.09)),
         EnergyField(EnergyService.SpotExtraSetting, 90, v => v >= -10 && v < 100));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
-      section.AddEditor("VAT (%)", "Applied to the exchange price and the extra. Empty uses the usual rate of the " +
-        "area" + (EnergyService.DefaultVatPercent(EnergyService.DefaultSpotArea) is double vat
-          ? " (" + vat.ToString("0.##", CultureInfo.CurrentCulture) + " % for " + EnergyService.DefaultSpotArea + ")" : "") + ".",
+      section.AddEditor("VAT (%)", EnergyService.DefaultVatPercent(EnergyService.DefaultSpotArea) is double vat
+        ? TrF("Applied to the exchange price and the extra. Empty uses the usual rate of the area ({0} % for {1}).",
+          vat.ToString("0.##", CultureInfo.CurrentCulture), EnergyService.DefaultSpotArea)
+        : Tr("Applied to the exchange price and the extra. Empty uses the usual rate of the area."),
         EnergyField(EnergyService.VatSetting, 70, v => v >= 0 && v <= 100, () =>
           EnergyService.DefaultVatPercent(settings.GetValue(EnergyService.SpotAreaSetting, EnergyService.DefaultSpotArea)
             ?? EnergyService.DefaultSpotArea) is double rate ? EnergyText.ForField(EnergyText.Invariant(rate)) : null));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
       section.AddInfo("About the exchange price", () =>
-        "Day-ahead prices in euros are downloaded once or twice a day from a public price service (Elering for " +
+        Tr("Day-ahead prices in euros are downloaded once or twice a day from a public price service (Elering for " +
         "the Baltics and Finland, Energy-Charts elsewhere). Only the price area is asked for; nothing about this PC " +
-        "is sent.");
+        "is sent."));
       section.ShowLastRowWhen(() => EnergyPriceMode == PriceMode.Spot);
       section.AddEditor("Currency", "For a fixed or day and night price. The exchange price is always in euros.",
         EnergyCurrencyPicker());
@@ -451,11 +456,11 @@ namespace OpenHardwareMonitor.GUI {
       estimate.AddButton("Wall meter", null, "Calibrate…", ShowEnergyCalibration, ButtonKind.Secondary,
         () => !service.HasPowerSupplyTelemetry,
         () => service.HasPowerSupplyTelemetry
-          ? "Your power supply measures what it takes from the wall, so no calibration is needed."
+          ? Tr("Your power supply measures what it takes from the wall, so no calibration is needed.")
           : IsEnergyCalibrated()
-            ? "Calibrated: every figure is scaled by " + EnergyCalibration().ToString("0.00", CultureInfo.CurrentCulture) +
-              " to match the wall meter reading you entered."
-            : "Enter what a plug-in wall meter shows, and every figure is scaled to match it.");
+            ? TrF("Calibrated: every figure is scaled by {0} to match the wall meter reading you entered.",
+              EnergyCalibration().ToString("0.00", CultureInfo.CurrentCulture))
+            : Tr("Enter what a plug-in wall meter shows, and every figure is scaled to match it."));
       estimate.AddButton("Calibration", "Go back to the estimate from the sensors alone.", "Clear", () => {
         RunEnergyAction(service.ClearCalibration);
         estimate.RefreshValues();
@@ -494,9 +499,9 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Asks, then deletes the recorded energy (Settings › Energy and › Data and backup).</summary>
     private void DeleteEnergyData() {
       EnergyService? service = energy;
-      if (service != null && ModernMessage.Confirm(this, "Delete the recorded energy data?",
-        "Every hour, day and month recorded so far is deleted, and the totals start from zero. Your settings " +
-        "and prices are kept. This cannot be undone.", "Delete"))
+      if (service != null && ModernMessage.Confirm(this, Tr("Delete the recorded energy data?"),
+        Tr("Every hour, day and month recorded so far is deleted, and the totals start from zero. Your settings " +
+        "and prices are kept. This cannot be undone."), Tr("Delete")))
         RunEnergyAction(service.ResetData);
     }
 
@@ -564,7 +569,7 @@ namespace OpenHardwareMonitor.GUI {
         ContextMenuStrip menu = new ContextMenuStrip();
         (string Label, string Value, bool Checked)[] list = items();
         if (list.Length == 0)
-          menu.Items.Add(new ToolStripMenuItem("Not available yet") { Enabled = false });
+          menu.Items.Add(new ToolStripMenuItem(Tr("Not available yet")) { Enabled = false });
         foreach ((string label, string value, bool isChecked) in list) {
           string chosen = value;
           menu.Items.Add(new ToolStripMenuItem(label, null, delegate {
@@ -608,7 +613,7 @@ namespace OpenHardwareMonitor.GUI {
         foreach ((string Code, string Name) area in EnergyService.SpotAreas)
           if (area.Code == code)
             return area.Name;
-        return code.Length > 0 ? code : "Choose";
+        return code.Length > 0 ? code : Tr("Choose");
       }
       return EnergyMenuPicker(
         () => Name(Area()),
@@ -647,10 +652,10 @@ namespace OpenHardwareMonitor.GUI {
       if (service == null)
         return "";
       if (!service.Enabled)
-        return "Off. What was recorded is kept.";
+        return Tr("Off. What was recorded is kept.");
       if (!EnergyLoaded)
-        return "Starting.";
-      string now = double.IsNaN(energyShown) ? "No power reading yet" : EnergyText.Watts(energyShown) + " from the wall";
+        return Tr("Starting.");
+      string now = double.IsNaN(energyShown) ? Tr("No power reading yet") : TrF("{0} from the wall", EnergyText.Watts(energyShown));
       string? today = EnergyTodayCaption(service);
       return now + (today != null ? "  ·  " + today.Substring(0, 1).ToLowerInvariant() + today.Substring(1) : "") + ".";
     }

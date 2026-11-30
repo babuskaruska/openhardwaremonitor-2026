@@ -46,10 +46,10 @@ namespace OpenHardwareMonitor.GUI {
     private void BuildLoggingSelection(SettingsSection logging) {
       logging.AddButton("Logged sensors", null, "Log all", () => SetLoggedSensors(null),
         visible: () => !logger.LogsAllSensors,
-        describe: () => (logger.LogsAllSensors ? "Every sensor."
+        describe: () => (logger.LogsAllSensors ? Tr("Every sensor.")
           : ChosenSensors(logger.SelectedCount)) +
-          " Right-click a sensor under Sensors and choose “Log to file” to change. " +
-          "Each day gets its own file; the header names each sensor with its unit.");
+          " " + Tr("Right-click a sensor under Sensors and choose “Log to file” to change. " +
+          "Each day gets its own file; the header names each sensor with its unit."));
     }
 
     private void SetLoggedSensors(System.Collections.Generic.List<string>? ids) {
@@ -80,7 +80,7 @@ namespace OpenHardwareMonitor.GUI {
         "Serves every sensor at /metrics for Prometheus and Grafana, with the same access rules as the API.",
         () => server.PrometheusEnabled, value => server.PrometheusEnabled = value);
       web.AddInfo("Metrics address", () => server.GetUrl("localhost", server.ListenerPort, false) + "metrics" +
-        (server.IsListening ? "" : "  (start the web server to use it)"));
+        (server.IsListening ? "" : "  " + Tr("(start the web server to use it)")));
       web.ShowLastRowWhen(() => server.PrometheusEnabled);
     }
 
@@ -101,12 +101,13 @@ namespace OpenHardwareMonitor.GUI {
           service.MqttEnabled = value;
         });
       mqtt.AddButton("Broker", null, "Change", () => ChangeMqttBroker(),
-        describe: () => s.MqttHost.Length == 0 ? "Not set."
+        describe: () => s.MqttHost.Length == 0 ? Tr("Not set.")
           : s.MqttHost + ":" + s.MqttPort.ToString(CultureInfo.InvariantCulture) +
             (s.MqttTls ? ", TLS" : "") + "  ·  " +
             (s.MqttUsername.Length > 0
-              ? "signed in as " + s.MqttUsername + (s.HasMqttPassword ? " with a saved password" : "")
-              : "no sign-in"));
+              ? (s.HasMqttPassword ? TrF("signed in as {0} with a saved password", s.MqttUsername)
+                : TrF("signed in as {0}", s.MqttUsername))
+              : Tr("no sign-in")));
       mqtt.AddToggle("Encrypt with TLS",
         "The broker's certificate must be trusted by Windows. The usual TLS port is 8883.",
         () => s.MqttTls, value => {
@@ -118,7 +119,7 @@ namespace OpenHardwareMonitor.GUI {
         });
       mqtt.AddButton("Topics", null, "Change", ChangeMqttTopics,
         describe: () => s.MqttTopicPrefix + "/" + s.MqttNodeId + "/…  ·  " +
-          (s.MqttDiscoveryPrefix.Length > 0 ? "discovery under " + s.MqttDiscoveryPrefix + "/" : "discovery off"));
+          (s.MqttDiscoveryPrefix.Length > 0 ? TrF("discovery under {0}/", s.MqttDiscoveryPrefix) : Tr("discovery off")));
       int[] intervals = IntegrationSettings.MqttIntervals;
       mqtt.AddChoice("Publish every", null, new[] { "5 s", "10 s", "30 s", "1 min" },
         () => Array.IndexOf(intervals, s.MqttIntervalSeconds),
@@ -134,10 +135,10 @@ namespace OpenHardwareMonitor.GUI {
         });
       mqtt.AddButton("Sensors", null, "Use defaults", () => service.UseDefaultMqttSensors(),
         visible: () => !service.MqttUsesDefaults, describe: () => DescribeSelection(service.MqttUsesDefaults, service.MqttSensorCount,
-          "Processor and graphics temperatures, load and power, fans, memory and drives",
-          "Publish to MQTT"));
+          Tr("Processor and graphics temperatures, load and power, fans, memory and drives"),
+          Tr("Publish to MQTT")));
       mqtt.AddButton("Test connection", null, "Test", service.TestMqttConnection,
-        describe: () => service.MqttTestResult ?? "Connects once with these settings and reports the result.");
+        describe: () => service.MqttTestResult ?? Tr("Connects once with these settings and reports the result."));
       mqtt.AddInfo("Status", () => service.MqttStatus);
 
       SettingsSection overlay = page.AddSection("In-game overlay",
@@ -149,8 +150,8 @@ namespace OpenHardwareMonitor.GUI {
         () => service.RtssLayout, index => service.RtssLayout = index);
       overlay.AddButton("Sensors", null, "Use defaults", () => service.UseDefaultOverlaySensors(),
         visible: () => !service.OverlayUsesDefaults, describe: () => DescribeSelection(service.OverlayUsesDefaults, service.OverlaySensorCount,
-          "Processor and graphics card temperature, load and power",
-          "Show in game"));
+          Tr("Processor and graphics card temperature, load and power"),
+          Tr("Show in game")));
       overlay.AddInfo("Status", () => service.RtssStatus);
       overlay.AddButton("Get RivaTuner Statistics Server",
         "Free, from Guru3D. Nothing is downloaded by OHM Bench.",
@@ -158,15 +159,15 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private static string DescribeSelection(bool defaults, int count, string defaultSet, string menuItem) {
-      string tip = " Right-click a sensor under Sensors and choose “" + menuItem + "” to change.";
+      string tip = " " + TrF("Right-click a sensor under Sensors and choose “{0}” to change.", menuItem);
       if (defaults)
-        return defaultSet + (count >= 0 ? " (" + count.ToString(CultureInfo.CurrentCulture) + " sensors)." : ".") + tip;
-      return (count >= 0 ? ChosenSensors(count) : "Chosen sensors.") + tip;
+        return (count >= 0 ? string.Format(CultureInfo.CurrentCulture, TrNFormat(count, "{1} ({0} sensor).", "{1} ({0} sensors)."),
+          count, defaultSet) : defaultSet + ".") + tip;
+      return (count >= 0 ? ChosenSensors(count) : Tr("Chosen sensors.")) + tip;
     }
 
     private static string ChosenSensors(int count) {
-      return count == 0 ? "No sensors chosen." : count == 1 ? "1 chosen sensor."
-        : count.ToString(CultureInfo.CurrentCulture) + " chosen sensors.";
+      return count == 0 ? Tr("No sensors chosen.") : TrN(count, "{0} chosen sensor.", "{0} chosen sensors.");
     }
 
     /// <summary>Asks for the broker address and sign-in. True when saved.</summary>
@@ -174,18 +175,18 @@ namespace OpenHardwareMonitor.GUI {
       if (integrations == null)
         return false;
       IntegrationSettings s = integrations.Settings;
-      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, "MQTT broker",
-        "Host name or address of the broker, for example homeassistant.local. Leave the password empty to keep the saved one; clear the user name to connect without signing in.",
+      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, Tr("MQTT broker"),
+        Tr("Host name or address of the broker, for example homeassistant.local. Leave the password empty to keep the saved one; clear the user name to connect without signing in."),
         new[] {
-          ("Host", s.MqttHost),
-          ("Port", s.MqttPort.ToString(CultureInfo.InvariantCulture)),
-          ("User name (optional)", s.MqttUsername),
-          ("Password", "")
-        }, "Save",
-        values => values[0].Length == 0 ? "Enter the broker's host name or address."
-          : values[0].IndexOfAny(new[] { ' ', '/', '\\' }) >= 0 ? "Enter only a host name or address, without spaces, slashes or a scheme."
+          (Tr("Host"), s.MqttHost),
+          (Tr("Port"), s.MqttPort.ToString(CultureInfo.InvariantCulture)),
+          (Tr("User name (optional)"), s.MqttUsername),
+          (Tr("Password"), "")
+        }, Tr("Save"),
+        values => values[0].Length == 0 ? Tr("Enter the broker's host name or address.")
+          : values[0].IndexOfAny(new[] { ' ', '/', '\\' }) >= 0 ? Tr("Enter only a host name or address, without spaces, slashes or a scheme.")
           : !int.TryParse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) ||
-            port < 1 || port > 65535 ? "The port is a number from 1 to 65535." : null)) {
+            port < 1 || port > 65535 ? Tr("The port is a number from 1 to 65535.") : null)) {
         dialog.MaskField(3);
         if (dialog.ShowDialog(this) != DialogResult.OK)
           return false;
@@ -208,15 +209,15 @@ namespace OpenHardwareMonitor.GUI {
       if (integrations == null)
         return;
       IntegrationSettings s = integrations.Settings;
-      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, "MQTT topics",
-        "Values go to <prefix>/<computer>/<sensor>. Home Assistant reads its discovery prefix, normally homeassistant; leave it empty to turn discovery off.",
+      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, Tr("MQTT topics"),
+        Tr("Values go to <prefix>/<computer>/<sensor>. Home Assistant reads its discovery prefix, normally homeassistant; leave it empty to turn discovery off."),
         new[] {
-          ("Topic prefix", s.MqttTopicPrefix),
-          ("Computer ID", s.MqttNodeId),
-          ("Discovery prefix", s.MqttDiscoveryPrefix)
-        }, "Save",
+          (Tr("Topic prefix"), s.MqttTopicPrefix),
+          (Tr("Computer ID"), s.MqttNodeId),
+          (Tr("Discovery prefix"), s.MqttDiscoveryPrefix)
+        }, Tr("Save"),
         values => values[0].IndexOfAny(new[] { '+', '#' }) >= 0 || values[2].IndexOfAny(new[] { '+', '#' }) >= 0
-          ? "Topics cannot contain + or #." : null)) {
+          ? Tr("Topics cannot contain + or #.") : null)) {
         if (dialog.ShowDialog(this) != DialogResult.OK)
           return;
         string[] values = dialog.Values;
@@ -235,17 +236,17 @@ namespace OpenHardwareMonitor.GUI {
       if (integrations == null)
         return;
       IntegrationService service = integrations;
-      ToolStripMenuItem mqtt = new ToolStripMenuItem("Publish to MQTT") {
+      ToolStripMenuItem mqtt = new ToolStripMenuItem(Tr("Publish to MQTT")) {
         Checked = service.IsPublished(sensor)
       };
       mqtt.Click += delegate { service.SetPublished(sensor, !mqtt.Checked); };
       menu.Items.Add(mqtt);
-      ToolStripMenuItem overlay = new ToolStripMenuItem("Show in game") {
+      ToolStripMenuItem overlay = new ToolStripMenuItem(Tr("Show in game")) {
         Checked = service.IsInOverlay(sensor)
       };
       overlay.Click += delegate { service.SetInOverlay(sensor, !overlay.Checked); };
       menu.Items.Add(overlay);
-      ToolStripMenuItem log = new ToolStripMenuItem("Log to file") {
+      ToolStripMenuItem log = new ToolStripMenuItem(Tr("Log to file")) {
         Checked = logger.IsLogged(sensor)
       };
       log.Click += delegate { ToggleLogged(sensor); };

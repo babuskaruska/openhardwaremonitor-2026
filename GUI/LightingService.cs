@@ -313,8 +313,8 @@ namespace OpenHardwareMonitor.GUI {
         }
       }
       if (id == null)
-        return name != null ? "Automatic (" + name + ")" : "Automatic";
-      return name ?? "A sensor that is no longer available";
+        return name != null ? TrF("Automatic ({0})", name) : Tr("Automatic");
+      return name ?? Tr("A sensor that is no longer available");
     }
 
     // ---- shutdown ---------------------------------------------------------------------

@@ -50,10 +50,10 @@ namespace OpenHardwareMonitor.GUI {
       recorder = new SensorRecorder(computer);
       navigation.RecordClicked += delegate { ToggleRecording(); };
 
-      recordTrayItem = new ToolStripMenuItem("Start recording");
+      recordTrayItem = new ToolStripMenuItem(Tr("Start recording"));
       recordTrayItem.Click += delegate { ToggleRecording(); };
       systemTray.AddMenuItem(recordTrayItem);
-      ToolStripMenuItem resetItem = new ToolStripMenuItem("Reset minimum and maximum");
+      ToolStripMenuItem resetItem = new ToolStripMenuItem(Tr("Reset minimum and maximum"));
       resetItem.Click += delegate { ResetMinMax(); };
       systemTray.AddMenuItem(resetItem);
 
@@ -108,8 +108,8 @@ namespace OpenHardwareMonitor.GUI {
       recordingShown = true;
       UpdateRecordingIndicator();
       ApplicationLog.Info("Recording started" + (reset ? "; minimum and maximum reset." : "."));
-      systemTray.ShowNotification("Recording started",
-        "Run your benchmark or game, then press Stop (or Ctrl+Shift+R, or the tray menu).",
+      systemTray.ShowNotification(Tr("Recording started"),
+        Tr("Run your benchmark or game, then press Stop (or Ctrl+Shift+R, or the tray menu)."),
         ToolTipIcon.Info, null);
     }
 
@@ -121,8 +121,8 @@ namespace OpenHardwareMonitor.GUI {
       try {
         if (recording.Times.Count < 2) {
           if (interactive)
-            ModernMessage.Show(this, "Recording not kept",
-              "The recording was too short to keep. Record for at least a few seconds.");
+            ModernMessage.Show(this, Tr("Recording not kept"),
+              Tr("The recording was too short to keep. Record for at least a few seconds."));
           return;
         }
         EnvironmentFacts facts = EnvironmentFacts.Capture();
@@ -158,16 +158,16 @@ namespace OpenHardwareMonitor.GUI {
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         ApplicationLog.Warning("Recording could not be saved: " + ex.Message);
         if (interactive)
-          ModernMessage.Show(this, "Recording not saved", "The recording could not be saved: " +
-            ex.Message, "Not saved", Severity.Hot);
+          ModernMessage.Show(this, Tr("Recording not saved"), TrF("The recording could not be saved: {0}",
+            ex.Message), Tr("Not saved"), Severity.Hot);
       } catch (Exception ex) {
         // An async void method: anything escaping here is rethrown on the UI
         // thread as an unhandled error, with the crash dialog, even while
         // the application is closing.
         ApplicationLog.Error("Recording could not be saved.", ex);
         if (interactive && !IsDisposed)
-          ModernMessage.Show(this, "Recording not saved", "The recording could not be saved: " +
-            ex.Message, "Not saved", Severity.Hot);
+          ModernMessage.Show(this, Tr("Recording not saved"), TrF("The recording could not be saved: {0}",
+            ex.Message), Tr("Not saved"), Severity.Hot);
       } finally {
         savingRecording = false;
         if (!IsDisposed)
@@ -183,20 +183,20 @@ namespace OpenHardwareMonitor.GUI {
     /// </summary>
     private void ShowRecordingSaved(SensorRecording recording, RecordingReport.Analysis analysis,
       string markdown, bool copied, string markdownPath, string csvPath, string jsonPath) {
-      using (MessageSheet sheet = new MessageSheet(uiTheme, "Recording saved",
-        FormatElapsed(recording.Duration) + " of every sensor, " +
-        recording.Times.Count.ToString("N0", CultureInfo.CurrentCulture) + " samples.")) {
-        sheet.Lamp(copied ? "Copied" : "Clipboard busy", copied ? Severity.Normal : Severity.Warm,
+      using (MessageSheet sheet = new MessageSheet(uiTheme, Tr("Recording saved"),
+        string.Format(CultureInfo.CurrentCulture, TrNFormat(recording.Times.Count, "{1} of every sensor, {0:N0} samples.",
+          "{1} of every sensor, {0:N0} samples."), recording.Times.Count, FormatElapsed(recording.Duration)))) {
+        sheet.Lamp(copied ? Tr("Copied") : Tr("Clipboard busy"), copied ? Severity.Normal : Severity.Warm,
           copied
-            ? "The full report is on the clipboard. Paste it into your AI assistant to ask how " +
-              "the temperatures held up and what could be tuned."
-            : "The clipboard was busy. Open the report and copy it into your AI assistant.");
+            ? Tr("The full report is on the clipboard. Paste it into your AI assistant to ask how " +
+              "the temperatures held up and what could be tuned.")
+            : Tr("The clipboard was busy. Open the report and copy it into your AI assistant."));
         // The summary is written for people; observations are the long form.
         sheet.Facts(analysis.Summary.Take(4).Select(line => new FactList.Item("", line)));
-        sheet.Files("Files", ("Report for an AI assistant", markdownPath),
-          ("All samples (CSV)", csvPath), ("For scripts (JSON)", jsonPath));
-        sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
-        sheet.Button("Copy again", ButtonKind.Secondary, DialogResult.None,
+        sheet.Files(Tr("Files"), (Tr("Report for an AI assistant"), markdownPath),
+          (Tr("All samples (CSV)"), csvPath), (Tr("For scripts (JSON)"), jsonPath));
+        sheet.Button(Tr("Done"), ButtonKind.Primary, DialogResult.OK);
+        sheet.Button(Tr("Copy again"), ButtonKind.Secondary, DialogResult.None,
           () => DiagnosticsExport.TryCopyToClipboard(markdown));
         sheet.Ask(this);
       }
@@ -215,9 +215,9 @@ namespace OpenHardwareMonitor.GUI {
     private void UpdateRecordingIndicator() {
       string? time = recordingShown
         ? FormatElapsed(DateTime.UtcNow - recorder.StartedUtc) : null;
-      navigation.RecordingTime = savingRecording ? "Saving…" : time;
+      navigation.RecordingTime = savingRecording ? Tr("Saving…") : time;
       if (recordTrayItem != null) {
-        recordTrayItem.Text = recordingShown ? "Stop recording (" + time + ")" : "Start recording";
+        recordTrayItem.Text = recordingShown ? TrF("Stop recording ({0})", time) : Tr("Start recording");
         recordTrayItem.Enabled = !savingRecording;
       }
     }

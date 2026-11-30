@@ -98,11 +98,12 @@ namespace OpenHardwareMonitor.GUI {
     private void OfferWhatsNew() {
       string version = introduction.Running.ToString();
       int count = introduction.Highlights.Count;
-      overview.ShowNotice("Updated",
-        "Version " + version + " is installed" + (count > 0 ? ": " +
-          introduction.Highlights[0].Title.ToLowerInvariant() + (count > 1 ? ", and more." : ".")
-          : "."),
-        "What is new", ShowWhatsNew, introduction.MarkWhatsNewSeen);
+      string first = count > 0 ? Tr(introduction.Highlights[0].Title).ToLowerInvariant() : "";
+      overview.ShowNotice(Tr("Updated"),
+        count == 0 ? TrF("Version {0} is installed.", version)
+          : count == 1 ? TrF("Version {0} is installed: {1}.", version, first)
+          : TrF("Version {0} is installed: {1}, and more.", version, first),
+        Tr("What is new"), ShowWhatsNew, introduction.MarkWhatsNewSeen);
     }
 
     private void ShowWhatsNew() {

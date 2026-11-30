@@ -25,10 +25,10 @@ namespace OpenHardwareMonitor.GUI {
     private UserOption readControllerSensors;
 
     private void InitializeDeviceOptions() {
-      ToolStripMenuItem networkMenuItem = new ToolStripMenuItem("Network");
-      ToolStripMenuItem batteryMenuItem = new ToolStripMenuItem("Battery");
+      ToolStripMenuItem networkMenuItem = new ToolStripMenuItem(Tr("Network"));
+      ToolStripMenuItem batteryMenuItem = new ToolStripMenuItem(Tr("Battery"));
       ToolStripMenuItem controllerMenuItem =
-        new ToolStripMenuItem("USB Coolers and Power Supplies");
+        new ToolStripMenuItem(Tr("USB Coolers and Power Supplies"));
       menuItem5.DropDownItems.AddRange(new ToolStripItem[] {
         networkMenuItem, batteryMenuItem, controllerMenuItem });
 

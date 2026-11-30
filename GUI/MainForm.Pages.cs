@@ -60,7 +60,7 @@ namespace OpenHardwareMonitor.GUI {
       navigation = new NavigationBar {
         Dock = DockStyle.Top,
         Theme = uiTheme,
-        Tabs = new[] { "Overview", "Sensors", "Fans", "Health", "Energy", "Test", "Lighting", "Settings" }
+        Tabs = new[] { Tr("Overview"), Tr("Sensors"), Tr("Fans"), Tr("Health"), Tr("Energy"), Tr("Test"), Tr("Lighting"), Tr("Settings") }
       };
       navigation.SelectedIndexChanged += delegate { ShowPage(navigation.SelectedIndex); };
       navigation.ExportClicked += delegate { exportDiagnosticsMenuItem_Click(this, EventArgs.Empty); };
@@ -193,45 +193,45 @@ namespace OpenHardwareMonitor.GUI {
       AddUpdateMenuItem(menu);
       // Go to
       menu.Items.Add(new ToolStripMenuItem(OverviewHeader.CheckText, null, delegate { RunPcCheck(); })); // MainForm.Community.cs
-      menu.Items.Add(new ToolStripMenuItem("Sensor history", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Sensor history"), null,
         delegate { ShowHistoryFromMenu(); }));
-      menu.Items.Add(new ToolStripMenuItem("Timeline", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Timeline"), null,
         delegate { ShowTimelinePage(); })); // MainForm.LongHistory.cs
-      menu.Items.Add(new ToolStripMenuItem("Game lab", null, delegate { ShowGameLab(); })); // MainForm.GameLab.cs
-      menu.Items.Add(new ToolStripMenuItem("PCs on your network", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Game lab"), null, delegate { ShowGameLab(); })); // MainForm.GameLab.cs
+      menu.Items.Add(new ToolStripMenuItem(Tr("PCs on your network"), null,
         delegate { ShowPcs(); })); // MainForm.MultiPc.cs
       menu.Items.Add(new ToolStripSeparator());
       // What the window and the desktop show
       AddOverviewLayoutMenuItems(menu); // MainForm.OverviewLayout.cs
       if (widgets != null)
-        menu.Items.Add(CheckItem("Show desktop widgets", showGadget.Value,
+        menu.Items.Add(CheckItem(Tr("Show desktop widgets"), showGadget.Value,
           value => showGadget.Value = value));
       if (sensorPanel != null)
-        menu.Items.Add(CheckItem("Show the sensor panel", sensorPanel.IsOpen,
+        menu.Items.Add(CheckItem(Tr("Show the sensor panel"), sensorPanel.IsOpen,
           value => SetSensorPanelOpen(value))); // MainForm.SensorPanel.cs
-      menu.Items.Add(CheckItem("Show hidden sensors", showHiddenSensors.Value,
+      menu.Items.Add(CheckItem(Tr("Show hidden sensors"), showHiddenSensors.Value,
         value => showHiddenSensors.Value = value));
       menu.Items.Add(new ToolStripSeparator());
       // Reports
-      menu.Items.Add(new ToolStripMenuItem("Save technical report…", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Save technical report…"), null,
         delegate { saveReportMenuItem_Click(this, EventArgs.Empty); }));
       AddReportMenuItems(menu); // MainForm.Reports.cs
       menu.Items.Add(new ToolStripSeparator());
       // Care of the PC
       AddCommunityMenuItems(menu); // MainForm.Community.cs
-      menu.Items.Add(new ToolStripMenuItem("Reset minimum and maximum values", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Reset minimum and maximum values"), null,
         delegate { resetMinMaxMenuItem_Click(this, EventArgs.Empty); }));
-      menu.Items.Add(new ToolStripMenuItem("Rescan hardware", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Rescan hardware"), null,
         delegate { resetClick(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripSeparator());
       // Help
       menu.Items.Add(CreateReportProblemMenuItem());
-      menu.Items.Add(new ToolStripMenuItem("Welcome", null, delegate { ShowWelcome(); }));
-      menu.Items.Add(new ToolStripMenuItem("What is new", null, delegate { ShowWhatsNew(); }));
-      menu.Items.Add(new ToolStripMenuItem("About OHM Bench", null,
+      menu.Items.Add(new ToolStripMenuItem(Tr("Welcome"), null, delegate { ShowWelcome(); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("What is new"), null, delegate { ShowWhatsNew(); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("About OHM Bench"), null,
         delegate { aboutMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripSeparator());
-      menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { Close(); }));
+      menu.Items.Add(new ToolStripMenuItem(Tr("Exit"), null, delegate { Close(); }));
       menu.Closed += delegate { BeginInvoke((Action)menu.Dispose); };
       menu.Show(screenLocation, ToolStripDropDownDirection.BelowLeft);
     }
@@ -247,9 +247,9 @@ namespace OpenHardwareMonitor.GUI {
     string? IFanControlHost.AccessNote {
       get {
         if (!isElevated)
-          return "Changing fan speeds needs OHM Bench to run as administrator (Settings › Hardware access).";
+          return Tr("Changing fan speeds needs OHM Bench to run as administrator (Settings › Hardware access).");
         if (!HardwareAccess.SupportsIoPort)
-          return "Motherboard fans need PawnIO. Graphics card fans work without it.";
+          return Tr("Motherboard fans need PawnIO. Graphics card fans work without it.");
         return null;
       }
     }
@@ -266,9 +266,9 @@ namespace OpenHardwareMonitor.GUI {
       if (curve == null)
         return null;
       string source = FindSensorName(curve.SourceSensorIdentifier) ??
-        "a sensor that is no longer available";
-      return "Follows " + source + "  ·  " +
-        curve.Points.Count.ToString(CultureInfo.CurrentCulture) + " points";
+        Tr("a sensor that is no longer available");
+      return string.Format(CultureInfo.CurrentCulture, TrNFormat(curve.Points.Count, "Follows {1}  ·  {0} points",
+        "Follows {1}  ·  {0} points"), curve.Points.Count, source);
     }
 
     void IFanControlHost.SetAutomatic(ISensor control) {

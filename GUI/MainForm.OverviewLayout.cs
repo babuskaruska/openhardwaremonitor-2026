@@ -70,8 +70,8 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>Edit layout and the display profiles, in the ⋯ menu.</summary>
     private void AddOverviewLayoutMenuItems(ContextMenuStrip menu) {
-      menu.Items.Add(new ToolStripMenuItem("Edit overview layout", null, delegate { EditOverviewLayout(); }));
-      ToolStripMenuItem profiles = new ToolStripMenuItem("Display profile");
+      menu.Items.Add(new ToolStripMenuItem(Tr("Edit overview layout"), null, delegate { EditOverviewLayout(); }));
+      ToolStripMenuItem profiles = new ToolStripMenuItem(Tr("Display profile"));
       string current = overview.LayoutStore.ProfileId;
       foreach (DisplayProfile profile in DisplayProfiles.All) {
         DisplayProfile chosen = profile;
@@ -87,10 +87,10 @@ namespace OpenHardwareMonitor.GUI {
 
     private static string StyleDescription(ThemeStyle style) {
       switch (style) {
-        case ThemeStyle.Minimal: return "fewer lines and more room";
-        case ThemeStyle.Professional: return "denser, with smaller type";
-        case ThemeStyle.UltraDark: return "a true black ground for OLED screens, always dark";
-        default: return "hairline modules on paper or graphite";
+        case ThemeStyle.Minimal: return Tr("fewer lines and more room");
+        case ThemeStyle.Professional: return Tr("denser, with smaller type");
+        case ThemeStyle.UltraDark: return Tr("a true black ground for OLED screens, always dark");
+        default: return Tr("hairline modules on paper or graphite");
       }
     }
 
@@ -109,7 +109,7 @@ namespace OpenHardwareMonitor.GUI {
       look.KeywordsForLastRow("colour color accent teal blue violet amber rose green graphite");
       look.BadgeForLastRow(() => ChosenAccent != Theme.ActiveAccent ? "Restart to apply" : null);
 
-      stylePicker = new PreviewPicker { SelectedIndex = (int)ChosenStyle, AccessibleName = "Style" };
+      stylePicker = new PreviewPicker { SelectedIndex = (int)ChosenStyle, AccessibleName = Tr("Style") };
       stylePicker.SetItems(Enum.GetValues<ThemeStyle>().Select(style => new PreviewPicker.Item(
         ThemePalette.StyleNames[(int)style],
         () => Theme.Create(Theme.Current.IsDark, style, ChosenAccent),
@@ -120,9 +120,9 @@ namespace OpenHardwareMonitor.GUI {
         settingsPage?.RefreshValues();
       };
       look.AddEditor("Style",
-        "Bench: " + StyleDescription(ThemeStyle.Bench) + ". Minimal: " + StyleDescription(ThemeStyle.Minimal) +
-        ". Professional: " + StyleDescription(ThemeStyle.Professional) + ". Ultra Dark: " +
-        StyleDescription(ThemeStyle.UltraDark) + ". Takes effect the next time OHM Bench starts.", stylePicker);
+        TrF("Bench: {0}. Minimal: {1}. Professional: {2}. Ultra Dark: {3}. Takes effect the next time OHM Bench starts.",
+          StyleDescription(ThemeStyle.Bench), StyleDescription(ThemeStyle.Minimal),
+          StyleDescription(ThemeStyle.Professional), StyleDescription(ThemeStyle.UltraDark)), stylePicker);
       look.KeywordsForLastRow("theme style minimal professional dense compact ultra dark oled black");
       look.BadgeForLastRow(() => ChosenStyle != Theme.ActiveStyle ? "Restart to apply" : null);
     }
@@ -132,7 +132,7 @@ namespace OpenHardwareMonitor.GUI {
       SettingsSection section = page.AddSection("Overview",
         "Which modules the overview shows, in what order and size. Drag them in Edit layout, or start from a " +
         "profile. Each window width keeps its own layout.");
-      profilePicker = new PreviewPicker { AccessibleName = "Display profile" };
+      profilePicker = new PreviewPicker { AccessibleName = Tr("Display profile") };
       profilePicker.SetItems(DisplayProfiles.All.Select(profile => new PreviewPicker.Item(profile.Name,
         () => Theme.Create(Theme.Current.IsDark, profile.Style, profile.Accent), profile.Layout)));
       profilePicker.SelectedIndex = ProfileIndex();

@@ -202,7 +202,7 @@ namespace OpenHardwareMonitor.Utilities {
 
     public bool StartHTTPListener() {
       if (PlatformNotSupported) {
-        LastError = "HTTP listening is not supported on this system.";
+        LastError = Tr("HTTP listening is not supported on this system.");
         return false;
       }
 
@@ -245,14 +245,14 @@ namespace OpenHardwareMonitor.Utilities {
       switch (ex.ErrorCode) {
         case ErrorAccessDenied:
           return allowRemoteConnections
-            ? "Listening on the network requires running OHM Bench " +
+            ? Tr("Listening on the network requires running OHM Bench " +
               "as administrator. Turn off Allow Remote Connections to serve " +
-              "this computer only, which needs no special rights."
-            : "Access to the port was denied.";
+              "this computer only, which needs no special rights.")
+            : Tr("Access to the port was denied.");
         case ErrorSharingViolation:
         case ErrorAlreadyExists:
-          return "Port " + listenerPort.ToString(CultureInfo.InvariantCulture) +
-            " is already in use by another program.";
+          return TrF("Port {0} is already in use by another program.",
+            listenerPort.ToString(CultureInfo.InvariantCulture));
         default:
           return ex.Message;
       }

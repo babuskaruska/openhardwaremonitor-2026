@@ -4,3 +4,106 @@
 # file<TAB>text for one literal. Paths are relative to the repository root.
 Hardware/Localization/Catalog.cs
 Hardware/Localization/Translations.cs
+Utilities/HttpServer.cs	Bad request.
+Utilities/HttpServer.cs	Method not allowed.
+Utilities/HttpServer.cs	Remote connections are disabled.
+Utilities/HttpServer.cs	An access token is required.
+Utilities/HttpServer.cs	Not found.
+Utilities/HttpServer.cs	Authorization
+Utilities/HttpServer.cs	Sensor data is temporarily unavailable.
+Utilities/HttpServer.cs	OHM Bench
+Utilities/HttpServer.cs	The diagnostics could not be generated.
+Utilities/HttpServer.cs	Cooling health is not available.
+Utilities/HttpServer.cs	The cooling report could not be generated.
+Utilities/HttpServer.cs	Energy is not available.
+Utilities/HttpServer.cs	The energy report could not be generated.
+Utilities/HttpServer.cs	Network data usage is not available.
+Utilities/HttpServer.cs	The network usage report could not be generated.
+Utilities/HttpServer.cs	Stress tests are not available.
+Utilities/HttpServer.cs	The stress test status could not be generated.
+Utilities/HttpServer.Summary.cs	Sensor data is temporarily unavailable.
+Utilities/HttpServer.Summary.cs	The summary could not be generated.
+GUI/MainForm.cs	OHM Bench 
+GUI/CrashForm.cs	OHM Bench
+GUI/DiagnosticsExport.cs	Drive wear
+GUI/DiagnosticsExport.cs	Throttling log
+GUI/DiagnosticsExport.cs	Network data usage
+GUI/DiagnosticsExport.cs	Stress tests
+GUI/DiagnosticsExport.cs	OHM Bench
+GUI/ProblemReporter.cs	OHM Bench problem report (the diagnostics export failed: 
+GUI/ProblemReporter.cs	Last application log entries:
+GUI/ProblemReporter.cs	OHM Bench problem report. The details could not be collected (
+GUI/FanCurveTunerService.cs	test load.
+GUI/FanCurveTunerService.cs	the user's own load.
+GUI/ReportFile.cs	OHM Bench 
+GUI/LightingService.cs	lights switched off
+GUI/LightingService.cs	devices back on their own effects
+GUI/LightingService.cs	devices keep their last colours
+GUI/CrashReporter.cs	Unnamed thread
+GUI/CrashReporter.cs	(The report could not be created.)
+GUI/CrashReporter.cs	OHM Bench
+GUI/SensorPoller.cs	 (the same error occurred 
+GUI/SensorPoller.cs	 more times since it was last logged).
+GUI/SensorPoller.cs	Deep (
+GUI/SensorPoller.cs	Base
+GUI/SystemTray.cs	OHM Bench
+GUI/StartupManager.cs	Open Hardware Monitor
+GUI/StartupManager.cs	Startup
+Program.cs	; the replaced files are in 
+Program.cs	as administrator.
+Program.cs	not as administrator.
+GUI/FanControlService.cs	GPU Core
+GUI/FanControlService.cs	CPU Package
+GUI/ShellLauncher.cs	the browser
+GUI/ShellLauncher.cs	Windows Settings
+GUI/SensorNode.cs	Active
+GUI/MainForm.Reports.cs	Drive wear
+GUI/MainForm.Reports.cs	Cooling health
+GUI/MainForm.Reports.cs	Throttling log
+GUI/MainForm.Reports.cs	Network data usage
+GUI/MainForm.Reports.cs	Stress tests
+GUI/MainForm.Reports.cs	OHM-*.json
+GUI/MainForm.Reports.cs	OHM-*.html
+GUI/MainForm.Reports.cs	OHM Bench
+GUI/MainForm.Reports.cs	GPU Core
+GUI/MainForm.Reports.cs	Memory
+GUI/MainForm.Reports.cs	CPU Core #1
+GUI/MainForm.PhoneNotifications.cs	Phone notifications
+GUI/MainForm.PhoneNotifications.cs	 turned on.
+GUI/MainForm.PhoneNotifications.cs	 turned off.
+GUI/MainForm.PhoneNotifications.cs	, notify.
+GUI/MainForm.PhoneNotifications.cs	MQTT and Home Assistant
+GUI/MainForm.Maintenance.cs	runs normally
+GUI/MainForm.Maintenance.cs	closed normally
+GUI/MainForm.Maintenance.cs	Deep (
+GUI/MainForm.Maintenance.cs	Base
+GUI/MainForm.Integrations.cs	, TLS
+GUI/MainForm.Community.cs	Cooling health
+GUI/MainForm.Community.cs	Drive wear
+GUI/MainForm.Community.cs	Throttling log
+GUI/MainForm.Extras.cs	Drive wear
+GUI/MainForm.Extras.cs	Network data usage
+GUI/MainForm.Extras.cs	Throttling log
+GUI/MainForm.LongHistory.cs	Sensor history
+GUI/MainForm.LongHistory.cs	Timeline
+GUI/MainForm.LongHistory.cs	50 MB
+GUI/MainForm.LongHistory.cs	100 MB
+GUI/MainForm.LongHistory.cs	200 MB
+GUI/MainForm.LongHistory.cs	500 MB
+GUI/MainForm.LongHistory.cs	1 GB
+GUI/MainForm.Recording.cs	; minimum and maximum reset.
+GUI/MainForm.GameLab.cs	Game lab
+GUI/MainForm.GameLab.cs	game.exe; other.exe
+GUI/MainForm.GameLab.cs	player.exe
+GUI/MainForm.Stress.cs	OHM Bench
+GUI/MainForm.Stress.cs	not available
+GUI/MainForm.Stress.cs	benchmark running
+GUI/MainForm.Stress.cs	storage benchmark running
+GUI/MainForm.Stress.cs	(could not be read)
+GUI/MainForm.Health.cs	Cleaned or repasted
+GUI/MainForm.Health.cs	Cleaned
+GUI/MainForm.Widgets.cs	Your widgets
+GUI/MainForm.SensorCustomization.cs	Average
+GUI/MainForm.SensorCustomization.cs	EST
+GUI/MainForm.SensorCustomization.cs	CAL
+GUI/MainForm.Resilience.cs

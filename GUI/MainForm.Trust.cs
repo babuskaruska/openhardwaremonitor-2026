@@ -188,16 +188,17 @@ namespace OpenHardwareMonitor.GUI {
         stored.AddInfo(name, () => {
           StoredFile? now = Files().Find(f => f.Name == name);
           if (now == null)
-            return "Removed.";
-          string size = now.Size == 0 && name.EndsWith("\\", StringComparison.Ordinal) ? "Empty"
-            : DiagnosticBundle.Size(now.Size) + (now.Count > 1 ? " in " + now.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) + " files" : "");
+            return Tr("Removed.");
+          string size = now.Size == 0 && name.EndsWith("\\", StringComparison.Ordinal) ? Tr("Empty")
+            : now.Count > 1 ? TrF("{0} in {1}", DiagnosticBundle.Size(now.Size), TrN(now.Count, "{0} file", "{0} files"))
+            : DiagnosticBundle.Size(now.Size);
           return (now.What.Length > 0 ? now.What + ". " : "") + size + ".";
         });
       }
       if (files.Count == 0)
-        stored.AddInfo("Nothing yet", () => "No data has been written.");
-      stored.AddInfo("Exports", () => "Export for AI and diagnostics go to " +
-        MessageSheet.DisplayPath(Hardware.Diagnostics.DiagnosticExporter.DefaultDirectory) + "; reports you save, where you choose.");
+        stored.AddInfo("Nothing yet", () => Tr("No data has been written."));
+      stored.AddInfo("Exports", () => TrF("Export for AI and diagnostics go to {0}; reports you save, where you choose.",
+        MessageSheet.DisplayPath(Hardware.Diagnostics.DiagnosticExporter.DefaultDirectory)));
 
       SettingsSection network = page.AddSection("What uses the network",
         "Every feature that can reach another computer, with its state now. All but the update check are off until you turn them on.");
@@ -205,17 +206,17 @@ namespace OpenHardwareMonitor.GUI {
 
       SettingsSection copy = page.AddSection("Updates and this copy");
       copy.AddInfo("Update verification", () => TrustCenter.UpdateVerification() + (updateChecker.LastCheck.HasValue
-        ? " Last check " + updateChecker.LastCheck.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) + "."
-        : " Not checked yet."));
+        ? " " + TrF("Last check {0}.", updateChecker.LastCheck.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture))
+        : " " + Tr("Not checked yet.")));
       copy.KeywordsForLastRow("sha256 checksum github release");
       copy.AddInfo("Code signing", () => exeSignature.HasValue ? TrustCenter.CodeSigning(exeSignature.Value)
-        : "Checking this copy's signature…");
+        : Tr("Checking this copy's signature…"));
       copy.KeywordsForLastRow("signature authenticode signed");
       copy.AddButton("SHA-256 of this program", null, "Copy", () => {
         if (!string.IsNullOrEmpty(exeSha256))
           DiagnosticsExport.TryCopyToClipboard(exeSha256);
-      }, describe: () => exeSha256 == null ? "Working it out…" : exeSha256.Length == 0 ? "The program file could not be read."
-        : exeSha256 + "\nCompare it with SHA256SUMS.txt on the release page.");
+      }, describe: () => exeSha256 == null ? Tr("Working it out…") : exeSha256.Length == 0 ? Tr("The program file could not be read.")
+        : exeSha256 + "\n" + Tr("Compare it with SHA256SUMS.txt on the release page."));
       copy.KeywordsForLastRow("hash checksum verify exe");
       copy.AddButton("Release page", TrustCenter.ReleasesSource, "Open",
         () => ShellLauncher.OpenUrl(UpdateChecker.ReleasesPageUrl));

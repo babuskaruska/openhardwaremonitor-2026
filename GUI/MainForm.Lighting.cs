@@ -58,7 +58,7 @@ namespace OpenHardwareMonitor.GUI {
       section.AddButton("OpenRGB address", null, "Change", ChangeOpenRgbAddress,
         describe: () => service.OpenRgbHost + ":" + service.OpenRgbPort.ToString(CultureInfo.InvariantCulture) +
           (service.OpenRgb?.ProtocolVersion is int version
-            ? "  ·  connected, protocol " + version.ToString(CultureInfo.InvariantCulture) : ""));
+            ? "  ·  " + TrF("connected, protocol {0}", version.ToString(CultureInfo.InvariantCulture)) : ""));
       LightingReleaseMode[] modes = { LightingReleaseMode.LeaveAsIs, LightingReleaseMode.TurnOff, LightingReleaseMode.Restore };
       section.AddChoice("When lighting control ends",
         "Applies when you turn control off and when OHM Bench exits. " +
@@ -76,15 +76,15 @@ namespace OpenHardwareMonitor.GUI {
     private void ChangeOpenRgbAddress() {
       if (lighting == null)
         return;
-      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, "OpenRGB address",
-        "Where OpenRGB's SDK server listens. The default is this PC (127.0.0.1), port 6742.",
+      using (LightingInputDialog dialog = new LightingInputDialog(uiTheme, Tr("OpenRGB address"),
+        Tr("Where OpenRGB's SDK server listens. The default is this PC (127.0.0.1), port 6742."),
         new[] {
-          ("Host", lighting.OpenRgbHost),
-          ("Port", lighting.OpenRgbPort.ToString(CultureInfo.InvariantCulture))
-        }, "Save",
-        values => values[0].Length == 0 ? "Enter a host name or address."
+          (Tr("Host"), lighting.OpenRgbHost),
+          (Tr("Port"), lighting.OpenRgbPort.ToString(CultureInfo.InvariantCulture))
+        }, Tr("Save"),
+        values => values[0].Length == 0 ? Tr("Enter a host name or address.")
           : !int.TryParse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) ||
-            port < 1 || port > 65535 ? "The port is a number from 1 to 65535." : null)) {
+            port < 1 || port > 65535 ? Tr("The port is a number from 1 to 65535.") : null)) {
         if (dialog.ShowDialog(this) != DialogResult.OK)
           return;
         lighting.SetOpenRgbAddress(dialog.Values[0],

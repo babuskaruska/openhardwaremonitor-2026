@@ -73,17 +73,17 @@ namespace OpenHardwareMonitor.GUI {
       MinimumSize = new Size(S(540), S(440));
 
       LampHeading heading = new LampHeading(theme,
-        canContinue ? "Error" : "Stopped", canContinue ? theme.Warm : theme.Hot,
-        canContinue ? "Something went wrong" : "OHM Bench stopped working");
+        canContinue ? Tr("Error") : Tr("Stopped"), canContinue ? theme.Warm : theme.Hot,
+        canContinue ? Tr("Something went wrong") : Tr("OHM Bench stopped working"));
       TextBlock message = new TextBlock(theme, TextBlock.Role.Lead,
-        (canContinue ? "Monitoring and fan control are still running, so you can keep " +
-            "working; closing and starting again is the safest choice. " : "") +
+        (canContinue ? Tr("Monitoring and fan control are still running, so you can keep " +
+            "working; closing and starting again is the safest choice.") + " " : "") +
           (reportPath != null
-          ? "A crash report was saved. It lists the error and facts about the app " +
+          ? Tr("A crash report was saved. It lists the error and facts about the app " +
             "and Windows, and nothing personal. To help fix the problem, report it " +
-            "on GitHub and attach the report."
-          : "The crash report could not be saved. To help fix the problem, report " +
-            "it on GitHub and paste the text below."));
+            "on GitHub and attach the report.")
+          : Tr("The crash report could not be saved. To help fix the problem, report " +
+            "it on GitHub and paste the text below.")));
 
       // The report in a ruled well, as in the technical report dialog.
       Panel well = new Panel {
@@ -110,21 +110,21 @@ namespace OpenHardwareMonitor.GUI {
       well.Controls.Add(reportBox);
 
       TextBlock location = new TextBlock(theme, TextBlock.Role.Body,
-        reportPath != null ? "Saved as " + PrivacyFilter.Current.Scrub(reportPath) : "") {
+        reportPath != null ? TrF("Saved as {0}", PrivacyFilter.Current.Scrub(reportPath)) : "") {
         Color = theme.TextTertiary
       };
 
       closeButton = canContinue
-        ? CreateButton("Keep running", ButtonKind.Primary, () => { KeepRunning = true; Close(); })
-        : CreateButton("Close", ButtonKind.Primary, Close);
+        ? CreateButton(Tr("Keep running"), ButtonKind.Primary, () => { KeepRunning = true; Close(); })
+        : CreateButton(Tr("Close"), ButtonKind.Primary, Close);
       ModernButton? closeAppButton = canContinue
-        ? CreateButton("Close the app", ButtonKind.Secondary, Close) : null;
-      ModernButton gitHubButton = CreateButton("Report on GitHub", ButtonKind.Secondary,
+        ? CreateButton(Tr("Close the app"), ButtonKind.Secondary, Close) : null;
+      ModernButton gitHubButton = CreateButton(Tr("Report on GitHub"), ButtonKind.Secondary,
         ReportOnGitHub);
-      ModernButton openButton = CreateButton("Open report", ButtonKind.Subtle, OpenReport);
+      ModernButton openButton = CreateButton(Tr("Open report"), ButtonKind.Subtle, OpenReport);
       openButton.Enabled = reportPath != null;
       // Works when the file could not be saved or the browser cannot open.
-      copyButton = CreateButton("Copy report", ButtonKind.Subtle, CopyReport);
+      copyButton = CreateButton(Tr("Copy report"), ButtonKind.Subtle, CopyReport);
 
       Controls.Add(heading);
       Controls.Add(message);
@@ -202,17 +202,17 @@ namespace OpenHardwareMonitor.GUI {
 
     private void CopyReport() {
       if (!DiagnosticsExport.TryCopyToClipboard(report)) {
-        MessageBox.Show(this, "The clipboard is busy. Select the text above and copy it.", Text,
+        MessageBox.Show(this, Tr("The clipboard is busy. Select the text above and copy it."), Text,
           MessageBoxButtons.OK, MessageBoxIcon.Information);
         return;
       }
       // Confirms the copy in place for a moment; the clipboard is unchanged.
-      copyButton.Text = "Copied";
+      copyButton.Text = Tr("Copied");
       Timer reset = new Timer { Interval = 2000 };
       reset.Tick += delegate {
         reset.Dispose();
         if (!copyButton.IsDisposed)
-          copyButton.Text = "Copy report";
+          copyButton.Text = Tr("Copy report");
       };
       reset.Start();
     }
@@ -227,8 +227,8 @@ namespace OpenHardwareMonitor.GUI {
       if (reportPath != null)
         ShellLauncher.ShowInExplorer(reportPath);
       if (!ShellLauncher.OpenUrl(issueUrl))
-        MessageBox.Show(this, "The browser could not be opened. Report the problem at:\n\n" +
-          IssueLink.NewIssueUrl, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(this, TrF("The browser could not be opened. Report the problem at:\n\n{0}",
+          IssueLink.NewIssueUrl), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     protected override void OnHandleCreated(EventArgs e) {

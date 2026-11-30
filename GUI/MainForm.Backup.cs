@@ -93,12 +93,12 @@ namespace OpenHardwareMonitor.GUI {
     internal static string DescribeDataFolder() {
       switch (AppDataPaths.Mode) {
         case DataFolderMode.Portable:
-          return "Portable: " + AppDataPaths.Root + ". To go back to " + @"%LOCALAPPDATA%\OpenHardwareMonitor, " +
-            "exit, then delete portable.ini and move the Data folder away from the program.";
+          return TrF("Portable: {0}. To go back to {1}, exit, then delete portable.ini and move the Data folder away from the program.",
+            AppDataPaths.Root, @"%LOCALAPPDATA%\OpenHardwareMonitor");
         case DataFolderMode.Overridden:
-          return "Chosen by " + AppDataPaths.OverrideVariable + ": " + AppDataPaths.Root;
+          return TrF("Chosen by {0}: {1}", AppDataPaths.OverrideVariable, AppDataPaths.Root);
         default:
-          return "Installed: " + ShortPath(AppDataPaths.Root);
+          return TrF("Installed: {0}", ShortPath(AppDataPaths.Root));
       }
     }
 
@@ -113,16 +113,16 @@ namespace OpenHardwareMonitor.GUI {
       string source = AppDataPaths.Root;
       string? problem = PortableMode.Problem(exeDirectory, source);
       if (problem != null) {
-        ModernMessage.Show(this, "Portable mode", problem, "Not possible here", Severity.Warm);
+        ModernMessage.Show(this, Tr("Portable mode"), problem, Tr("Not possible here"), Severity.Warm);
         return;
       }
       string target = AppDataPaths.PortableRoot(exeDirectory);
-      if (!ModernMessage.Confirm(this, "Make portable",
-        "Your settings and learned data are copied to " + target + ", and OHM Bench restarts " +
-        "and keeps everything there from now on. " + ShortPath(source) + " is left as it is, so nothing is lost." +
+      if (!ModernMessage.Confirm(this, Tr("Make portable"),
+        TrF("Your settings and learned data are copied to {0}, and OHM Bench restarts " +
+        "and keeps everything there from now on. {1} is left as it is, so nothing is lost.", target, ShortPath(source)) +
         (startupManager != null && startupManager.Startup
-          ? " Starting with Windows keeps starting this program file." : ""),
-        "Copy and restart"))
+          ? " " + Tr("Starting with Windows keeps starting this program file.") : ""),
+        Tr("Copy and restart")))
         return;
       backupBusy = true;
       try {
@@ -133,10 +133,10 @@ namespace OpenHardwareMonitor.GUI {
         if (StartNewInstance(false))
           Close();
         else
-          ModernMessage.Show(this, "Portable mode", "The data was copied. Exit OHM Bench and start it " +
-            "again to use it.", "Copied", Severity.Normal);
+          ModernMessage.Show(this, Tr("Portable mode"), Tr("The data was copied. Exit OHM Bench and start it " +
+            "again to use it."), Tr("Copied"), Severity.Normal);
       } catch (PortableModeException ex) {
-        ModernMessage.Show(this, "Portable mode", ex.Message, "Not changed", Severity.Hot);
+        ModernMessage.Show(this, Tr("Portable mode"), ex.Message, Tr("Not changed"), Severity.Hot);
       } finally {
         backupBusy = false;
       }
@@ -150,7 +150,7 @@ namespace OpenHardwareMonitor.GUI {
       SaveConfiguration();
       List<string> names = DataBackup.CollectFiles(root);
       if (names.Count == 0) {
-        ModernMessage.Show(this, "Back up", "There is nothing to back up yet.");
+        ModernMessage.Show(this, Tr("Back up"), Tr("There is nothing to back up yet."));
         return;
       }
       long historyBytes = DataBackup.HistorySize(root);
@@ -158,8 +158,8 @@ namespace OpenHardwareMonitor.GUI {
         return;
       string path;
       using (SaveFileDialog dialog = new SaveFileDialog {
-        Title = "Back up settings and learned data",
-        Filter = "Backup (*.zip)|*.zip",
+        Title = Tr("Back up settings and learned data"),
+        Filter = Tr("Backup (*.zip)|*.zip"),
         FileName = DataBackup.SuggestedFileName(DateTime.Now),
         InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         OverwritePrompt = true
@@ -176,18 +176,18 @@ namespace OpenHardwareMonitor.GUI {
           return DataBackup.Create(root, path, Application.ProductVersion, DateTimeOffset.Now, includeHistory);
         });
         ApplicationLog.Info("Backed up " + manifest.Files.Count.ToString(CultureInfo.InvariantCulture) + " files.");
-        using (MessageSheet sheet = new MessageSheet(uiTheme, "Backup saved",
-          manifest.Files.Count.ToString(CultureInfo.CurrentCulture) + " files, " +
-          BackupSheets.FormatSize(manifest.TotalSize) + " before compression.")) {
-          sheet.Files("Backup", ("Backup file", path));
-          sheet.Button("Done", ButtonKind.Primary, DialogResult.OK);
+        using (MessageSheet sheet = new MessageSheet(uiTheme, Tr("Backup saved"),
+          string.Format(CultureInfo.CurrentCulture, TrNFormat(manifest.Files.Count, "{0} files, {1} before compression.",
+            "{0} files, {1} before compression."), manifest.Files.Count, BackupSheets.FormatSize(manifest.TotalSize)))) {
+          sheet.Files(Tr("Backup"), (Tr("Backup file"), path));
+          sheet.Button(Tr("Done"), ButtonKind.Primary, DialogResult.OK);
           sheet.Ask(this);
         }
       } catch (DataBackupException ex) {
-        ModernMessage.Show(this, "Back up", ex.Message, "Not saved", Severity.Hot);
+        ModernMessage.Show(this, Tr("Back up"), ex.Message, Tr("Not saved"), Severity.Hot);
       } catch (Exception ex) {
         ApplicationLog.Error("Backing up failed.", ex);
-        ModernMessage.Show(this, "Back up", "The backup could not be written: " + ex.Message, "Not saved",
+        ModernMessage.Show(this, Tr("Back up"), TrF("The backup could not be written: {0}", ex.Message), Tr("Not saved"),
           Severity.Hot);
       } finally {
         backupBusy = false;
@@ -211,8 +211,8 @@ namespace OpenHardwareMonitor.GUI {
         return;
       string path;
       using (OpenFileDialog dialog = new OpenFileDialog {
-        Title = "Restore from a backup",
-        Filter = "Backup (*.zip)|*.zip",
+        Title = Tr("Restore from a backup"),
+        Filter = Tr("Backup (*.zip)|*.zip"),
         InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
       }) {
         if (dialog.ShowDialog(this) != DialogResult.OK)
@@ -233,14 +233,14 @@ namespace OpenHardwareMonitor.GUI {
           Close();
         } else {
           settingsPage?.RefreshValues();
-          ModernMessage.Show(this, "Restore", "The backup is ready and is put in place the next time OHM " +
-            "Bench starts. Exit it and start it again.", "Waiting", Severity.Warm);
+          ModernMessage.Show(this, Tr("Restore"), Tr("The backup is ready and is put in place the next time OHM " +
+            "Bench starts. Exit it and start it again."), Tr("Waiting"), Severity.Warm);
         }
       } catch (DataBackupException ex) {
-        ModernMessage.Show(this, "Restore", ex.Message, "Not restored", Severity.Hot);
+        ModernMessage.Show(this, Tr("Restore"), ex.Message, Tr("Not restored"), Severity.Hot);
       } catch (Exception ex) {
         ApplicationLog.Error("Restoring failed.", ex);
-        ModernMessage.Show(this, "Restore", "The backup could not be restored: " + ex.Message, "Not restored",
+        ModernMessage.Show(this, Tr("Restore"), TrF("The backup could not be restored: {0}", ex.Message), Tr("Not restored"),
           Severity.Hot);
       } finally {
         backupBusy = false;
@@ -252,10 +252,9 @@ namespace OpenHardwareMonitor.GUI {
       DataRestoreResult? result = Program.RestoreResult;
       if (result == null)
         return;
-      systemTray.ShowNotification("Backup restored",
-        result.Restored.ToString(CultureInfo.CurrentCulture) + (result.Restored == 1 ? " file was" : " files were") +
-        " restored." + (result.SafetyFolder != null
-          ? " The files it replaced are in " + ShortPath(result.SafetyFolder) + "." : ""),
+      systemTray.ShowNotification(Tr("Backup restored"),
+        TrN(result.Restored, "{0} file was restored.", "{0} files were restored.") + (result.SafetyFolder != null
+          ? " " + TrF("The files it replaced are in {0}.", ShortPath(result.SafetyFolder)) : ""),
         ToolTipIcon.Info, () => ShowSettings(SettingsCategories.Data));
     }
   }

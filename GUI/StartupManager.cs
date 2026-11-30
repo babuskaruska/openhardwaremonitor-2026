@@ -209,7 +209,7 @@ namespace OpenHardwareMonitor.GUI {
     private void CreateSchedulerTask() {
       ITaskDefinition definition = scheduler.NewTask(0);
       definition.RegistrationInfo.Description =
-        "Starts OHM Bench when you sign in.";
+        Tr("Starts OHM Bench when you sign in.");
       definition.Principal.RunLevel =
         TASK_RUNLEVEL.TASK_RUNLEVEL_HIGHEST;
       definition.Settings.DisallowStartIfOnBatteries = false;

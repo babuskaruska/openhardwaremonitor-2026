@@ -30,7 +30,7 @@ namespace OpenHardwareMonitor.GUI {
   /// </summary>
   internal static class ProblemReporter {
 
-    private const string Caption = "Report a problem";
+    private static string Caption => Tr("Report a problem");
 
     /// <summary>Must be called on the UI thread, which owns the sensor tree.</summary>
     public static void Run(IWin32Window? owner, IComputer computer, object hardwareLock,
@@ -99,13 +99,13 @@ namespace OpenHardwareMonitor.GUI {
       bool copied = DiagnosticsExport.TryCopyToClipboard(text);
       bool opened = ShellLauncher.OpenUrl(OpenIssue(hardware));
       using (MessageSheet sheet = new MessageSheet(Theme.Current, Caption,
-        opened ? "A new GitHub issue is opening in your browser."
-          : "Report the problem at " + IssueLink.NewIssueUrl + ".")) {
-        sheet.Lamp("Partial", Severity.Warm, "The full diagnostics could not be exported (" +
-          error.Message + ").");
+        opened ? Tr("A new GitHub issue is opening in your browser.")
+          : TrF("Report the problem at {0}.", IssueLink.NewIssueUrl))) {
+        sheet.Lamp(Tr("Partial"), Severity.Warm, TrF("The full diagnostics could not be exported ({0}).",
+          error.Message));
         if (copied)
-          sheet.Paragraph("A short report with the version, Windows, the application state and " +
-            "the latest log entries is on the clipboard. Paste it into the issue.");
+          sheet.Paragraph(Tr("A short report with the version, Windows, the application state and " +
+            "the latest log entries is on the clipboard. Paste it into the issue."));
         sheet.Ask(owner);
       }
     }
@@ -119,17 +119,17 @@ namespace OpenHardwareMonitor.GUI {
 
       using (MessageSheet sheet = new MessageSheet(Theme.Current, Caption,
         opened
-          ? "A new GitHub issue is opening in your browser, with the version, Windows version " +
-            "and hardware filled in."
-          : "The browser could not be opened. Report the problem at " + IssueLink.NewIssueUrl + ".")) {
+          ? Tr("A new GitHub issue is opening in your browser, with the version, Windows version " +
+            "and hardware filled in.")
+          : TrF("The browser could not be opened. Report the problem at {0}.", IssueLink.NewIssueUrl))) {
         if (copied)
-          sheet.Lamp("Copied", Severity.Normal, "The diagnostics report is on the clipboard. Paste " +
-            "it into the diagnostics field, or drag the file from File Explorer into the issue.");
+          sheet.Lamp(Tr("Copied"), Severity.Normal, Tr("The diagnostics report is on the clipboard. Paste " +
+            "it into the diagnostics field, or drag the file from File Explorer into the issue."));
         else
-          sheet.Paragraph("File Explorer shows the diagnostics report. Drag the file into the issue.");
-        sheet.Paragraph("The report lists your hardware and sensor readings. Nothing is sent until " +
-          "you submit the issue.");
-        sheet.Files("File", ("Diagnostics report", result.MarkdownPath));
+          sheet.Paragraph(Tr("File Explorer shows the diagnostics report. Drag the file into the issue."));
+        sheet.Paragraph(Tr("The report lists your hardware and sensor readings. Nothing is sent until " +
+          "you submit the issue."));
+        sheet.Files(Tr("File"), (Tr("Diagnostics report"), result.MarkdownPath));
         sheet.Ask(owner);
       }
     }

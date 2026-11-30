@@ -74,8 +74,8 @@ namespace OpenHardwareMonitor.GUI {
       if (Assembly.GetAssembly(typeof(Computer)).GetName().Version !=
         Assembly.GetExecutingAssembly().GetName().Version) {
         MessageBox.Show(
-          "The version of the file OpenHardwareMonitorLib.dll is incompatible.",
-          "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+          Tr("The version of the file OpenHardwareMonitorLib.dll is incompatible."),
+          Tr("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         Environment.Exit(0);
       }
 
@@ -215,9 +215,9 @@ namespace OpenHardwareMonitor.GUI {
         try {
           startupManager.Startup = autoStart.Value;
         } catch (InvalidOperationException) {
-          ModernMessage.Show(Visible ? this : null, "Start with Windows",
-            "The setting could not be changed. Windows refused to update the start-up task.",
-            "Not changed", Severity.Hot);
+          ModernMessage.Show(Visible ? this : null, Tr("Start with Windows"),
+            Tr("The setting could not be changed. Windows refused to update the start-up task."),
+            Tr("Not changed"), Severity.Hot);
           autoStart.Value = startupManager.Startup;
         }
       };
@@ -274,11 +274,11 @@ namespace OpenHardwareMonitor.GUI {
       // Theme. WinForms applies the colour mode only to windows created
       // after it is set (see Program.ReadColorMode), so a change applies on
       // the next start rather than immediately.
-      ToolStripMenuItem themeMenuItem = new ToolStripMenuItem("Theme");
+      ToolStripMenuItem themeMenuItem = new ToolStripMenuItem(Tr("Theme"));
       ToolStripMenuItem[] themeItems = {
-        new ToolStripMenuItem("Follow Windows"),
-        new ToolStripMenuItem("Light"),
-        new ToolStripMenuItem("Dark") };
+        new ToolStripMenuItem(Tr("Follow Windows")),
+        new ToolStripMenuItem(Tr("Light")),
+        new ToolStripMenuItem(Tr("Dark")) };
       themeMenuItem.DropDownItems.AddRange(themeItems);
       optionsMenuItem.DropDownItems.Insert(
         optionsMenuItem.DropDownItems.IndexOf(temperatureUnitsMenuItem),
@@ -310,8 +310,8 @@ namespace OpenHardwareMonitor.GUI {
             string error = server.LastError;
             runWebServer.Value = false;
             if (Visible && error != null)
-              ModernMessage.Show(this, "Web server", "The web server could not be started: " +
-                error, "Not started", Severity.Warm);
+              ModernMessage.Show(this, Tr("Web server"), TrF("The web server could not be started: {0}",
+                error), Tr("Not started"), Severity.Warm);
           }
         } else {
           server.StopHTTPListener();
@@ -321,7 +321,7 @@ namespace OpenHardwareMonitor.GUI {
       // Remote access is opt-in and token-protected; see HttpServer.
       // The classic menu is hidden; this item asks the same question as Settings.
       ToolStripMenuItem allowRemoteMenuItem =
-        new ToolStripMenuItem("Allow connections from other devices");
+        new ToolStripMenuItem(Tr("Allow connections from other devices"));
       allowRemoteMenuItem.Checked = server.AllowRemoteConnections;
       allowRemoteMenuItem.Click += delegate(object sender, EventArgs e) {
         SetAllowRemoteConnections(!server.AllowRemoteConnections); // MainForm.Settings.cs
@@ -336,7 +336,7 @@ namespace OpenHardwareMonitor.GUI {
       // Logs now live under %LOCALAPPDATA% (see Logger), not beside the
       // executable, so give people a way to find them.
       ToolStripMenuItem openLogFolderMenuItem =
-        new ToolStripMenuItem("Open log folder");
+        new ToolStripMenuItem(Tr("Open log folder"));
       openLogFolderMenuItem.Click += delegate(object sender, EventArgs e) {
         OpenFolder(Logger.LogDirectory); // MainForm.Settings.cs
       };
@@ -532,11 +532,11 @@ namespace OpenHardwareMonitor.GUI {
       try {
         settings.Save(fileName);
       } catch (UnauthorizedAccessException) {
-        ModernMessage.Show(this, "Settings not saved", "Access to " + fileName + " is denied, so the " +
-          "current settings could not be saved.", "Not saved", Severity.Hot);
+        ModernMessage.Show(this, Tr("Settings not saved"), TrF("Access to {0} is denied, so the " +
+          "current settings could not be saved.", fileName), Tr("Not saved"), Severity.Hot);
       } catch (IOException) {
-        ModernMessage.Show(this, "Settings not saved", fileName + " cannot be written, so the current " +
-          "settings could not be saved.", "Not saved", Severity.Hot);
+        ModernMessage.Show(this, Tr("Settings not saved"), TrF("{0} cannot be written, so the current " +
+          "settings could not be saved.", fileName), Tr("Not saved"), Severity.Hot);
       }
     }
 
@@ -631,31 +631,31 @@ namespace OpenHardwareMonitor.GUI {
         SensorNode node = treeNode.Tag as SensorNode;
         if (node != null && node.Sensor != null) {
           treeContextMenu.Items.Clear();
-          treeContextMenu.Items.Add(new ToolStripMenuItem("Show history", null,
+          treeContextMenu.Items.Add(new ToolStripMenuItem(Tr("Show history"), null,
             delegate { ShowHistory(node.Sensor); }));
           treeContextMenu.Items.Add(new ToolStripSeparator());
           if (node.Sensor.Parameters.Length > 0) {
-            ToolStripMenuItem item = new ToolStripMenuItem("Parameters…");
+            ToolStripMenuItem item = new ToolStripMenuItem(Tr("Parameters…"));
             item.Click += delegate(object obj, EventArgs args) {
               ShowParameterForm(node.Sensor);
             };
             treeContextMenu.Items.Add(item);
           }
           if (nodeTextBoxText.EditEnabled) {
-            ToolStripMenuItem item = new ToolStripMenuItem("Rename");
+            ToolStripMenuItem item = new ToolStripMenuItem(Tr("Rename"));
             item.Click += delegate(object obj, EventArgs args) {
               nodeTextBoxText.BeginEdit();
             };
             treeContextMenu.Items.Add(item);
           }
           if (node.IsVisible) {
-            ToolStripMenuItem item = new ToolStripMenuItem("Hide");
+            ToolStripMenuItem item = new ToolStripMenuItem(Tr("Hide"));
             item.Click += delegate(object obj, EventArgs args) {
               node.IsVisible = false;
             };
             treeContextMenu.Items.Add(item);
           } else {
-            ToolStripMenuItem item = new ToolStripMenuItem("Unhide");
+            ToolStripMenuItem item = new ToolStripMenuItem(Tr("Unhide"));
             item.Click += delegate(object obj, EventArgs args) {
               node.IsVisible = true;
             };
@@ -664,7 +664,7 @@ namespace OpenHardwareMonitor.GUI {
           AddCustomizationMenuItems(treeContextMenu, node); // MainForm.SensorCustomization.cs
           treeContextMenu.Items.Add(new ToolStripSeparator());
           {
-            ToolStripMenuItem item = new ToolStripMenuItem("Show in tray");
+            ToolStripMenuItem item = new ToolStripMenuItem(Tr("Show in tray"));
             item.Checked = systemTray.Contains(node.Sensor);
             item.Click += delegate(object obj, EventArgs args) {
               if (item.Checked)
@@ -679,8 +679,8 @@ namespace OpenHardwareMonitor.GUI {
           if (node.Sensor.Control != null) {
             treeContextMenu.Items.Add(new ToolStripSeparator());
             IControl control = node.Sensor.Control;
-            ToolStripMenuItem controlItem = new ToolStripMenuItem("Control");
-            ToolStripMenuItem defaultItem = new ToolStripMenuItem("Default");
+            ToolStripMenuItem controlItem = new ToolStripMenuItem(Tr("Control"));
+            ToolStripMenuItem defaultItem = new ToolStripMenuItem(Tr("Default"));
             defaultItem.Checked = control.ControlMode == ControlMode.Default;
             controlItem.DropDownItems.Add(defaultItem);
             defaultItem.Click += delegate(object obj, EventArgs args) {
@@ -689,7 +689,7 @@ namespace OpenHardwareMonitor.GUI {
                 control.SetDefault();
               });
             };
-            ToolStripMenuItem manualItem = new ToolStripMenuItem("Manual");
+            ToolStripMenuItem manualItem = new ToolStripMenuItem(Tr("Manual"));
             controlItem.DropDownItems.Add(manualItem);
             manualItem.Checked = control.ControlMode == ControlMode.Software;
             for (int i = 0; i <= 100; i += 5) {
@@ -708,7 +708,7 @@ namespace OpenHardwareMonitor.GUI {
                 };
               }
             }
-            ToolStripMenuItem curveItem = new ToolStripMenuItem("Curve…");
+            ToolStripMenuItem curveItem = new ToolStripMenuItem(Tr("Curve…"));
             curveItem.Checked = fanCurves.HasCurve(node.Sensor);
             curveItem.Click += delegate(object obj, EventArgs args) {
               ShowFanCurveForm(node.Sensor);
@@ -726,7 +726,7 @@ namespace OpenHardwareMonitor.GUI {
           treeContextMenu.Items.Clear();
 
           if (nodeTextBoxText.EditEnabled) {
-            ToolStripMenuItem item = new ToolStripMenuItem("Rename");
+            ToolStripMenuItem item = new ToolStripMenuItem(Tr("Rename"));
             item.Click += delegate(object obj, EventArgs args) {
               nodeTextBoxText.BeginEdit();
             };

@@ -180,7 +180,7 @@ namespace OpenHardwareMonitor.GUI {
     internal void ShowTimelinePage(int filter = 0) {
       if (historyPage == null)
         return;
-      historyPage.BackText = currentPage < navigation.Tabs.Length ? navigation.Tabs[currentPage] : "Back";
+      historyPage.BackText = currentPage < navigation.Tabs.Length ? navigation.Tabs[currentPage] : Tr("Back");
       historyPage.ShowTimeline(filter);
       if (!historyPage.Visible)
         ViewTransition.Switch(CurrentView, historyPage, true);
@@ -298,8 +298,8 @@ namespace OpenHardwareMonitor.GUI {
 
     // ---- settings ---------------------------------------------------------------------
 
-    private static readonly string[] RetentionNames = { "7 days", "30 days", "90 days", "1 year" };
-    private static readonly string[] IntervalNames = { "1 s", "5 s", "30 s", "1 min", "5 min" };
+    private static string[] RetentionNames => new[] { Tr("7 days"), Tr("30 days"), Tr("90 days"), Tr("1 year") };
+    private static string[] IntervalNames => new[] { "1 s", "5 s", "30 s", Tr("1 min"), Tr("5 min") };
     private static readonly string[] LimitNames = { "50 MB", "100 MB", "200 MB", "500 MB", "1 GB" };
 
     /// <summary>Settings › Logging and recording › Long sensor history.</summary>
@@ -337,9 +337,10 @@ namespace OpenHardwareMonitor.GUI {
 
     private static string DescribeRecordedSensors(LongHistoryService history) {
       int count = history.RecordedSensors.Count;
-      string number = count.ToString(CultureInfo.CurrentCulture) + (count == 1 ? " sensor" : " sensors");
-      return (history.HasCustomSensors ? number + ", your own choice. " : number + ", the defaults. ") +
-        "Add or remove one with Record long-term on its history page.";
+      return (history.HasCustomSensors
+          ? TrN(count, "{0} sensor, your own choice.", "{0} sensors, your own choice.")
+          : TrN(count, "{0} sensor, the defaults.", "{0} sensors, the defaults.")) + " " +
+        Tr("Add or remove one with Record long-term on its history page.");
     }
 
     private string DescribeHistoryUsage(LongHistoryService history) {
@@ -348,18 +349,19 @@ namespace OpenHardwareMonitor.GUI {
         try {
           usageCache = history.Usage();
         } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) {
-          return "The history folder could not be read.";
+          return Tr("The history folder could not be read.");
         }
         usageCacheUtc = DateTime.UtcNow;
       }
       HistoryUsage u = usageCache;
       if (u.Bytes == 0)
-        return "Nothing recorded yet.";
-      string text = BackupSheets.FormatSize(u.Bytes) + " of " + BackupSheets.FormatSize(u.LimitBytes);
+        return Tr("Nothing recorded yet.");
+      string folder = history.Directory.Replace(Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData), "%LOCALAPPDATA%", StringComparison.OrdinalIgnoreCase);
       if (u.OldestUtc.HasValue)
-        text += ", since " + u.OldestUtc.Value.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
-      return text + ". In " + history.Directory.Replace(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "%LOCALAPPDATA%", StringComparison.OrdinalIgnoreCase) + ".";
+        return TrF("{0} of {1}, since {2}. In {3}.", BackupSheets.FormatSize(u.Bytes), BackupSheets.FormatSize(u.LimitBytes),
+          u.OldestUtc.Value.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture), folder);
+      return TrF("{0} of {1}. In {2}.", BackupSheets.FormatSize(u.Bytes), BackupSheets.FormatSize(u.LimitBytes), folder);
     }
 
     /// <summary>Settings › Data and backup › Learned data › Sensor history and timeline.</summary>
@@ -368,9 +370,9 @@ namespace OpenHardwareMonitor.GUI {
       TimelineService? line = timeline;
       if (history == null || line == null)
         return;
-      if (!ModernMessage.Confirm(this, "Delete the sensor history and timeline",
-        "Everything the long history recorded and every event on the timeline is deleted. Recording carries on " +
-        "from now, and the timeline starts again with the next snapshot. This cannot be undone.", "Delete"))
+      if (!ModernMessage.Confirm(this, Tr("Delete the sensor history and timeline"),
+        Tr("Everything the long history recorded and every event on the timeline is deleted. Recording carries on " +
+        "from now, and the timeline starts again with the next snapshot. This cannot be undone."), Tr("Delete")))
         return;
       Task.Run(() => {
         RunExtras("Sensor history", () => history.DeleteAll());

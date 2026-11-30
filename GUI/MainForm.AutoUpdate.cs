@@ -78,8 +78,8 @@ namespace OpenHardwareMonitor.GUI {
           return;
         announcedStaged = staged.Version;
         string page = staged.PageUrl;
-        systemTray.ShowNotification("OHM Bench " + staged.Tag + " is ready",
-          "It installs when you exit or restart OHM Bench. Click for what is new.",
+        systemTray.ShowNotification(TrF("OHM Bench {0} is ready", staged.Tag),
+          Tr("It installs when you exit or restart OHM Bench. Click for what is new."),
           ToolTipIcon.Info, () => ShellLauncher.OpenUrl(page));
       } catch (Exception ex) {
         // An update must never take the application down.
@@ -123,11 +123,11 @@ namespace OpenHardwareMonitor.GUI {
       if (updater == null || !updater.Enabled)
         return null;
       if (updater.IsStaging)
-        return "Downloading the new version in the background…";
+        return Tr("Downloading the new version in the background…");
       StagedUpdate? staged = updater.Staged;
       if (staged != null)
-        return "Version " + staged.Version + " is downloaded and verified. It installs when you " +
-          "exit or restart OHM Bench.";
+        return TrF("Version {0} is downloaded and verified. It installs when you " +
+          "exit or restart OHM Bench.", staged.Version);
       return updater.LastProblem;
     }
   }

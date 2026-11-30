@@ -56,8 +56,8 @@ namespace OpenHardwareMonitor.GUI {
         File.WriteAllText(path, text.ToString(), Encoding.UTF8);
       } catch (Exception ex) when (ex is IOException ||
         ex is UnauthorizedAccessException) {
-        ModernMessage.Show(owner, "Report not saved", "The report could not be saved: " +
-          ex.Message, "Not saved", Severity.Hot);
+        ModernMessage.Show(owner, Tr("Report not saved"), TrF("The report could not be saved: {0}",
+          ex.Message), Tr("Not saved"), Severity.Hot);
         return false;
       }
 
@@ -70,11 +70,11 @@ namespace OpenHardwareMonitor.GUI {
         // part that matters.
       }
 
-      using (MessageSheet sheet = new MessageSheet(Theme.Current, "Report saved",
-        "Attach this file when reporting the problem.")) {
+      using (MessageSheet sheet = new MessageSheet(Theme.Current, Tr("Report saved"),
+        Tr("Attach this file when reporting the problem."))) {
         if (copied)
-          sheet.Lamp("Copied", Severity.Normal, "The report is also on the clipboard.");
-        sheet.Files("File", ("Technical report", path));
+          sheet.Lamp(Tr("Copied"), Severity.Normal, Tr("The report is also on the clipboard."));
+        sheet.Files(Tr("File"), (Tr("Technical report"), path));
         sheet.Ask(owner);
       }
       return true;

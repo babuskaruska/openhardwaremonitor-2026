@@ -306,11 +306,11 @@ namespace OpenHardwareMonitor.GUI {
         SetStressUnavailable();
         return;
       } catch (InvalidOperationException ex) {
-        ModernMessage.Show(this, "Test not started", ex.Message, "Busy", Severity.Warm);
+        ModernMessage.Show(this, Tr("Test not started"), ex.Message, Tr("Busy"), Severity.Warm);
         return;
       } catch (Exception ex) {
         NonFatalErrors.Report("Stress tests", ex);
-        ModernMessage.Show(this, "Test not started", "The test could not start: " + ex.Message, "Failed", Severity.Hot);
+        ModernMessage.Show(this, Tr("Test not started"), TrF("The test could not start: {0}", ex.Message), Tr("Failed"), Severity.Hot);
         return;
       }
       ApplicationLog.Info("Stability test started: " + TestText.Summary(options).Replace(TestText.Space, " ") + ".");
@@ -364,7 +364,7 @@ namespace OpenHardwareMonitor.GUI {
       }
       int index = Array.IndexOf(pages, testPage);
       navigation.SetTabMark(index, status.Errors > 0 || status.WheaErrors > 0 ? Severity.Hot : Severity.Normal);
-      systemTray.MainIconText = "OHM Bench · Testing… " + TestText.Clock(status.Elapsed);
+      systemTray.MainIconText = TrF("OHM Bench · Testing… {0}", TestText.Clock(status.Elapsed));
       // The page is filled only while it can be seen (and once at the start, and when it opens).
       if (force || !stressShownRunning || Animator.IsOnScreen(testPage)) {
         stressShownRunning = true;
@@ -420,7 +420,7 @@ namespace OpenHardwareMonitor.GUI {
       // Until the page is opened, the tab keeps a lamp for the result (none after a stop by hand).
       navigation.SetTabMark(seen || status.Outcome == StressOutcome.Cancelled ? -1 : index, mark);
       if (!seen && status.Outcome != StressOutcome.Cancelled)
-        systemTray.ShowNotification("Test " + TestText.OutcomeTitle(status.Outcome).ToLowerInvariant(),
+        systemTray.ShowNotification(TrF("Test {0}", TestText.OutcomeTitle(status.Outcome).ToLowerInvariant()),
           headline.Replace(TestText.Space, " "),
           status.Outcome == StressOutcome.Passed ? ToolTipIcon.Info : ToolTipIcon.Warning, () => {
             if (!Visible || WindowState == FormWindowState.Minimized)
@@ -437,11 +437,11 @@ namespace OpenHardwareMonitor.GUI {
       StressService? service = stress;
       if (service != null && service.IsRunning && e.CloseReason == CloseReason.UserClosing && !restartingAsAdministrator) {
         StressStatus? status = service.Status;
-        string what = status != null ? "the " + TestText.KindTitle(status.Options.Kind).ToLowerInvariant() + " test at " +
-          TestText.Clock(status.Elapsed) + " of " + TestText.Clock(status.Options.Duration) : "the running test";
-        if (!ModernMessage.Confirm(this, "A test is running",
-          "Closing OHM Bench stops " + what + ". A stopped run gives no result and no certificate.",
-          "Stop and close", "Keep testing")) {
+        string what = status != null ? TrF("the {0} test at {1} of {2}", TestText.KindTitle(status.Options.Kind).ToLowerInvariant(),
+          TestText.Clock(status.Elapsed), TestText.Clock(status.Options.Duration)) : Tr("the running test");
+        if (!ModernMessage.Confirm(this, Tr("A test is running"),
+          TrF("Closing OHM Bench stops {0}. A stopped run gives no result and no certificate.", what),
+          Tr("Stop and close"), Tr("Keep testing"))) {
           e.Cancel = true;
           return;
         }
@@ -471,7 +471,7 @@ namespace OpenHardwareMonitor.GUI {
       CancellationTokenSource cancel = benchmarkCancel = new CancellationTokenSource();
       benchmarkProblem = null;
       IReadOnlyList<BenchmarkResult> history = service.BenchmarkHistory;
-      testPage.ShowBenchmarks(history, true, "Starting…", null);
+      testPage.ShowBenchmarks(history, true, Tr("Starting…"), null);
       Progress<string> progress = new Progress<string>(text => {
         if (benchmarkCancel == cancel && !IsDisposed)
           testPage.ShowBenchmarks(history, true, text, null);
@@ -484,7 +484,7 @@ namespace OpenHardwareMonitor.GUI {
       } catch (NotSupportedException) {
         SetStressUnavailable();
       } catch (Exception ex) {
-        benchmarkProblem = "The last benchmark did not finish: " + ex.Message;
+        benchmarkProblem = TrF("The last benchmark did not finish: {0}", ex.Message);
         ApplicationLog.Warning("Benchmark failed.", ex);
       } finally {
         benchmarkCancel = null;
@@ -502,7 +502,7 @@ namespace OpenHardwareMonitor.GUI {
       CancellationTokenSource cancel = driveCancel = new CancellationTokenSource();
       driveProblem = null;
       IReadOnlyList<DriveBenchmarkResult> history = service.DriveBenchmarkHistory;
-      testPage.ShowDrives(history, true, "Writing the test file…", null);
+      testPage.ShowDrives(history, true, Tr("Writing the test file…"), null);
       Progress<string> progress = new Progress<string>(text => {
         if (driveCancel == cancel && !IsDisposed)
           testPage.ShowDrives(history, true, text, null);
@@ -517,7 +517,7 @@ namespace OpenHardwareMonitor.GUI {
       } catch (NotSupportedException) {
         SetStressUnavailable();
       } catch (Exception ex) {
-        driveProblem = "The last storage benchmark did not finish: " + ex.Message;
+        driveProblem = TrF("The last storage benchmark did not finish: {0}", ex.Message);
         ApplicationLog.Warning("Storage benchmark failed.", ex);
       } finally {
         driveCancel = null;

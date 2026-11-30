@@ -64,7 +64,7 @@ namespace OpenHardwareMonitor.GUI {
         using (Process.Start(info)) { }
       } catch (Exception ex) {
         ApplicationLog.Warning("The alert's program could not start: " + ex.Message);
-        systemTray.ShowNotification("Alert program did not start", Path.GetFileName(path) + ": " + ex.Message,
+        systemTray.ShowNotification(Tr("Alert program did not start"), Path.GetFileName(path) + ": " + ex.Message,
           ToolTipIcon.Warning, BringWindowForward);
       }
     }
@@ -127,9 +127,9 @@ namespace OpenHardwareMonitor.GUI {
         if (!alerts.GetBuiltInActions(rule.Id).IsEmpty)
           count++;
       return count == 0
-        ? "A sound, or sleep or shut down after a countdown, when a built-in alert fires. None set."
-        : (count == 1 ? "1 rule has" : count.ToString(System.Globalization.CultureInfo.CurrentCulture) +
-          " rules have") + " actions. Sleep and shut down wait 60 seconds so you can cancel.";
+        ? Tr("A sound, or sleep or shut down after a countdown, when a built-in alert fires. None set.")
+        : TrN(count, "1 rule has actions. Sleep and shut down wait 60 seconds so you can cancel.",
+          "{0} rules have actions. Sleep and shut down wait 60 seconds so you can cancel.");
     }
   }
 }

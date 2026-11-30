@@ -168,8 +168,8 @@ namespace OpenHardwareMonitor.GUI {
         ApplicationLog.Error("The crash dialog could not be shown.", ex);
         ApplicationLog.Flush();
         try {
-          MessageBox.Show("OHM Bench stopped working." +
-            (path != null ? "\n\nA crash report was saved to:\n" + path : ""),
+          MessageBox.Show(path != null ? TrF("OHM Bench stopped working.\n\nA crash report was saved to:\n{0}", path)
+            : Tr("OHM Bench stopped working."),
             "OHM Bench", MessageBoxButtons.OK, MessageBoxIcon.Error);
         } catch (Exception) {
           // The report is on disk; nothing more can be shown.

@@ -189,14 +189,14 @@ namespace OpenHardwareMonitor.GUI {
         return;
       ComponentHealth? component = componentId != null ? healthPage?.Report?.Find(componentId) : null;
       string text = component != null
-        ? "Use this after cleaning the cooler or new thermal paste on this part: " + component.Name + ". " +
+        ? TrF("Use this after cleaning the cooler or new thermal paste on this part: {0}. " +
           "Temperatures from tomorrow on become its new normal, and the change is shown here once a few days " +
-          "are learned. The history is kept."
-        : "Use this after cleaning the whole PC, new thermal paste or a new cooler. Temperatures from tomorrow " +
+          "are learned. The history is kept.", component.Name)
+        : Tr("Use this after cleaning the whole PC, new thermal paste or a new cooler. Temperatures from tomorrow " +
           "on become the new normal for every part, and the change is shown here once a few days are learned. " +
-          "The history is kept.";
-      if (!ModernMessage.Confirm(this, component != null ? "Set a new baseline?" : "Set a new baseline for all parts?",
-        text, "Set new baseline"))
+          "The history is kept.");
+      if (!ModernMessage.Confirm(this, component != null ? Tr("Set a new baseline?") : Tr("Set a new baseline for all parts?"),
+        text, Tr("Set new baseline")))
         return;
       RunCoolingAction(() => service.SetBaseline(component?.Id, component != null ? "Cleaned or repasted" : "Cleaned"));
     }
@@ -229,7 +229,7 @@ namespace OpenHardwareMonitor.GUI {
     private void OnCoolingWorse(object? sender, CoolingNotification e) {
       // The component's id rides along, so clicking the notification opens its module.
       alerts.Report(DiagnosticRules.CoolingWorse, DiagnosticSeverity.Warning,
-        e.Component.Name + ": cooling has got worse", e.Finding.Message, e.Component.HardwareName, e.Component.Id);
+        TrF("{0}: cooling has got worse", e.Component.Name), e.Finding.Message, e.Component.HardwareName, e.Component.Id);
     }
 
     // ---- settings ---------------------------------------------------------------
@@ -251,10 +251,10 @@ namespace OpenHardwareMonitor.GUI {
       section.AddButton("New baseline",
         "After cleaning or new thermal paste: compare from tomorrow on, and show what it changed.",
         "Start", () => {
-          if (ModernMessage.Confirm(this, "Start a new cooling baseline?",
-            "Use this after cleaning the PC, new thermal paste or a new cooler. Temperatures from " +
+          if (ModernMessage.Confirm(this, Tr("Start a new cooling baseline?"),
+            Tr("Use this after cleaning the PC, new thermal paste or a new cooler. Temperatures from " +
             "tomorrow on become the new normal, and the improvement is shown once a few days are " +
-            "learned. The history is kept.", "Start new baseline"))
+            "learned. The history is kept."), Tr("Start new baseline")))
             RunCoolingAction(() => service.SetBaseline(null, "Cleaned"));
         });
       section.AddButton("Learned data",
@@ -265,9 +265,9 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Asks, then deletes what cooling health learned (also under Settings › Data and backup).</summary>
     private void ResetCoolingData() {
       CoolingHealthService? service = coolingHealth;
-      if (service != null && ModernMessage.Confirm(this, "Delete learned cooling data?",
-        "Everything learned about your PC's temperatures is deleted, including the baseline, and " +
-        "learning starts over. This cannot be undone.", "Delete"))
+      if (service != null && ModernMessage.Confirm(this, Tr("Delete learned cooling data?"),
+        Tr("Everything learned about your PC's temperatures is deleted, including the baseline, and " +
+        "learning starts over. This cannot be undone."), Tr("Delete")))
         RunCoolingAction(service.ResetData);
     }
 
@@ -284,9 +284,9 @@ namespace OpenHardwareMonitor.GUI {
       if (service == null)
         return "";
       if (!service.Enabled)
-        return "Off. What was learned is kept.";
+        return Tr("Off. What was learned is kept.");
       if (coolingLoad != null && !coolingLoad.IsCompleted)
-        return "Starting.";
+        return Tr("Starting.");
       CoolingReport report = FreshCoolingReport(service);
       int present = 0;
       ComponentHealth? worst = null;
@@ -301,18 +301,18 @@ namespace OpenHardwareMonitor.GUI {
           learning = c;
       }
       if (present == 0)
-        return "No temperature sensors found yet.";
-      CultureInfo culture = CultureInfo.CurrentCulture;
-      string parts = present.ToString(culture) + (present == 1 ? " part" : " parts");
+        return Tr("No temperature sensors found yet.");
+      string parts = TrN(present, "{0} part", "{0} parts");
       switch (report.Verdict) {
         case CoolingVerdict.Worse:
         case CoolingVerdict.Watch:
           return worst!.Summary;
         case CoolingVerdict.Good:
-          return "Cooling as good as in the baseline (" + parts + " watched" +
-            (report.AmbientKnown ? ", room temperature from " + report.AmbientSensorName : "") + ").";
+          return report.AmbientKnown
+            ? TrF("Cooling as good as in the baseline ({0} watched, room temperature from {1}).", parts, report.AmbientSensorName)
+            : TrF("Cooling as good as in the baseline ({0} watched).", parts);
         default:
-          return "Learning: " + (learning?.Learning.Text ?? "0 of 7 days") + " (" + parts + ").";
+          return TrF("Learning: {0} ({1}).", learning?.Learning.Text ?? Tr("0 of 7 days"), parts);
       }
     }
   }
