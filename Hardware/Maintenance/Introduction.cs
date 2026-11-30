@@ -45,9 +45,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           new ReleaseHighlight("A year of sensor history",
             "Readings kept for up to a year in a few MB, compared at the same load with a week, a month or " +
             "a year ago. A timeline lists updates, new parts and problems in words."),
-          new ReleaseHighlight("PC doctor",
-            "Crashes and sudden restarts next to the temperatures and power of that moment, power supply " +
-            "readings, and what changed after a BIOS or driver update."),
+          new ReleaseHighlight("PC doctor and a reliability score",
+            "A score from 0 to 100 with what it rests on, fan wear, and crashes next to the temperatures " +
+            "and power of that moment."),
           new ReleaseHighlight("Desktop widgets and a sensor panel",
             "Widgets on the desktop with the readings you choose, and a full-screen panel for a small " +
             "second screen: four ready-made panels and a designer for your own."),
@@ -57,9 +57,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           new ReleaseHighlight("Smarter fan curves",
             "A curve can follow several sensors at once. The curve tuner tests your PC under load and " +
             "suggests the quietest curve that holds your target temperature."),
-          new ReleaseHighlight("Cooling score and thermal map",
-            "A cooling efficiency score from 0 to 100 with the evidence behind it, and a map of the PC " +
-            "that shows where the heat is (Health, Map)."),
+          new ReleaseHighlight("Eesti, polski, Deutsch",
+            "OHM Bench now speaks Estonian, Polish and German. Choose the language in Settings, General; " +
+            "English stays the default."),
           new ReleaseHighlight("Other PCs and your phone",
             "Every PC on your network on one page, a phone paired by QR code with the dashboard as an " +
             "app, and alerts through ntfy, Discord or Home Assistant if you want them.")
