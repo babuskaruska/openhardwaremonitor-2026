@@ -451,13 +451,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         g.FillRectangle(PaintCache.Brush(state.Value), x, y + S(4) + (titleFont.Height - dot) / 2 + S(1), dot, dot);
         x += S(14);
       }
-      string title = e.Title;
+      string title = e.DisplayTitle;
       if (e.Component != null && e.Kind == TimelineEventKind.DriverUpdated)
         title += "  ·  " + e.Component;
       TextRenderer.DrawText(g, title, titleFont, new Rectangle(x, y + S(4), Math.Max(1, width - x), titleFont.Height),
         theme.Text, Flags | TextFormatFlags.EndEllipsis);
-      if (!string.IsNullOrEmpty(e.Detail))
-        TextRenderer.DrawText(g, e.Detail, bodyFont, new Rectangle(x, y + S(4) + titleFont.Height + S(2),
+      string? detail = e.DisplayDetail;
+      if (!string.IsNullOrEmpty(detail))
+        TextRenderer.DrawText(g, detail, bodyFont, new Rectangle(x, y + S(4) + titleFont.Height + S(2),
           Math.Max(1, width - x), bodyFont!.Height), theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
     }
 

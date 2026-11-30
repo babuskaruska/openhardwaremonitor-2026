@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using OpenHardwareMonitor.Hardware.Alerts;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
@@ -30,6 +31,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     public const int MaxEvidenceShown = 8;
 
     public static string ToMarkdown(DiagnosticSnapshot snapshot) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (snapshot == null)
         throw new ArgumentNullException(nameof(snapshot));
 

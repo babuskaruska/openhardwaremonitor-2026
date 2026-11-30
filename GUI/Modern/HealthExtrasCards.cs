@@ -36,7 +36,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void Bind(DriveWear value) {
       drive = value;
-      AccessibleName = value.Name + ", " + DriveWearText.Verdict(value.Verdict);
+      AccessibleName = value.Name + ", " + Tr(DriveWearText.Verdict(value.Verdict));
       AccessibleDescription = value.Forecast;
       string next = Signature(value);
       if (next == signature)
@@ -145,7 +145,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int inner = Math.Max(S(200), width - 2 * pad);
       string subtitle = (double.IsNaN(d.CapacityGigabytes) ? "" : DriveWearText.Capacity(d.CapacityGigabytes) + "  ·  ") +
         TrF("since {0}", HealthText.Date(d.FirstDate));
-      int y = Header(g, width, "SSD", d.Name, subtitle, DriveWearText.Verdict(d.Verdict), StateColor(d.Verdict),
+      int y = Header(g, width, "SSD", d.Name, subtitle, Tr(DriveWearText.Verdict(d.Verdict)), StateColor(d.Verdict),
         d.Verdict == DriveWearVerdict.Learning) + S(16);
 
       (string number, string unit, string caption) = HeroText(d);

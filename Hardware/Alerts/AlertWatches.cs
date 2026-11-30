@@ -148,7 +148,7 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     protected static string Reading(ISensor sensor,
       Func<float, SensorType, string> format) {
-      return TryRead(sensor, out float value) ? format(value, sensor.SensorType) : "no value";
+      return TryRead(sensor, out float value) ? format(value, sensor.SensorType) : Tr("no value");
     }
   }
 
@@ -201,25 +201,28 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
       ISensor sensor = sensors[hottest];
       bool clear = condition == AlertCondition.Clear;
       bool isCritical = condition == AlertCondition.Critical;
-      string reading = Hardware.Name + ": " + sensor.Name + " is " + Reading(sensor, format);
+      string reading = Reading(sensor, format);
       string title, message;
       switch (RuleId) {
         case DiagnosticRules.CpuTemperatureNearTjMax:
-          title = clear ? "CPU temperature back to normal"
-            : isCritical ? "CPU temperature at TjMax" : "CPU temperature near TjMax";
-          message = clear ? reading + "." : reading + "; the processor throttles at " +
-            format(references[hottest], SensorType.Temperature) + ".";
+          title = clear ? Tr("CPU temperature back to normal")
+            : isCritical ? Tr("CPU temperature at TjMax") : Tr("CPU temperature near TjMax");
+          message = clear ? TrF("{0}: {1} is {2}.", Hardware.Name, sensor.Name, reading)
+            : TrF("{0}: {1} is {2}; the processor throttles at {3}.", Hardware.Name, sensor.Name, reading,
+              format(references[hottest], SensorType.Temperature));
           break;
         case DiagnosticRules.GpuTemperatureHigh:
-          title = clear ? "GPU temperature back to normal"
-            : isCritical ? "GPU temperature very high" : "GPU temperature high";
-          message = clear ? reading + "." : reading + " (limit " +
-            format(isCritical ? critical : warning, SensorType.Temperature) + ").";
+          title = clear ? Tr("GPU temperature back to normal")
+            : isCritical ? Tr("GPU temperature very high") : Tr("GPU temperature high");
+          message = clear ? TrF("{0}: {1} is {2}.", Hardware.Name, sensor.Name, reading)
+            : TrF("{0}: {1} is {2} (limit {3}).", Hardware.Name, sensor.Name, reading,
+              format(isCritical ? critical : warning, SensorType.Temperature));
           break;
         default:
-          title = clear ? "Drive temperature back to normal" : "Drive running hot";
-          message = clear ? reading + "." : reading + " (limit " +
-            format(warning, SensorType.Temperature) + ").";
+          title = clear ? Tr("Drive temperature back to normal") : Tr("Drive running hot");
+          message = clear ? TrF("{0}: {1} is {2}.", Hardware.Name, sensor.Name, reading)
+            : TrF("{0}: {1} is {2} (limit {3}).", Hardware.Name, sensor.Name, reading,
+              format(warning, SensorType.Temperature));
           break;
       }
       return new AlertText(title, message, Hardware, sensor);
@@ -274,11 +277,13 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     public override AlertText Describe(AlertCondition condition,
       Func<float, SensorType, string> format) {
       ISensor temperature = temperatures[hottest];
-      string message = Hardware.Name + ": " + fan.Name + " reads " + Reading(fan, format);
+      string reading = Reading(fan, format);
       if (condition == AlertCondition.Clear)
-        return new AlertText("Fan alert cleared", message + ".", Hardware, fan);
-      return new AlertText("Fan stopped while hardware is hot",
-        message + " while " + temperature.Name + " is " + Reading(temperature, format) + ".",
+        return new AlertText(Tr("Fan alert cleared"), TrF("{0}: {1} reads {2}.", Hardware.Name, fan.Name, reading),
+          Hardware, fan);
+      return new AlertText(Tr("Fan stopped while hardware is hot"),
+        TrF("{0}: {1} reads {2} while {3} is {4}.", Hardware.Name, fan.Name, reading,
+          temperature.Name, Reading(temperature, format)),
         Hardware, fan);
     }
   }
@@ -342,10 +347,10 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     public override AlertText Describe(AlertCondition condition,
       Func<float, SensorType, string> format) {
-      return new AlertText("New drive media errors",
-        Hardware.Name + ": the drive now reports " + format(Current, sensor.SensorType) +
-        " media errors, up from " + format(Previous, sensor.SensorType) +
-        ". Back up important data.", Hardware, sensor);
+      return new AlertText(Tr("New drive media errors"),
+        TrF("{0}: the drive now reports {1} media errors, up from {2}. Back up important data.",
+          Hardware.Name, format(Current, sensor.SensorType), format(Previous, sensor.SensorType)),
+        Hardware, sensor);
     }
   }
 
@@ -376,19 +381,20 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     public override AlertText Describe(AlertCondition condition,
       Func<float, SensorType, string> format) {
-      string message = Hardware.Name + ": available spare is " + Reading(spare, format);
-      if (threshold != null && TryRead(threshold, out float limit) && limit > 0)
-        message += " (drive limit " + format(limit, threshold.SensorType) + ")";
+      string message = threshold != null && TryRead(threshold, out float limit) && limit > 0
+        ? TrF("{0}: available spare is {1} (drive limit {2})", Hardware.Name, Reading(spare, format),
+          format(limit, threshold.SensorType))
+        : TrF("{0}: available spare is {1}", Hardware.Name, Reading(spare, format));
       switch (condition) {
         case AlertCondition.Clear:
-          return new AlertText("SSD spare capacity back to normal", message + ".",
+          return new AlertText(Tr("SSD spare capacity back to normal"), message + ".",
             Hardware, spare);
         case AlertCondition.Critical:
-          return new AlertText("SSD spare capacity below the drive's limit",
-            message + ". Back up the data and plan a replacement.", Hardware, spare);
+          return new AlertText(Tr("SSD spare capacity below the drive's limit"),
+            message + ". " + Tr("Back up the data and plan a replacement."), Hardware, spare);
         default:
-          return new AlertText("SSD spare capacity low",
-            message + ". Back up the data and plan a replacement.", Hardware, spare);
+          return new AlertText(Tr("SSD spare capacity low"),
+            message + ". " + Tr("Back up the data and plan a replacement."), Hardware, spare);
       }
     }
   }
@@ -430,12 +436,14 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     public override AlertText Describe(AlertCondition condition,
       Func<float, SensorType, string> format) {
-      string rail = DiagnosticFormat.Plain(nominal) + " V rail";
-      string message = Hardware.Name + ": " + sensor.Name + " reads " + Reading(sensor, format);
+      string rail = DiagnosticFormat.Plain(nominal);
+      string reading = Reading(sensor, format);
       if (condition == AlertCondition.Clear)
-        return new AlertText(rail + " back in range", message + ".", Hardware, sensor);
-      return new AlertText(rail + " out of range", message + "; allowed " +
-        format(Low, SensorType.Voltage) + " to " + format(High, SensorType.Voltage) + ".",
+        return new AlertText(TrF("{0} V rail back in range", rail),
+          TrF("{0}: {1} reads {2}.", Hardware.Name, sensor.Name, reading), Hardware, sensor);
+      return new AlertText(TrF("{0} V rail out of range", rail),
+        TrF("{0}: {1} reads {2}; allowed {3} to {4}.", Hardware.Name, sensor.Name, reading,
+          format(Low, SensorType.Voltage), format(High, SensorType.Voltage)),
         Hardware, sensor);
     }
   }
@@ -466,12 +474,14 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     public override AlertText Describe(AlertCondition condition,
       Func<float, SensorType, string> format) {
-      string message = Hardware.Name + ": " + sensor.Name + " reads " + Reading(sensor, format);
+      string reading = Reading(sensor, format);
       if (condition == AlertCondition.Clear)
-        return new AlertText("CMOS battery back to normal", message + ".", Hardware, sensor);
-      return new AlertText("CMOS battery low", message + ", below " +
-        format(DiagnosticThresholds.CmosBatteryLow, SensorType.Voltage) +
-        ". The coin cell on the motherboard needs replacing soon.", Hardware, sensor);
+        return new AlertText(Tr("CMOS battery back to normal"),
+          TrF("{0}: {1} reads {2}.", Hardware.Name, sensor.Name, reading), Hardware, sensor);
+      return new AlertText(Tr("CMOS battery low"),
+        TrF("{0}: {1} reads {2}, below {3}. The coin cell on the motherboard needs replacing soon.",
+          Hardware.Name, sensor.Name, reading, format(DiagnosticThresholds.CmosBatteryLow, SensorType.Voltage)),
+        Hardware, sensor);
     }
   }
 
@@ -506,13 +516,16 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     public override AlertText Describe(AlertCondition condition,
       Func<float, SensorType, string> format) {
-      string limit = (rule.Direction == AlertDirection.Above ? "above " : "below ") +
-        format(rule.Threshold, sensor.SensorType);
-      string message = Hardware.Name + ": " + sensor.Name + " is " + Reading(sensor, format);
+      string threshold = format(rule.Threshold, sensor.SensorType);
+      string reading = Reading(sensor, format);
       if (condition == AlertCondition.Clear)
-        return new AlertText(sensor.Name + " back to normal", message + ".", Hardware, sensor);
-      return new AlertText(sensor.Name + " " + limit, message + ", " + limit + ".",
-        Hardware, sensor);
+        return new AlertText(TrF("{0} back to normal", sensor.Name),
+          TrF("{0}: {1} is {2}.", Hardware.Name, sensor.Name, reading), Hardware, sensor);
+      if (rule.Direction == AlertDirection.Above)
+        return new AlertText(TrF("{0} above {1}", sensor.Name, threshold),
+          TrF("{0}: {1} is {2}, above {3}.", Hardware.Name, sensor.Name, reading, threshold), Hardware, sensor);
+      return new AlertText(TrF("{0} below {1}", sensor.Name, threshold),
+        TrF("{0}: {1} is {2}, below {3}.", Hardware.Name, sensor.Name, reading, threshold), Hardware, sensor);
     }
   }
 

@@ -16,6 +16,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Health {
 
@@ -260,9 +261,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
         return Math.Max(1, Math.Round(seconds)).ToString("0", c) + " s";
       double minutes = Math.Round(seconds / 60);
       if (minutes < 60)
-        return minutes.ToString("0", c) + " min";
+        return TrF("{0} min", minutes.ToString("0", c));
       int h = (int)(minutes / 60), m = (int)(minutes % 60);
-      return h.ToString(c) + " h" + (m > 0 ? " " + m.ToString(c) + " min" : "");
+      return m > 0 ? TrF("{0} h {1} min", h.ToString(c), m.ToString(c)) : TrF("{0} h", h.ToString(c));
     }
 
     /// <summary>"CPU power-limited 4 min (PL1) during 'game.exe'".</summary>
@@ -302,6 +303,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public const int SchemaVersion = 1;
 
     public static byte[] ToUtf8Bytes(ThrottleReport report) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       using (MemoryStream stream = new MemoryStream())
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream)) {
         Write(w, report);
@@ -325,13 +327,14 @@ namespace OpenHardwareMonitor.Hardware.Health {
         HealthFile.WriteNumber(w, "peakPower", s.PeakPower, 1);
         if (s.TopApp != null)
           w.WriteString("app", s.TopApp);
-        w.WriteString("sentence", s.Sentence);
+        w.WriteString("sentence", ThrottleText.Sentence(s));
         w.WriteEndObject();
       }
       w.WriteEndArray();
     }
 
     public static void Write(Utf8JsonWriter w, ThrottleReport r) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (r == null)
         throw new ArgumentNullException(nameof(r));
       w.WriteStartObject();
@@ -366,6 +369,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     /// <summary>A Markdown section for Export for AI.</summary>
     public static string ToMarkdown(ThrottleReport r) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       StringBuilder md = new StringBuilder();
       md.Append("## Throttling log\n\n");
       if (r.Watched.Count == 0) {
@@ -381,7 +385,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
         }
         md.Append('\n');
         foreach (ThrottleSummary s in list) {
-          md.Append("- ").Append(s.Sentence).Append(" (").Append(s.Episodes.ToString(CultureInfo.InvariantCulture))
+          md.Append("- ").Append(ThrottleText.Sentence(s)).Append(" (").Append(s.Episodes.ToString(CultureInfo.InvariantCulture))
             .Append(s.Episodes == 1 ? " episode" : " episodes");
           if (!double.IsNaN(s.PeakTemperature))
             md.Append(", peak ").Append(s.PeakTemperature.ToString("0", CultureInfo.InvariantCulture)).Append(" °C");

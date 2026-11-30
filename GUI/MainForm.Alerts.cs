@@ -68,7 +68,7 @@ namespace OpenHardwareMonitor.GUI {
       string? cooling = record.RuleId == DiagnosticRules.CoolingWorse ? record.SensorIdentifier : null;
       // Data cap notifications open the data usage details.
       bool dataCap = record.RuleId == DiagnosticRules.DataCap;
-      systemTray.ShowNotification(record.Title, record.Message,
+      systemTray.ShowNotification(record.DisplayTitle, record.DisplayMessage,
         record.Severity == DiagnosticSeverity.Critical ? ToolTipIcon.Error : ToolTipIcon.Warning,
         dataCap ? () => {
           BringWindowForward();
@@ -193,7 +193,7 @@ namespace OpenHardwareMonitor.GUI {
       AlertRecord? latest = alerts.LatestAlert;
       if (latest == null)
         return alerts.Enabled ? Tr("None since OHM Bench started.") : Tr("Alerts are off.");
-      return AlertValueFormat.Time(latest.Time) + "  ·  " + latest.Title;
+      return AlertValueFormat.Time(latest.Time) + "  ·  " + latest.DisplayTitle;
     }
 
     // ---- pausing notifications --------------------------------------------------

@@ -44,8 +44,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           (warnings, TrN(warnings, "Warning", "Warnings"), theme.Warm),
           (Count(alerts, DiagnosticSeverity.Info), Tr("Information"), theme.Signal)
         });
-        FactList list = new FactList(theme, alerts.Select(alert => new FactList.Item(alert.Title,
-          alert.Message, Tint(theme, alert.Severity), AlertValueFormat.Time(alert.Time))));
+        FactList list = new FactList(theme, alerts.Select(alert => new FactList.Item(alert.DisplayTitle,
+          alert.DisplayMessage, Tint(theme, alert.Severity), AlertValueFormat.Time(alert.Time))));
         body.Controls.Add(lamps);
         body.Controls.Add(list);
         body.Resize += delegate {
@@ -82,8 +82,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       StringBuilder text = new StringBuilder();
       foreach (AlertRecord alert in alerts) {
         text.Append(alert.Time.LocalDateTime.ToString("g", CultureInfo.CurrentCulture))
-          .Append("  ").Append(alert.Severity).Append("  ").AppendLine(alert.Title);
-        text.Append("  ").AppendLine(alert.Message);
+          .Append("  ").Append(alert.Severity).Append("  ").AppendLine(alert.DisplayTitle);
+        text.Append("  ").AppendLine(alert.DisplayMessage);
       }
       return text.ToString();
     }

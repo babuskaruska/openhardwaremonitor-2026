@@ -255,6 +255,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// <summary>0 to 1: how far the nearest load is from enough days.</summary>
     public double Progress { get; private set; }
     public string ProgressText { get; private set; } = "";
+    /// <summary><see cref="ProgressText"/> for a lamp: "3 of 7 days  ·  light load".</summary>
+    public string ProgressShort { get; private set; } = "";
     public string Headline { get; private set; } = "";
     public string Limits { get; private set; } = "";
     /// <summary>The row the headline is about, once ready; null while learning.</summary>
@@ -274,7 +276,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     }
 
     /// <summary>"idle", "light load" and so on, inside a sentence.</summary>
-    private static string BandLower(LoadBand band) {
+    public static string BandLower(LoadBand band) {
       switch (band) {
         case LoadBand.Idle: return Tr("idle");
         case LoadBand.Light: return Tr("light load");
@@ -350,6 +352,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         Progress = 0;
         Headline = Tr("There were no steady temperatures from before to compare with.");
         ProgressText = "";
+        ProgressShort = "";
         Limits = Tr("Cooling health needs some days of readings before the work. The new baseline still starts, so a later " +
           "change will show on the Health page.");
         return;
@@ -368,12 +371,16 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         ProgressText = bestDays > 0
           ? TrF("{0} of {1} days at {2}", bestDays.ToString(C), RequiredDays.ToString(C), BandLower(bestBand))
           : TrF("{0} of {1} days", bestDays.ToString(C), RequiredDays.ToString(C));
+        ProgressShort = bestDays > 0
+          ? TrF("{0} of {1} days", bestDays.ToString(C), RequiredDays.ToString(C)) + "  ·  " + BandLower(bestBand)
+          : TrF("{0} of {1} days", bestDays.ToString(C), RequiredDays.ToString(C));
         Headline = TrF("Learning the new normal. The comparison appears once a load has {0} days of steady readings since the work.",
           RequiredDays.ToString(C));
       } else {
         State = MaintenanceState.Ready;
         Progress = 1;
         ProgressText = "";
+        ProgressShort = "";
         Lead = PickLead(ready);
         Headline = Summary(ready, Lead);
       }

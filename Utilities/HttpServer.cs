@@ -30,6 +30,7 @@ using OpenHardwareMonitor.Hardware.Energy;
 using OpenHardwareMonitor.Hardware.Health;
 using OpenHardwareMonitor.Hardware.Integrations;
 using OpenHardwareMonitor.Hardware.Maintenance;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Utilities {
 
@@ -783,15 +784,18 @@ namespace OpenHardwareMonitor.Utilities {
 
     private void SendDiagnostics(HttpListenerResponse response, bool markdown,
       bool headOnly) {
-      DiagnosticSnapshot? snapshot = OnUiThread(
-        () => CaptureLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
-          ApplicationName = "OHM Bench",
-          Cooling = CoolingHealth?.LatestReport,
-          Energy = EnergyReportOrNull(),
-          DriveWear = DriveWear?.LatestReport,
-          Throttling = Throttling?.LatestReport,
-          NetworkUsage = NetworkUsage?.LatestReport
-        })), DiagnosticsTimeout);
+      // The API is English; the scope is per thread, so it is set on the UI thread too.
+      DiagnosticSnapshot? snapshot = OnUiThread(() => {
+        using (Translations.Scope(Catalog.English))
+          return CaptureLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
+            ApplicationName = "OHM Bench",
+            Cooling = CoolingHealth?.LatestReport,
+            Energy = EnergyReportOrNull(),
+            DriveWear = DriveWear?.LatestReport,
+            Throttling = Throttling?.LatestReport,
+            NetworkUsage = NetworkUsage?.LatestReport
+          }));
+      }, DiagnosticsTimeout);
       if (snapshot == null) {
         SendText(response, 503, "Sensor data is temporarily unavailable.",
           headOnly);
@@ -862,7 +866,9 @@ namespace OpenHardwareMonitor.Utilities {
       }
       byte[] body;
       try {
-        body = EnergyFormat.ToUtf8Bytes(energy.Report());
+        // The price description is written when the report is built: in English for the API.
+        using (Translations.Scope(Catalog.English))
+          body = EnergyFormat.ToUtf8Bytes(energy.Report());
       } catch (Exception) {
         SendText(response, 500, "The energy report could not be generated.", headOnly);
         return;

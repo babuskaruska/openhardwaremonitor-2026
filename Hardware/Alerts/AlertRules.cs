@@ -45,9 +45,28 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     /// </summary>
     public string RuleId { get; internal set; } = "";
 
+    /// <summary>
+    /// In English, as the API, diagnostics and Export for AI give it; see
+    /// <see cref="DisplayTitle"/> for the app.
+    /// </summary>
     public string Title { get; internal set; } = "";
 
+    /// <summary>In English, as <see cref="Title"/>; see <see cref="DisplayMessage"/>.</summary>
     public string Message { get; internal set; } = "";
+
+    private string? displayTitle, displayMessage;
+
+    /// <summary><see cref="Title"/> in the language of the app, written when the alert was raised.</summary>
+    public string DisplayTitle {
+      get { return displayTitle ?? Title; }
+      internal set { displayTitle = value; }
+    }
+
+    /// <summary><see cref="Message"/> in the language of the app.</summary>
+    public string DisplayMessage {
+      get { return displayMessage ?? Message; }
+      internal set { displayMessage = value; }
+    }
 
     public string? HardwareName { get; internal set; }
 

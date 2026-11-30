@@ -139,7 +139,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Add(caption, w => caption.MeasureHeight(w), 10);
       AddButton("Save…", ButtonKind.Primary, Save);
       AddButton("Copy summary", ButtonKind.Secondary, () => {
-        DiagnosticsExport.TryCopyToClipboard(report.ToSummary());
+        DiagnosticsExport.TryCopyToClipboard(report.ToSummary(true));
         Copied?.Invoke();
       });
       AddButton("Close", ButtonKind.Subtle, Close);
@@ -172,9 +172,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     internal static List<FactList.Item> Items(InventoryReport report) {
       List<FactList.Item> items = new List<FactList.Item>();
-      foreach (string line in report.ToSummary().Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries)) {
+      string[] lines = report.ToSummary(true).Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
+      // The last line is "Report: OHM Bench 1.2, date" (in the interface language), not a fact.
+      for (int i = 0; i < lines.Length - 1; i++) {
+        string line = lines[i];
         int colon = line.IndexOf(": ", StringComparison.Ordinal);
-        if (colon <= 0 || line.StartsWith("Report:", StringComparison.Ordinal))
+        if (colon <= 0)
           continue;
         items.Add(new FactList.Item(line.Substring(0, colon), line.Substring(colon + 2)));
       }

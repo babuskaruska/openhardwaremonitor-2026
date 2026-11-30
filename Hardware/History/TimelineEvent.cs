@@ -236,7 +236,41 @@ namespace OpenHardwareMonitor.Hardware.History {
           return TrF("{0} (dated {1})", detail.Substring(0, dated),
             detail.Substring(dated + 8, detail.Length - dated - 9));
       }
+      if (e.Kind == TimelineEventKind.PawnIoChanged || e.Kind == TimelineEventKind.MemoryChanged)
+        return SnapshotValues(detail);
       return detail;
+    }
+
+    /// <summary>
+    /// "Yes, version 2.1 → not installed", "31.8 GB usable, 2 modules → …":
+    /// the English words <see cref="HardwareSnapshot"/> keeps, translated
+    /// piece by piece; numbers, versions and sizes stay as they are.
+    /// </summary>
+    private static string SnapshotValues(string detail) {
+      string[] sides = detail.Split(" → ");
+      for (int i = 0; i < sides.Length; i++) {
+        string[] pieces = sides[i].Split(", ");
+        for (int j = 0; j < pieces.Length; j++)
+          pieces[j] = SnapshotValue(pieces[j]);
+        sides[i] = string.Join(", ", pieces);
+      }
+      return string.Join(" → ", sides);
+    }
+
+    private static string SnapshotValue(string piece) {
+      if (piece == "not installed")
+        return Tr("not installed");
+      string? rest;
+      if ((rest = Before(piece, " GB usable")) != null)
+        return TrF("{0} GB usable", rest);
+      if (((rest = Before(piece, " modules")) != null || (rest = Before(piece, " module")) != null) &&
+        long.TryParse(rest, NumberStyles.Integer, CultureInfo.CurrentCulture, out long modules))
+        return TrN(modules, "{0} module", "{0} modules");
+      return piece;
+    }
+
+    private static string? Before(string text, string suffix) {
+      return text.EndsWith(suffix, StringComparison.Ordinal) ? text.Substring(0, text.Length - suffix.Length) : null;
     }
 
     private static string? After(string text, string prefix) {

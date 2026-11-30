@@ -22,6 +22,7 @@ using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Alerts;
 using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -121,11 +122,15 @@ namespace OpenHardwareMonitor.GUI {
       try {
         Cursor.Current = Cursors.WaitCursor;
         // Cooling health keeps its own copy of its data; read it outside the hardware lock.
+        // The engines that keep their latest report are read in the app's
+        // language (an English evaluation would be kept and shown); the
+        // rest, built just for this, and the files are English.
         Hardware.Health.CoolingReport? cooling = TryGetCoolingReport();
-        Hardware.Energy.EnergyReport? energy = TryGetEnergyReport();
         Hardware.Health.DriveWearReport? driveWear = TryGet(DriveWearReport, "Drive wear");
         Hardware.Health.ThrottleReport? throttling = TryGet(ThrottleReport, "Throttling log");
         Hardware.Network.NetworkUsageReport? networkUsage = TryGet(NetworkUsageReport, "Network data usage");
+        using IDisposable english = Translations.Scope(Catalog.English);
+        Hardware.Energy.EnergyReport? energy = TryGetEnergyReport();
         string? stress = TryGet(StressSummary, "Stress tests");
         DiagnosticSnapshot snapshot;
         lock (hardwareLock ?? new object())
