@@ -17,6 +17,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using OpenHardwareMonitor.Localization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -231,7 +232,11 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           if (b < 0)
             return false;
           StressCertificate c = Parse(Encoding.UTF8.GetBytes(html.Substring(a, b - a)));
-          return Verify(c) && string.Equals(Html(c), html, StringComparison.Ordinal);
+          // The page is compared in the language it was written in (its
+          // lang attribute); the checksum covers only the data, never the
+          // translated labels around it.
+          Catalog? language = Translations.Get(PageLanguage(html)) ?? (PageLanguage(html) == "en" ? Catalog.English : null);
+          return language != null && Verify(c) && string.Equals(Html(c, language), html, StringComparison.Ordinal);
         }
         if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) {
           string json = Path.ChangeExtension(path, ".json");
@@ -306,6 +311,14 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     // ---- HTML -----------------------------------------------------------------------------
 
+    /// <summary>
+    /// Escapes the fixed (translated) text of the page: only &amp;, &lt; and
+    /// &gt;, as the English page always had them, so pages written before
+    /// translations still compare equal.
+    /// </summary>
+    private static string HtmlText(string text) =>
+      text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
     /// <summary>Escapes the characters HTML gives meaning to; everything else stays as UTF-8 text.</summary>
     private static string E(string text) {
       var sb = new StringBuilder(text.Length + 8);
@@ -329,10 +342,34 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// type, the facts in two tables, inline SVG charts and the data
     /// embedded for checking. The same certificate always gives the same bytes.
     /// </summary>
-    public static string Html(StressCertificate c) {
+    public static string Html(StressCertificate c) => Html(c, Translations.Current);
+
+    /// <summary>
+    /// The page in <paramref name="language"/>: labels, headings and the
+    /// date are translated; the certificate's own data (and so its
+    /// checksum) is the same in every language. The language is named in
+    /// the page's lang attribute, which <see cref="VerifyFile"/> reads.
+    /// </summary>
+    public static string Html(StressCertificate c, Catalog language) {
+      using (Translations.Scope(language))
+        return HtmlInScope(c, language);
+    }
+
+    /// <summary>The lang attribute of a certificate page, "en" when there is none.</summary>
+    internal static string PageLanguage(string html) {
+      const string Marker = "<html lang=\"";
+      int a = html.IndexOf(Marker, StringComparison.Ordinal);
+      if (a < 0)
+        return "en";
+      a += Marker.Length;
+      int b = html.IndexOf('"', a);
+      return b > a && b - a <= 16 ? html.Substring(a, b - a) : "en";
+    }
+
+    private static string HtmlInScope(StressCertificate c, Catalog language) {
       var sb = new StringBuilder();
-      string title = "Stability certificate " + c.Id;
-      sb.Append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
+      string title = TrF("Stability certificate {0}", c.Id);
+      sb.Append("<!DOCTYPE html>\n<html lang=\"").Append(E(language.Id)).Append("\">\n<head>\n<meta charset=\"utf-8\">\n");
       sb.Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
       sb.Append("<title>").Append(E(title)).Append("</title>\n<style>\n");
       sb.Append(":root{--bg:#0E0F11;--surface:#16171A;--sunken:#212327;--border:#26282D;--text:#ECEBE7;--text2:#A3A29C;--text3:#84837F;--signal:#4FD1B5;--warm:#F2B33D;--hot:#FF5A4E}\n");
@@ -357,38 +394,40 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       sb.Append("</style>\n</head>\n<body>\n<div class=\"page\">\n<header>\n");
       sb.Append("<svg class=\"mark\" width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><rect width=\"40\" height=\"40\" rx=\"9\" fill=\"#16171A\" stroke=\"#26282D\"/>");
       sb.Append("<polyline points=\"7,26 13,26 16,15 21,31 25,11 28,26 33,26\" fill=\"none\" stroke=\"#4FD1B5\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>\n");
-      sb.Append("<div><h1>Stability certificate</h1><p class=\"sub\">OHM Bench · ").Append(E(c.Id)).Append("</p></div>\n</header>\n");
+      sb.Append("<div><h1>").Append(HtmlText(Tr("Stability certificate"))).Append("</h1><p class=\"sub\">OHM Bench · ").Append(E(c.Id)).Append("</p></div>\n</header>\n");
 
-      sb.Append("<section class=\"card\"><div class=\"verdict\"><span class=\"lamp\"></span>Passed: ")
-        .Append(E(StressText.KindName(c.Kind)));
+      sb.Append("<section class=\"card\"><div class=\"verdict\"><span class=\"lamp\"></span>")
+        .Append(HtmlText(TrF("Passed: {0}", StressText.KindName(c.Kind))));
       if (c.Kind != StressKind.Memory && c.Kind != StressKind.Gpu)
         sb.Append(" · ").Append(E(StressText.IntensityName(c.Kind == StressKind.Power ? StressIntensity.Extreme : c.Intensity)));
       sb.Append(" · ").Append(E(StressText.Duration(c.Duration.TotalSeconds))).Append("</div>\n");
       sb.Append("<p class=\"summary\">").Append(E(c.Summary)).Append("</p>\n");
-      sb.Append("<p class=\"summary\">Issued ").Append(E(c.IssuedUtc.ToString("d MMMM yyyy, HH:mm 'UTC'", CultureInfo.InvariantCulture)))
-        .Append(" by OHM Bench ").Append(E(c.AppVersion)).Append(".</p></section>\n");
+      // The date pattern is translatable too ("d. MMMM yyyy" in Estonian); English keeps the invariant month names.
+      CultureInfo dates = language.IsSource ? CultureInfo.InvariantCulture : language.Culture;
+      sb.Append("<p class=\"summary\">").Append(HtmlText(TrF("Issued {0} by OHM Bench {1}.",
+        c.IssuedUtc.ToString(Tr("d MMMM yyyy, HH:mm 'UTC'"), dates), c.AppVersion))).Append("</p></section>\n");
 
       sb.Append("<div class=\"grid\">\n");
-      Table(sb, "System", c.System);
-      Table(sb, "Results", c.Results);
+      Table(sb, Tr("System"), c.System);
+      Table(sb, Tr("Results"), c.Results);
       sb.Append("</div>\n");
 
       if (c.Notes.Count > 0) {
-        sb.Append("<section class=\"card\" style=\"margin-top:16px\"><h2>Notes</h2><ul>");
+        sb.Append("<section class=\"card\" style=\"margin-top:16px\"><h2>").Append(HtmlText(Tr("Notes"))).Append("</h2><ul>");
         foreach (string n in c.Notes)
           sb.Append("<li>").Append(E(n)).Append("</li>");
         sb.Append("</ul></section>\n");
       }
 
       sb.Append("<div class=\"charts\">\n");
-      Chart(sb, c, "Temperatures", "°C", new[] { "cpu-temp", "gpu-temp", "gpu-hotspot" });
-      Chart(sb, c, "Power", "W", new[] { "cpu-power", "gpu-power", "wall-power" });
-      Chart(sb, c, "Clocks", "MHz", new[] { "cpu-clock", "gpu-clock" });
+      Chart(sb, c, Tr("Temperatures"), "°C", new[] { "cpu-temp", "gpu-temp", "gpu-hotspot" });
+      Chart(sb, c, Tr("Power"), "W", new[] { "cpu-power", "gpu-power", "wall-power" });
+      Chart(sb, c, Tr("Clocks"), "MHz", new[] { "cpu-clock", "gpu-clock" });
       sb.Append("</div>\n");
 
-      sb.Append("<footer><p>Checksum (SHA-256 over the certificate's data): <code>").Append(E(c.Checksum)).Append("</code></p>\n");
-      sb.Append("<p>The checksum shows whether this file was changed after it was written. It is not a signature: it cannot prove who made the file. ");
-      sb.Append("OHM Bench checks it with Verify certificate.</p></footer>\n");
+      sb.Append("<footer><p>").Append(HtmlText(Tr("Checksum (SHA-256 over the certificate's data):"))).Append(" <code>").Append(E(c.Checksum)).Append("</code></p>\n");
+      sb.Append("<p>").Append(HtmlText(Tr("The checksum shows whether this file was changed after it was written. It is not a signature: it cannot prove who made the file. " +
+        "OHM Bench checks it with Verify certificate."))).Append("</p></footer>\n");
       sb.Append(EmbedStart).Append(Encoding.UTF8.GetString(Write(c, true, false))).Append(EmbedEnd).Append('\n');
       sb.Append("</div>\n</body>\n</html>\n");
       return sb.ToString();
@@ -397,7 +436,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     private static void Table(StringBuilder sb, string heading, IReadOnlyList<KeyValuePair<string, string>> rows) {
       sb.Append("<section class=\"card\"><h2>").Append(E(heading)).Append("</h2><table>");
       foreach (var r in rows)
-        sb.Append("<tr><td class=\"k\">").Append(E(r.Key)).Append("</td><td>").Append(E(r.Value)).Append("</td></tr>");
+        sb.Append("<tr><td class=\"k\">").Append(E(Tr(r.Key))).Append("</td><td>").Append(E(r.Value)).Append("</td></tr>");
       sb.Append("</table></section>\n");
     }
 
@@ -439,7 +478,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       for (int i = 0; i <= 4; i++) {
         double px = L + pw * i / 4;
         sb.Append("<text x=\"").Append(F(px, "0.0")).Append("\" y=\"").Append(H - 6).Append("\" text-anchor=\"")
-          .Append(i == 0 ? "start" : i == 4 ? "end" : "middle").Append("\">").Append(F(minutes * i / 4, "0")).Append(" min</text>");
+          .Append(i == 0 ? "start" : i == 4 ? "end" : "middle").Append("\">").Append(HtmlText(TrF("{0} min", F(minutes * i / 4, "0")))).Append("</text>");
       }
       for (int k = 0; k < lines.Count; k++) {
         StressSeries s = lines[k];

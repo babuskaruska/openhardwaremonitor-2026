@@ -721,3 +721,4 @@ Hardware/History/TimelineEvent.cs	 GB usable
 Hardware/History/TimelineEvent.cs	 modules
 Hardware/History/TimelineEvent.cs	 module
 GUI/Modern/SensorText.cs	Probe thermometer
+GUI/MainForm.Energy.cs	Electricity price

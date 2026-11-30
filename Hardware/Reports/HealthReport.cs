@@ -360,6 +360,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         case "Crashes": return Tr("Crashes");
         case "Power supply": return Tr("Power supply");
         case "Updates": return Tr("Updates");
+        case "Fans": return Tr("Fans");
+        case "Changes over time": return Tr("Changes over time");
         default: return area;
       }
     }

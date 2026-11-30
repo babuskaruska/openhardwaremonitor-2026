@@ -156,3 +156,7 @@ Hardware/Notifications/NotificationPayloads.cs	Home Assistant over MQTT is sent 
 Hardware/Notifications/NotificationPayloads.cs	The notify service is a name such as mobile_app_pixel_8: letters, digits and _.
 Hardware/Notifications/NotificationPayloads.cs	Home Assistant needs a long-lived access token (your profile › Security).
 Hardware/Notifications/NotificationDispatcher.cs	Not set up.
+Hardware/Stress/StressHistory.cs	Processor
+Hardware/Stress/StressHistory.cs	Graphics card
+Hardware/Stress/StressHistory.cs	Memory
+Hardware/Stress/StressHistory.cs	Motherboard

@@ -58,8 +58,13 @@ namespace OpenHardwareMonitor.Localization {
     /// </summary>
     public static CultureInfo Culture {
       get {
-        Catalog c = Current;
-        return c.IsSource ? CultureInfo.CurrentCulture : c.Culture;
+        Catalog? s = scoped;
+        Catalog c = s ?? current;
+        if (!c.IsSource)
+          return c.Culture;
+        // English for machine output (a scope) while another language is
+        // chosen: the invariant culture, not the language's decimal comma.
+        return s != null && !current.IsSource ? CultureInfo.InvariantCulture : CultureInfo.CurrentCulture;
       }
     }
 
