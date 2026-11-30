@@ -77,7 +77,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TabStop = false;
       AccessibleRole = AccessibleRole.Grouping;
 
-      bandPicker = new SegmentedControl { Items = HealthText.BandNames, SelectedIndex = 0, AccessibleName = "Trend load" };
+      bandPicker = new SegmentedControl { Items = HealthText.BandNames, SelectedIndex = 0, AccessibleName = Tr("Trend load") };
       bandPicker.SelectedIndexChanged += delegate {
         if (bandPicker.SelectedIndex < 0)
           return;
@@ -85,9 +85,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         chartBand = (LoadBand)bandPicker.SelectedIndex;
         Invalidate(Rectangle.Inflate(Rectangle.Union(chartBounds, chartHeaderBounds), S(4), S(4)));
       };
-      baselineButton = new ModernButton { Text = "I cleaned / repasted it: set new baseline" };
+      baselineButton = new ModernButton { Text = Tr("I cleaned / repasted it: set new baseline") };
       baselineButton.Click += delegate { BaselineRequested?.Invoke(this, EventArgs.Empty); };
-      detailsButton = new ModernButton { Text = "Details", Kind = ButtonKind.Subtle };
+      detailsButton = new ModernButton { Text = Tr("Details"), Kind = ButtonKind.Subtle };
       detailsButton.Click += delegate { Expanded = !Expanded; };
       // Tab order follows reading order: the trend's load, then the actions.
       bandPicker.TabIndex = 0;
@@ -137,7 +137,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (expanded == value)
           return;
         expanded = value;
-        detailsButton.Text = value ? "Hide details" : "Details";
+        detailsButton.Text = value ? Tr("Hide details") : Tr("Details");
         layoutWidth = -1;
         Invalidate();
         HeightChanged?.Invoke(this, EventArgs.Empty);
@@ -450,12 +450,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static string LearningStatus(ComponentHealth c) {
       int left = c.Learning.RequiredDays - c.Learning.BaselineDays;
       string text = c.Learning.BaselineDays == 0
-        ? "Nothing steady recorded yet. Keep using the PC as usual."
-        : "About " + HealthText.Count(left, "more day", "more days") + " of normal use until the baseline is complete.";
+        ? Tr("Nothing steady recorded yet. Keep using the PC as usual.")
+        : TrN(left, "About {0} more day of normal use until the baseline is complete.",
+          "About {0} more days of normal use until the baseline is complete.");
       bool heavyMissing = (c.Kind == CoolingComponentKind.Cpu || c.Kind == CoolingComponentKind.Gpu) &&
         c.Band(LoadBand.Heavy).BaselineDays == 0;
       if (heavyMissing)
-        text += " Heavy load needs a game or a benchmark.";
+        text += " " + Tr("Heavy load needs a game or a benchmark.");
       return text;
     }
 
@@ -607,7 +608,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void DrawTableHead(Graphics g, Rectangle t, params (string Text, int Right)[] columns) {
       int y = t.Top;
-      Write(g, "LOAD", captionFont!, new Rectangle(t.Left, y, S(80), captionFont!.Height), theme.TextTertiary);
+      Write(g, Tr("LOAD"), captionFont!, new Rectangle(t.Left, y, S(80), captionFont!.Height), theme.TextTertiary);
       foreach ((string text, int right) in columns)
         TextRight(g, Theme.Caption(text), captionFont, right, y, theme.TextTertiary);
       Rule(g, t.Top + captionFont.Height + S(6), t.Left, t.Right);
@@ -627,8 +628,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void DrawBandTable(Graphics g, Rectangle t) {
       ComponentHealth c = component!;
       Columns col = ColumnsFor(t);
-      string versus = c.Learning.FromUser ? "New baseline" : "First week";
-      DrawTableHead(g, t, (versus, col.Baseline), ("Now", col.Now), ("Change", col.MeterRight));
+      string versus = c.Learning.FromUser ? Tr("New baseline") : Tr("First week");
+      DrawTableHead(g, t, (versus, col.Baseline), (Tr("Now"), col.Now), (Tr("Change"), col.MeterRight));
       int y = t.Top + captionFont!.Height + S(10);
       int row = RowHeight;
       for (int i = 0; i < 4; i++) {
@@ -668,9 +669,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
             Math.Min(1, magnitude), ChangeSegments, state);
         } else {
           string learning = band.BaselineDays < band.RequiredBaselineDays
-            ? "learning  ·  " + band.BaselineDays.ToString(System.Globalization.CultureInfo.CurrentCulture) +
-              " of " + band.RequiredBaselineDays.ToString(System.Globalization.CultureInfo.CurrentCulture) + " days"
-            : "no recent days";
+            ? Tr("learning") + "  ·  " + string.Format(System.Globalization.CultureInfo.CurrentCulture,
+              TrNFormat(band.RequiredBaselineDays, "{0} of {1} day", "{0} of {1} days"), band.BaselineDays, band.RequiredBaselineDays)
+            : Tr("no recent days");
           TextRight(g, learning, rowFont, col.MeterRight, labelY, theme.TextTertiary);
         }
         y += row;
@@ -694,7 +695,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int daysRight = t.Right - Math.Max(S(90), (int)(t.Width * 0.18));
       int meterLeft = t.Left + Math.Max(S(90), (int)(t.Width * 0.2));
       int meterRight = Math.Min(meterLeft + S(200), daysRight - S(90));
-      DrawTableHead(g, t, ("Days learned", daysRight), ("Steady time", timeRight));
+      DrawTableHead(g, t, (Tr("Days learned"), daysRight), (Tr("Steady time"), timeRight));
       int y = t.Top + captionFont!.Height + S(10);
       int row = RowHeight;
       for (int i = 0; i < 4; i++) {
@@ -708,8 +709,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         int required = Math.Max(1, band.RequiredBaselineDays);
         DrawMeter(g, new Rectangle(meterLeft, y + (row - S(10)) / 2, meterRight - meterLeft, S(10)),
           Math.Min(1, band.BaselineDays / (double)required), required, theme.Signal);
-        string days = band.BaselineDays.ToString(System.Globalization.CultureInfo.CurrentCulture) + " of " +
-          required.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        string days = TrF("{0} of {1}", band.BaselineDays.ToString(System.Globalization.CultureInfo.CurrentCulture),
+          required.ToString(System.Globalization.CultureInfo.CurrentCulture));
         TextRight(g, days, valueFont, daysRight, textY, band.BaselineDays > 0 ? theme.Text : theme.TextTertiary);
         double hours = band.Baseline?.Hours ?? 0;
         TextRight(g, hours > 0 ? HealthText.Hours(hours) : "—", valueFont, timeRight, textY,
@@ -762,10 +763,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool ambient = report != null && report.AmbientKnown;
       Rectangle head = chartHeaderBounds;
       int room = Math.Max(S(40), bandPicker.Left - head.Left - S(12));
-      string what = "Weekly";
+      string what = Tr("Weekly");
       foreach (string candidate in ambient
-        ? new[] { "Weekly  ·  above room temperature", "Weekly  ·  above room" }
-        : new[] { "Weekly  ·  temperature" }) {
+        ? new[] { Tr("Weekly") + "  ·  " + Tr("above room temperature"), Tr("Weekly") + "  ·  " + Tr("above room") }
+        : new[] { Tr("Weekly") + "  ·  " + Tr("temperature") }) {
         if (Measure(Theme.Caption(candidate), captionFont!).Width <= room) {
           what = candidate;
           break;
@@ -795,7 +796,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         using (GraphicsPath frame = Theme.RoundedRect(new RectangleF(area.Left + 0.5f, area.Top + 0.5f,
           area.Width - 1, area.Height - 1), S(Theme.RadiusSmall)))
           g.FillPath(PaintCache.Brush(Theme.Blend(theme.Surface, theme.SurfaceSunken, 0.45f)), frame);
-        string empty = "No steady weeks in " + HealthText.Band(chartBand).ToLowerInvariant() + " use yet";
+        string empty = TrF("No steady weeks in {0} use yet", HealthText.Band(chartBand).ToLowerInvariant());
         TextRenderer.DrawText(g, empty, rowFont, area, theme.TextTertiary,
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         return;
@@ -870,7 +871,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       while (month < last) {
         float x = X(month);
         string label = Theme.Caption(month.ToString(month.Month == 1 ? "MMM yyyy" : "MMM",
-          System.Globalization.CultureInfo.InvariantCulture));
+          EnergyText.DateCulture));
         Size size = Measure(label, axisFont);
         g.DrawLine(PaintCache.Pen(guide, Math.Max(1f, S(1))), (int)x, plot.Bottom, (int)x, plot.Bottom + S(4));
         if (x - size.Width / 2f > lastLabelRight + S(10) && x + size.Width / 2f <= area.Right) {
@@ -892,7 +893,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             continue;
           using (Pen pen = new Pen(theme.TextTertiary, Math.Max(1f, S(1))) { DashPattern = new[] { 2f, 3f } })
             g.DrawLine(pen, x, plot.Top - S(10), x, plot.Bottom);
-          string label = Theme.Caption(string.IsNullOrEmpty(ev.Note) ? "New baseline" : ev.Note!);
+          string label = Theme.Caption(string.IsNullOrEmpty(ev.Note) ? Tr("New baseline") : ev.Note!);
           Size size = Measure(label, axisFont);
           int lx = (int)x + S(4);
           if (lx + size.Width > plot.Right)
@@ -931,7 +932,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // The baseline's name on top, on the side away from the line's start.
       if (!double.IsNaN(baseline)) {
         float y = Y(baseline);
-        string label = Theme.Caption(c.Learning.FromUser ? "New baseline" : "Baseline");
+        string label = Theme.Caption(c.Learning.FromUser ? Tr("New baseline") : Tr("Baseline"));
         Size size = Measure(label, axisFont);
         bool above = line[0].Y > y || line[0].X > plot.Left + size.Width + S(16);
         Rectangle tag = new Rectangle(plot.Left + S(2), above ? (int)y - size.Height - S(3) : (int)y + S(3),
@@ -953,21 +954,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private List<(string Label, string Value)> DetailFacts() {
       ComponentHealth c = component!;
       List<(string, string)> facts = new List<(string, string)>();
-      facts.Add(("Temperature", c.SensorName + (c.HardwareName.Length > 0 ? "  ·  " + c.HardwareName : "")));
+      facts.Add((Tr("Temperature"), c.SensorName + (c.HardwareName.Length > 0 ? "  ·  " + c.HardwareName : "")));
       if (!string.IsNullOrEmpty(c.SecondaryName))
-        facts.Add(("Hot spot", c.SecondaryName!));
+        facts.Add((Tr("Hot spot"), c.SecondaryName!));
       if (!string.IsNullOrEmpty(c.FanName))
-        facts.Add(("Fan", c.FanName!));
+        facts.Add((Tr("Fan"), c.FanName!));
       CoolingReference reference = c.Band(LoadBand.Idle).Reference;
       string room = report != null && report.AmbientKnown
-        ? report.AmbientSensorName ?? "Motherboard sensor"
-        : reference == CoolingReference.OtherComponents ? "Not measured; compared with the other parts' idle temperatures"
-        : "Not measured; absolute temperatures with wider margins";
-      facts.Add(("Room temperature", room));
-      facts.Add(("Baseline", c.Learning.FromUser
-        ? "Set by you, from " + HealthText.Date(c.Learning.BaselineStart)
-        : "First week, from " + HealthText.Date(c.Learning.BaselineStart)));
-      facts.Add(("Data since", HealthText.Date(c.FirstSeen) + "  ·  " + HealthText.Count(c.DaysRecorded, "day", "days")));
+        ? report.AmbientSensorName ?? Tr("Motherboard sensor")
+        : reference == CoolingReference.OtherComponents ? Tr("Not measured; compared with the other parts' idle temperatures")
+        : Tr("Not measured; absolute temperatures with wider margins");
+      facts.Add((Tr("Room temperature"), room));
+      facts.Add((Tr("Baseline"), c.Learning.FromUser
+        ? TrF("Set by you, from {0}", HealthText.Date(c.Learning.BaselineStart))
+        : TrF("First week, from {0}", HealthText.Date(c.Learning.BaselineStart))));
+      facts.Add((Tr("Data since"), HealthText.Date(c.FirstSeen) + "  ·  " + TrN(c.DaysRecorded, "{0} day", "{0} days")));
       return facts;
     }
 
@@ -985,7 +986,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ComponentHealth c = component!;
       Rule(g, b.Top - S(10), b.Left, b.Right);
       int y = b.Top + S(4);
-      Write(g, "DETAILS FOR ENTHUSIASTS", captionFont!, new Rectangle(b.Left, y, b.Width, captionFont!.Height),
+      Write(g, Tr("DETAILS FOR ENTHUSIASTS"), captionFont!, new Rectangle(b.Left, y, b.Width, captionFont!.Height),
         theme.TextSecondary);
       y += captionFont.Height + S(10);
 
@@ -994,8 +995,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int[] rights = {
         t.Left + (int)(t.Width * 0.40), t.Left + (int)(t.Width * 0.62), t.Left + (int)(t.Width * 0.82), t.Right
       };
-      DrawTableHead(g, t, ("°C/W  base → now", rights[0]), ("Fan RPM  base → now", rights[1]),
-        ("Days  base · recent", rights[2]), ("Steady hours", rights[3]));
+      DrawTableHead(g, t, (Tr("°C/W  base → now"), rights[0]), (Tr("Fan RPM  base → now"), rights[1]),
+        (Tr("Days  base · recent"), rights[2]), (Tr("Steady hours"), rights[3]));
       int ry = t.Top + captionFont.Height + S(10);
       for (int i = 0; i < 4; i++) {
         CoolingBandHealth band = c.Bands[i];

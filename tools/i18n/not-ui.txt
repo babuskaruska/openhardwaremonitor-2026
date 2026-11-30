@@ -4,3 +4,68 @@
 # file<TAB>text for one literal. Paths are relative to the repository root.
 Hardware/Localization/Catalog.cs
 Hardware/Localization/Translations.cs
+# Group C2: sensor names the widgets look up, undo step names (never shown), syntax examples, product names.
+GUI/Modern/GameLabText.cs	Kernel
+GUI/Modern/HealthReportImage.cs	OHM Bench
+GUI/Modern/HealthReportImage.cs	OHM Bench 
+GUI/Modern/HealthText.cs	0 min
+GUI/Panels/PanelDesignerCanvas.cs	Move
+GUI/Panels/PanelDesignerCanvas.cs	Resize
+GUI/Panels/PanelDesignerCanvas.cs	Nudge
+GUI/Panels/PanelDesignerProperties.cs	Edit 
+GUI/Panels/PanelDesignerProperties.cs	Remove background
+GUI/Panels/PanelDesignerProperties.cs	70 @warm; 85 @hot
+GUI/Widgets/WidgetFeed.cs	CPU Package
+GUI/Widgets/WidgetFeed.cs	Core (Tctl/Tdie)
+GUI/Widgets/WidgetFeed.cs	CPU Tctl
+GUI/Widgets/WidgetFeed.cs	Core (Tctl)
+GUI/Widgets/WidgetFeed.cs	Tctl
+GUI/Widgets/WidgetFeed.cs	Tdie
+GUI/Widgets/WidgetFeed.cs	CPU Core Max
+GUI/Widgets/WidgetFeed.cs	Core Max
+GUI/Widgets/WidgetFeed.cs	Package
+GUI/Widgets/WidgetFeed.cs	CPU PPT
+GUI/Widgets/WidgetFeed.cs	GPU Core
+GUI/Widgets/WidgetFeed.cs	GPU Package
+GUI/Widgets/WidgetFeed.cs	GPU Temperature
+GUI/Widgets/WidgetFeed.cs	GPU Edge
+GUI/Widgets/WidgetFeed.cs	GPU Hot Spot
+GUI/Widgets/WidgetFeed.cs	GPU Hotspot
+GUI/Widgets/WidgetFeed.cs	GPU Junction
+GUI/Widgets/WidgetFeed.cs	Hot Spot
+GUI/Widgets/WidgetFeed.cs	GPU Power
+GUI/Widgets/WidgetFeed.cs	GPU PPT
+GUI/Widgets/WidgetFeed.cs	GPU Total
+GUI/Widgets/WidgetFeed.cs	GPU Board Power
+GUI/Widgets/WidgetFeed.cs	Temperature
+GUI/Widgets/WidgetFeed.cs	Composite Temperature
+GUI/Widgets/WidgetFeed.cs	Drive Temperature
+GUI/Widgets/WidgetFeed.cs	Airflow Temperature
+GUI/Widgets/WidgetFeed.cs	Total Activity
+GUI/Widgets/WidgetFeed.cs	Activity
+GUI/Widgets/WidgetFeed.cs	Memory
+GUI/Widgets/WidgetFeed.cs	CPU Total
+GUI/Widgets/WidgetFeed.cs	Total
+GUI/Widgets/WidgetFeed.cs	GPU Memory Used
+GUI/Widgets/WidgetFeed.cs	D3D Dedicated Memory Used
+GUI/Widgets/WidgetFeed.cs	GPU Memory Total
+GUI/Widgets/WidgetFeed.cs	D3D Dedicated Memory Total
+GUI/Widgets/WidgetFeed.cs	Used Memory
+GUI/Widgets/WidgetFeed.cs	Available Memory
+GUI/Widgets/WidgetFeed.cs	Virtual Memory
+GUI/Widgets/WidgetFeed.cs	Used Space
+GUI/Widgets/WidgetFeed.cs	Read Rate
+GUI/Widgets/WidgetFeed.cs	Read Speed
+GUI/Widgets/WidgetFeed.cs	Write Rate
+GUI/Widgets/WidgetFeed.cs	Write Speed
+GUI/Widgets/WidgetFeed.cs	Remaining Life
+GUI/Widgets/WidgetFeed.cs	Download Speed
+GUI/Widgets/WidgetFeed.cs	Upload Speed
+GUI/Widgets/WidgetFeed.cs	Data Downloaded
+GUI/Widgets/WidgetFeed.cs	Data Uploaded
+GUI/Widgets/WidgetFeed.cs	Network Utilization
+GUI/Widgets/WidgetFeed.cs	PC power (wall)
+GUI/Widgets/WidgetFeed.cs	Today
+GUI/Widgets/WidgetFeed.cs	Rest
+GUI/Widgets/WidgetManager.cs	Progman
+GUI/Widgets/WidgetManager.cs	OHM Bench widget hotkey

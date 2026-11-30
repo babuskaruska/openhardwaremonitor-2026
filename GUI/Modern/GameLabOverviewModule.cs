@@ -30,8 +30,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static CardModel Build(GameLabLive live) {
       CardModel model = new CardModel {
         Badge = "FPS",
-        Title = live.GameName ?? "Game lab",
-        Subtitle = "Game lab  ·  " + GameLabText.Duration(live.SessionSeconds)
+        Title = live.GameName ?? Tr("Game lab"),
+        Subtitle = Tr("Game lab") + "  ·  " + GameLabText.Duration(live.SessionSeconds)
       };
       if (!double.IsNaN(live.Fps)) {
         model.HeroNumber = (float)Math.Round(live.Fps);
@@ -39,19 +39,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       } else {
         model.HeroValue = "—";
       }
-      model.HeroLabel = "Frame rate now";
+      model.HeroLabel = Tr("Frame rate now");
 
-      model.Metrics.Add(new CardMetric("1 % low", GameLabText.Fps(live.Low1Fps)));
-      model.Metrics.Add(new CardMetric("Average", GameLabText.Fps(live.AverageFps)));
-      model.Metrics.Add(new CardMetric("Frame time", GameLabText.Ms(live.FrameTimeMs) + " ms"));
+      model.Metrics.Add(new CardMetric(Tr("1 % low"), GameLabText.Fps(live.Low1Fps)));
+      model.Metrics.Add(new CardMetric(Tr("Average"), GameLabText.Fps(live.AverageFps)));
+      model.Metrics.Add(new CardMetric(Tr("Frame time"), GameLabText.Ms(live.FrameTimeMs) + " ms"));
 
       string present = GameLabText.PresentLine(live.PresentMode, live.SyncInterval, live.AllowTearing, live.Source);
       if (present.Length > 0)
-        model.Rows.Add(new CardMetric("Presents", present));
+        model.Rows.Add(new CardMetric(Tr("Presents"), present));
       if (!double.IsNaN(live.WallWatts))
-        model.Rows.Add(new CardMetric("PC power", GameLabText.Watts(live.WallWatts)));
+        model.Rows.Add(new CardMetric(Tr("PC power"), GameLabText.Watts(live.WallWatts)));
       if (!double.IsNaN(live.FpsPerWallWatt))
-        model.Rows.Add(new CardMetric("FPS per watt", GameLabText.PerWatt(live.FpsPerWallWatt)));
+        model.Rows.Add(new CardMetric(Tr("FPS per watt"), GameLabText.PerWatt(live.FpsPerWallWatt)));
       if (live.Hints.Count > 0)
         model.Note = live.Hints[0].Title;
 
@@ -61,7 +61,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float[] trend = new float[count];
         Array.Copy(frames, frames.Length - count, trend, 0, count);
         model.Trend = trend;
-        model.TrendLabel = "Frame times, last " + count + " frames";
+        model.TrendLabel = TrN(count, "Frame times, last {0} frame", "Frame times, last {0} frames");
       }
       return model;
     }

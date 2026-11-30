@@ -99,7 +99,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         parts.Add(r.Name);
       parts.Add(Duration(r.Seconds));
       parts.Add(Fps(r.AverageFps) + " FPS");
-      parts.Add("1 % low " + Fps(r.Low1Fps));
+      parts.Add(TrF("1 % low {0}", Fps(r.Low1Fps)));
       string? cost = Cost(r.Cost, r.Currency);
       if (cost != null)
         parts.Add(cost);
@@ -110,17 +110,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static string When(DateTime utc, DateTime nowUtc) {
       DateTime local = utc.ToLocalTime();
       DateTime today = nowUtc.ToLocalTime().Date;
-      string day = local.Date == today ? "Today" : local.Date == today.AddDays(-1) ? "Yesterday"
-        : local.Year == today.Year ? local.ToString("ddd d MMM", CultureInfo.InvariantCulture)
-        : local.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+      string day = local.Date == today ? Tr("Today") : local.Date == today.AddDays(-1) ? Tr("Yesterday")
+        : local.Year == today.Year ? local.ToString("ddd d MMM", EnergyText.DateCulture)
+        : local.ToString("d MMM yyyy", EnergyText.DateCulture);
       return day + ", " + local.ToString("HH:mm", CultureInfo.InvariantCulture);
     }
 
     public static string Confidence(HintConfidence confidence) {
       switch (confidence) {
-        case HintConfidence.High: return "High confidence";
-        case HintConfidence.Medium: return "Medium confidence";
-        default: return "Low confidence";
+        case HintConfidence.High: return Tr("High confidence");
+        case HintConfidence.Medium: return Tr("Medium confidence");
+        default: return Tr("Low confidence");
       }
     }
 
@@ -130,11 +130,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (mode != null)
         parts.Add(mode);
       if (syncInterval == 0)
-        parts.Add(tearing ? "V-Sync off, tearing allowed" : "V-Sync off");
+        parts.Add(tearing ? Tr("V-Sync off, tearing allowed") : Tr("V-Sync off"));
       else if (syncInterval > 0)
-        parts.Add("V-Sync on");
+        parts.Add(Tr("V-Sync on"));
       if (source != null)
-        parts.Add(source == "Kernel" ? "Vulkan or OpenGL" : source);
+        parts.Add(source == "Kernel" ? Tr("Vulkan or OpenGL") : source);
       return string.Join("  ·  ", parts);
     }
 
@@ -142,16 +142,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static (string Text, int Kind) Lamp(GameLabLive live) {
       // Kind: 0 neutral, 1 good, 2 warm.
       if (live.Mode == CaptureMode.Off)
-        return ("Off", 0);
+        return (Tr("Off"), 0);
       if (live.Capture == CaptureState.NeedsAdministrator)
-        return ("Needs administrator", 2);
+        return (Tr("Needs administrator"), 2);
       if (live.Capture == CaptureState.Unavailable)
-        return ("Not available", 2);
+        return (Tr("Not available"), 2);
       if (live.Playing)
-        return ("Live", 1);
+        return (Tr("Live"), 1);
       if (live.Checking != null)
-        return ("Checking " + live.Checking, 0);
-      return ("Waiting for a game", 0);
+        return (TrF("Checking {0}", live.Checking), 0);
+      return (Tr("Waiting for a game"), 0);
     }
 
     /// <summary>One row per game, most recently played first.</summary>

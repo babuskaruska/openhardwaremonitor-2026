@@ -80,48 +80,48 @@ namespace OpenHardwareMonitor.GUI.Modern {
       CultureInfo c = CultureInfo.CurrentCulture;
       if (!double.IsNaN(d.YearsLeft)) {
         if (d.YearsLeft >= 100)
-          return ("100+", "years", "rated endurance left at your pace");
+          return ("100+", Tr("years"), Tr("rated endurance left at your pace"));
         if (d.YearsLeft < 1)
-          return (Math.Max(1, Math.Round(d.YearsLeft * 12)).ToString("0", c), "months", "rated endurance left at your pace");
-        return (d.YearsLeft.ToString(d.YearsLeft < 3 ? "0.#" : "0", c), "years", "rated endurance left at your pace");
+          return (Math.Max(1, Math.Round(d.YearsLeft * 12)).ToString("0", c), Tr("months"), Tr("rated endurance left at your pace"));
+        return (d.YearsLeft.ToString(d.YearsLeft < 3 ? "0.#" : "0", c), Tr("years"), Tr("rated endurance left at your pace"));
       }
       if (d.IsIdle)
-        return ("0", "GB a day", "written lately");
+        return ("0", Tr("GB a day"), Tr("written lately"));
       if (!double.IsNaN(d.UsedPercent))
-        return (d.UsedPercent.ToString("0", c), "% used", "the drive's own wear indicator");
+        return (d.UsedPercent.ToString("0", c), Tr("% used"), Tr("the drive's own wear indicator"));
       if (!double.IsNaN(d.WrittenGigabytes)) {
         string tb = DriveWearText.Terabytes(d.WrittenGigabytes);
         int space = tb.LastIndexOf(' ');
-        return (tb.Substring(0, space), tb.Substring(space + 1) + " written", "so far");
+        return (tb.Substring(0, space), TrF("{0} written", tb.Substring(space + 1)), Tr("so far"));
       }
-      return ("–", "", "nothing read yet");
+      return ("–", "", Tr("nothing read yet"));
     }
 
     private List<(string Label, string Value, Color Color, double Fraction, Color Meter)> Facts(DriveWear d) {
       CultureInfo c = CultureInfo.CurrentCulture;
       var facts = new List<(string, string, Color, double, Color)>();
       string pace = !double.IsNaN(d.Rate30) ? DriveWearText.PerDay(d.Rate30) +
-        (d.Rate30Days < 30 ? " (" + HealthText.Count(d.Rate30Days, "day", "days") + ")" : " (30 days)") : "learning";
-      facts.Add(("Written a day", pace, double.IsNaN(d.Rate30) ? T.TextTertiary : T.Text, double.NaN, default));
+        " (" + TrN(d.Rate30Days < 30 ? d.Rate30Days : 30, "{0} day", "{0} days") + ")" : Tr("learning");
+      facts.Add((Tr("Written a day"), pace, double.IsNaN(d.Rate30) ? T.TextTertiary : T.Text, double.NaN, default));
       if (!double.IsNaN(d.Rate90) && d.Rate90Days >= 45)
-        facts.Add(("Over 90 days", DriveWearText.PerDay(d.Rate90) + " a day", T.Text, double.NaN, default));
+        facts.Add((Tr("Over 90 days"), TrF("{0} a day", DriveWearText.PerDay(d.Rate90)), T.Text, double.NaN, default));
       if (!double.IsNaN(d.WrittenGigabytes))
-        facts.Add(("Written in total", DriveWearText.Terabytes(d.WrittenGigabytes), T.Text, double.NaN, default));
+        facts.Add((Tr("Written in total"), DriveWearText.Terabytes(d.WrittenGigabytes), T.Text, double.NaN, default));
       if (!double.IsNaN(d.UsedPercent)) {
         Color meter = d.LifeRemaining <= 5 ? T.Hot : d.LifeRemaining <= 20 ? T.Warm : T.Signal;
-        facts.Add(("Wear indicator", d.UsedPercent.ToString("0", c) + " % used", T.Text, d.UsedPercent / 100, meter));
+        facts.Add((Tr("Wear indicator"), TrF("{0} % used", d.UsedPercent.ToString("0", c)), T.Text, d.UsedPercent / 100, meter));
       }
       if (!double.IsNaN(d.Spare)) {
         bool low = !double.IsNaN(d.SpareThreshold) && d.Spare <= d.SpareThreshold + 10;
-        facts.Add(("Spare blocks", d.Spare.ToString("0", c) + " %", low ? T.Warm : T.Text, double.NaN, default));
+        facts.Add((Tr("Spare blocks"), d.Spare.ToString("0", c) + " %", low ? T.Warm : T.Text, double.NaN, default));
       }
       if (!double.IsNaN(d.MediaErrors))
-        facts.Add(("Media errors", Counter(d.MediaErrors, d.MediaErrorsRecent),
+        facts.Add((Tr("Media errors"), Counter(d.MediaErrors, d.MediaErrorsRecent),
           d.MediaErrorsRecent > 0 ? T.Hot : d.MediaErrors > 0 ? T.Warm : T.Text, double.NaN, default));
       if (!double.IsNaN(d.UnsafeShutdowns))
-        facts.Add(("Unsafe shutdowns", Counter(d.UnsafeShutdowns, d.UnsafeShutdownsRecent), T.Text, double.NaN, default));
+        facts.Add((Tr("Unsafe shutdowns"), Counter(d.UnsafeShutdowns, d.UnsafeShutdownsRecent), T.Text, double.NaN, default));
       if (!double.IsNaN(d.ThrottleEvents))
-        facts.Add(("Slowed by heat", Counter(d.ThrottleEvents, d.ThrottleEventsRecent),
+        facts.Add((Tr("Slowed by heat"), Counter(d.ThrottleEvents, d.ThrottleEventsRecent),
           d.ThrottleEventsRecent > 0 ? T.Warm : T.Text, double.NaN, default));
       return facts;
     }
@@ -130,7 +130,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       CultureInfo c = CultureInfo.CurrentCulture;
       string text = total.ToString("0", c);
       if (recent > 0)
-        text += "  ·  +" + recent.ToString("0", c) + " in 30 days";
+        text += "  ·  " + TrF("+{0} in 30 days", recent.ToString("0", c));
       return text;
     }
 
@@ -144,7 +144,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int pad = S(Theme.ModulePadding);
       int inner = Math.Max(S(200), width - 2 * pad);
       string subtitle = (double.IsNaN(d.CapacityGigabytes) ? "" : DriveWearText.Capacity(d.CapacityGigabytes) + "  ·  ") +
-        "since " + HealthText.Date(d.FirstDate);
+        TrF("since {0}", HealthText.Date(d.FirstDate));
       int y = Header(g, width, "SSD", d.Name, subtitle, DriveWearText.Verdict(d.Verdict), StateColor(d.Verdict),
         d.Verdict == DriveWearVerdict.Learning) + S(16);
 
@@ -215,7 +215,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (DriveWritePoint p in d.Daily)
         days.Add((p.Date, p.Gigabytes, 0));
       int count = days.Count;
-      Bars(g, area, "Written per day  ·  last " + HealthText.Count(count, "day", "days"), days,
+      Bars(g, area, Tr("Written per day") + "  ·  " + TrN(count, "last {0} day", "last {0} days"), days,
         Theme.Blend(T.Surface, T.Text, T.IsDark ? 0.42f : 0.36f), T.Text,
         v => v >= 1000 ? (v / 1000).ToString("0.#", CultureInfo.CurrentCulture) + " TB"
           : v.ToString("0", CultureInfo.CurrentCulture) + " GB", d.Pace);
@@ -238,7 +238,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void Bind(ThrottleReport value, bool hasFullAccess) {
       report = value;
       fullAccess = hasFullAccess;
-      AccessibleName = "Throttling";
+      AccessibleName = Tr("Throttling");
       string next = Signature(value) + hasFullAccess;
       if (next == signature)
         return;
@@ -259,17 +259,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private (string Lamp, Color Tint, bool Neutral) LampState(ThrottleReport r) {
       if (!r.Enabled)
-        return ("Off", T.TextTertiary, true);
+        return (Tr("Off"), T.TextTertiary, true);
       if (r.Watched.Count == 0)
-        return ("Not available", T.TextTertiary, true);
+        return (Tr("Not available"), T.TextTertiary, true);
       bool concern = false;
       foreach (ThrottleSummary s in r.TodaySummary)
         concern |= s.IsConcern;
       if (concern)
-        return ("Heat today", T.Warm, false);
+        return (Tr("Heat today"), T.Warm, false);
       if (r.TodaySummary.Count > 0)
-        return ("Limited today", T.TextTertiary, true);
-      return ("None today", T.Signal, false);
+        return (Tr("Limited today"), T.TextTertiary, true);
+      return (Tr("None today"), T.Signal, false);
     }
 
     protected override int Render(Graphics? g, int width) {
@@ -282,14 +282,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int pad = S(Theme.ModulePadding);
       int inner = Math.Max(S(200), width - 2 * pad);
       (string lamp, Color tint, bool neutral) = LampState(r);
-      int y = Header(g, width, "LIM", "Throttling", "What held the processor and graphics card back", lamp, tint,
+      int y = Header(g, width, "LIM", Tr("Throttling"), Tr("What held the processor and graphics card back"), lamp, tint,
         neutral) + S(16);
 
       if (r.Watched.Count == 0) {
         string text = fullAccess
-          ? "Neither the processor nor the graphics card reports its limits on this PC, so throttling cannot be logged."
-          : "The processor reports its limits through the PawnIO driver, which is not set up. Graphics cards from " +
-            "NVIDIA report theirs without it; none was found here.";
+          ? Tr("Neither the processor nor the graphics card reports its limits on this PC, so throttling cannot be logged.")
+          : Tr("The processor reports its limits through the PawnIO driver, which is not set up. Graphics cards from " +
+            "NVIDIA report theirs without it; none was found here.");
         y += Paragraph(g, text, BodyFont!, pad, y, inner, T.TextSecondary);
         return y + pad;
       }
@@ -314,11 +314,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int left = twoColumns ? Math.Max(S(330), Math.Min(S(440), (int)(inner * 0.4))) : inner;
       int gap = S(32);
       int top = y;
-      y += Hero(g, pad, y, left, number, unit, "held back today", T.Text) + S(14);
+      y += Hero(g, pad, y, left, number, unit, Tr("held back today"), T.Text) + S(14);
 
       // Today's sentences.
       if (r.TodaySummary.Count == 0) {
-        y += Paragraph(g, "Nothing held the processor or graphics card back today.", BodyFont!, pad, y, left,
+        y += Paragraph(g, Tr("Nothing held the processor or graphics card back today."), BodyFont!, pad, y, left,
           T.TextSecondary);
       } else {
         for (int i = 0; i < r.TodaySummary.Count && i < MaxToday; i++) {
@@ -330,7 +330,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
         if (r.TodaySummary.Count > MaxToday) {
           y += S(6);
-          y += Paragraph(g, "and " + (r.TodaySummary.Count - MaxToday).ToString(CultureInfo.CurrentCulture) + " more",
+          y += Paragraph(g, TrF("and {0} more", (r.TodaySummary.Count - MaxToday).ToString(CultureInfo.CurrentCulture)),
             BodyFont!, pad + S(16), y, left - S(16), T.TextTertiary);
         }
       }
@@ -352,14 +352,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (r.Last7Days.Count > 0 && r.EpisodeCount > CountToday(r)) {
         y += S(18);
         if (g != null)
-          Write(g, Theme.Caption("Last 7 days"), CaptionFont!, new Rectangle(pad, y, inner, CaptionFont!.Height),
+          Write(g, Theme.Caption(Tr("Last 7 days")), CaptionFont!, new Rectangle(pad, y, inner, CaptionFont!.Height),
             T.TextTertiary);
         y += CaptionFont!.Height + S(8);
         for (int i = 0; i < r.Last7Days.Count && i < 3; i++) {
           ThrottleSummary s = r.Last7Days[i];
           if (i > 0)
             y += S(6);
-          y += Lamped(g, s.Sentence + "  ·  " + HealthText.Count(s.Episodes, "episode", "episodes"),
+          y += Lamped(g, s.Sentence + "  ·  " + TrN(s.Episodes, "{0} episode", "{0} episodes"),
             s.IsConcern ? T.Warm : T.TextTertiary, pad, y, inner, T.TextSecondary);
         }
       }
@@ -372,8 +372,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       // What is watched, and the reasons in a sentence.
       y += S(16);
-      string watched = "Watched: " + string.Join("  ·  ", r.Watched) + ". Power and current limits are designed " +
-        "behaviour under full load; heat and board slowdowns point at cooling. Stays on this PC, in throttle-log.json.";
+      string watched = TrF("Watched: {0}.", string.Join("  ·  ", r.Watched)) + " " + Tr("Power and current limits are designed " +
+        "behaviour under full load; heat and board slowdowns point at cooling. Stays on this PC, in throttle-log.json.");
       y += Paragraph(g, watched, CaptionFont!, pad, y, inner, T.TextTertiary);
       return y + pad;
     }
@@ -392,7 +392,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         parts.Add(s.PeakTemperature.ToString("0", c) + " °C");
       if (!double.IsNaN(s.PeakPower))
         parts.Add(s.PeakPower.ToString("0", c) + " W");
-      return parts.Count == 0 ? "" : "  ·  peak " + string.Join(", ", parts);
+      return parts.Count == 0 ? "" : "  ·  " + TrF("peak {0}", string.Join(", ", parts));
     }
 
     private int RecentTable(Graphics? g, int x, int y, int width, ThrottleReport r) {
@@ -402,12 +402,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int longRight = x + (int)(width * 0.66), peakRight = x + (int)(width * 0.8);
       bool narrow = width < S(520);
       if (g != null) {
-        Write(g, Theme.Caption("Latest"), CaptionFont!, new Rectangle(when, y, S(120), CaptionFont!.Height), T.TextTertiary);
-        Write(g, Theme.Caption("What"), CaptionFont!, new Rectangle(what, y, S(120), CaptionFont.Height), T.TextTertiary);
-        TextRight(g, Theme.Caption("How long"), CaptionFont, narrow ? x + width : longRight, y, T.TextTertiary);
+        Write(g, Theme.Caption(Tr("Latest")), CaptionFont!, new Rectangle(when, y, S(120), CaptionFont!.Height), T.TextTertiary);
+        Write(g, Theme.Caption(Tr("What")), CaptionFont!, new Rectangle(what, y, S(120), CaptionFont.Height), T.TextTertiary);
+        TextRight(g, Theme.Caption(Tr("How long")), CaptionFont, narrow ? x + width : longRight, y, T.TextTertiary);
         if (!narrow) {
-          TextRight(g, Theme.Caption("Peak"), CaptionFont, peakRight, y, T.TextTertiary);
-          TextRight(g, Theme.Caption("In front"), CaptionFont, x + width, y, T.TextTertiary);
+          TextRight(g, Theme.Caption(Tr("Peak")), CaptionFont, peakRight, y, T.TextTertiary);
+          TextRight(g, Theme.Caption(Tr("In front")), CaptionFont, x + width, y, T.TextTertiary);
         }
       }
       y += CaptionFont!.Height + S(6);
@@ -447,7 +447,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       var days = new List<(DateTime, double, double)>();
       foreach (ThrottleDay d in r.Daily)
         days.Add((d.Date, (d.CpuSeconds + d.GpuSeconds) / 60, d.ConcernSeconds / 60));
-      Bars(g, area, "Held back per day  ·  minutes, heat on top", days,
+      Bars(g, area, Tr("Held back per day  ·  minutes, heat on top"), days,
         Theme.Blend(T.Surface, T.Text, T.IsDark ? 0.30f : 0.24f), T.Warm,
         v => v.ToString(v < 10 ? "0.#" : "0", CultureInfo.CurrentCulture));
     }
