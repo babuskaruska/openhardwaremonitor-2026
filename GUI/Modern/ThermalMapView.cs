@@ -42,7 +42,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TextFormatFlags.WordBreak;
     private const float FanFull = 2000; // RPM for the longest arrow
     private const string TitleText = "Thermal map";
-    private const string NoteText = "Live. Each part is coloured against its own limits. A schematic: positions " +
+    private const string NoteText = "Live temperatures, now. Each part is coloured against its own limits. A schematic: positions " +
       "are typical, not your exact board, and fan directions are assumed (front in, rear and top out).";
 
     private Theme theme = Theme.Current;

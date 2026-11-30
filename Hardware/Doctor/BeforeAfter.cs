@@ -72,6 +72,12 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public const double WatchScore = 3.0;
     /// <summary>At most this many runs a side.</summary>
     public const int MaxRuns = 5;
+    /// <summary>
+    /// With the long history, readings this long before and after a change
+    /// are compared (two weeks, like the problem timeline), so seasons and
+    /// later changes do not mix in.
+    /// </summary>
+    public static readonly TimeSpan Window = TimeSpan.FromDays(14);
   }
 
   public sealed class BeforeAfterInput {
@@ -109,27 +115,54 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       List<LoadBandStat> stats = new List<LoadBandStat>();
       if (untilUtc <= fromUtc)
         return stats;
-      double bucketMinutes = SensorTreeHistorySource.BucketSize.TotalMinutes;
       foreach ((DoctorSignal value, DoctorSignal load) in Pairs) {
         if (history.Binding(value) == null || history.Binding(load) == null)
           continue;
         Dictionary<DateTime, double> loads = new Dictionary<DateTime, double>();
         foreach (SignalSample s in history.Read(load, fromUtc, untilUtc))
           loads[s.TimeUtc] = s.Value;
+        // Each sample counts for the time it summarises: 30 s in the 24-hour
+        // history, a minute or a quarter hour in the long history.
         double[] sum = new double[4];
-        int[] n = new int[4];
+        double[] minutes = new double[4];
         foreach (SignalSample s in history.Read(value, fromUtc, untilUtc)) {
           if (!loads.TryGetValue(s.TimeUtc, out double l))
             continue;
           int b = Band(l);
-          sum[b] += s.Value;
-          n[b]++;
+          double m = history.SampleSpan(value, s.TimeUtc).TotalMinutes;
+          sum[b] += s.Value * m;
+          minutes[b] += m;
         }
         for (int b = 0; b < 4; b++)
-          if (n[b] > 0)
-            stats.Add(new LoadBandStat { Signal = value, Band = b, Mean = sum[b] / n[b], Minutes = n[b] * bucketMinutes });
+          if (minutes[b] > 0)
+            stats.Add(new LoadBandStat { Signal = value, Band = b, Mean = sum[b] / minutes[b], Minutes = minutes[b] });
       }
       return stats;
+    }
+
+    /// <summary>
+    /// Where the readings before a change start: the history's reach, but
+    /// at most <see cref="BeforeAfterThresholds.Window"/> before it, so a
+    /// long history compares the weeks around the change, not the seasons.
+    /// </summary>
+    public static DateTime BeforeFrom(ISensorHistorySource history, DateTime untilUtc) {
+      TimeSpan span = history.Retention < BeforeAfterThresholds.Window ? history.Retention : BeforeAfterThresholds.Window;
+      return untilUtc - span;
+    }
+
+    /// <summary>
+    /// The readings after a change: the first <see cref="BeforeAfterThresholds.Window"/>
+    /// after it when that has enough minutes at some load (the long history),
+    /// else everything since (the 24-hour history only reaches the last day).
+    /// </summary>
+    internal static List<LoadBandStat> AfterStats(ISensorHistorySource history, DateTime changeUtc, DateTime nowUtc) {
+      DateTime end = nowUtc.AddSeconds(1);
+      if (history.Retention > BeforeAfterThresholds.Window && changeUtc + BeforeAfterThresholds.Window < end) {
+        List<LoadBandStat> first = BandStats(history, changeUtc, changeUtc + BeforeAfterThresholds.Window);
+        if (first.Exists(s => s.Minutes >= BeforeAfterThresholds.MinBandMinutes))
+          return first;
+      }
+      return BandStats(history, changeUtc, end);
     }
 
     /// <summary>
@@ -203,9 +236,10 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
 
       // Readings at the same load.
       if (history != null || change.Before.Count > 0) {
+        DateTime oldEnd = change.LastSeenOldUtc ?? change.DetectedUtc;
         List<LoadBandStat> before = change.Before.Count > 0 ? change.Before : history != null
-          ? BandStats(history, change.DetectedUtc - history.Retention, change.LastSeenOldUtc ?? change.DetectedUtc) : new List<LoadBandStat>();
-        List<LoadBandStat> after = history != null ? BandStats(history, change.DetectedUtc, input.NowUtc.AddSeconds(1)) : new List<LoadBandStat>();
+          ? BandStats(history, BeforeFrom(history, oldEnd), oldEnd) : new List<LoadBandStat>();
+        List<LoadBandStat> after = history != null ? AfterStats(history, change.DetectedUtc, input.NowUtc) : new List<LoadBandStat>();
         foreach ((DoctorSignal signal, string name, string shortName, string unit, bool power) in bios
           ? new[] { (DoctorSignal.CpuTemperature, "CPU temperature at the same load", "CPU", "°C", false),
                     (DoctorSignal.CpuPower, "CPU power at the same load", "CPU", "W", true) }

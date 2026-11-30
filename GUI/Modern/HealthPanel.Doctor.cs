@@ -53,16 +53,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private bool IsDoctorBlock(HealthBlock block) {
       return ReferenceEquals(block, doctorHeading) || ReferenceEquals(block, crashCard) || ReferenceEquals(block, powerCard) ||
-        ReferenceEquals(block, changeCard);
+        ReferenceEquals(block, changeCard) || IsFanWearBlock(block);
     }
 
     private void AppendDoctor(List<HealthBlock> blocks) {
-      if (doctor == null)
-        return;
-      blocks.Add(doctorHeading);
-      blocks.Add(crashCard);
-      blocks.Add(powerCard);
-      blocks.Add(changeCard);
+      if (doctor != null) {
+        blocks.Add(doctorHeading);
+        blocks.Add(crashCard);
+        blocks.Add(powerCard);
+        blocks.Add(changeCard);
+      }
+      AppendFanWear(blocks); // HealthPanel.FanWear.cs
     }
   }
 }

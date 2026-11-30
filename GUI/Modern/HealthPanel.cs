@@ -70,7 +70,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public HealthPanel() {
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
-      header = new HealthHeader { Dock = DockStyle.Top };
+      header = new HealthHeader { Dock = DockStyle.Top, LampLabel = "Long-term cooling" };
       scroller = new HealthScroller { Dock = DockStyle.Fill, AutoScroll = true };
       scroller.Resize += delegate { LayoutContent(); };
 
@@ -606,8 +606,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string lamp = "";
     private HealthLamp lampKind;
     private string? room, caveat, problem;
+    private string lampLabel = "";
 
     private int rightInset;
+
+    /// <summary>
+    /// What the lamp judges, drawn just left of it ("Long-term cooling"), so
+    /// it is not read as the live thermal map's state.
+    /// </summary>
+    public string LampLabel {
+      get { return lampLabel; }
+      set {
+        if (lampLabel == value)
+          return;
+        lampLabel = value ?? "";
+        Invalidate();
+      }
+    }
 
     /// <summary>
     /// Room on the right taken by the content's scroll bar, so the lamp lines
@@ -644,7 +659,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       lamp = text;
       lampKind = kind;
-      AccessibleName = TitleText + ": " + text;
+      AccessibleName = TitleText + ": " + (lampLabel.Length > 0 ? lampLabel + ", " : "") + text;
       Invalidate();
     }
 
@@ -721,9 +736,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (g != null) {
         TextRenderer.DrawText(g, TitleText, titleFont!, new Point(margin, (int)y), theme.Text,
           Flags | TextFormatFlags.SingleLine);
-        if (lamp.Length > 0)
-          DrawLamp(g, new Rectangle(Width - margin - rightInset - lampSize.Width,
-            (int)(y + (titleFont!.Height - lampSize.Height) / 2), lampSize.Width, lampSize.Height));
+        if (lamp.Length > 0) {
+          Rectangle chip = new Rectangle(Width - margin - rightInset - lampSize.Width,
+            (int)(y + (titleFont!.Height - lampSize.Height) / 2), lampSize.Width, lampSize.Height);
+          DrawLamp(g, chip);
+          if (lampLabel.Length > 0) {
+            string label = Theme.Caption(lampLabel);
+            Size size = TextRenderer.MeasureText(label, noteFont!, Size.Empty, Flags | TextFormatFlags.SingleLine);
+            Size title = TextRenderer.MeasureText(TitleText, titleFont!, Size.Empty, Flags | TextFormatFlags.SingleLine);
+            int x = chip.Left - (int)S(10) - size.Width;
+            if (x > margin + title.Width + S(16))
+              TextRenderer.DrawText(g, label, noteFont!, new Point(x, chip.Top + (chip.Height - size.Height) / 2),
+                theme.TextTertiary, Flags | TextFormatFlags.SingleLine);
+          }
+        }
       }
       y += titleFont!.Height + S(6);
       Size subtitle = TextRenderer.MeasureText(SubtitleText, subtitleFont!, new Size(width, int.MaxValue),

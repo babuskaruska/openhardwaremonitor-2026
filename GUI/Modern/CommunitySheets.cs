@@ -668,6 +668,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       : base(theme, Title, "A plain answer from what this PC has measured, with how sure each one is. Nothing leaves this PC.", 720) {
       PcCheckSummary summary = new PcCheckSummary(theme, result);
       Add(summary, w => summary.MeasureHeight(w));
+      if (result.Reliability != null) {
+        ReliabilityBlock score = new ReliabilityBlock { Theme = theme };
+        score.Bind(result.Reliability);
+        Add(score, w => score.MeasureHeight(w), 12);
+      }
       foreach (PcCheckGroup group in new[] { PcCheckGroup.NeedsAttention, PcCheckGroup.Fine, PcCheckGroup.NotMeasured }) {
         List<PcCheckItem> items = result.Group(group);
         if (items.Count == 0)

@@ -157,6 +157,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// <summary>Cooling efficiency per part; null in reports made before it existed, so their checksum still holds.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<CoolingEfficiencyEntry>? CoolingEfficiency { get; set; }
+    /// <summary>The long-term reliability score; null in reports made before it existed, so their checksum still holds.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReliabilitySection? Reliability { get; set; }
     public List<DriveHealthFacts> Drives { get; set; } = new List<DriveHealthFacts>();
     public List<BenchmarkFigure> Benchmarks { get; set; } = new List<BenchmarkFigure>();
     public DateTime? BenchmarkUtc { get; set; }
@@ -327,6 +330,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         .Append(E(VerdictText(Overall))).Append("</div>\n<p class=\"muted\" style=\"margin:6px 0 0\">").Append(E(OverallText)).Append("</p>\n");
       sb.Append("<p class=\"caption\" style=\"margin:6px 0 0\">Made ").Append(E(ReportHtml.Date(CreatedUtc)))
         .Append(" on this PC. Every verdict below lists what it rests on, how sure it is and what it cannot tell.</p></section>\n");
+
+      Reliability?.AppendHtml(sb);
 
       sb.Append("<div class=\"grid\">\n<section class=\"card\"><h2>This PC</h2><table>");
       foreach (ReportFact f in System)
