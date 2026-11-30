@@ -269,6 +269,11 @@ namespace OpenHardwareMonitor {
       try {
         PersistentSettings settings = new PersistentSettings();
         settings.Load(MainForm.GetConfigurationPath());
+        // Style and accent (Settings > Appearance) apply from the start too.
+        GUI.Modern.Theme.Configure((GUI.Modern.ThemeStyle)settings.GetValue(GUI.Modern.ThemeSettings.StyleKey, 0),
+          (GUI.Modern.AccentColor)settings.GetValue(GUI.Modern.ThemeSettings.AccentKey, 0));
+        if (GUI.Modern.Theme.ActiveStyle == GUI.Modern.ThemeStyle.UltraDark)
+          return SystemColorMode.Dark;
         switch (settings.GetValue("theme", 0)) {
           case 1: return SystemColorMode.Classic;
           case 2: return SystemColorMode.Dark;

@@ -91,6 +91,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeMultiPc(); // MainForm.MultiPc.cs: other PCs, pairing
       InitializeIntroduction(); // MainForm.Welcome.cs
       InitializeCommunity(); // MainForm.Community.cs: verify hardware, Check my PC, maintenance, lighter tray
+      InitializeOverviewLayout(); // MainForm.OverviewLayout.cs
 
       SuspendLayout();
       Controls.Add(fansPage);
@@ -184,6 +185,7 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripMenuItem("Reset minimum and maximum values", null,
         delegate { resetMinMaxMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripSeparator());
+      AddOverviewLayoutMenuItems(menu); // MainForm.OverviewLayout.cs
       menu.Items.Add(new ToolStripMenuItem("Sensor history", null,
         delegate { ShowHistoryFromMenu(); }));
       menu.Items.Add(new ToolStripMenuItem("Game lab", null, delegate { ShowGameLab(); })); // MainForm.GameLab.cs

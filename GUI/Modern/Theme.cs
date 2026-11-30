@@ -33,12 +33,50 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   public sealed class Theme {
 
-    public static Theme Light { get; } = new Theme(false);
-    public static Theme Dark { get; } = new Theme(true);
+    private static ThemeStyle activeStyle = ThemeStyle.Bench;
+    private static AccentColor activeAccent = AccentColor.Teal;
+    private static ThemePalette spacing = ThemePalette.Create(false, ThemeStyle.Bench, AccentColor.Teal);
+    private static Theme? light, dark;
 
-    /// <summary>Follows the colour mode the application was started with.</summary>
+    /// <summary>
+    /// Chooses the style and accent for this run. Called once at start,
+    /// before any window exists (Program.ReadColorMode); like light and dark,
+    /// a change takes effect on the next start.
+    /// </summary>
+    public static void Configure(ThemeStyle style, AccentColor accent) {
+      activeStyle = Enum.IsDefined(typeof(ThemeStyle), style) ? style : ThemeStyle.Bench;
+      activeAccent = Enum.IsDefined(typeof(AccentColor), accent) ? accent : AccentColor.Teal;
+      spacing = ThemePalette.Create(false, activeStyle, activeAccent);
+      light = null;
+      dark = null;
+    }
+
+    /// <summary>The style of this run (<see cref="Configure"/>).</summary>
+    public static ThemeStyle ActiveStyle {
+      get { return activeStyle; }
+    }
+
+    /// <summary>The accent of this run (<see cref="Configure"/>).</summary>
+    public static AccentColor ActiveAccent {
+      get { return activeAccent; }
+    }
+
+    public static Theme Light {
+      get { return light ??= new Theme(ThemePalette.Create(false, activeStyle, activeAccent)); }
+    }
+
+    public static Theme Dark {
+      get { return dark ??= new Theme(ThemePalette.Create(true, activeStyle, activeAccent)); }
+    }
+
+    /// <summary>Follows the colour mode the application was started with; Ultra Dark is always dark.</summary>
     public static Theme Current {
-      get { return Application.IsDarkModeEnabled ? Dark : Light; }
+      get { return Application.IsDarkModeEnabled || activeStyle == ThemeStyle.UltraDark ? Dark : Light; }
+    }
+
+    /// <summary>Any combination, for previews of a choice before it applies.</summary>
+    public static Theme Create(bool dark, ThemeStyle style, AccentColor accent) {
+      return new Theme(ThemePalette.Create(dark, style, accent));
     }
 
     // ---- shape and spacing (logical pixels at 96 DPI) ----------------------
@@ -49,9 +87,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public const float RadiusControl = 5;
     /// <summary>Meters, chips, badges.</summary>
     public const float RadiusSmall = 2;
-    public const float PageMargin = 24;
-    public const float Gutter = 12;
-    public const float ModulePadding = 16;
+    /// <summary>24 in Bench; wider in Minimal, tighter in Professional.</summary>
+    public static float PageMargin {
+      get { return spacing.PageMargin; }
+    }
+    public static float Gutter {
+      get { return spacing.Gutter; }
+    }
+    public static float ModulePadding {
+      get { return spacing.ModulePadding; }
+    }
+    /// <summary>Applied to every font size; below 1 in Professional.</summary>
+    public static float TypeScale {
+      get { return spacing.TypeScale; }
+    }
+
+    public ThemeStyle Style { get; }
+    public AccentColor AccentColor { get; }
 
     public bool IsDark { get; }
 
@@ -83,41 +135,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public Color Hot { get; }
     public Color Selection { get; }
 
-    private Theme(bool dark) {
-      IsDark = dark;
-      if (dark) {
-        Background = Color.FromArgb(0x0E, 0x0F, 0x11);
-        Surface = Color.FromArgb(0x16, 0x17, 0x1A);
-        SurfaceHover = Color.FromArgb(0x1B, 0x1C, 0x20);
-        SurfaceSunken = Color.FromArgb(0x21, 0x23, 0x27);
-        Border = Color.FromArgb(0x26, 0x28, 0x2D);
-        BorderStrong = Color.FromArgb(0x3A, 0x3C, 0x42);
-        Text = Color.FromArgb(0xEC, 0xEB, 0xE7);
-        TextSecondary = Color.FromArgb(0xA3, 0xA2, 0x9C);
-        TextTertiary = Color.FromArgb(0x84, 0x83, 0x7F);
-        Accent = Text;
-        OnAccent = Background;
-        Signal = Color.FromArgb(0x4F, 0xD1, 0xB5);
-        Warm = Color.FromArgb(0xF2, 0xB3, 0x3D);
-        Hot = Color.FromArgb(0xFF, 0x5A, 0x4E);
-        Selection = Color.FromArgb(0x24, 0x26, 0x2B);
-      } else {
-        Background = Color.FromArgb(0xF2, 0xF1, 0xED);
-        Surface = Color.FromArgb(0xFA, 0xFA, 0xF8);
-        SurfaceHover = Color.FromArgb(0xF5, 0xF4, 0xF0);
-        SurfaceSunken = Color.FromArgb(0xE7, 0xE5, 0xDF);
-        Border = Color.FromArgb(0xDE, 0xDB, 0xD3);
-        BorderStrong = Color.FromArgb(0xC6, 0xC2, 0xB8);
-        Text = Color.FromArgb(0x14, 0x14, 0x14);
-        TextSecondary = Color.FromArgb(0x5E, 0x5C, 0x57);
-        TextTertiary = Color.FromArgb(0x71, 0x6E, 0x69);
-        Accent = Text;
-        OnAccent = Color.White;
-        Signal = Color.FromArgb(0x0E, 0x81, 0x6B);
-        Warm = Color.FromArgb(0xA2, 0x61, 0x00);
-        Hot = Color.FromArgb(0xD7, 0x26, 0x1E);
-        Selection = Color.FromArgb(0xE9, 0xE7, 0xE1);
-      }
+    private Theme(ThemePalette palette) {
+      Style = palette.Style;
+      AccentColor = palette.AccentColor;
+      IsDark = palette.IsDark;
+      Background = palette.Background;
+      Surface = palette.Surface;
+      SurfaceHover = palette.SurfaceHover;
+      SurfaceSunken = palette.SurfaceSunken;
+      Border = palette.Border;
+      BorderStrong = palette.BorderStrong;
+      Text = palette.Text;
+      TextSecondary = palette.TextSecondary;
+      TextTertiary = palette.TextTertiary;
+      Accent = palette.Accent;
+      OnAccent = palette.OnAccent;
+      Signal = palette.Signal;
+      Warm = palette.Warm;
+      Hot = palette.Hot;
+      Selection = palette.Selection;
       Good = Signal;
     }
 
@@ -229,7 +265,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// </summary>
     public static Font CreateFont(string family, float points, FontStyle style,
       int dpi) {
-      return new Font(family, points * dpi / 72f, style, GraphicsUnit.Pixel);
+      return new Font(family, points * spacing.TypeScale * dpi / 72f, style, GraphicsUnit.Pixel);
     }
 
     /// <summary>Distance from the top of a text cell to the baseline, in pixels.</summary>

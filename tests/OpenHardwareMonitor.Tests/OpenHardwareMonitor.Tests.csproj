@@ -34,6 +34,9 @@
     <Compile Include="..\..\GUI\Widgets\WidgetGeometry.cs" Link="Linked\WidgetGeometry.cs" />
     <Compile Include="..\..\GUI\Widgets\WidgetText.cs" Link="Linked\WidgetText.cs" />
     <Compile Include="..\..\GUI\Widgets\WidgetFeed.cs" Link="Linked\WidgetFeed.cs" />
+    <!-- Theme tokens and the overview layout model (no WinForms). -->
+    <Compile Include="..\..\GUI\Modern\ThemePalette.cs" Link="Linked\ThemePalette.cs" />
+    <Compile Include="..\..\GUI\Modern\OverviewLayout.cs" Link="Linked\OverviewLayout.cs" />
     <!-- The settings file, for the upgrade tests. -->
     <Compile Include="..\..\Utilities\PersistentSettings.cs" Link="Linked\PersistentSettings.cs" />
   </ItemGroup>

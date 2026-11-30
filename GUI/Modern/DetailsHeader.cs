@@ -104,7 +104,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.Clear(theme.Background);
       g.SmoothingMode = SmoothingMode.AntiAlias;
 
-      float margin = S(24);
+      float margin = S(Theme.PageMargin);
       float top = S(16);
       float rowHeight = Math.Max(titleFont!.Height, buttonFont!.Height + S(14));
 

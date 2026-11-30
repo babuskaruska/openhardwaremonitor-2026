@@ -44,7 +44,9 @@ one taught a principle.
 
 ## Colour roles
 
-All colours live in `GUI/Modern/Theme.cs`. Names are roles, not hues.
+All colours live in `GUI/Modern/ThemePalette.cs` and reach pages through
+`GUI/Modern/Theme.cs`. Names are roles, not hues. The table is the Bench style
+with the Teal accent; styles and accents below change some of the values.
 
 | Role | Light ("Paper") | Dark ("Graphite") | Use |
 |---|---|---|---|
@@ -56,7 +58,7 @@ All colours live in `GUI/Modern/Theme.cs`. Names are roles, not hues.
 | `BorderStrong` | `#C6C2B8` | `#3A3C42` | Hovered frames, scale ticks |
 | `Text` (ink) | `#141414` | `#ECEBE7` | Readings, titles |
 | `TextSecondary` | `#5E5C57` | `#A3A29C` | Body, values in lists |
-| `TextTertiary` | `#716E69` | `#84837F` | Captions, units, axis labels |
+| `TextTertiary` | `#6E6B66` | `#86857F` | Captions, units, axis labels |
 | `Accent` (ink) | `#141414` | `#ECEBE7` | Interactive: primary buttons, toggles, selection, focus |
 | `OnAccent` | `#FFFFFF` | `#0E0F11` | Text on an accent fill |
 | `Signal` | `#0E816B` | `#4FD1B5` | Nominal data: sparklines, meters, "ok" dots |
@@ -68,7 +70,47 @@ use a state colour for a control that has no state; text on Signal/Warm/Hot
 uses `OnAccent`. Every text colour, captions and state colours included,
 keeps a contrast of at least 4.5:1 (WCAG AA) on `Surface`, and the text
 colours on `Background` too, because captions are small. The interactive colour is ink, so in this app a coloured
-thing is always a reading, never a button.
+thing is always a reading, never a button. `ThemeContrastTests` computes these
+ratios for every style, accent and colour mode.
+
+## Styles, accents and profiles
+
+On top of light, dark or the Windows setting, Settings › Appearance offers a
+**style** and an **accent**. Both are token sets in `ThemePalette`, chosen once
+at start (`Theme.Configure`, from `Program.ReadColorMode`), so a page never
+asks which is active and never hardcodes a colour or a gap.
+
+| Style | What changes |
+|---|---|
+| Bench (default) | The table above. |
+| Minimal | Fewer borders, more air: modules stand off the ground by tone and the hairline fades; page margin 32, gutter 16, module padding 20. |
+| Professional | Denser: every font at 92 % (`Theme.TypeScale`), page margin 16, gutter 8, module padding 12, firmer rules so dense rows stay apart. |
+| Ultra Dark | True black ground (`#000000`), modules `#0A0A0B`, ink slightly below white so it does not smear on OLED; always dark. |
+
+The **accent** is the hue of nominal readings (`Signal`): Teal (default),
+Blue, Violet, Amber, Rose, Green or Graphite. Controls stay ink, and Warm and
+Hot keep their meaning in every accent: with Amber, Warm moves to orange so
+nominal, warm and hot remain three different things; Rose sits well away from
+Hot's red. Every accent is dark enough on paper and light enough on graphite
+for 4.5:1.
+
+A **display profile** is a ready overview layout plus a style and an accent:
+Gaming (graphics, processor and the frame rate first; Ultra Dark, Violet),
+Troubleshooting (every module open; Professional), Everyday (temperatures,
+load, power, storage; Minimal), Small screen (compact strips with large
+figures) and Standard. Profiles are data in `GUI/Modern/OverviewLayout.cs`.
+
+## The overview layout
+
+The rack's order, visibility and width come from a layout kept per window
+width (narrow, medium, wide: one, two, three or more columns). Edit layout
+(the ⋯ menu, a module's right-click menu, or Settings › Appearance) shows
+every module with a dashed frame and a grip; drag one and a dashed
+placeholder glides to where it would land. A module's buttons hide it (it
+stays dimmed while editing) or make it wide (two columns). The favourite
+sensors module shows readings people pick; modules of other features (Game
+lab) take a slot that appears only while their data exists. A hidden module
+costs nothing per update.
 
 ## Typography
 

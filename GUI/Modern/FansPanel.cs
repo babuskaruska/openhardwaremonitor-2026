@@ -296,7 +296,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void LayoutCards(bool animate) {
       if (!animate)
         moves.Clear();
-      int margin = S(24), gap = S(16), minimum = S(380);
+      int margin = S(Theme.PageMargin), gap = S(16), minimum = S(380);
       int available = Math.Max(minimum, scroller.ClientSize.Width - 2 * margin);
       int columns = Math.Max(1, Math.Min(2, (available + gap) / (minimum + gap)));
       int width = (available - (columns - 1) * gap) / columns;
@@ -485,7 +485,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     // the right end of whichever row it lands on.
     protected override void OnLayout(LayoutEventArgs levent) {
       base.OnLayout(levent);
-      int margin = (int)S(24), gap = (int)S(10), rowGap = (int)S(10);
+      int margin = (int)S(Theme.PageMargin), gap = (int)S(10), rowGap = (int)S(10);
       int right = Math.Max(margin + (int)S(200), Width - margin);
       Size profileSize = profiles.GetPreferredSize(Size.Empty);
       Size saveSize = save.GetPreferredSize(Size.Empty);
@@ -526,7 +526,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       EnsureFonts();
       Graphics g = e.Graphics;
       g.Clear(theme.Background);
-      int margin = (int)S(24);
+      int margin = (int)S(Theme.PageMargin);
       TextRenderer.DrawText(g, "Fan control", labelFont!,
         new Rectangle(margin, enabledSwitch.Top - (int)S(10), SwitchLabelWidth,
           enabledSwitch.Height + (int)S(20)), theme.Text,
@@ -1106,7 +1106,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.Clear(theme.Background);
       g.SmoothingMode = SmoothingMode.AntiAlias;
 
-      int margin = (int)S(24);
+      int margin = (int)S(Theme.PageMargin);
       int width = Math.Max(100, Width - 2 * margin);
       float y = S(22);
       TextRenderer.DrawText(g, Title, titleFont!, new Point(margin, (int)y), theme.Text,

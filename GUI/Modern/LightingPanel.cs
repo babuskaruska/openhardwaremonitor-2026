@@ -435,7 +435,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     internal void LayoutContent() {
       if (IsDisposed)
         return;
-      int margin = S(24), gap = S(16);
+      int margin = S(Theme.PageMargin), gap = S(16);
       int width = Math.Max(S(320), scroller.ClientSize.Width - 2 * margin);
       Point scroll = scroller.AutoScrollPosition;
       scroller.SuspendLayout();

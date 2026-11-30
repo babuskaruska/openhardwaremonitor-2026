@@ -621,7 +621,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void OnLayout(LayoutEventArgs e) {
       base.OnLayout(e);
       EnsureFonts();
-      int margin = (int)Math.Round(S(24));
+      int margin = (int)Math.Round(S(Theme.PageMargin));
       int top = (int)Math.Round(RowTop);
       int right = Width - margin;
 
@@ -667,7 +667,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Graphics g = e.Graphics;
       g.Clear(theme.Background);
       g.SmoothingMode = SmoothingMode.AntiAlias;
-      float margin = S(24);
+      float margin = S(Theme.PageMargin);
 
       // Back button: chevron and the page it returns to, as above the sensor list.
       Size labelSize = TextRenderer.MeasureText(backText, buttonFont!, Size.Empty, Flags);

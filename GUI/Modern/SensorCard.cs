@@ -347,6 +347,28 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    private bool largeFigures;
+
+    /// <summary>A larger headline reading, for small screens (the Small screen profile).</summary>
+    public bool LargeFigures {
+      get { return largeFigures; }
+      set {
+        if (largeFigures == value)
+          return;
+        largeFigures = value;
+        fontDpi = 0;
+        preferredWidth = -1;
+        DiscardChrome();
+        Invalidate();
+      }
+    }
+
+    /// <summary>
+    /// Drawn over the module after everything else, in control coordinates:
+    /// the handles of the overview's layout editor (OverviewPanel.Edit.cs).
+    /// </summary>
+    public Action<Graphics>? Overlay { get; set; }
+
     /// <summary>
     /// Room around the visible module. Modules have no shadow; the layout
     /// still asks so a future elevation needs no layout change.
@@ -567,8 +589,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       badgeFont = Theme.CaptionFont(dpi, 7.5f);
       titleFont = Theme.CreateFont(Theme.SemiboldFamily, 10.5f, FontStyle.Regular, dpi);
       captionFont = Theme.CaptionFont(dpi, 7.5f);
-      heroFont = Theme.CreateFont(Theme.DisplayFamily, 34f, FontStyle.Regular, dpi);
-      unitFont = Theme.CreateFont(Theme.FigureLightFamily, 15f, FontStyle.Regular, dpi);
+      float figure = largeFigures ? 1.3f : 1f;
+      heroFont = Theme.CreateFont(Theme.DisplayFamily, 34f * figure, FontStyle.Regular, dpi);
+      unitFont = Theme.CreateFont(Theme.FigureLightFamily, 15f * figure, FontStyle.Regular, dpi);
       valueFont = Theme.FigureFont(dpi, 13f);
       rowFont = Theme.CreateFont(Theme.TextFamily, 9f, FontStyle.Regular, dpi);
       rowValueFont = Theme.FigureFont(dpi, 10.5f);
@@ -576,8 +599,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       specFont = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, dpi);
       specValueFont = Theme.FigureFont(dpi, 10f);
       monoFont = Theme.CreateFont(Theme.MonoFamily, 8.5f, FontStyle.Regular, dpi);
-      compactHeroFont = Theme.CreateFont(Theme.DisplayFamily, 21f, FontStyle.Regular, dpi);
-      compactUnitFont = Theme.CreateFont(Theme.FigureLightFamily, 11f, FontStyle.Regular, dpi);
+      compactHeroFont = Theme.CreateFont(Theme.DisplayFamily, 21f * figure * figure, FontStyle.Regular, dpi);
+      compactUnitFont = Theme.CreateFont(Theme.FigureLightFamily, 11f * figure, FontStyle.Regular, dpi);
       detailsSize = TextRenderer.MeasureText(DetailsText, captionFont, Size.Empty, Flags);
       // Font.Height creates a screen device context on every call; a paint
       // asks dozens of times, so the heights are read once per font.
@@ -680,6 +703,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       // Text goes on top of the shapes, through one device context.
       textBatch.Flush(g, e.ClipRectangle);
+      Overlay?.Invoke(g);
 
       if (enter < 1)
         g.FillRectangle(PaintCache.Brush(Color.FromArgb((int)Math.Round((1 - enter) * 255),
