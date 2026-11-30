@@ -45,6 +45,11 @@ namespace OpenHardwareMonitor.GUI {
           ? " was set to full speed." : " went back to automatic control.") +
         " Its curve takes over again when the sensor returns.",
         ToolTipIcon.Warning, () => ShowPage(2)));
+      // One of several temperatures a curve follows stopped reporting; the others still drive the fan.
+      fanCurves.SourceIgnored += (sender, e) => BeginInvokeIfAlive(() => systemTray.ShowNotification(
+        "Fan curve source left out", e.SourceName + " stopped reporting, so " + e.FanName +
+        " follows its other temperatures for now. It joins again when the sensor returns.",
+        ToolTipIcon.Info, () => ShowPage(2)));
       // Not disposed on close: the shared memory must outlive EndClean until
       // the process ends, and Windows frees it then.
     }
