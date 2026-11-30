@@ -43,6 +43,21 @@ The executable is not code-signed yet, so SmartScreen may say "Windows protected
 - **Phone notifications** through ntfy, Discord, Home Assistant or a webhook, with an optional daily or weekly summary; rate limited, secrets encrypted for your Windows account, no user name in messages.
 - **CO₂ estimate** of the electricity used, from yearly averages per country, or the hourly figure if you allow that download (docs/co2.md).
 
+### Health, Check my PC and the PC doctor
+- **Reliability score** (0 to 100) in Check my PC, on the Health page and in the PC health report: cooling, drives, stability, power, throttling and changes over time, always with what it rests on and what was not measured. With less than a week of readings or fewer than three measured parts it says "not enough data yet".
+- **Fan wear:** each fan's speed at the same setting over weeks; fans that turn slower, faster, or stop while asked to turn.
+- **Check my PC** now also uses the long history's findings, fan wear and cooling efficiency, one item per issue.
+- **The PC doctor reads the long history** (up to a year), so older crashes get the readings from just before them, and BIOS or driver updates are compared over the weeks around them.
+
+### Languages
+- **OHM Bench speaks Estonian, Polish and German** (Settings › General › Language; English stays the default). Texts were written to read naturally, with each language's usual terms, plural forms, number and date formats. Adding a language is one file (docs/translation.md).
+
+### More
+- **Drive activity:** how busy each drive is and its read and write speed, like Task Manager, without administrator rights; on the overview, the Disk widget and the sensor panel.
+- **The curve tuner works on NVIDIA graphics card fans**, never letting a zero-RPM fan stop, with a moderate graphics test or your own game as the load.
+- **What is supported on this PC** (⋯ menu, Trust and privacy): every part, verified on a real PC or only recognised, what it reads, and what needs PawnIO.
+- Phone notifications: choose the hour of the daily or weekly summary.
+
 ### Smaller changes
 - The ⋯ menu is grouped (go to, view, reports, care, help), with Check my PC first and a switch for the sensor panel.
 - Settings has 17 categories: the sensor panel sits next to the desktop widgets (Widgets and sensor panel), and Game lab has its own.
@@ -54,7 +69,8 @@ The executable is not code-signed yet, so SmartScreen may say "Windows protected
 Almost everything new in 1.1.0 is covered by automated tests and was checked as off-screen renders in every style, light and dark, at several window widths. Very little of it has run on real hardware yet:
 
 - **Game lab** has not measured a real game. The event session was started on the test PC without administrator rights (it reports that it needs them, as intended); frame rates, lows and the present mode have not been compared with PresentMon or CapFrameX, and the graphics kernel path for Vulkan and OpenGL is unverified.
-- **Multi-sensor curves and the curve tuner** ran only against simulated fans and temperatures, not on real fans.
+- **Multi-sensor curves and the curve tuner** (motherboard and graphics card fans) ran only against simulated fans and temperatures, not on real fans. **Drive activity** was read on the test PC without administrator rights, but not yet compared with Task Manager.
+- **The translations** were written to read naturally but have not yet been reviewed by native speakers; please report awkward texts.
 - **Desktop widgets and the sensor panel** were rendered and exercised off-screen; dragging, snapping, click-through, several monitors, display scaling and a real second screen are untested.
 - **The overview editor** (dragging modules) has not been tried with a mouse on screen.
 - **PCs on your network, pairing and the phone dashboard** have not been tried with two real PCs or a real phone; the QR code is tested against an independent decoder.
