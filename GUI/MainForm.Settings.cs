@@ -175,6 +175,7 @@ namespace OpenHardwareMonitor.GUI {
         "in-game overlay. All off until you turn them on.", SettingsGlyph.Integrations,
         p => {
           BuildWebServerSettings(p);
+          BuildMultiPcSettings(p); // MainForm.MultiPc.cs
           BuildIntegrationSettings(p); // MainForm.Integrations.cs
         });
 
@@ -467,6 +468,7 @@ namespace OpenHardwareMonitor.GUI {
         describe: () => "Port " + server.ListenerPort.ToString(CultureInfo.InvariantCulture) + ".");
       web.AddInfo("Address on this PC",
         () => server.GetUrl("localhost", server.ListenerPort, false));
+      BuildPairingSettings(web); // MainForm.MultiPc.cs
       BuildPrometheusSettings(web); // MainForm.Integrations.cs
     }
 

@@ -88,6 +88,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeExtras(); // MainForm.Extras.cs: drive wear, data usage, throttling
       InitializeGameLab(); // MainForm.GameLab.cs: frame rate and game sessions
       InitializeDoctor(); // MainForm.Doctor.cs: crashes, power supply, BIOS and driver changes
+      InitializeMultiPc(); // MainForm.MultiPc.cs: other PCs, pairing
       InitializeIntroduction(); // MainForm.Welcome.cs
       InitializeCommunity(); // MainForm.Community.cs: verify hardware, Check my PC, maintenance, lighter tray
 
@@ -146,7 +147,7 @@ namespace OpenHardwareMonitor.GUI {
       if (index == currentPage && pages[index].Visible)
         return;
 
-      Control from = VisibleHistoryPage ?? VisibleGameLabPage ?? pages[currentPage];
+      Control from = VisibleHistoryPage ?? VisibleGameLabPage ?? VisiblePcsPage ?? pages[currentPage];
       Control to = pages[index];
       bool forward = index > currentPage && from == pages[currentPage];
       currentPage = index;
@@ -186,6 +187,8 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripMenuItem("Sensor history", null,
         delegate { ShowHistoryFromMenu(); }));
       menu.Items.Add(new ToolStripMenuItem("Game lab", null, delegate { ShowGameLab(); })); // MainForm.GameLab.cs
+      menu.Items.Add(new ToolStripMenuItem("PCs on your network", null,
+        delegate { ShowPcs(); })); // MainForm.MultiPc.cs
       if (gadget != null)
         menu.Items.Add(CheckItem("Show desktop gadget", showGadget.Value,
           value => showGadget.Value = value));
