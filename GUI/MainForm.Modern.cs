@@ -186,6 +186,7 @@ namespace OpenHardwareMonitor.GUI {
       try { if (settingsPage != null && settingsPage.Visible) settingsPage.RefreshValues(); } catch (Exception ex) { NonFatalErrors.Report("Settings page", ex); }
       try { if (lightingPage != null && lightingPage.Visible) lightingPage.UpdateValues(); } catch (Exception ex) { NonFatalErrors.Report("Lighting page", ex); }
       try { UpdateHistoryPage(); } catch (Exception ex) { NonFatalErrors.Report("History", ex); }
+      try { UpdateThermalMap(); } catch (Exception ex) { NonFatalErrors.Report("Thermal map", ex); }
       try { UpdateRecordingState(); } catch (Exception ex) { NonFatalErrors.Report("Recording state", ex); }
     }
 

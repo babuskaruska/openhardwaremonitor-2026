@@ -115,6 +115,7 @@ namespace OpenHardwareMonitor.GUI {
       healthPage.VisibleChanged += delegate { healthTimer.Enabled = healthPage.Visible; };
       FormClosed += delegate { healthTimer.Dispose(); };
 
+      InitializeThermalMap(healthPage);
       service.Changed += OnCoolingChanged;
       overview.CoolingStatus = () => (coolingStatus.Text, coolingStatus.Severity);
       overview.CoolingRequested += delegate { ShowHealthPage(coolingStatus.ComponentId); };
