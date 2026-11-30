@@ -1604,7 +1604,7 @@ was tested with no driver installed:
 
 "Verified" means it was run on the test PC above; "off-screen" means the page
 was rendered by a test harness without opening a window; "unit tests" means
-automated tests only (2,732 tests in `tests/OpenHardwareMonitor.Tests`, all
+automated tests only (2,877 tests in `tests/OpenHardwareMonitor.Tests`, all
 passing for 1.1.0). What comes next is in the [roadmap](ROADMAP.md).
 
 Reports from other hardware are welcome. Please include the output of
