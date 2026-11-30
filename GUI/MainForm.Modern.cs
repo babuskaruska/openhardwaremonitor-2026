@@ -146,6 +146,7 @@ namespace OpenHardwareMonitor.GUI {
       try { coolingHealth?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Cooling health", ex); }
       try { energy?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Energy", ex); }
       SampleExtras(); // MainForm.Extras.cs, guarded inside
+      try { gameLab?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Game lab", ex); }
       try { lighting?.OnSensorThread(); } catch (Exception ex) { NonFatalErrors.Report("Lighting", ex); }
       try { integrations?.OnSensorThread(); } catch (Exception ex) { NonFatalErrors.Report("Integrations", ex); }
       try {
@@ -176,6 +177,7 @@ namespace OpenHardwareMonitor.GUI {
       try { if (settingsPage != null && settingsPage.Visible) settingsPage.RefreshValues(); } catch (Exception ex) { NonFatalErrors.Report("Settings page", ex); }
       try { if (lightingPage != null && lightingPage.Visible) lightingPage.UpdateValues(); } catch (Exception ex) { NonFatalErrors.Report("Lighting page", ex); }
       try { UpdateHistoryPage(); } catch (Exception ex) { NonFatalErrors.Report("History", ex); }
+      try { UpdateGameLabPage(); } catch (Exception ex) { NonFatalErrors.Report("Game lab", ex); }
       try { UpdateRecordingState(); } catch (Exception ex) { NonFatalErrors.Report("Recording state", ex); }
     }
 

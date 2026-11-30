@@ -27,6 +27,7 @@
     <!-- Pure formatting from the user interface (no WinForms), tested here directly. -->
     <Compile Include="..\..\GUI\Modern\EnergyText.cs" Link="Linked\EnergyText.cs" />
     <Compile Include="..\..\GUI\Modern\TestText.cs" Link="Linked\TestText.cs" />
+    <Compile Include="..\..\GUI\Modern\GameLabText.cs" Link="Linked\GameLabText.cs" />
     <Compile Include="..\..\GUI\Modern\SettingsSearch.cs" Link="Linked\SettingsSearch.cs" />
     <!-- The settings file, for the upgrade tests. -->
     <Compile Include="..\..\Utilities\PersistentSettings.cs" Link="Linked\PersistentSettings.cs" />

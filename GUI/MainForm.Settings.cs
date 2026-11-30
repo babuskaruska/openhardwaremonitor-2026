@@ -35,6 +35,7 @@ namespace OpenHardwareMonitor.GUI {
     public const string Alerts = "alerts";
     public const string Health = "health";
     public const string Energy = "energy";
+    public const string GameLab = "gamelab";
     public const string Network = "network";
     public const string Logging = "logging";
     public const string Integrations = "integrations";
@@ -149,6 +150,11 @@ namespace OpenHardwareMonitor.GUI {
       energyCategory.ResetSummary = "Energy tracking goes on and the power estimate goes back to automatic: " +
         "88 % power supply efficiency, the rest of the PC worked out from its parts, and no monitor. Your " +
         "electricity prices, the currency, a wall meter calibration and the recorded energy are kept.";
+
+      SettingsCategory gameLabCategory = page.AddCategory(SettingsCategories.GameLab, "Game lab",
+        "Frame rate and lows in games, a record of each session, the in-game overlay and a fan profile for games.",
+        SettingsGlyph.Games, BuildGameLabSettings); // MainForm.GameLab.cs
+      gameLabCategory.Keywords = "fps frame rate games presentmon 1% low overlay";
 
       page.AddCategory(SettingsCategories.Network, "Network data",
         "What this PC downloads and uploads per day and month, and a monthly data cap.", SettingsGlyph.Network,

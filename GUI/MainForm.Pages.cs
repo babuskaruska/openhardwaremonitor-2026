@@ -86,6 +86,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeEnergy(); // MainForm.Energy.cs
       InitializeStress(); // MainForm.Stress.cs: the Test page
       InitializeExtras(); // MainForm.Extras.cs: drive wear, data usage, throttling
+      InitializeGameLab(); // MainForm.GameLab.cs: frame rate and game sessions
       InitializeIntroduction(); // MainForm.Welcome.cs
 
       SuspendLayout();
@@ -143,7 +144,7 @@ namespace OpenHardwareMonitor.GUI {
       if (index == currentPage && pages[index].Visible)
         return;
 
-      Control from = VisibleHistoryPage ?? pages[currentPage];
+      Control from = VisibleHistoryPage ?? VisibleGameLabPage ?? pages[currentPage];
       Control to = pages[index];
       bool forward = index > currentPage && from == pages[currentPage];
       currentPage = index;
@@ -181,6 +182,7 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripSeparator());
       menu.Items.Add(new ToolStripMenuItem("Sensor history", null,
         delegate { ShowHistoryFromMenu(); }));
+      menu.Items.Add(new ToolStripMenuItem("Game lab", null, delegate { ShowGameLab(); })); // MainForm.GameLab.cs
       if (gadget != null)
         menu.Items.Add(CheckItem("Show desktop gadget", showGadget.Value,
           value => showGadget.Value = value));

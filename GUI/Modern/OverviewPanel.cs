@@ -95,6 +95,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       header.ExportClicked += delegate { ExportRequested?.Invoke(this, EventArgs.Empty); };
       header.ChipClicked += delegate { AlertsRequested?.Invoke(this, EventArgs.Empty); };
       header.CoolingClicked += delegate { CoolingRequested?.Invoke(this, EventArgs.Empty); };
+      header.GameClicked += delegate { GameRequested?.Invoke(this, EventArgs.Empty); };
       header.PowerClicked += delegate { PowerRequested?.Invoke(this, EventArgs.Empty); };
 
       host = new BufferedPanel { Dock = DockStyle.Fill, AutoScroll = true };
@@ -141,6 +142,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Raised when the cooling chip in the header is clicked.</summary>
     public event EventHandler? CoolingRequested;
+
+    /// <summary>
+    /// The game being played and its frame rate, such as "Playing · 92 FPS",
+    /// or null. Read after each update, so it must be cheap.
+    /// </summary>
+    public Func<string?>? GameStatus { get; set; }
+
+    /// <summary>Raised when the game chip in the header is clicked (Game lab).</summary>
+    public event EventHandler? GameRequested;
 
     /// <summary>
     /// Network data usage for the network module (a line for this month,
@@ -210,6 +220,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       (string? Text, Severity Severity) cooling = CoolingStatus?.Invoke() ?? (null, Severity.Normal);
       header.Cooling = cooling.Text ?? "";
       header.CoolingSeverity = cooling.Severity;
+      header.Game = GameStatus?.Invoke() ?? "";
       // The PC's power from the wall: the readout repaints only its own digits.
       UpdatePower(); // OverviewPanel.Power.cs
       // Active alerts take the chip over from the access tier until they clear.
@@ -260,13 +271,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Rebuild();
 
       // The header repaints only when its text or state changed.
-      string title = header.Title, subtitle = header.Subtitle, chip = header.Chip, cooling = header.Cooling;
+      string title = header.Title, subtitle = header.Subtitle, chip = header.Chip, cooling = header.Cooling, game = header.Game;
       Severity chipSeverity = header.ChipSeverity, coolingSeverity = header.CoolingSeverity;
       bool chipClickable = header.ChipClickable;
       UpdateHeader();
       if (header.Title != title || header.Subtitle != subtitle || header.Chip != chip ||
         header.ChipSeverity != chipSeverity || header.ChipClickable != chipClickable ||
-        header.Cooling != cooling || header.CoolingSeverity != coolingSeverity)
+        header.Cooling != cooling || header.CoolingSeverity != coolingSeverity || header.Game != game)
         header.Invalidate();
 
       foreach (CardSlot slot in slots)
@@ -965,9 +976,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const float EntranceSeconds = 0.55f;
 
     private Theme theme = Theme.Current;
-    private Rectangle detailsBounds, exportBounds, chipBounds, coolingBounds;
+    private Rectangle detailsBounds, exportBounds, chipBounds, coolingBounds, gameBounds;
     private readonly AnimatedValue detailsHover, exportHover;
-    private int pressed; // 0 none, 1 details, 2 export, 3 chip, 4 cooling, 5 power
+    private int pressed; // 0 none, 1 details, 2 export, 3 chip, 4 cooling, 5 power, 6 game
     private double entranceStart = double.NaN;
     private int fontDpi;
     private Font? titleFont, subtitleFont, chipFont, buttonFont;
@@ -1009,6 +1020,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public event EventHandler? ExportClicked;
     public event EventHandler? ChipClicked;
     public event EventHandler? CoolingClicked;
+    public event EventHandler? GameClicked;
+
+    /// <summary>A third, clickable chip while a game runs ("Playing · 92 FPS"); empty hides it.</summary>
+    public string Game { get; set; } = "";
 
     /// <summary>A second, clickable chip for cooling health ("Cooling: CPU worse"); empty hides it.</summary>
     public string Cooling { get; set; } = "";
@@ -1177,6 +1192,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
       }
 
+      gameBounds = Rectangle.Empty;
+      if (!string.IsNullOrEmpty(Game)) {
+        // A live reading, so the signal lamp; hidden when it would run into the power readout.
+        string text = Theme.Caption(Game) + "  ›";
+        Size size = TextRenderer.MeasureText(text, chipFont, Size.Empty, Flags);
+        float dot = S(6);
+        float left = Math.Max(leftExtent, margin + subtitleSize.Width) + S(8);
+        RectangleF chip = new RectangleF(left, rowY, S(8) + dot + S(7) + size.Width + S(9), chipFont.Height + S(8));
+        if (chip.Right <= Width * 0.62f) {
+          gameBounds = Rectangle.Round(chip);
+          leftExtent = Math.Max(leftExtent, chip.Right);
+          Color tint = theme.Signal;
+          using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
+            g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint, theme.IsDark ? 0.10f : 0.07f)), path);
+            g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f), Math.Max(1f, S(1))), path);
+          }
+          float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
+          g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
+          TextRenderer.DrawText(g, text, chipFont,
+            new Point((int)(dotX + dot + S(7)), (int)(chip.Top + (chip.Height - size.Height) / 2)),
+            Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
+        }
+      }
+
       // Buttons, right-aligned and centred on the title block.
       float right = Width - margin;
       float buttonHeight = buttonFont!.Height + S(16);
@@ -1238,7 +1277,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       base.OnMouseMove(e);
       bool overDetails = detailsBounds.Contains(e.Location);
       bool overExport = exportBounds.Contains(e.Location);
-      bool overChip = chipBounds.Contains(e.Location) || coolingBounds.Contains(e.Location);
+      bool overChip = chipBounds.Contains(e.Location) || coolingBounds.Contains(e.Location) ||
+        gameBounds.Contains(e.Location);
       bool overPower = powerBounds.Contains(e.Location);
       detailsHover.Set(overDetails ? 1 : 0);
       exportHover.Set(overExport ? 1 : 0);
@@ -1264,7 +1304,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         : exportBounds.Contains(e.Location) ? 2
         : chipBounds.Contains(e.Location) ? 3
         : coolingBounds.Contains(e.Location) ? 4
-        : powerBounds.Contains(e.Location) ? 5 : 0;
+        : powerBounds.Contains(e.Location) ? 5
+        : gameBounds.Contains(e.Location) ? 6 : 0;
       Invalidate();
     }
 
@@ -1285,6 +1326,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         CoolingClicked?.Invoke(this, EventArgs.Empty);
       else if (was == 5 && powerBounds.Contains(e.Location))
         PowerClicked?.Invoke(this, EventArgs.Empty);
+      else if (was == 6 && gameBounds.Contains(e.Location))
+        GameClicked?.Invoke(this, EventArgs.Empty);
     }
   }
 }

@@ -176,8 +176,30 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
     /// <summary>The PC's power from the Energy engine (wall watts and the price now), or null.</summary>
     public Func<PowerReading?>? Power { get; set; }
 
-    /// <summary>The currency code of the prices.</summary>
+    /// <summary>The currency code of the prices; by default the Energy settings' currency.</summary>
     public Func<string?>? Currency { get; set; }
+
+    private string? currencyCode;
+    private DateTime currencyReadUtc = DateTime.MinValue;
+
+    private string? CurrentCurrency(DateTime now) {
+      try {
+        if (Currency != null)
+          return Currency();
+        if (currencyCode == null || (now - currencyReadUtc).Duration() > TimeSpan.FromMinutes(1)) {
+          currencyCode = EnergySettings.Read(settings).EffectiveCurrencyCode;
+          currencyReadUtc = now;
+        }
+        return currencyCode;
+      } catch (Exception) {
+        return null;
+      }
+    }
+
+    /// <summary>"€" for "EUR", "kr" for "SEK"; the code itself when unknown.</summary>
+    public static string CurrencySymbol(string? code) {
+      return string.IsNullOrEmpty(code) ? "" : Currencies.Symbol(code!);
+    }
 
     /// <summary>The throttling log's episodes between two moments.</summary>
     public Func<DateTime, DateTime, int>? ThrottleEpisodes { get; set; }
@@ -434,12 +456,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         episodes = ThrottleEpisodes?.Invoke(game.StartUtc, game.LastActiveUtc) ?? 0;
       } catch (Exception) {
       }
-      string? currency = null;
-      try {
-        currency = Currency?.Invoke();
-      } catch (Exception) {
-      }
-      return r.Build(game, lastMode, currency, episodes);
+      return r.Build(game, lastMode, CurrentCurrency(clock()), episodes);
     }
 
     private void Keep(GameSessionRecord record) {
@@ -498,10 +515,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         PowerReading? power = SafePower();
         if (power != null) {
           next.WallWatts = power.WallWatts;
-          try {
-            next.Currency = Currency?.Invoke();
-          } catch (Exception) {
-          }
+          next.Currency = CurrentCurrency(now);
         }
         GameSecond s = GameSecond.Empty(1);
         Bind(now);

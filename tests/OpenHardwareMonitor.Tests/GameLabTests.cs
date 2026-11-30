@@ -17,6 +17,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.Energy;
 using OpenHardwareMonitor.Hardware.GameLab;
@@ -1033,6 +1034,80 @@ namespace OpenHardwareMonitor.Tests {
       rig.Service.Load();
       Assert.NotNull(rig.Service.LoadProblem);
       Assert.Empty(rig.Service.Sessions);
+    }
+  }
+
+  // ---- the page's words and numbers --------------------------------------------------------
+
+  public class GameLabTextTests {
+
+    private static readonly DateTime T0 = new DateTime(2026, 11, 30, 19, 0, 0, DateTimeKind.Utc);
+
+    private static GameSessionRecord Record(string exe, double minutes, double fps, double low, long frames, double? cost,
+      double wall = 350, double gpu = 200) {
+      return new GameSessionRecord {
+        StartUtc = T0.AddMinutes(-minutes), Seconds = minutes * 60, Exe = exe, Name = exe.Replace(".exe", ""),
+        AverageFps = fps, Low1Fps = low, Frames = frames, Cost = cost, Currency = cost.HasValue ? "EUR" : null,
+        WallPower = new SessionMetric { Average = wall, Max = wall }, GpuPower = new SessionMetric { Average = gpu, Max = gpu }
+      };
+    }
+
+    private static string Plain(string text) {
+      return text.Replace(' ', ' ').Replace(' ', ' ').Replace(' ', ' ');
+    }
+
+    [Fact]
+    public void DurationsReadNaturally() {
+      Assert.Equal("40 s", GameLabText.Duration(40));
+      Assert.Equal("45 min", GameLabText.Duration(45 * 60));
+      Assert.Equal("2 h 14 min", GameLabText.Duration(2 * 3600 + 14 * 60));
+      Assert.Equal("3 h", GameLabText.Duration(3 * 3600));
+      Assert.Equal("—", GameLabText.Duration(double.NaN));
+    }
+
+    [Fact]
+    public void ASessionLineHasTheNameTimeRateLowAndCost() {
+      using (new CultureScope("en-US")) {
+        GameSessionRecord r = Record("Cyberpunk2077.exe", 134, 92.4, 61.2, 1000, 0.31);
+        r.Name = "Cyberpunk 2077";
+        // Money keeps EnergyText's narrow no-break space between number and unit.
+        Assert.Equal("Cyberpunk 2077, 2 h 14 min, 92 FPS, 1 % low 61, 31 c", Plain(GameLabText.SessionLine(r)));
+        r.Cost = 1.24;
+        Assert.Equal("2 h 14 min, 92 FPS, 1 % low 61, €1.24", Plain(GameLabText.SessionLine(r, false)));
+        r.Cost = null;
+        Assert.Equal("2 h 14 min, 92 FPS, 1 % low 61", GameLabText.SessionLine(r, false));
+      }
+    }
+
+    [Fact]
+    public void GamesAddUpFramesOverTimeAndWeighLowsByTime() {
+      // One hour at 100 FPS and one at 50 FPS: 540 000 frames in 7200 s is 75 FPS, not the mean 75 by luck:
+      // two hours at 100 and one at 50 give 900 000 / 10 800 s = 83.3 FPS.
+      List<GameSessionRecord> sessions = new List<GameSessionRecord> {
+        Record("a.exe", 120, 100, 70, 720_000, 0.20),
+        Record("a.exe", 60, 50, 40, 180_000, null),
+        Record("b.exe", 30, 200, 150, 360_000, 0.05)
+      };
+      sessions[2].StartUtc = T0.AddDays(-3);
+      List<GameSummary> games = GameLabText.Summaries(sessions);
+      Assert.Equal(2, games.Count);
+      GameSummary a = games[0];
+      Assert.Equal("a.exe", a.Exe);
+      Assert.Equal(2, a.Sessions);
+      Assert.Equal(3 * 3600, a.Seconds);
+      Assert.Equal(900_000.0 / 10_800, a.AverageFps, 6);
+      Assert.Equal((70.0 * 7200 + 40 * 3600) / 10_800, a.Low1Fps, 6);
+      Assert.Equal(0.20, a.Cost!.Value, 6);
+      Assert.Equal((100.0 / 350 * 7200 + 50.0 / 350 * 3600) / 10_800, a.FpsPerWallWatt, 6);
+      Assert.Equal("b.exe", games[1].Exe);
+    }
+
+    [Fact]
+    public void TheLampFollowsTheState() {
+      Assert.Equal("Waiting for a game", GameLabText.Lamp(new GameLabLive()).Text);
+      Assert.Equal("V-Sync off  ·  DXGI", GameLabText.PresentLine(null, 0, false, "DXGI"));
+      Assert.Equal("Exclusive full screen  ·  V-Sync on  ·  Vulkan or OpenGL",
+        GameLabText.PresentLine("Exclusive full screen", 1, false, "Kernel"));
     }
   }
 }
