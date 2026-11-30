@@ -108,7 +108,11 @@ namespace OpenHardwareMonitor.GUI {
         "not changed.";
 
       SettingsCategory appearance = page.AddCategory(SettingsCategories.Appearance, "Appearance",
-        "Theme, motion and the sensor list.", SettingsGlyph.Appearance, BuildAppearanceSettings);
+        "Theme, motion, the sensor list and the sensor panel.", SettingsGlyph.Appearance,
+        p => {
+          BuildAppearanceSettings(p);
+          BuildSensorPanelSettings(p); // MainForm.SensorPanel.cs
+        });
       appearance.Reset = ResetAppearanceSettings;
       appearance.ResetSummary = "The theme follows Windows (after a restart), animations go on, and the sensor " +
         "list shows the Value and Max columns and the marks for estimates without hidden sensors. Sensor " +
