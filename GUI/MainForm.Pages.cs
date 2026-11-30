@@ -87,6 +87,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeStress(); // MainForm.Stress.cs: the Test page
       InitializeExtras(); // MainForm.Extras.cs: drive wear, data usage, throttling
       InitializeGameLab(); // MainForm.GameLab.cs: frame rate and game sessions
+      InitializeDoctor(); // MainForm.Doctor.cs: crashes, power supply, BIOS and driver changes
       InitializeIntroduction(); // MainForm.Welcome.cs
       InitializeCommunity(); // MainForm.Community.cs: verify hardware, Check my PC, maintenance, lighter tray
 

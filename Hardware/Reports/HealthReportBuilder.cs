@@ -73,6 +73,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public IReadOnlyList<WindowsErrorRecord>? WindowsErrors { get; set; }
     public string? WindowsErrorsProblem { get; set; }
     public int WindowsErrorDays { get; set; } = 30;
+    /// <summary>The PC doctor's findings (crashes, power supply, BIOS and driver changes); null when not available.</summary>
+    public IReadOnlyList<HealthItem>? DoctorItems { get; set; }
     /// <summary>Test seam for the report id.</summary>
     internal string? Id { get; set; }
   }
@@ -107,6 +109,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       AddWindowsErrors(report, input.WindowsErrors, input.WindowsErrorsProblem, input.WindowsErrorDays);
       AddBenchmarks(report, input.Benchmarks);
       AddEnergy(report, input.Energy);
+      if (input.DoctorItems != null)
+        report.Items.AddRange(input.DoctorItems);
       if (input.Coverage != null)
         report.Coverage = input.Coverage;
 

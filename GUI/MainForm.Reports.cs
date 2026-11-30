@@ -217,7 +217,8 @@ namespace OpenHardwareMonitor.GUI {
         Certificates = sources.Certificates,
         Benchmarks = sources.Benchmarks,
         WindowsErrors = problem != null && errors.Count == 0 ? null : errors,
-        WindowsErrorsProblem = problem
+        WindowsErrorsProblem = problem,
+        DoctorItems = DoctorItemsForReport()
       });
     }
 
