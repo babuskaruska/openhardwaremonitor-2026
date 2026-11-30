@@ -100,9 +100,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return layoutStore; }
       set {
         layoutStore = value;
-        RefreshFavorites();
-        ApplyLayout();
-        LayoutCards(false);
+        // Applied at the next update, under the hardware lock like every rebuild.
+        rebuildPending = true;
       }
     }
 
@@ -126,6 +125,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <paramref name="key"/> (<see cref="ModuleKeys"/>).
     /// </summary>
     public void AddModule(string key, Func<bool> available, Func<CardModel> build, Action? open = null) {
+      if (!ModuleKeys.IsValid(key) || key == ModuleKeys.Favorites ||
+        Array.IndexOf(ModuleKeys.DefaultOrder, key) >= 0 && key != ModuleKeys.GameLab)
+        throw new ArgumentException("A module key of its own, such as \"gamelab\".", nameof(key));
       externalModules.RemoveAll(m => m.Key == key);
       externalModules.Add(new ExternalModule(key, available, build, open));
       rebuildPending = true;
@@ -175,13 +177,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
       UpdateEditBar();
     }
 
-    /// <summary>Re-reads the favourite sensors from the store, after another page changed them.</summary>
+    /// <summary>
+    /// Re-reads the favourite sensors from the store, after the chooser or
+    /// another page changed them. Sensors are looked up at the next update,
+    /// while the sensor thread waits.
+    /// </summary>
     public void ReloadFavorites() {
+      favoritesPending = true;
+    }
+
+    private bool favoritesPending;
+
+    /// <summary>Called from UpdateValues: applies a changed choice of favourites.</summary>
+    private void ApplyPendingFavorites() {
+      if (!favoritesPending)
+        return;
+      favoritesPending = false;
       RefreshFavorites();
-      foreach (CardSlot slot in slots)
-        if (slot.Key == ModuleKeys.Favorites)
-          Refresh(slot);
-      LayoutCards(true);
     }
 
     // ---- keys and layout ---------------------------------------------------------------
@@ -221,6 +233,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>After the hardware modules: the favourites module and modules other features add.</summary>
     private void AddLayoutModules() {
+      // The modules are new; a drag in progress has nothing left to hold.
+      dragSlot = null;
+      pressedSlot = null;
+      dragging = false;
+      dropIndex = -1;
+      placeholderShown = Rectangle.Empty;
+      favoritesPending = false;
       RefreshFavorites();
       Add(null, BuildFavorites, () => favoriteSensors.Select(s => s.Hardware).Distinct(), false,
         ModuleKeys.Favorites);

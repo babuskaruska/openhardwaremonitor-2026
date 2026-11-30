@@ -269,6 +269,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool rebuilt = rebuildPending;
       if (rebuildPending)
         Rebuild();
+      else
+        ApplyPendingFavorites(); // OverviewPanel.Edit.cs
 
       // The header repaints only when its text or state changed.
       string title = header.Title, subtitle = header.Subtitle, chip = header.Chip, cooling = header.Cooling;
