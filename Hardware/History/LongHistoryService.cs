@@ -359,7 +359,7 @@ namespace OpenHardwareMonitor.Hardware.History {
       loaded = true;
       rebind = true;
       if (startTimer && timer == null)
-        timer = new Timer(_ => FlushSafely(false), null, FlushInterval, FlushInterval);
+        timer = new Timer(_ => FlushFromTimer(), null, FlushInterval, FlushInterval);
     }
 
     /// <summary>
@@ -465,6 +465,22 @@ namespace OpenHardwareMonitor.Hardware.History {
     /// <summary>Writes what was collected since the last flush. Called by the timer; safe to call any time.</summary>
     public void Flush() {
       FlushSafely(false);
+    }
+
+    /// <summary>
+    /// The timer's flush. An exception escaping a timer callback ends the
+    /// whole process (and with it fan control), so anything unexpected is
+    /// logged here and the next minute tries again.
+    /// </summary>
+    private void FlushFromTimer() {
+      try {
+        FlushSafely(false);
+      } catch (Exception ex) {
+        try {
+          Maintenance.ApplicationLog.Warning("Sensor history: a flush failed: " + ex.GetType().Name + ": " + ex.Message);
+        } catch (Exception) {
+        }
+      }
     }
 
     private void FlushSafely(bool closing) {
