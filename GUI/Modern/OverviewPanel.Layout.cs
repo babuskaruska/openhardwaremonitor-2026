@@ -50,17 +50,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    private int ColumnCount(int available, int gap) {
-      int fit = (available + gap) / (S(MinimumModuleWidth) + gap);
-      // Never more columns than modules, so two modules share the width
-      // instead of leaving empty columns.
-      return Math.Max(1, Math.Min(Math.Min(MaximumColumns, fit), Math.Max(1, slots.Count)));
+    /// <summary>Columns the window width has room for, whatever the number of modules.</summary>
+    private int ColumnsThatFit(int available, int gap) {
+      return Math.Max(1, Math.Min(MaximumColumns, (available + gap) / (S(MinimumModuleWidth) + gap)));
     }
 
-    private void ApplyCompactPolicy() {
-      bool crowded = slots.Count >= CompactThreshold;
+    private int ColumnCount(int available, int gap) {
+      // Never more columns than modules, so two modules share the width
+      // instead of leaving empty columns. A wide module counts as two.
+      int demand = 0;
       foreach (CardSlot slot in slots)
-        slot.Card.Compact = crowded && slot.Secondary;
+        if (Laid(slot))
+          demand += slot.Wide ? 2 : 1;
+      return Math.Max(1, Math.Min(ColumnsThatFit(available, gap), Math.Max(1, demand)));
+    }
+
+    /// <summary>Folding follows the layout: crowded secondary modules (Auto), none, or all.</summary>
+    private void ApplyCompactPolicy() {
+      bool crowded = LaidCount >= CompactThreshold;
+      foreach (CardSlot slot in slots)
+        slot.Card.Compact = currentSpec.Fold == FoldMode.Always ||
+          (currentSpec.Fold == FoldMode.Auto && crowded && slot.Secondary);
     }
 
     // ---- memory -------------------------------------------------------------------

@@ -106,7 +106,8 @@ namespace OpenHardwareMonitor.GUI {
         "not changed.";
 
       SettingsCategory appearance = page.AddCategory(SettingsCategories.Appearance, "Appearance",
-        "Theme, motion, the sensor list and the desktop gadget.", SettingsGlyph.Appearance, BuildAppearanceSettings);
+        "Theme, accent, style, the overview layout, motion, the sensor list and the desktop gadget.",
+        SettingsGlyph.Appearance, BuildAppearanceSettings);
       appearance.Reset = ResetAppearanceSettings;
       appearance.ResetSummary = "The theme follows Windows (after a restart), animations go on, the sensor list " +
         "shows the Value and Max columns and the marks for estimates without hidden sensors, and the desktop gadget " +
@@ -287,10 +288,12 @@ namespace OpenHardwareMonitor.GUI {
         });
       look.KeywordsForLastRow("dark mode light mode colour color");
       look.BadgeForLastRow(() => startupTheme >= 0 && theme.Value != startupTheme ? "Restart to apply" : null);
+      BuildThemeStyleRows(look); // MainForm.OverviewLayout.cs
       look.AddToggle("Animations",
         "Smooth motion throughout the interface. Also follows the Windows animation effects setting.",
         () => !Animator.UserDisabled, SetAnimations);
       look.KeywordsForLastRow("motion effects");
+      BuildOverviewLayoutSettings(page); // MainForm.OverviewLayout.cs
 
       SettingsSection list = page.AddSection("Sensor list",
         "The columns and sensors of the Sensors page (Ctrl+2).");
@@ -324,6 +327,7 @@ namespace OpenHardwareMonitor.GUI {
 
     private void ResetAppearanceSettings() {
       theme.Value = 0;
+      ResetThemeStyle(); // MainForm.OverviewLayout.cs
       SetAnimations(true);
       showValue.Value = true;
       showMin.Value = false;
@@ -521,7 +525,7 @@ namespace OpenHardwareMonitor.GUI {
     private void UpdateRestartNotice() {
       if (settingsPage == null || startupTheme < 0)
         return;
-      settingsPage.SetRestartNotice(theme.Value != startupTheme
+      settingsPage.SetRestartNotice(ThemeRestartPending() // MainForm.OverviewLayout.cs
         ? "The new theme applies after a restart. Sensors, logging and fan control pick up where they were."
         : null);
     }

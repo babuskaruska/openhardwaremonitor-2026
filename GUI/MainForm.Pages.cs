@@ -87,6 +87,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeStress(); // MainForm.Stress.cs: the Test page
       InitializeExtras(); // MainForm.Extras.cs: drive wear, data usage, throttling
       InitializeIntroduction(); // MainForm.Welcome.cs
+      InitializeOverviewLayout(); // MainForm.OverviewLayout.cs
 
       SuspendLayout();
       Controls.Add(fansPage);
@@ -179,6 +180,7 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripMenuItem("Reset minimum and maximum values", null,
         delegate { resetMinMaxMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripSeparator());
+      AddOverviewLayoutMenuItems(menu); // MainForm.OverviewLayout.cs
       menu.Items.Add(new ToolStripMenuItem("Sensor history", null,
         delegate { ShowHistoryFromMenu(); }));
       if (gadget != null)

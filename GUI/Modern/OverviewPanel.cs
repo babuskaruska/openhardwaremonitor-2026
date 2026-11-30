@@ -61,6 +61,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public bool Placed { get; set; }
       /// <summary>Connections, power and cooling: folded to a strip when the rack is crowded.</summary>
       public bool Secondary { get; set; }
+      /// <summary>The module's name in layouts ("gpu", "gpu#2"; OverviewLayout.cs).</summary>
+      public string Key { get; set; } = "";
+      /// <summary>Left out by the layout; shown dimmed while the layout is edited.</summary>
+      public bool Hidden { get; set; }
+      /// <summary>Spans two columns where there are two.</summary>
+      public bool Wide { get; set; }
     }
 
     private readonly struct CardMove {
@@ -103,7 +109,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Docking resolves from the last-added control, so the header goes
       // last and the notice (OverviewPanel.Notice.cs) sits right under it.
       InitializeNotice();
+      InitializeEditing(); // OverviewPanel.Edit.cs
       Controls.Add(host);
+      Controls.Add(editBar);
       Controls.Add(notice);
       Controls.Add(header);
 
@@ -180,6 +188,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       host.BackColor = theme.Background;
       header.Theme = theme;
       notice.Theme = theme;
+      editBar.Theme = theme;
       foreach (CardSlot slot in slots)
         slot.Card.Theme = theme;
       Invalidate(true);
@@ -255,6 +264,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       }
       ValuesPending = false;
+      if (externalModules.Count > 0 && ExternalPresenceChanged()) // OverviewPanel.Edit.cs
+        rebuildPending = true;
       bool rebuilt = rebuildPending;
       if (rebuildPending)
         Rebuild();
@@ -269,13 +280,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
         header.Cooling != cooling || header.CoolingSeverity != coolingSeverity)
         header.Invalidate();
 
+      // A hidden module costs nothing until it is shown again.
       foreach (CardSlot slot in slots)
-        Refresh(slot);
+        if (Laid(slot))
+          Refresh(slot);
       LayoutCards(!rebuilt);
 
       if (rebuilt)
-        for (int i = 0; i < slots.Count; i++)
-          slots[i].Card.PlayEntrance(0.06f + Motion.Stagger * i);
+        for (int i = 0, shown = 0; i < slots.Count; i++)
+          if (Laid(slots[i]))
+            slots[i].Card.PlayEntrance(0.06f + Motion.Stagger * shown++);
     }
 
     private void Refresh(CardSlot slot) {
@@ -368,15 +382,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
         h.HardwareType == HardwareType.Heatmaster ||
         (h.HardwareType == HardwareType.PowerMonitor && h.Identifier.ToString() != "/pc")))
         Add(other, () => BuildGeneric(other), () => new[] { other }, true);
-      ApplyCompactPolicy();
+      // Favourites and modules of other features, then the saved order (OverviewPanel.Edit.cs).
+      AddLayoutModules();
+      ApplyLayout();
+      if (editing)
+        foreach (CardSlot slot in slots)
+          AttachEditing(slot);
 
       host.ResumeLayout(false);
     }
 
     private void Add(IHardware? target, Func<CardModel> build,
-      Func<IEnumerable<IHardware>> specSources, bool secondary = false) {
+      Func<IEnumerable<IHardware>> specSources, bool secondary = false, string? key = null) {
       SensorCard card = new SensorCard { Theme = theme, TabIndex = slots.Count };
-      CardSlot slot = new CardSlot(card, build, target, specSources) { Secondary = secondary };
+      CardSlot slot = new CardSlot(card, build, target, specSources) {
+        Secondary = secondary,
+        Key = key ?? NextKey(KindFor(target)) // OverviewPanel.Edit.cs
+      };
+      card.MouseUp += OnCardMouseUp;
       card.ExpandedChanged += delegate {
         Refresh(slot);
         LayoutCards(true);
@@ -400,9 +423,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     /// <summary>
-    /// Masonry layout: each card goes into the currently shortest column.
+    /// Masonry layout: each card goes into the currently shortest column; a
+    /// wide card takes the two neighbouring columns that are free soonest.
     /// When a card changes height during an update, the cards around it glide
-    /// to their new places; resizing the window moves them immediately.
+    /// to their new places; resizing the window moves them immediately. While
+    /// a module is dragged, a placeholder of its size holds the place it
+    /// would drop into (OverviewPanel.Edit.cs).
     /// </summary>
     private void LayoutCards(bool animate) {
       if (slots.Count == 0)
@@ -412,25 +438,41 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       int margin = S(Theme.PageMargin), gap = S(Theme.Gutter);
       int available = Math.Max(S(MinimumModuleWidth), host.ClientSize.Width - 2 * margin);
+      NoteWidthClass(ColumnsThatFit(available, gap)); // OverviewPanel.Edit.cs
       int columns = ColumnCount(available, gap); // OverviewPanel.Layout.cs
+      lastColumns = columns;
       int width = (available - (columns - 1) * gap) / columns;
 
-      int[] columnHeights = new int[columns];
+      if (columnHeights.Length != columns)
+        columnHeights = new int[columns];
+      else
+        Array.Clear(columnHeights, 0, columns);
       Point scroll = host.AutoScrollPosition;
+      CardSlot? dragged = dragging ? dragSlot : null;
+      otherTargets.Clear();
+      int laid = 0;
+      bool placeholderPlaced = false;
       host.SuspendLayout();
-      foreach (CardSlot slot in slots) {
+      for (int index = 0; index <= slots.Count; index++) {
+        // The placeholder of a dragged module takes its turn at the drop index.
+        if (dragged != null && !placeholderPlaced && laid == dropIndex) {
+          SetPlaceholder(Place(dragged, width, gap, columns, margin, scroll)); // OverviewPanel.Edit.cs
+          placeholderPlaced = true;
+        }
+        if (index == slots.Count)
+          break;
+        CardSlot slot = slots[index];
+        if (!Laid(slot)) {
+          slot.Placed = false;
+          continue;
+        }
+        if (slot == dragged)
+          continue;
         SensorCard card = slot.Card;
-        Padding shadow = card.ShadowPadding;
-        int height = card.GetPreferredHeight(width);
-        int column = 0;
-        for (int i = 1; i < columns; i++)
-          if (columnHeights[i] < columnHeights[column])
-            column = i;
-
-        Rectangle target = new Rectangle(
-          margin + column * (width + gap) + scroll.X - shadow.Left,
-          S(4) + columnHeights[column] + scroll.Y - shadow.Top,
-          width + shadow.Horizontal, height + shadow.Vertical);
+        Rectangle target = Place(slot, width, gap, columns, margin, scroll);
+        if (dragged != null)
+          otherTargets.Add(target);
+        laid++;
 
         bool canGlide = animate && slot.Placed && Animator.Enabled &&
           Animator.IsOnScreen(this) && card.Width == target.Width;
@@ -439,14 +481,50 @@ namespace OpenHardwareMonitor.GUI.Modern {
         else if (!moves.ContainsKey(card) && card.Bounds != target)
           card.Bounds = target;
         slot.Placed = true;
-
-        columnHeights[column] += height + gap;
       }
       // The page margin under the last module only matters once the rack
       // scrolls; when the modules fit, it must not add a scroll bar of its own.
-      int bottom = S(4) + columnHeights.Max() - gap;
+      int tallest = 0;
+      for (int i = 0; i < columns; i++)
+        tallest = Math.Max(tallest, columnHeights[i]);
+      int bottom = S(4) + tallest - gap;
       host.AutoScrollMargin = new Size(0, bottom > host.ClientSize.Height ? margin : 0);
       host.ResumeLayout(true);
+    }
+
+    // Reused by every layout pass, so a steady update allocates nothing here.
+    private int[] columnHeights = new int[1];
+    private int lastColumns = 1;
+
+    /// <summary>The place of the next module in the masonry, advancing the column heights.</summary>
+    private Rectangle Place(CardSlot slot, int width, int gap, int columns, int margin, Point scroll) {
+      SensorCard card = slot.Card;
+      Padding shadow = card.ShadowPadding;
+      bool wide = slot.Wide && columns >= 2;
+      int cardWidth = wide ? 2 * width + gap : width;
+      int height = card.GetPreferredHeight(cardWidth);
+      int column = 0, top;
+      if (wide) {
+        top = int.MaxValue;
+        for (int i = 0; i + 1 < columns; i++) {
+          int start = Math.Max(columnHeights[i], columnHeights[i + 1]);
+          if (start < top) {
+            top = start;
+            column = i;
+          }
+        }
+        columnHeights[column] = columnHeights[column + 1] = top + height + gap;
+      } else {
+        for (int i = 1; i < columns; i++)
+          if (columnHeights[i] < columnHeights[column])
+            column = i;
+        top = columnHeights[column];
+        columnHeights[column] += height + gap;
+      }
+      return new Rectangle(
+        margin + column * (width + gap) + scroll.X - shadow.Left,
+        S(4) + top + scroll.Y - shadow.Top,
+        cardWidth + shadow.Horizontal, height + shadow.Vertical);
     }
 
     private void MoveTo(SensorCard card, Rectangle target) {
