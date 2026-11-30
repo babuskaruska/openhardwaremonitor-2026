@@ -136,7 +136,7 @@ namespace OpenHardwareMonitor.GUI {
       pcsPage.Fahrenheit = unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit;
       RefreshPcsPage();
       if (!pcsPage.Visible)
-        ViewTransition.Switch(VisibleHistoryPage ?? pages[currentPage], pcsPage, true);
+        ViewTransition.Switch(CurrentView, pcsPage, true);
       pcsPage.Focus();
     }
 
@@ -325,7 +325,7 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Settings › Integrations › Other PCs.</summary>
     private void BuildMultiPcSettings(SettingsPanel page) {
       SettingsSection section = page.AddSection("Other PCs",
-        "Watch other PCs running OHM Bench on your network: ⋯ › PCs. Each is added with its address and pairing " +
+        "Watch other PCs running OHM Bench on your network: ⋯ › PCs on your network. Each is added with its address and pairing " +
         "code; nothing is shared until you pair.");
       section.AddButton("PCs on your network", null, "Open", ShowPcs);
       section.KeywordsForLastRow("multi pc remote lan network computers");

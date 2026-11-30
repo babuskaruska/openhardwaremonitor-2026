@@ -1227,84 +1227,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
         new Point((int)margin, (int)(rowY + (rowHeight - subtitleSize.Height) / 2)),
         theme.TextTertiary, Flags);
 
-      chipBounds = Rectangle.Empty;
-      float chipRight = 0;
-      if (!string.IsNullOrEmpty(Chip)) {
-        // A status lamp: a hairline box in the state colour with a square
-        // indicator, like the legend of a front-panel LED.
-        string chipText = Theme.Caption(Chip) + (ChipClickable ? "  ›" : "");
-        Size chipSize = TextRenderer.MeasureText(chipText, chipFont, Size.Empty, Flags);
-        float dot = S(6);
-        RectangleF chip = new RectangleF(margin + subtitleSize.Width + S(14), rowY,
-          S(8) + dot + S(7) + chipSize.Width + S(9), chipFont.Height + S(8));
-        Color tint = ChipSeverity == Severity.Hot ? theme.Hot
-          : ChipSeverity == Severity.Warm ? theme.Warm : theme.Signal;
-        if (ChipClickable)
-          chipBounds = Rectangle.Round(chip);
-        chipPulseBounds = Rectangle.Ceiling(chip);
-        float pulse = chipPulse.IsAnimating
-          ? (float)Math.Max(0, Math.Sin(chipPulse.Value * 3 * Math.PI)) : 0;
-        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
-          g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint,
-            (theme.IsDark ? 0.10f : 0.07f) + 0.22f * pulse)), path);
-          g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f),
-            Math.Max(1f, S(1))), path);
-        }
-        float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
-        g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
-        TextRenderer.DrawText(g, chipText, chipFont,
-          new Point((int)(dotX + dot + S(7)),
-            (int)(chip.Top + (chip.Height - chipSize.Height) / 2)),
-          Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
-        chipRight = chip.Right;
-      }
-      leftExtent = Math.Max(leftExtent, Math.Max(chipRight, margin + subtitleSize.Width));
-
-      coolingBounds = Rectangle.Empty;
-      if (!string.IsNullOrEmpty(Cooling)) {
-        string text = Theme.Caption(Cooling) + "  ›";
-        Size size = TextRenderer.MeasureText(text, chipFont, Size.Empty, Flags);
-        float dot = S(6);
-        float left = chipRight > 0 ? chipRight + S(8) : margin + subtitleSize.Width + S(14);
-        RectangleF chip = new RectangleF(left, rowY, S(8) + dot + S(7) + size.Width + S(9), chipFont.Height + S(8));
-        Color tint = CoolingSeverity == Severity.Hot ? theme.Hot : theme.Warm;
-        coolingBounds = Rectangle.Round(chip);
-        leftExtent = Math.Max(leftExtent, chip.Right);
-        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
-          g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint, theme.IsDark ? 0.10f : 0.07f)), path);
-          g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f), Math.Max(1f, S(1))), path);
-        }
-        float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
-        g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
-        TextRenderer.DrawText(g, text, chipFont,
-          new Point((int)(dotX + dot + S(7)), (int)(chip.Top + (chip.Height - size.Height) / 2)),
-          Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
-      }
-
-      gameBounds = Rectangle.Empty;
-      if (!string.IsNullOrEmpty(Game)) {
-        // A live reading, so the signal lamp; hidden when it would run into the power readout.
-        string text = Theme.Caption(Game) + "  ›";
-        Size size = TextRenderer.MeasureText(text, chipFont, Size.Empty, Flags);
-        float dot = S(6);
-        float left = Math.Max(leftExtent, margin + subtitleSize.Width) + S(8);
-        RectangleF chip = new RectangleF(left, rowY, S(8) + dot + S(7) + size.Width + S(9), chipFont.Height + S(8));
-        if (chip.Right <= Width * 0.62f) {
-          gameBounds = Rectangle.Round(chip);
-          leftExtent = Math.Max(leftExtent, chip.Right);
-          Color tint = theme.Signal;
-          using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
-            g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint, theme.IsDark ? 0.10f : 0.07f)), path);
-            g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f), Math.Max(1f, S(1))), path);
-          }
-          float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
-          g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
-          TextRenderer.DrawText(g, text, chipFont,
-            new Point((int)(dotX + dot + S(7)), (int)(chip.Top + (chip.Height - size.Height) / 2)),
-            Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
-        }
-      }
-
       // Buttons, right-aligned and centred on the title block.
       float right = Width - margin;
       float buttonHeight = buttonFont!.Height + S(16);
@@ -1350,6 +1272,101 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         detailsBounds = Rectangle.Round(details);
         right = details.Left - S(10);
+      }
+
+      // The chips may not run under the power readout. Cooling may push Check
+      // my PC out (it is in the ⋯ menu too); the game chip gives way to both.
+      float powerMinimum = PowerMinimumWidth(); // OverviewPanel.Power.cs
+      float chipLimit = right - powerMinimum - S(24);
+      float chipLimitWithCheck = chipLimit - (showCheck ? CheckWidth(null) + S(26) : 0); // OverviewPanel.Check.cs
+
+      chipBounds = Rectangle.Empty;
+      float chipRight = 0;
+      if (!string.IsNullOrEmpty(Chip)) {
+        // A status lamp: a hairline box in the state colour with a square
+        // indicator, like the legend of a front-panel LED.
+        string chipText = Theme.Caption(Chip) + (ChipClickable ? "  ›" : "");
+        Size chipSize = TextRenderer.MeasureText(chipText, chipFont, Size.Empty, Flags);
+        float dot = S(6);
+        RectangleF chip = new RectangleF(margin + subtitleSize.Width + S(14), rowY,
+          S(8) + dot + S(7) + chipSize.Width + S(9), chipFont.Height + S(8));
+        Color tint = ChipSeverity == Severity.Hot ? theme.Hot
+          : ChipSeverity == Severity.Warm ? theme.Warm : theme.Signal;
+        if (ChipClickable)
+          chipBounds = Rectangle.Round(chip);
+        chipPulseBounds = Rectangle.Ceiling(chip);
+        float pulse = chipPulse.IsAnimating
+          ? (float)Math.Max(0, Math.Sin(chipPulse.Value * 3 * Math.PI)) : 0;
+        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
+          g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint,
+            (theme.IsDark ? 0.10f : 0.07f) + 0.22f * pulse)), path);
+          g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f),
+            Math.Max(1f, S(1))), path);
+        }
+        float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
+        g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
+        TextRenderer.DrawText(g, chipText, chipFont,
+          new Point((int)(dotX + dot + S(7)),
+            (int)(chip.Top + (chip.Height - chipSize.Height) / 2)),
+          Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
+        chipRight = chip.Right;
+      }
+      leftExtent = Math.Max(leftExtent, Math.Max(chipRight, margin + subtitleSize.Width));
+
+      // The right end of the chip row, where the next chip starts.
+      float rowRight = Math.Max(chipRight, margin + subtitleSize.Width);
+
+      coolingBounds = Rectangle.Empty;
+      if (!string.IsNullOrEmpty(Cooling)) {
+        string text = Theme.Caption(Cooling) + "  ›";
+        Size size = TextRenderer.MeasureText(text, chipFont, Size.Empty, Flags);
+        float dot = S(6);
+        float left = chipRight > 0 ? chipRight + S(8) : margin + subtitleSize.Width + S(14);
+        if (left + S(24) + size.Width + dot > chipLimit) {
+          // Too long for a narrow window: the short form still says where to look.
+          text = Theme.Caption("Cooling") + "  ›";
+          size = TextRenderer.MeasureText(text, chipFont, Size.Empty, Flags);
+        }
+        RectangleF chip = new RectangleF(left, rowY, S(8) + dot + S(7) + size.Width + S(9), chipFont.Height + S(8));
+        Color tint = CoolingSeverity == Severity.Hot ? theme.Hot : theme.Warm;
+        if (chip.Right <= chipLimit) {
+          coolingBounds = Rectangle.Round(chip);
+          leftExtent = Math.Max(leftExtent, chip.Right);
+          rowRight = chip.Right;
+          using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
+            g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint, theme.IsDark ? 0.10f : 0.07f)), path);
+            g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f), Math.Max(1f, S(1))), path);
+          }
+          float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
+          g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
+          TextRenderer.DrawText(g, text, chipFont,
+            new Point((int)(dotX + dot + S(7)), (int)(chip.Top + (chip.Height - size.Height) / 2)),
+            Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
+        }
+      }
+
+      gameBounds = Rectangle.Empty;
+      if (!string.IsNullOrEmpty(Game)) {
+        // A live reading, so the signal lamp; hidden when it would crowd the power readout or Check my PC.
+        string text = Theme.Caption(Game) + "  ›";
+        Size size = TextRenderer.MeasureText(text, chipFont, Size.Empty, Flags);
+        float dot = S(6);
+        float left = rowRight + S(8);
+        RectangleF chip = new RectangleF(left, rowY, S(8) + dot + S(7) + size.Width + S(9), chipFont.Height + S(8));
+        if (chip.Right <= chipLimitWithCheck) {
+          gameBounds = Rectangle.Round(chip);
+          leftExtent = Math.Max(leftExtent, chip.Right);
+          Color tint = theme.Signal;
+          using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
+            g.FillPath(PaintCache.Brush(Theme.Blend(theme.Background, tint, theme.IsDark ? 0.10f : 0.07f)), path);
+            g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Background, tint, 0.55f), Math.Max(1f, S(1))), path);
+          }
+          float dotX = chip.Left + S(8), dotY = chip.Top + (chip.Height - dot) / 2;
+          g.FillRectangle(PaintCache.Brush(tint), dotX, dotY, dot, dot);
+          TextRenderer.DrawText(g, text, chipFont,
+            new Point((int)(dotX + dot + S(7)), (int)(chip.Top + (chip.Height - size.Height) / 2)),
+            Theme.Blend(tint, theme.Text, theme.IsDark ? 0.25f : 0.35f), Flags);
+        }
       }
 
       // The PC's power, right-aligned on the title block (OverviewPanel.Power.cs),

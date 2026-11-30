@@ -158,6 +158,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       powerUnitFont = null;
     }
 
+    /// <summary>The width of the smallest readout (the figure alone); 0 while there is no reading.</summary>
+    private float PowerMinimumWidth() {
+      if (double.IsNaN(powerWatts) || powerOdometer == null)
+        return 0;
+      EnsurePowerFonts();
+      float figureWidth = Math.Max(powerOdometer.MeasureWidest(powerFont!),
+        TextRenderer.MeasureText("888", powerFont!, Size.Empty, Flags).Width);
+      return S(14) + figureWidth + S(5) + TextRenderer.MeasureText("W", powerUnitFont!, Size.Empty, Flags).Width + S(14);
+    }
+
     /// <summary>
     /// Draws the readout right-aligned at <paramref name="right"/>, as tall as
     /// the title block. It drops today's line, then its label, when the

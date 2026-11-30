@@ -21,8 +21,8 @@ namespace OpenHardwareMonitor.GUI {
 
   /// <summary>
   /// The sensor panel for a small second screen (GUI/Panels): created with
-  /// the window, ticked after each sensor update, and set up in Settings,
-  /// Appearance, "Sensor panel".
+  /// the window, ticked after each sensor update, and set up in Settings ›
+  /// Widgets and sensor panel, "Sensor panel", or shown from the ⋯ menu.
   /// </summary>
   partial class MainForm {
 
@@ -55,15 +55,7 @@ namespace OpenHardwareMonitor.GUI {
         "A full-screen panel of readings for a small second screen, such as a 7\" or a 1920 × 480 USB display. " +
         "It never takes the focus from a game.");
       section.AddToggle("Show the sensor panel", "Opens the panel on its screen now.",
-        () => service.IsOpen, value => {
-          if (!value) {
-            service.Close();
-            return;
-          }
-          service.Open(true);
-          if (service.Problem != null)
-            ModernMessage.Show(this, "Sensor panel", service.Problem, "Note", Severity.Warm);
-        });
+        () => service.IsOpen, SetSensorPanelOpen);
       section.KeywordsForLastRow("second screen display aida sensorpanel usb monitor");
       section.AddInfo("Panel", () => service.DescribePanel());
       section.AddButton("Choose the panel", "Four ready-made panels, or one you made in the designer.", "Choose…",
@@ -79,6 +71,20 @@ namespace OpenHardwareMonitor.GUI {
       section.AddButton("Panel designer", "Make your own panel: drag readings, gauges, graphs, images and clocks " +
         "onto a canvas, with live values.", "Open designer", () => service.OpenDesigner(this));
       section.KeywordsForLastRow("editor layout widgets import export ohmpanel");
+    }
+
+    /// <summary>Settings › Sensor panel and the ⋯ menu: opens the panel on its screen, or closes it.</summary>
+    private void SetSensorPanelOpen(bool value) {
+      SensorPanelService? service = sensorPanel;
+      if (service == null)
+        return;
+      if (!value) {
+        service.Close();
+        return;
+      }
+      service.Open(true);
+      if (service.Problem != null)
+        ModernMessage.Show(this, "Sensor panel", service.Problem, "Note", Severity.Warm);
     }
 
     private void ShowPanelMenu(SensorPanelService service) {

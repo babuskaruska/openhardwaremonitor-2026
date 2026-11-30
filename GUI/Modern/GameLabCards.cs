@@ -284,6 +284,39 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public GamesTableCard() {
       Cursor = Cursors.Default;
+      // Keyboard: Tab reaches the table, the arrow keys choose a game (RowKeys.cs).
+      SetStyle(ControlStyles.Selectable, true);
+      TabStop = true;
+      AccessibleName = "Games";
+      AccessibleRole = AccessibleRole.List;
+    }
+
+    protected override bool IsInputKey(Keys keyData) {
+      return RowKeys.IsRowKey(keyData) || base.IsInputKey(keyData);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e) {
+      base.OnKeyDown(e);
+      int current = games.FindIndex(x => string.Equals(x.Exe, selected, StringComparison.OrdinalIgnoreCase));
+      int next = RowKeys.Next(e.KeyCode, current, games.Count);
+      if (next < 0)
+        return;
+      e.Handled = true;
+      if (next == current)
+        return;
+      Selected = games[next].Exe;
+      AccessibleDescription = games[next].Name;
+      GameSelected?.Invoke(this, games[next].Exe);
+    }
+
+    protected override void OnGotFocus(EventArgs e) {
+      base.OnGotFocus(e);
+      Invalidate();
+    }
+
+    protected override void OnLostFocus(EventArgs e) {
+      base.OnLostFocus(e);
+      Invalidate();
     }
 
     public event EventHandler<string>? GameSelected;
@@ -365,6 +398,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           using (GraphicsPath path = Theme.RoundedRect(row, SF(Theme.RadiusControl)))
             g.FillPath(PaintCache.Brush(isSelected ? Theme.SurfaceSunken : Theme.SurfaceHover), path);
         }
+        if (isSelected && Focused && ShowFocusCues)
+          RowKeys.DrawFocus(g, Theme, row, SF(Theme.RadiusControl), SF(1));
         int ty = row.Y + (row.Height - BodyFont.Height) / 2;
         int vy = row.Y + (row.Height - ValueFont.Height) / 2;
         foreach ((int index, int x, int w) in ColumnLayout(Width)) {
@@ -429,6 +464,41 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Rectangle chart, legend;
     private int figuresTop, figureColumns, hintsTop, listTop;
     private int hover = -1;
+
+    public GameDetailCard() {
+      // Keyboard: Tab reaches the card, the arrow keys choose a session (RowKeys.cs).
+      SetStyle(ControlStyles.Selectable, true);
+      TabStop = true;
+      AccessibleName = "Sessions";
+    }
+
+    protected override bool IsInputKey(Keys keyData) {
+      return RowKeys.IsRowKey(keyData) || base.IsInputKey(keyData);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e) {
+      base.OnKeyDown(e);
+      int current = sessionRows.FindIndex(r => ReferenceEquals(r.Record, session));
+      int next = RowKeys.Next(e.KeyCode, current, sessionRows.Count);
+      if (next < 0)
+        return;
+      e.Handled = true;
+      if (next == current)
+        return;
+      session = sessionRows[next].Record;
+      AccessibleDescription = GameLabText.When(session.StartUtc, nowUtc) + ", " + GameLabText.SessionLine(session, false);
+      Changed((game?.Exe ?? "") + "|" + (game?.Sessions ?? 0) + "|" + session.StartUtc.Ticks);
+    }
+
+    protected override void OnGotFocus(EventArgs e) {
+      base.OnGotFocus(e);
+      Invalidate();
+    }
+
+    protected override void OnLostFocus(EventArgs e) {
+      base.OnLostFocus(e);
+      Invalidate();
+    }
 
     public void Bind(GameSummary? value, DateTime now) {
       nowUtc = now;
@@ -536,6 +606,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (isSelected || i == hover)
           using (GraphicsPath path = Theme.RoundedRect(row, SF(Theme.RadiusControl)))
             g.FillPath(PaintCache.Brush(isSelected ? Theme.SurfaceSunken : Theme.SurfaceHover), path);
+        if (isSelected && Focused && ShowFocusCues)
+          RowKeys.DrawFocus(g, Theme, row, SF(Theme.RadiusControl), SF(1));
         int ty = row.Y + (row.Height - BodyFont.Height) / 2;
         string when = GameLabText.When(r.StartUtc, nowUtc);
         int whenWidth = Math.Min(S(170), inner / 3);

@@ -141,6 +141,15 @@ namespace OpenHardwareMonitor.GUI {
       get { return Math.Max(0, Array.IndexOf(pages, settingsPage)); }
     }
 
+    /// <summary>
+    /// What is on screen: a drill-in page (sensor history and timeline, Game
+    /// lab, PCs on your network) over the current page, or the page itself.
+    /// Every page switch and drill-in leaves from here, so two never show at once.
+    /// </summary>
+    private Control CurrentView {
+      get { return VisibleHistoryPage ?? VisibleGameLabPage ?? VisiblePcsPage ?? pages[currentPage]; }
+    }
+
     private void ShowPage(int index) {
       if (pages.Length == 0 || index < 0 || index >= pages.Length)
         return;
@@ -148,7 +157,7 @@ namespace OpenHardwareMonitor.GUI {
       if (index == currentPage && pages[index].Visible)
         return;
 
-      Control from = VisibleHistoryPage ?? VisibleGameLabPage ?? VisiblePcsPage ?? pages[currentPage];
+      Control from = CurrentView;
       Control to = pages[index];
       bool forward = index > currentPage && from == pages[currentPage];
       currentPage = index;
@@ -175,37 +184,53 @@ namespace OpenHardwareMonitor.GUI {
         treeView.Focus();
     }
 
+    /// <summary>
+    /// The ⋯ menu, in groups: places to go, what the window shows, reports,
+    /// care of the PC, then help. Each group is in the order people need it.
+    /// </summary>
     private void ShowMoreMenu(Point screenLocation) {
       ContextMenuStrip menu = new ContextMenuStrip();
       AddUpdateMenuItem(menu);
-      menu.Items.Add(new ToolStripMenuItem("Save technical report…", null,
-        delegate { saveReportMenuItem_Click(this, EventArgs.Empty); }));
-      AddReportMenuItems(menu); // MainForm.Reports.cs
-      AddCommunityMenuItems(menu); // MainForm.Community.cs
-      menu.Items.Add(new ToolStripMenuItem("Reset minimum and maximum values", null,
-        delegate { resetMinMaxMenuItem_Click(this, EventArgs.Empty); }));
-      menu.Items.Add(new ToolStripSeparator());
-      AddOverviewLayoutMenuItems(menu); // MainForm.OverviewLayout.cs
+      // Go to
+      menu.Items.Add(new ToolStripMenuItem(OverviewHeader.CheckText, null, delegate { RunPcCheck(); })); // MainForm.Community.cs
       menu.Items.Add(new ToolStripMenuItem("Sensor history", null,
         delegate { ShowHistoryFromMenu(); }));
+      menu.Items.Add(new ToolStripMenuItem("Timeline", null,
+        delegate { ShowTimelinePage(); })); // MainForm.LongHistory.cs
       menu.Items.Add(new ToolStripMenuItem("Game lab", null, delegate { ShowGameLab(); })); // MainForm.GameLab.cs
       menu.Items.Add(new ToolStripMenuItem("PCs on your network", null,
         delegate { ShowPcs(); })); // MainForm.MultiPc.cs
-      menu.Items.Add(new ToolStripMenuItem("Timeline", null,
-        delegate { ShowTimelinePage(); })); // MainForm.LongHistory.cs
+      menu.Items.Add(new ToolStripSeparator());
+      // What the window and the desktop show
+      AddOverviewLayoutMenuItems(menu); // MainForm.OverviewLayout.cs
       if (widgets != null)
         menu.Items.Add(CheckItem("Show desktop widgets", showGadget.Value,
           value => showGadget.Value = value));
+      if (sensorPanel != null)
+        menu.Items.Add(CheckItem("Show the sensor panel", sensorPanel.IsOpen,
+          value => SetSensorPanelOpen(value))); // MainForm.SensorPanel.cs
       menu.Items.Add(CheckItem("Show hidden sensors", showHiddenSensors.Value,
         value => showHiddenSensors.Value = value));
       menu.Items.Add(new ToolStripSeparator());
+      // Reports
+      menu.Items.Add(new ToolStripMenuItem("Save technical report…", null,
+        delegate { saveReportMenuItem_Click(this, EventArgs.Empty); }));
+      AddReportMenuItems(menu); // MainForm.Reports.cs
+      menu.Items.Add(new ToolStripSeparator());
+      // Care of the PC
+      AddCommunityMenuItems(menu); // MainForm.Community.cs
+      menu.Items.Add(new ToolStripMenuItem("Reset minimum and maximum values", null,
+        delegate { resetMinMaxMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripMenuItem("Rescan hardware", null,
         delegate { resetClick(this, EventArgs.Empty); }));
+      menu.Items.Add(new ToolStripSeparator());
+      // Help
       menu.Items.Add(CreateReportProblemMenuItem());
       menu.Items.Add(new ToolStripMenuItem("Welcome", null, delegate { ShowWelcome(); }));
       menu.Items.Add(new ToolStripMenuItem("What is new", null, delegate { ShowWhatsNew(); }));
       menu.Items.Add(new ToolStripMenuItem("About OHM Bench", null,
         delegate { aboutMenuItem_Click(this, EventArgs.Empty); }));
+      menu.Items.Add(new ToolStripSeparator());
       menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { Close(); }));
       menu.Closed += delegate { BeginInvoke((Action)menu.Dispose); };
       menu.Show(screenLocation, ToolStripDropDownDirection.BelowLeft);

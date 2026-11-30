@@ -88,9 +88,8 @@ namespace OpenHardwareMonitor.GUI {
       }
     }
 
-    /// <summary>Called from ShowMoreMenu, after the report entries.</summary>
+    /// <summary>Called from ShowMoreMenu: the care group (Check my PC leads the menu on its own).</summary>
     private void AddCommunityMenuItems(ContextMenuStrip menu) {
-      menu.Items.Add(new ToolStripMenuItem(OverviewHeader.CheckText, null, delegate { RunPcCheck(); }));
       menu.Items.Add(new ToolStripMenuItem("I am about to clean / repaste / change a fan…", null, delegate { StartMaintenance(); }));
       menu.Items.Add(new ToolStripMenuItem(VerifyHardwareDialog.Title + "…", null, delegate { ShowHardwareVerification(); }));
     }

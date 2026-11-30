@@ -69,10 +69,12 @@ and a throttling log; verified in-place updates with automatic roll-back.
 - A full audit of hardware access, safety, data, updates, security and the
   interface.
 
-## 🔨 1.0.1 — Trust and safety first
+## ✅ 1.0.1 — Trust and safety first
 
-Before new features: updates that cannot be faked, fans that stay safe when
-something goes badly wrong, and real hardware verified by the community.
+Released on 30 November 2026. Before new features: updates that cannot be
+faked, fans that stay safe when something goes badly wrong, and real hardware
+verified by the community. Code signing through the SignPath Foundation is
+prepared and waits for the programme's approval (see *Throughout*).
 
 - **Signed updates:** every release's checksum list is signed with a key only
   the release workflow holds; the application checks the signature with the
@@ -101,72 +103,77 @@ something goes badly wrong, and real hardware verified by the community.
 - **Lighter in the tray:** when the window stays hidden, the interface frees
   what it does not need, so the background cost is as small as possible.
 
-## 📋 1.1 — Game lab
+## ✅ 1.1.0 — Games, history, the desktop, smart cooling and several PCs
 
-- Frame rate, frame times, 1 % and 0.1 % lows (PresentMon method, no
+Most of what was planned as 1.1 to 1.5 arrives together in 1.1.0. Each part
+is covered by automated tests and was checked as off-screen renders; most of
+it has not yet run on real hardware (see the README's verification status).
+
+**Game lab** (planned as 1.1)
+- ✅ Frame rate, frame times, 1 % and 0.1 % lows (PresentMon method, no
   injection into games), also in the in-game overlay.
-- Game sessions: per game, average frame rate, temperatures, power and cost.
-- Bottleneck hints: processor, graphics card, memory or heat.
-- Performance per watt.
-- **One-click game profile:** a quiet desktop profile, and stronger cooling
+- ✅ Game sessions per game: average frame rate, lows, temperatures, power,
+  energy and cost.
+- ✅ Bottleneck hints (graphics card, processor, heat, power limit) with
+  their evidence.
+- ✅ Performance per watt.
+- ✅ One-click game profile: a quiet desktop profile and stronger cooling
   while a game runs, switched automatically.
+- ✅ Game lab as an overview module in the Gaming display profile.
 
-## 📋 1.2 — Long history and the PC doctor
-
-- **Sensor history** for chosen sensors over 7, 30, 90 or 365 days, with the
-  sampling interval and a storage limit you choose.
-- **Check my PC:** one plain-language report with fixes, from local rules.
-- **Crash analysis:** Windows crashes, unexpected restarts and hardware errors
+**Long history and the PC doctor** (planned as 1.2)
+- ✅ Sensor history over 7, 30, 90 or 365 days, with the sampling interval
+  and a storage limit you choose.
+- ✅ Crash analysis: Windows crashes, unexpected restarts and hardware errors
   next to the temperatures and power at that moment.
-- **Timeline:** benchmark results, temperatures, BIOS, driver and hardware
-  changes on one line, so a slowdown can be traced to its cause. **Hardware
-  changes are detected automatically** (a new graphics card, memory, drive or
-  BIOS) and marked on it.
-- **Temperature anomalies:** unusual temperature behaviour compared with
-  earlier readings at a similar load.
-- **Compare with the past:** today's readings against the same load a week, a
-  month or a year ago, for any part, not only cooling.
-- **Power supply indicators:** drift of the +12 V, +5 V and +3.3 V rails and
-  power anomalies, only where the hardware reports them reliably, and marked
-  as approximate when read through the motherboard. Shown with their source;
-  never a verdict that the power supply is faulty from these alone.
+- ✅ Timeline of benchmarks, BIOS, driver, Windows and hardware changes
+  (detected automatically), tests, maintenance and problems.
+- ✅ Temperature anomalies against earlier readings at a similar load.
+- ✅ Compare with the past: the same load a week, a month or a year ago.
+- ✅ Power supply indicators: rail drift and anomalies, marked approximate
+  when read through the motherboard, and USB power supply diagnostics (load,
+  efficiency, temperature, fan).
+- ✅ Before and after a BIOS or driver change, at the same load.
+- ✅ An automatic problem timeline in words, always with the evidence.
+
+**Desktop and panels** (planned as 1.3)
+- ✅ Desktop widgets: on the desktop or on top, click-through, your choice of
+  cards (they replace the old gadget).
+- ✅ A sensor panel for a small second screen, with four ready-made panels
+  and a designer.
+- ✅ A customisable overview: drag, hide and widen modules, favourites, a
+  layout per window width.
+- ✅ Styles (Bench, Minimal, Professional, Ultra Dark) and seven accents,
+  without making the application heavier.
+- ✅ Display profiles for gaming, troubleshooting, everyday use and a small
+  screen.
+
+**Smart cooling** (planned as 1.4)
+- ✅ A fan curve tuner that finds the quietest curve for a target
+  temperature, only when you start it and within safety limits.
+- ✅ A cooling efficiency score and a 2D thermal map.
+- ✅ Fan curves from several sensors at once.
+
+**Several PCs and your phone** (planned as 1.5)
+- ✅ Every PC on the home network on one page, paired with a code.
+- ✅ An installable phone dashboard, paired by QR code.
+- ✅ Opt-in notifications through ntfy, Discord, Home Assistant or a webhook.
+- ✅ The CO₂ footprint of the electricity used.
+
+## 📋 Next
+
+- **Real-hardware verification of 1.1.0:** Game lab against PresentMon in
+  real games, the curve tuner and multi-sensor curves on real fans, widgets
+  and the sensor panel on real screens, two PCs and a phone, real ntfy,
+  Discord and Home Assistant.
 - **Long-term reliability score:** one summary of the PC's health, always
   shown with the data it rests on and what was not measured.
-- **Before and after a BIOS or driver change:** did a new BIOS or graphics
-  driver change temperatures, power or performance at the same load?
-- **Automatic problem timeline in words**, for example "the graphics card runs
-  6 °C warmer since the driver update on 3 March" or "SSD errors started
-  rising on 12 April", always with the evidence.
-- **Power supply diagnostics:** where the power supply reports over USB
-  (Corsair, MSI and others), its load, efficiency, temperature and fan, next
-  to the rail readings.
-- Fan wear (the same setting, falling speed), power anomalies, a weekly
-  health summary.
-
-## 📋 1.3 — Desktop and panels
-
-- Desktop widgets: always on top, click-through, your choice of cards.
-- A sensor panel designer for a small second screen, with ready-made panels.
-- A customisable overview: drag, hide and resize modules.
-- Themes (for example Minimal, Professional, Ultra Dark) and accent colours,
-  without making the application heavier.
-- **Display profiles:** ready-made layouts for gaming, troubleshooting,
-  everyday use and a small second screen.
-
-## 📋 1.4 — Smart cooling
-
-- A fan curve tuner that finds the quietest curve for a target temperature,
-  only with your consent and within safety limits.
-- A cooling efficiency score and a 2D thermal map.
-- Fan curves from several sensors at once (processor, graphics card, VRM,
-  NVMe).
-
-## 📋 1.5 — Several PCs and your phone
-
-- Every PC in the home network on one page (secure token).
-- An installable phone dashboard.
-- Opt-in notifications through ntfy, Discord or Home Assistant.
-- The CO₂ footprint of the electricity used.
+- **Fan wear:** the same setting giving a falling speed over months.
+- **The PC doctor on the long history**, so readings before older crashes and
+  restarts are found too (today it uses the 24-hour history).
+- **The curve tuner for graphics card fans**, and planning by power as well as
+  temperature.
+- A setting for the hour of the daily phone summary (fixed at 19:00 today).
 
 ## Throughout
 

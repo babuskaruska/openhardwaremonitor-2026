@@ -83,7 +83,7 @@ namespace OpenHardwareMonitor.GUI {
       historyPage.ShowReadings();
       historyPage.ShowSensor(sensor);
       if (!historyPage.Visible)
-        ViewTransition.Switch(pages[currentPage], historyPage, true);
+        ViewTransition.Switch(CurrentView, historyPage, true);
       historyPage.Focus();
     }
 

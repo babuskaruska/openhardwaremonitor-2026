@@ -222,7 +222,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       backBounds = Rectangle.Round(back);
 
       int width = (int)Math.Max(1, Width - 2 * margin);
-      TextRenderer.DrawText(g, "PCs", titleFont!, new Rectangle((int)margin, (int)TitleTop, width,
+      TextRenderer.DrawText(g, "PCs on your network", titleFont!, new Rectangle((int)margin, (int)TitleTop, width,
         titleFont!.Height), theme.Text, Flags);
       TextRenderer.DrawText(g, "Other PCs running OHM Bench on your network. Updated every 5 seconds while " +
         "this page is open; click one to open its dashboard.", subtitleFont!,
@@ -299,6 +299,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         new List<(Rectangle, RemotePeer, Rectangle)>();
       private readonly List<(Rectangle Bounds, DiscoveredPc Pc)> foundHits = new List<(Rectangle, DiscoveredPc)>();
       private int hover = -1, hoverFound = -1;
+      // The card or found PC chosen with the keyboard: cards first, then the found PCs (RowKeys.cs).
+      private int keyIndex = -1;
       private int fontDpi;
       private Font? title, body, caption, figure, small, unit;
 
@@ -308,6 +310,75 @@ namespace OpenHardwareMonitor.GUI.Modern {
           ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         AutoScroll = true;
         TabStop = true;
+        AccessibleName = "PCs on your network";
+        AccessibleRole = AccessibleRole.List;
+      }
+
+      // ---- keyboard: arrows choose, Enter opens or adds, the menu key opens the menu ----
+
+      protected override bool IsInputKey(Keys keyData) {
+        return RowKeys.IsRowKey(keyData, true) || keyData == Keys.Enter || base.IsInputKey(keyData);
+      }
+
+      protected override void OnKeyDown(KeyEventArgs e) {
+        base.OnKeyDown(e);
+        int total = States.Count + Found.Count;
+        if (total == 0)
+          return;
+        if (e.KeyData == Keys.Enter || e.KeyData == Keys.Space) {
+          e.Handled = true;
+          if (keyIndex >= 0 && keyIndex < States.Count)
+            owner.OpenRequested?.Invoke(owner, States[keyIndex].Peer);
+          else if (keyIndex >= States.Count && keyIndex < total)
+            owner.AddFoundRequested?.Invoke(owner, Found[keyIndex - States.Count]);
+          return;
+        }
+        if (e.KeyData == Keys.Apps || e.KeyData == (Keys.Shift | Keys.F10)) {
+          e.Handled = true;
+          if (keyIndex >= 0 && keyIndex < States.Count && keyIndex < hits.Count) {
+            Rectangle card = hits[keyIndex].Bounds;
+            ShowMenu(States[keyIndex].Peer, new Point(card.Left + (int)S(24) + AutoScrollPosition.X,
+              card.Top + (int)S(24) + AutoScrollPosition.Y));
+          }
+          return;
+        }
+        int next = RowKeys.Next(e.KeyCode, keyIndex, total);
+        if (next < 0)
+          return;
+        e.Handled = true;
+        keyIndex = next;
+        AccessibleDescription = keyIndex < States.Count
+          ? States[keyIndex].Peer.Alias + ", " + Describe(States[keyIndex], NowUtc).Text
+          : Found[keyIndex - States.Count].Address + ", found on your network";
+        ScrollToKeyItem();
+        Invalidate();
+      }
+
+      private void ScrollToKeyItem() {
+        Rectangle item = keyIndex < States.Count
+          ? (keyIndex < hits.Count ? hits[keyIndex].Bounds : Rectangle.Empty)
+          : (keyIndex - States.Count < foundHits.Count ? foundHits[keyIndex - States.Count].Bounds : Rectangle.Empty);
+        if (item.IsEmpty)
+          return;
+        int top = -AutoScrollPosition.Y;
+        if (item.Top < top)
+          AutoScrollPosition = new Point(0, Math.Max(0, item.Top - (int)S(8)));
+        else if (item.Bottom > top + ClientSize.Height)
+          AutoScrollPosition = new Point(0, item.Bottom - ClientSize.Height + (int)S(8));
+      }
+
+      protected override void OnGotFocus(EventArgs e) {
+        base.OnGotFocus(e);
+        Invalidate();
+      }
+
+      protected override void OnLostFocus(EventArgs e) {
+        base.OnLostFocus(e);
+        Invalidate();
+      }
+
+      private bool KeyFocus(int index) {
+        return index == keyIndex && Focused && ShowFocusCues;
       }
 
       public IReadOnlyList<RemotePeerState> States { get; set; } = Array.Empty<RemotePeerState>();
@@ -365,7 +436,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       public void Relayout() {
         EnsureFonts();
-        float margin = S(24), gutter = S(Theme.Gutter);
+        keyIndex = Math.Min(keyIndex, States.Count + Found.Count - 1);
+        float margin = S(Theme.PageMargin), gutter = S(Theme.Gutter);
         float width = Math.Max(1, ClientSize.Width - 2 * margin);
         int columns = Columns(width);
         int rows = States.Count == 0 ? 0 : (States.Count + columns - 1) / columns;
@@ -389,7 +461,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         g.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
         hits.Clear();
         foundHits.Clear();
-        float margin = S(24), gutter = S(Theme.Gutter);
+        float margin = S(Theme.PageMargin), gutter = S(Theme.Gutter);
         float width = Math.Max(1, ClientSize.Width - 2 * margin);
         int columns = Columns(width);
         float cardWidth = (width - (columns - 1) * gutter) / columns;
@@ -403,6 +475,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
             RectangleF bounds = new RectangleF(margin + (i % columns) * (cardWidth + gutter),
               (i / columns) * (CardHeight + gutter), cardWidth, CardHeight);
             PaintCard(g, States[i], bounds, i == hover);
+            if (KeyFocus(i))
+              RowKeys.DrawFocus(g, T, RectangleF.Inflate(bounds, S(2.5f), S(2.5f)), S(Theme.RadiusModule + 2.5f), S(1));
             y = bounds.Bottom;
           }
         }
@@ -415,6 +489,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           for (int i = 0; i < Found.Count; i++) {
             RectangleF row = new RectangleF(margin, y, width, S(40));
             PaintFound(g, Found[i], row, i == hoverFound);
+            if (KeyFocus(States.Count + i))
+              RowKeys.DrawFocus(g, T, RectangleF.Inflate(row, S(2.5f), S(2.5f)), S(Theme.RadiusModule + 2.5f), S(1));
             y += S(44);
           }
           if (DiscoveryNote != null)

@@ -108,23 +108,25 @@ namespace OpenHardwareMonitor.GUI {
         "not changed.";
 
       SettingsCategory appearance = page.AddCategory(SettingsCategories.Appearance, "Appearance",
-        "Theme, accent, style, the overview layout, motion, the sensor list and the sensor panel.", SettingsGlyph.Appearance,
-        p => {
-          BuildAppearanceSettings(p);
-          BuildSensorPanelSettings(p); // MainForm.SensorPanel.cs
-        });
+        "Theme, accent, style, the overview layout, motion and the sensor list.", SettingsGlyph.Appearance,
+        BuildAppearanceSettings);
       appearance.Reset = ResetAppearanceSettings;
       appearance.ResetSummary = "The theme follows Windows (after a restart), animations go on, and the sensor " +
         "list shows the Value and Max columns and the marks for estimates without hidden sensors. Sensor " +
         "customizations are kept.";
 
-      SettingsCategory widgetsCategory = page.AddCategory(SettingsCategories.Widgets, "Desktop widgets",
-        "Live readings on the desktop: processor, graphics, memory, drives, network, power and cost, or any " +
-        "sensors you pick.", SettingsGlyph.Widgets, BuildWidgetSettings); // MainForm.Widgets.cs
-      widgetsCategory.Keywords = "gadget widget desktop";
+      // Readings outside the window: widgets on the desktop, and the full-screen panel for a second screen.
+      SettingsCategory widgetsCategory = page.AddCategory(SettingsCategories.Widgets, "Widgets and sensor panel",
+        "Live readings outside the window: widgets on the desktop, and a full-screen sensor panel for a small " +
+        "second screen.", SettingsGlyph.Widgets,
+        p => {
+          BuildWidgetSettings(p); // MainForm.Widgets.cs
+          BuildSensorPanelSettings(p); // MainForm.SensorPanel.cs
+        });
+      widgetsCategory.Keywords = "gadget widget desktop sensor panel second screen";
       widgetsCategory.Reset = ResetWidgetSettings; // MainForm.Widgets.cs
       widgetsCategory.ResetSummary = "The widgets are switched off, click-through goes off, and snapping and " +
-        "hiding during full-screen games go on. Your widgets and their places are kept.";
+        "hiding during full-screen games go on. Your widgets and their places are kept. The sensor panel is not changed.";
 
       SettingsCategory access = page.AddCategory(SettingsCategories.Access, "Hardware access",
         "How deep OHM Bench can read, and which hardware it reads at all.", SettingsGlyph.Access,
@@ -142,7 +144,7 @@ namespace OpenHardwareMonitor.GUI {
         SettingsGlyph.Lighting, BuildLightingSettings);
 
       SettingsCategory alertsCategory = page.AddCategory(SettingsCategories.Alerts, "Alerts",
-        "Which problems OHM Bench watches for, and how it tells you.", SettingsGlyph.Alerts,
+        "Which problems OHM Bench watches for, and how it tells you: on this PC and, if you set it up, on your phone.", SettingsGlyph.Alerts,
         p => {
           BuildAlertSettings(p);
           BuildPhoneNotificationSettings(p); // MainForm.PhoneNotifications.cs
@@ -192,8 +194,8 @@ namespace OpenHardwareMonitor.GUI {
         "logged, and a recording resets minimum and maximum when it starts. Log files are kept.";
 
       page.AddCategory(SettingsCategories.Integrations, "Integrations",
-        "Share sensors with other programs: a web dashboard and API, Prometheus, MQTT and Home Assistant, and an " +
-        "in-game overlay. All off until you turn them on.", SettingsGlyph.Integrations,
+        "Share sensors with other programs and devices: a web dashboard and API, a paired phone, other PCs on your " +
+        "network, Prometheus, MQTT and Home Assistant, and an in-game overlay. All off until you turn them on.", SettingsGlyph.Integrations,
         p => {
           BuildWebServerSettings(p);
           BuildMultiPcSettings(p); // MainForm.MultiPc.cs
