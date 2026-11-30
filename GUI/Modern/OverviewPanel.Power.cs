@@ -163,10 +163,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// the title block. It drops today's line, then its label, when the
     /// title and chips leave too little room.
     /// </summary>
-    private void DrawPower(Graphics g, float right, float top, float height, float leftExtent) {
+    /// <returns>The readout's left edge, or <paramref name="right"/> when it is hidden.</returns>
+    private float DrawPower(Graphics g, float right, float top, float height, float leftExtent) {
       powerBounds = Rectangle.Empty;
       if (double.IsNaN(powerWatts) || powerOdometer == null)
-        return;
+        return right;
       EnsurePowerFonts();
       Font figure = powerFont!, unit = powerUnitFont!, caption = chipFont!;
       float pad = S(14);
@@ -207,7 +208,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TextRenderer.DrawText(g, "W", unit, new Point((int)(x - S(1) + drawn + S(5)),
         (int)Math.Round(baseline - Theme.Ascent(unit))), theme.TextTertiary, Flags);
       if (variant == 0)
-        return;
+        return box.Left;
 
       float textX = x + reading + gap;
       float ruleX = (float)Math.Round(textX - gap / 2) + 0.5f;
@@ -222,13 +223,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (variant == 1) {
         Label(box.Top + (box.Height - caption.Height) / 2);
-        return;
+        return box.Left;
       }
       float lines = caption.Height * 2 + S(6);
       float labelTop = box.Top + (box.Height - lines) / 2;
       Label(labelTop);
       TextRenderer.DrawText(g, today, caption, new Point((int)textX, (int)(labelTop + caption.Height + S(6))),
         theme.TextTertiary, Flags);
+      return box.Left;
     }
   }
 }

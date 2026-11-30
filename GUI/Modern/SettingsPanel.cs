@@ -287,6 +287,37 @@ namespace OpenHardwareMonitor.GUI.Modern {
         EnsureBuilt(category);
     }
 
+    /// <summary>
+    /// Disposes the rows of every built category except the one shown and
+    /// those <paramref name="keep"/> names, so they are built again when next
+    /// opened. For when the window has been hidden a while; does nothing
+    /// during a search. Returns how many categories were released.
+    /// </summary>
+    internal int ReleaseCategories(Func<SettingsCategory, bool> keep) {
+      if (IsSearching)
+        return 0;
+      int released = 0;
+      scroller.SuspendLayout();
+      foreach (SettingsCategory category in categories) {
+        if (!category.Built || category == selected || keep(category))
+          continue;
+        for (int i = sections.Count - 1; i >= 0; i--) {
+          SettingsSection section = sections[i];
+          if (section.Category != category)
+            continue;
+          sections.RemoveAt(i);
+          scroller.Controls.Remove(section);
+          section.Dispose();
+        }
+        category.Built = false;
+        released++;
+      }
+      scroller.ResumeLayout(false);
+      if (released > 0)
+        LayoutSections();
+      return released;
+    }
+
     private void ConfirmReset() {
       SettingsCategory? category = SelectedCategory;
       if (category?.Reset == null)

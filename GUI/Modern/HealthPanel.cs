@@ -41,6 +41,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly HealthFooter footer;
     private readonly List<HealthCard> cards = new List<HealthCard>();
     private readonly List<HealthBlock> extras = new List<HealthBlock>();
+    private readonly List<HealthBlock> tops = new List<HealthBlock>();
     private readonly Timer highlightTimer;
     private Theme theme = Theme.Current;
     private CoolingReport? report;
@@ -137,6 +138,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (HealthCard card in cards)
         card.Theme = theme;
       foreach (HealthBlock block in extras)
+        block.Theme = theme;
+      foreach (HealthBlock block in tops)
         block.Theme = theme;
       theme.ApplyScrollbars(scroller);
       Invalidate(true);
@@ -328,6 +331,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Reveal(extras.Contains(drivesHeading) ? drivesHeading : throttleHeading);
     }
 
+    /// <summary>
+    /// Blocks above the cooling modules, in order: Check my PC and the
+    /// maintenance card (MainForm.Community.cs). The page places them; a
+    /// block left out is removed but not disposed.
+    /// </summary>
+    internal void SetTopBlocks(IReadOnlyList<HealthBlock> blocks) {
+      scroller.SuspendLayout();
+      foreach (HealthBlock old in tops)
+        if (!Contains(blocks, old))
+          scroller.Controls.Remove(old);
+      tops.Clear();
+      foreach (HealthBlock block in blocks) {
+        block.Theme = theme;
+        if (block.Parent != scroller)
+          scroller.Controls.Add(block);
+        tops.Add(block);
+      }
+      scroller.ResumeLayout(false);
+      LayoutContent();
+    }
+
     /// <summary>The blocks below the cooling modules, in order; the page places them.</summary>
     private void SetExtras(IReadOnlyList<HealthBlock> blocks) {
       bool same = blocks.Count == extras.Count;
@@ -405,6 +429,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
           continue;
         int h = notice.MeasureHeight(width);
         Place(notice, margin, y, width, h);
+        y += h + gap;
+      }
+
+      foreach (HealthBlock block in tops) {
+        int h = block.MeasureHeight(width);
+        Place(block, margin, y, width, h);
         y += h + gap;
       }
 

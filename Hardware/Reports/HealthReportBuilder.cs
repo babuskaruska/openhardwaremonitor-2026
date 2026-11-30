@@ -246,7 +246,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
     }
 
-    private static string KindName(CoolingComponentKind kind) {
+    internal static string KindName(CoolingComponentKind kind) {
       switch (kind) {
         case CoolingComponentKind.Cpu: return "Processor cooling";
         case CoolingComponentKind.Gpu: return "Graphics card cooling";

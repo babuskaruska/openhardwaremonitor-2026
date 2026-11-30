@@ -214,6 +214,8 @@ namespace OpenHardwareMonitor.GUI {
       copy.KeywordsForLastRow("hash checksum verify exe");
       copy.AddButton("Release page", TrustCenter.ReleasesSource, "Open",
         () => ShellLauncher.OpenUrl(UpdateChecker.ReleasesPageUrl));
+
+      BuildVerifySettings(page); // MainForm.Community.cs
     }
   }
 }

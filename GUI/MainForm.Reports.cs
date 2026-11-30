@@ -153,6 +153,34 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>A fresh health report of this PC (not saved).</summary>
     private HealthReport BuildHealthReport() {
+      return BuildHealthReport(CaptureReportSources());
+    }
+
+    /// <summary>
+    /// What the health report reads from lists the UI thread changes (test
+    /// history, certificates, benchmarks), copied there; and, once the
+    /// report is built, the Windows records it read.
+    /// </summary>
+    private sealed class ReportSources {
+      public Hardware.Stress.StressRunRecord[]? Runs { get; init; }
+      public Hardware.Stress.StressCertificate[]? Certificates { get; init; }
+      public Hardware.Stress.BenchmarkResult[]? Benchmarks { get; init; }
+      public List<WindowsErrorRecord>? WindowsErrors { get; set; }
+      public string? WindowsErrorsProblem { get; set; }
+    }
+
+    /// <summary>Call on the UI thread.</summary>
+    private ReportSources CaptureReportSources() {
+      Hardware.Stress.StressService? service = stress;
+      return new ReportSources {
+        Runs = service == null ? null : new List<Hardware.Stress.StressRunRecord>(service.RunHistory).ToArray(),
+        Certificates = service == null ? null : new List<Hardware.Stress.StressCertificate>(service.Certificates).ToArray(),
+        Benchmarks = service == null ? null : new List<Hardware.Stress.BenchmarkResult>(service.BenchmarkHistory).ToArray()
+      };
+    }
+
+    /// <summary>A fresh health report from sources captured on the UI thread; safe on another thread.</summary>
+    private HealthReport BuildHealthReport(ReportSources sources) {
       Hardware.Health.CoolingReport? cooling = TryGet(DiagnosticsExport.CoolingReport, "Cooling health");
       Hardware.Health.DriveWearReport? wear = TryGet(DiagnosticsExport.DriveWearReport, "Drive wear");
       Hardware.Health.ThrottleReport? throttling = TryGet(DiagnosticsExport.ThrottleReport, "Throttling log");
@@ -174,7 +202,8 @@ namespace OpenHardwareMonitor.GUI {
         BatteryFacts.Read(computer)));
       DateTime since = DateTime.UtcNow.AddDays(-30);
       (List<WindowsErrorRecord> errors, string? problem) = WindowsErrorLog.Read(since);
-      Hardware.Stress.StressService? service = stress;
+      sources.WindowsErrors = problem != null && errors.Count == 0 ? null : errors;
+      sources.WindowsErrorsProblem = problem;
       return HealthReportBuilder.Build(new HealthReportInput {
         AppVersion = HealthReportBuilder.CurrentVersion(),
         Inventory = inventory,
@@ -184,9 +213,9 @@ namespace OpenHardwareMonitor.GUI {
         Throttling = throttling,
         Energy = energyReport,
         Batteries = batteries,
-        Runs = service?.RunHistory,
-        Certificates = service?.Certificates,
-        Benchmarks = service?.BenchmarkHistory,
+        Runs = sources.Runs,
+        Certificates = sources.Certificates,
+        Benchmarks = sources.Benchmarks,
         WindowsErrors = problem != null && errors.Count == 0 ? null : errors,
         WindowsErrorsProblem = problem
       });
