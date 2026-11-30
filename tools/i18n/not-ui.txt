@@ -4,3 +4,241 @@
 # file<TAB>text for one literal. Paths are relative to the repository root.
 Hardware/Localization/Catalog.cs
 Hardware/Localization/Translations.cs
+# Group D: reports, PC doctor, recording (ids, keys matched in code, sensor names, maintainer text)
+Hardware/Reports/HardwareVerification.cs
+Hardware/Reports/DiagnosticBundle.cs
+Hardware/Reports/ReportHtml.cs
+Hardware/Recording/RecordingReport.cs
+Hardware/Reports/HealthReport.cs	Reports
+Hardware/Reports/HealthReport.cs	OHM Bench 
+Hardware/Reports/HealthReportBuilder.cs	Designed Capacity
+Hardware/Reports/HealthReportBuilder.cs	Fully-Charged Capacity
+Hardware/Reports/HealthReportBuilder.cs	Wear Level
+Hardware/Reports/HealthReportBuilder.cs	Windows
+Hardware/Reports/HealthReportBuilder.cs	Version
+Hardware/Reports/HealthReportBuilder.cs	Build
+Hardware/Reports/HealthReportBuilder.cs	BIOS version
+Hardware/Reports/HealthReportBuilder.cs	BIOS date
+Hardware/Reports/HealthReportBuilder.cs	Installed
+Hardware/Reports/HealthReportBuilder.cs	Speed
+Hardware/Reports/HealthReportBuilder.cs	Video memory
+Hardware/Reports/HealthReportBuilder.cs	Capacity
+Hardware/Reports/HealthReportBuilder.cs	Access
+Hardware/Reports/HealthReportBuilder.cs	Idle
+Hardware/Reports/HealthReportBuilder.cs	Light
+Hardware/Reports/HealthReportBuilder.cs	Medium
+Hardware/Reports/HealthReportBuilder.cs	Heavy
+Hardware/Reports/HealthReportBuilder.cs	Cooling
+Hardware/Reports/HealthReportBuilder.cs	Drives
+Hardware/Reports/HealthReportBuilder.cs	Battery
+Hardware/Reports/HealthReportBuilder.cs	Throttling
+Hardware/Reports/HealthReportBuilder.cs	Stability
+Hardware/Reports/HealthReportBuilder.cs	Windows errors
+Hardware/Reports/HealthReportBuilder.cs	Performance
+Hardware/Reports/HealthReportBuilder.cs	Processor, one core
+Hardware/Reports/HealthReportBuilder.cs	Processor, all cores
+Hardware/Reports/HealthReportBuilder.cs	Memory read
+Hardware/Reports/HealthReportBuilder.cs	Memory write
+Hardware/Reports/HealthReportBuilder.cs	Memory copy
+Hardware/Reports/HealthReportBuilder.cs	Memory latency
+Hardware/Reports/HealthReportBuilder.cs	Graphics card
+Hardware/Reports/InventoryBuilder.cs	Module
+Hardware/Reports/InventoryBuilder.cs	System
+Hardware/Reports/InventoryBuilder.cs	Windows
+Hardware/Reports/InventoryBuilder.cs	Version
+Hardware/Reports/InventoryBuilder.cs	Build
+Hardware/Reports/InventoryBuilder.cs	Architecture
+Hardware/Reports/InventoryBuilder.cs	Running for
+Hardware/Reports/InventoryBuilder.cs	Logical processors
+Hardware/Reports/InventoryBuilder.cs	OHM Bench
+Hardware/Reports/InventoryBuilder.cs	Runtime
+Hardware/Reports/InventoryBuilder.cs	Process
+Hardware/Reports/InventoryBuilder.cs	Computer
+Hardware/Reports/InventoryBuilder.cs	Manufacturer
+Hardware/Reports/InventoryBuilder.cs	Product
+Hardware/Reports/InventoryBuilder.cs	Family
+Hardware/Reports/InventoryBuilder.cs	Serial number
+Hardware/Reports/InventoryBuilder.cs	Motherboard and BIOS
+Hardware/Reports/InventoryBuilder.cs	Firmware
+Hardware/Reports/InventoryBuilder.cs	BIOS version
+Hardware/Reports/InventoryBuilder.cs	BIOS date
+Hardware/Reports/InventoryBuilder.cs	Board
+Hardware/Reports/InventoryBuilder.cs	Embedded controller
+Hardware/Reports/InventoryBuilder.cs	Sensor chip
+Hardware/Reports/InventoryBuilder.cs	Chip 1
+Hardware/Reports/InventoryBuilder.cs	Sensor chips
+Hardware/Reports/InventoryBuilder.cs	Processor
+Hardware/Reports/InventoryBuilder.cs	Identification
+Hardware/Reports/InventoryBuilder.cs	Base clock
+Hardware/Reports/InventoryBuilder.cs	Caches
+Hardware/Reports/InventoryBuilder.cs	Instruction sets
+Hardware/Reports/InventoryBuilder.cs	Supported
+Hardware/Reports/InventoryBuilder.cs	Memory
+Hardware/Reports/InventoryBuilder.cs	Used Memory
+Hardware/Reports/InventoryBuilder.cs	Available Memory
+Hardware/Reports/InventoryBuilder.cs	Summary
+Hardware/Reports/InventoryBuilder.cs	Installed
+Hardware/Reports/InventoryBuilder.cs	Modules
+Hardware/Reports/InventoryBuilder.cs	Speed
+Hardware/Reports/InventoryBuilder.cs	Usable by Windows
+Hardware/Reports/InventoryBuilder.cs	Graphics
+Hardware/Reports/InventoryBuilder.cs	Graphics card
+Hardware/Reports/InventoryBuilder.cs	Vendor
+Hardware/Reports/InventoryBuilder.cs	Intel
+Hardware/Reports/InventoryBuilder.cs	GPU Memory Total
+Hardware/Reports/InventoryBuilder.cs	Video memory
+Hardware/Reports/InventoryBuilder.cs	Type
+Hardware/Reports/InventoryBuilder.cs	Sensors
+Hardware/Reports/InventoryBuilder.cs	Storage
+Hardware/Reports/InventoryBuilder.cs	Drive
+Hardware/Reports/InventoryBuilder.cs	Capacity
+Hardware/Reports/InventoryBuilder.cs	Interface
+Hardware/Reports/InventoryBuilder.cs	Network
+Hardware/Reports/InventoryBuilder.cs	Adapter
+Hardware/Reports/InventoryBuilder.cs	Name
+Hardware/Reports/InventoryBuilder.cs	Addresses
+Hardware/Reports/InventoryBuilder.cs	Battery
+Hardware/Reports/InventoryBuilder.cs	Designed Capacity
+Hardware/Reports/InventoryBuilder.cs	Fully-Charged Capacity
+Hardware/Reports/InventoryBuilder.cs	Wear Level
+Hardware/Reports/InventoryBuilder.cs	Charge Level
+Hardware/Reports/InventoryBuilder.cs	Designed capacity
+Hardware/Reports/InventoryBuilder.cs	Full charge capacity
+Hardware/Reports/InventoryBuilder.cs	Wear
+Hardware/Reports/InventoryBuilder.cs	Charge now
+Hardware/Reports/InventoryBuilder.cs	Coolers, power supplies and controllers
+Hardware/Reports/InventoryBuilder.cs	Device
+Hardware/Reports/InventoryBuilder.cs	Kind
+Hardware/Reports/InventoryBuilder.cs	Sensor access
+Hardware/Reports/InventoryBuilder.cs	Access
+Hardware/Reports/InventoryBuilder.cs	Through
+Hardware/Reports/InventoryBuilder.cs	Administrator
+Hardware/Reports/InventoryBuilder.cs	Missing
+Hardware/Reports/InventoryBuilder.cs	PawnIO driver
+Hardware/Reports/InventoryBuilder.cs	SPD timings
+Hardware/Reports/InventoryBuilder.cs	Timings
+Hardware/Reports/InventoryBuilder.cs	Readings
+Hardware/Reports/InventoryBuilder.cs	Health (SMART)
+Hardware/Reports/InventoryBuilder.cs	Remaining Life
+Hardware/Reports/InventoryBuilder.cs	Available Spare
+Hardware/Reports/InventoryBuilder.cs	Health
+Hardware/Reports/InventoryBuilder.cs	Life remaining
+Hardware/Reports/InventoryBuilder.cs	Written
+Hardware/Reports/InventoryBuilder.cs	Powered on
+Hardware/Reports/InventoryBuilder.cs	Media errors
+Hardware/Reports/InventoryBuilder.cs	Unsafe shutdowns
+Hardware/Reports/InventoryBuilder.cs	Available spare
+Hardware/Reports/InventoryBuilder.cs	Temperature now
+Hardware/Reports/InventoryBuilder.cs	Driver
+Hardware/Reports/InventoryBuilder.cs	Driver date
+Hardware/Reports/InventoryBuilder.cs	PCI Express
+Hardware/Reports/InventoryBuilder.cs	Link supported
+Hardware/Reports/InventoryBuilder.cs	Link now
+Hardware/Reports/InventoryBuilder.cs	to be filled by o.e.m.
+Hardware/Reports/InventoryBuilder.cs	default string
+Hardware/Reports/InventoryBuilder.cs	system serial number
+Hardware/Reports/InventoryBuilder.cs	not specified
+Hardware/Reports/InventoryReport.cs	Windows
+Hardware/Reports/InventoryReport.cs	left out
+Hardware/Reports/InventoryReport.cs	OHM Bench 
+Hardware/Reports/PcCheck.cs	CPU Package
+Hardware/Reports/PcCheck.cs	Core Max
+Hardware/Reports/PcCheck.cs	Core (Tctl/Tdie)
+Hardware/Reports/PcCheck.cs	CPU Cores
+Hardware/Reports/PcCheck.cs	Core (Tctl)
+Hardware/Reports/PcCheck.cs	Core (Tdie)
+Hardware/Reports/PcCheck.cs	GPU Core
+Hardware/Reports/PcCheck.cs	GPU Hot Spot
+Hardware/Reports/PcCheck.cs	GPU Hotspot
+Hardware/Reports/SystemFacts.cs	Graphics adapter
+Hardware/Reports/SystemFacts.cs	Instruction
+Hardware/Reports/SystemFacts.cs	Data
+Hardware/Reports/SystemFacts.cs	Unified
+Hardware/Reports/TrustCenter.cs	Prometheus
+Hardware/Reports/WindowsErrorLog.cs	Corrected hardware error (WHEA)
+Hardware/Reports/WindowsErrorLog.cs	Fatal hardware error (WHEA)
+Hardware/Reports/WindowsErrorLog.cs	Hardware error (WHEA)
+Hardware/Reports/WindowsErrorLog.cs	Unexpected restart (Kernel-Power 41)
+Hardware/Reports/WindowsErrorLog.cs	Stop error (blue screen)
+Hardware/Reports/WindowsErrorLog.cs	 and EventID=
+Hardware/Reports/WindowsErrorLog.cs	 and TimeCreated[@SystemTime>='
+Hardware/Doctor/BeforeAfter.cs	Updates
+Hardware/Doctor/CrashAnalyzer.cs	Crashes
+Hardware/Doctor/CrashAnalyzer.cs	a volume
+Hardware/Doctor/CrashAnalyzer.cs	a disk
+Hardware/Doctor/CrashAnalyzer.cs	OHM Bench
+Hardware/Doctor/CrashEvents.cs	Harddisk
+Hardware/Doctor/CrashEvents.cs	Driver
+Hardware/Doctor/CrashEvents.cs	Memory
+Hardware/Doctor/CrashEvents.cs	Storage
+Hardware/Doctor/CrashEvents.cs	Hardware
+Hardware/Doctor/CrashEvents.cs	Power
+Hardware/Doctor/CrashEvents.cs	System
+Hardware/Doctor/CrashEvents.cs	Graphics
+Hardware/Doctor/CrashEvents.cs	Display
+Hardware/Doctor/CrashEvents.cs	Ntfs
+Hardware/Doctor/CrashEvents.cs	Application Error
+Hardware/Doctor/CrashEvents.cs	Application
+Hardware/Doctor/CrashEvents.cs	 and (
+Hardware/Doctor/CrashEvents.cs	 and Level<=
+Hardware/Doctor/CrashEvents.cs	 and Level>=1
+Hardware/Doctor/CrashEvents.cs	 and TimeCreated[@SystemTime>='
+Hardware/Doctor/CrashEvents.cs	OHM Bench crash report
+Hardware/Doctor/DoctorHistory.cs	CPU Package
+Hardware/Doctor/DoctorHistory.cs	Core (Tctl/Tdie)
+Hardware/Doctor/DoctorHistory.cs	CPU Tctl
+Hardware/Doctor/DoctorHistory.cs	Core (Tctl)
+Hardware/Doctor/DoctorHistory.cs	Tctl
+Hardware/Doctor/DoctorHistory.cs	CPU Core Max
+Hardware/Doctor/DoctorHistory.cs	Core Max
+Hardware/Doctor/DoctorHistory.cs	CPU Cores
+Hardware/Doctor/DoctorHistory.cs	CPU CCD Max
+Hardware/Doctor/DoctorHistory.cs	GPU Core
+Hardware/Doctor/DoctorHistory.cs	GPU Package
+Hardware/Doctor/DoctorHistory.cs	GPU Temperature
+Hardware/Doctor/DoctorHistory.cs	GPU Edge
+Hardware/Doctor/DoctorHistory.cs	CPU PPT
+Hardware/Doctor/DoctorHistory.cs	Package
+Hardware/Doctor/DoctorHistory.cs	Package Power
+Hardware/Doctor/DoctorHistory.cs	GPU Power
+Hardware/Doctor/DoctorHistory.cs	GPU Board Power
+Hardware/Doctor/DoctorHistory.cs	GPU PPT
+Hardware/Doctor/DoctorHistory.cs	GPU Total
+Hardware/Doctor/DoctorHistory.cs	CPU Total
+Hardware/Doctor/DoctorHistory.cs	Total
+Hardware/Doctor/DoctorHistory.cs	CPU Core
+Hardware/Doctor/DoctorHistory.cs	Vcore
+Hardware/Doctor/DoctorHistory.cs	CPU VCore
+Hardware/Doctor/DoctorHistory.cs	Core
+Hardware/Doctor/DoctorHistory.cs	Input
+Hardware/Doctor/DoctorHistory.cs	Input Power
+Hardware/Doctor/DoctorHistory.cs	Power In
+Hardware/Doctor/DoctorHistory.cs	Total Input
+Hardware/Doctor/DoctorHistory.cs	AC Input
+Hardware/Doctor/DoctorHistory.cs	Output
+Hardware/Doctor/DoctorHistory.cs	Output Power
+Hardware/Doctor/DoctorHistory.cs	Power Out
+Hardware/Doctor/DoctorHistory.cs	Total Output
+Hardware/Doctor/DoctorHistory.cs	+12V Rail
+Hardware/Doctor/DoctorHistory.cs	+5V Rail
+Hardware/Doctor/DoctorHistory.cs	+3.3V Rail
+Hardware/Doctor/DoctorHistory.cs	Case
+Hardware/Doctor/DoctorHistory.cs	Temperature
+Hardware/Doctor/DoctorHistory.cs	PSU Fan
+Hardware/Doctor/DoctorHistory.cs	Fan
+Hardware/Doctor/DoctorHistory.cs	Efficiency
+Hardware/Doctor/PcDoctor.cs	Hardware errors (WHEA)
+Hardware/Doctor/PcDoctor.cs	Unexpected restarts
+Hardware/Doctor/PsuDoctor.cs	Case
+Hardware/Doctor/PsuDoctor.cs	Temperature
+Hardware/Doctor/PsuDoctor.cs	 (Super I/O)
+Hardware/Doctor/PsuDoctor.cs	Power supply
+Hardware/Doctor/PsuDoctor.cs	Rail drift
+Hardware/Doctor/PsuDoctor.cs	Rail droop
+Hardware/Doctor/PsuDoctor.cs	Efficiency
+Hardware/Doctor/VersionChanges.cs	BIOS update
+Hardware/Doctor/VersionChanges.cs	graphics driver update
+Hardware/Doctor/VersionChanges.cs	seen at start
+Hardware/Doctor/VersionChanges.cs	from the stability test history
+Hardware/Doctor/VersionChanges.cs	BIOS and driver changes
+Hardware/Doctor/VersionChanges.cs	Motherboard
