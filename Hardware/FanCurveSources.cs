@@ -128,6 +128,8 @@ namespace OpenHardwareMonitor.Hardware {
   public sealed class FanCurveRuntime {
 
     private FanCurveState[] states = Array.Empty<FanCurveState>();
+    // Reused every update: the controller runs this once a second per curve.
+    private float?[] duties = Array.Empty<float?>();
     private float? output;
     private double outputSeconds;
 
@@ -147,11 +149,12 @@ namespace OpenHardwareMonitor.Hardware {
       int count = curve.Sources.Count;
       if (states.Length != count) {
         states = Enumerable.Range(0, count).Select(_ => new FanCurveState()).ToArray();
+        duties = new float?[count];
         output = null;
       }
 
-      float?[] duties = new float?[count];
       for (int i = 0; i < count; i++) {
+        duties[i] = null;
         bool isDropped = dropped != null && i < dropped.Count && dropped[i];
         float? t = i < temperatures.Count ? temperatures[i] : null;
         if (t.HasValue && float.IsFinite(t.Value)) {

@@ -171,6 +171,30 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(old, curve.Serialize());
     }
 
+    [Theory]
+    [InlineData("v0.12.0")]
+    [InlineData("v0.17.0")]
+    public void EveryCurveAndProfileInOldSettingsFilesLoadsUnchanged(string version) {
+      string path = UpgradeTests.Fixture(version, "OpenHardwareMonitor.config");
+      System.Xml.XmlDocument doc = new System.Xml.XmlDocument();
+      doc.Load(path);
+      int curves = 0;
+      foreach (System.Xml.XmlElement add in doc.GetElementsByTagName("add")) {
+        string key = add.GetAttribute("key"), value = add.GetAttribute("value");
+        if (key.EndsWith("/curve", StringComparison.Ordinal)) {
+          Assert.True(FanCurve.TryParse(value, out FanCurve? curve), key);
+          Assert.True(curve!.IsSimple);
+          Assert.Equal(value, curve.Serialize());
+          curves++;
+        } else if (key.Contains("/fanprofile/", StringComparison.Ordinal)) {
+          Assert.True(FanProfileEntry.TryParse(value, out FanProfileEntry? entry), key);
+          if (entry!.Curve != null)
+            Assert.True(entry.Curve.IsSimple);
+        }
+      }
+      Assert.True(curves > 0, "the fixture has curves");
+    }
+
     [Fact]
     public void OldCurveWithoutHysteresisStillGetsTheDefault() {
       Assert.True(FanCurve.TryParse("source=" + Cpu + ";points=30:30,70:80", out FanCurve? curve));

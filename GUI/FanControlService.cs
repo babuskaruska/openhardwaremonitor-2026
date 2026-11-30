@@ -170,6 +170,9 @@ namespace OpenHardwareMonitor.GUI {
         FanTuningSession? current = curves.Tuning;
         if (current != null && current.IsRunning)
           return false;
+        // Not while the curve tuner drives a fan.
+        if (curves.CurveTuner?.IsRunning == true)
+          return false;
         // Under the lock, so the session cannot finish before this is noted.
         int interval = poller.IntervalMilliseconds;
         if (interval > TuningIntervalMilliseconds) {
@@ -209,6 +212,8 @@ namespace OpenHardwareMonitor.GUI {
         FanTuningSession? session = curves.Tuning;
         if (session != null && session.IsRunning)
           session.Cancel();
+        // A profile replaces every fan's setting: a tuner run stops first.
+        curves.CurveTuner?.Cancel();
         foreach (ISensor control in GetControls()) {
           IControl hardware = control.Control;
           FanProfileEntry entry = Profiles.GetSaved(kind, control.Identifier.ToString()) ??

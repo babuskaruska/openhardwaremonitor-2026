@@ -107,9 +107,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return button;
     }
 
+    private readonly HashSet<ModernButton> hiddenButtons = new HashSet<ModernButton>();
+
+    /// <summary>Shows or hides a footer button; a hidden one takes no room.</summary>
+    protected void SetButtonVisible(ModernButton button, bool visible) {
+      button.Visible = visible;
+      if (visible)
+        hiddenButtons.Remove(button);
+      else
+        hiddenButtons.Add(button);
+      LayoutFooter();
+    }
+
     private void LayoutFooter() {
       int x = footer.ClientSize.Width - Px(24);
       foreach (ModernButton button in buttons) {
+        if (hiddenButtons.Contains(button))
+          continue;
         Size size = button.GetPreferredSize(Size.Empty);
         size.Width = Math.Max(size.Width, Px(96));
         x -= size.Width;

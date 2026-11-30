@@ -84,6 +84,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     void ApplyProfile(FanProfileKind profile);
 
     void SaveProfile(FanProfileKind profile);
+
+    /// <summary>The fan curve tuner, or null where it is not offered.</summary>
+    IFanCurveTunerHost? CurveTuner { get; }
   }
 
   /// <summary>
@@ -196,6 +199,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         FanCard card = new FanCard(control, host, Resolve) { Theme = theme };
         card.HeightChanged += delegate { LayoutCards(true); };
         card.DetectRequested += delegate { StartTuning(new[] { card.ControlSensor }); };
+        card.TuneRequested += delegate { OpenTuner(card.ControlSensor); };
         cards.Add(card);
         scroller.Controls.Add(card);
       }
@@ -231,6 +235,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       if (!host.StartTuning(controls))
         ModernMessage.Show(FindForm(), "Detect and calibrate fans", "Fan detection is already running.");
+      UpdateValues();
+    }
+
+    /// <summary>Opens the curve tuner for one fan; it starts nothing until the user presses Start.</summary>
+    private void OpenTuner(ISensor control) {
+      IFanCurveTunerHost? tuner = host.CurveTuner;
+      if (tuner == null)
+        return;
+      using (FanTunerDialog dialog = new FanTunerDialog(theme, control, tuner))
+        dialog.ShowDialog(FindForm());
       UpdateValues();
     }
 
@@ -551,6 +565,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly ModernSlider slider;
     private readonly FanCurveEditor editor;
     private readonly ModernButton detect;
+    private readonly ModernButton tune;
     private Theme theme = Theme.Current;
     private bool syncing;
     private int fontDpi;
@@ -572,8 +587,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       mode = new SegmentedControl { Items = new[] { "Automatic", "Fixed speed", "Curve" } };
       slider = new ModernSlider { AccessibleName = "Fixed speed" };
-      editor = new FanCurveEditor { Visible = false, TemperatureSensors = host.GetTemperatureSensors };
+      editor = new FanCurveEditor { Visible = false, TemperatureSensors = host.GetTemperatureSensors, ResolveSensor = resolve };
       detect = new ModernButton { Kind = ButtonKind.Subtle };
+      tune = new ModernButton { Kind = ButtonKind.Subtle, Text = "Find quietest curve",
+        AccessibleDescription = "Opens the fan curve tuner. Nothing changes until you start it." };
 
       IControl hardwareControl = control.Control;
       slider.Minimum = hardwareControl.MinSoftwareValue;
@@ -604,11 +621,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         else
           DetectRequested?.Invoke(this, EventArgs.Empty);
       };
+      tune.Click += delegate { TuneRequested?.Invoke(this, EventArgs.Empty); };
 
       Controls.Add(mode);
       Controls.Add(slider);
       Controls.Add(editor);
       Controls.Add(detect);
+      Controls.Add(tune);
       AccessibleName = control.Name;
       Sync();
       lastHeight = PreferredHeight;
@@ -617,6 +636,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public event EventHandler? HeightChanged;
 
     public event EventHandler? DetectRequested;
+
+    public event EventHandler? TuneRequested;
 
     public ISensor ControlSensor {
       get { return control; }
@@ -629,7 +650,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         BackColor = theme.Background;
         editor.BackColor = theme.Surface;
         editor.Theme = theme;
-        foreach (ModernControl child in new ModernControl[] { mode, slider, detect }) {
+        foreach (ModernControl child in new ModernControl[] { mode, slider, detect, tune }) {
           child.Theme = theme;
           child.SurfaceColor = theme.Surface;
         }
@@ -755,6 +776,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           PerformLayout();
         }
         detect.Enabled = tuningState == FanTuningState.Active || (!detecting && allowed);
+        tune.Visible = host.CurveTuner != null;
+        tune.Enabled = !detecting && allowed;
       } finally {
         syncing = false;
       }
@@ -779,8 +802,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Invalidate();
 
       if (shownMode == FanMode.Curve && rememberedCurve != null) {
-        ISensor? source = resolve(rememberedCurve.SourceSensorIdentifier);
-        editor.SetLive(source?.Value, control.Value);
+        editor.RefreshLive(control.Value);
       }
     }
 
@@ -848,6 +870,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Size detectSize = detect.GetPreferredSize(Size.Empty);
       detect.Bounds = new Rectangle((int)(Width - pad - detectSize.Width),
         InfoY + (InfoHeight - detectSize.Height) / 2, detectSize.Width, detectSize.Height);
+      Size tuneSize = tune.GetPreferredSize(Size.Empty);
+      tune.Bounds = new Rectangle(detect.Left - (int)S(8) - tuneSize.Width,
+        InfoY + (InfoHeight - tuneSize.Height) / 2, tuneSize.Width, tuneSize.Height);
     }
 
     protected override void OnPaint(PaintEventArgs e) {
@@ -924,7 +949,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       using (Pen divider = new Pen(theme.Border, Math.Max(1f, S(1))))
         g.DrawLine(divider, pad, infoY - S(10), Width - pad, infoY - S(10));
 
-      int width = Math.Max(0, detect.Left - (int)pad - (int)S(12));
+      int width = Math.Max(0, (tune.Visible ? tune.Left : detect.Left) - (int)pad - (int)S(12));
       Rectangle first = new Rectangle((int)pad, infoY + (int)S(2), width, strongFont!.Height);
       Rectangle second = new Rectangle((int)pad, first.Bottom + (int)S(3), width, labelFont!.Height);
 

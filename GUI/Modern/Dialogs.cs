@@ -412,6 +412,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TemperatureSensors = temperatures,
         Enabled = useCurve
       };
+      // Names of the other temperatures a multi-source curve follows.
+      IReadOnlyList<ISensor>? known = null;
+      editor.ResolveSensor = id => (known ??= temperatures()).FirstOrDefault(t => t.Identifier.ToString() == id);
       if (control.Control != null) {
         editor.MinimumDuty = control.Control.MinSoftwareValue;
         editor.MaximumDuty = control.Control.MaxSoftwareValue;
