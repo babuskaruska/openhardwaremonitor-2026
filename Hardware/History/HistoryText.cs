@@ -47,10 +47,10 @@ namespace OpenHardwareMonitor.Hardware.History {
 
     public static string BandTitle(LoadBand band) {
       switch (band) {
-        case LoadBand.Idle: return Tr("Idle");
-        case LoadBand.Light: return Tr("Light");
-        case LoadBand.Medium: return Tr("Medium");
-        default: return Tr("Heavy");
+        case LoadBand.Idle: return TrC("load", "Idle");
+        case LoadBand.Light: return TrC("load", "Light");
+        case LoadBand.Medium: return TrC("load", "Medium");
+        default: return TrC("load", "Heavy");
       }
     }
 

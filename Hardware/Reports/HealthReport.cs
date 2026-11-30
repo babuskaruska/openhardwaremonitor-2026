@@ -369,10 +369,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// <summary>A load band (stored in English, as it is matched on) in the current language.</summary>
     public static string BandText(string band) {
       switch (band) {
-        case "Idle": return Tr("Idle");
-        case "Light": return Tr("Light");
-        case "Medium": return Tr("Medium");
-        case "Heavy": return Tr("Heavy");
+        case "Idle": return TrC("load", "Idle");
+        case "Light": return TrC("load", "Light");
+        case "Medium": return TrC("load", "Medium");
+        case "Heavy": return TrC("load", "Heavy");
         default: return band;
       }
     }

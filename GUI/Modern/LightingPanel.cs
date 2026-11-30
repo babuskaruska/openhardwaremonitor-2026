@@ -500,7 +500,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case LightingDeviceKind.Headset: return Tr("Headset");
         case LightingDeviceKind.HeadsetStand: return Tr("Headset stand");
         case LightingDeviceKind.Gamepad: return Tr("Gamepad");
-        case LightingDeviceKind.Light: return Tr("Light");
+        case LightingDeviceKind.Light: return TrC("device", "Light");
         case LightingDeviceKind.Speaker: return Tr("Speaker");
         case LightingDeviceKind.Storage: return Tr("Storage");
         case LightingDeviceKind.Case: return Tr("Case");

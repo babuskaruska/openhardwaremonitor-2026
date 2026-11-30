@@ -53,7 +53,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static string[]? bandNames;
 
     /// <summary>The load band names, translated once (the language does not change while running).</summary>
-    public static string[] BandNames => bandNames ??= new[] { Tr("Idle"), Tr("Light"), Tr("Medium"), Tr("Heavy") };
+    public static string[] BandNames => bandNames ??= new[] { TrC("load", "Idle"), TrC("load", "Light"), TrC("load", "Medium"), TrC("load", "Heavy") };
 
     public static string Band(LoadBand band) {
       return BandNames[(int)band];

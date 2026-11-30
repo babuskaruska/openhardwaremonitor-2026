@@ -50,7 +50,7 @@ UI_LIB = [
 ]
 SKIP = ['/obj/', '/bin/', 'External/', 'tests/', 'tools/', '.Designer.cs']
 
-TR_CALLS = {'Tr': [0], 'TrF': [0], 'TrC': [1], 'TrN': [1, 2], 'TrNFormat': [1, 2]}
+TR_CALLS = {'Tr': [0], 'TrF': [0], 'TrC': [0, 1], 'TrN': [1, 2], 'TrNFormat': [1, 2]}
 SINK_CALLS = {
     'AddCategory': [1, 2], 'AddSection': [0, 1], 'AddToggle': [0, 1], 'AddChoice': [0, 1, 2],
     'AddButton': [0, 1, 2], 'AddInfo': [0], 'AddEditor': [0, 1], 'KeywordsForLastRow': [0], 'BadgeForLastRow': [0],
@@ -252,6 +252,8 @@ def classify(toks, i, stack):
             if arg in TR_CALLS[call]:
                 if call in ('TrN', 'TrNFormat') and arg == 1:
                     return ('plural-one', call, arg)
+                if call == 'TrC' and arg == 0:
+                    return ('context', call, arg)
                 return ('key', call, arg)
             return ('other', call, arg)
         if call in SINK_CALLS and arg in SINK_CALLS[call]:
@@ -374,10 +376,18 @@ def collect():
         texts = scan_cs(path, rel)
         stats = per_file.setdefault(rel, [0, 0])
         pending_one = None
+        pending_context = None
         for t in texts:
             if t.kind == 'plural-one':
                 pending_one = t.value
                 continue
+            if t.kind == 'context':
+                pending_context = t.value
+                continue
+            if t.kind == 'key' and t.call == 'TrC' and pending_context is not None:
+                # TrC("load", "Light"): the catalog key is "load|Light".
+                t.value = pending_context + '|' + t.value
+                pending_context = None
             if t.kind == 'key':
                 if t.interp:
                     # A text built at run time passed to Tr or a settings sink: it has no
