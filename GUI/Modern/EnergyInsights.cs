@@ -120,8 +120,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         // A quiet tile: always called an estimate, with its comparison and its basis.
         string mass = Co2Format.Mass(co2.ThisMonth, c);
         int space = mass.LastIndexOf(' ');
-        insights.Add(new Insight("CO₂ this month, estimate",
-          new MoneyParts("≈" + EnergyText.Space, mass.Substring(0, space), mass.Substring(space + 1)),
+        // The small caption font has no legible subscript two, so CO₂ goes with the unit.
+        insights.Add(new Insight("Emissions this month, estimate",
+          new MoneyParts("≈" + EnergyText.Space, mass.Substring(0, space), mass.Substring(space + 1) + EnergyText.Space + "CO₂"),
           "Like driving " + Co2Format.Kilometres(Co2Report.CarKilometres(co2.ThisMonth), c) + " in a typical car. " +
           Co2Format.Basis(co2, c) + "."));
       }

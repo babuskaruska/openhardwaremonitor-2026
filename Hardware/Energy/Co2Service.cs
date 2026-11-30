@@ -262,6 +262,8 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       public double AllGrams;
       /// <summary>Hours measured this month in closed rows.</summary>
       public double MonthHours;
+      /// <summary>Grams per month (year * 12 + month - 1), oldest first.</summary>
+      public readonly SortedDictionary<int, double> Months = new SortedDictionary<int, double>();
     }
 
     /// <summary>The intensity for an hour starting at <paramref name="startUtc"/>, and whether it is an hourly value.</summary>
@@ -308,6 +310,11 @@ namespace OpenHardwareMonitor.Hardware.Energy {
             if (b.StartUtc >= monthFrom)
               s.MonthHours += b.Seconds / 3600;
           }
+          foreach (KeyValuePair<DateTime, (double Grams, double Wh, double HourlyWh)> d in s.ByDay) {
+            int key = d.Key.Year * 12 + d.Key.Month - 1;
+            s.Months.TryGetValue(key, out double g);
+            s.Months[key] = g + d.Value.Grams;
+          }
           closed = s;
         }
         sums = closed;
@@ -350,23 +357,24 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         monthHourlyWh += curHourlyWh;
       }
 
-      // Months, oldest first.
-      SortedDictionary<int, double> months = new SortedDictionary<int, double>();
-      foreach (KeyValuePair<DateTime, (double Grams, double Wh, double HourlyWh)> d in sums.ByDay) {
-        int key = d.Key.Year * 12 + d.Key.Month - 1;
-        months.TryGetValue(key, out double g);
-        months[key] = g + d.Value.Grams;
+      // Months, oldest first: the closed sums plus the hour being filled.
+      int curMonth = curDate.Year * 12 + curDate.Month - 1;
+      List<KeyValuePair<string, double>> monthList = new List<KeyValuePair<string, double>>(sums.Months.Count + 1);
+      bool curAdded = curGrams <= 0;
+      foreach (KeyValuePair<int, double> p in sums.Months) {
+        if (!curAdded && curMonth < p.Key) {
+          monthList.Add(new KeyValuePair<string, double>(MonthKey(curMonth), curGrams));
+          curAdded = true;
+        }
+        double g = p.Value;
+        if (!curAdded && p.Key == curMonth) {
+          g += curGrams;
+          curAdded = true;
+        }
+        monthList.Add(new KeyValuePair<string, double>(MonthKey(p.Key), g));
       }
-      if (curGrams > 0) {
-        int key = curDate.Year * 12 + curDate.Month - 1;
-        months.TryGetValue(key, out double g);
-        months[key] = g + curGrams;
-      }
-      List<KeyValuePair<string, double>> monthList = new List<KeyValuePair<string, double>>(months.Count);
-      foreach (KeyValuePair<int, double> p in months)
-        monthList.Add(new KeyValuePair<string, double>(
-          (p.Key / 12).ToString("0000", CultureInfo.InvariantCulture) + "-" +
-          (p.Key % 12 + 1).ToString("00", CultureInfo.InvariantCulture), p.Value));
+      if (!curAdded)
+        monthList.Add(new KeyValuePair<string, double>(MonthKey(curMonth), curGrams));
 
       DateTime lastMonth = monthStart.AddMonths(-1);
       DateTime yearStart = new DateTime(today.Year, 1, 1);
@@ -410,6 +418,11 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         Problem = m == Co2Mode.Hourly ? problem : null,
         HourlyUpdatedUtc = m == Co2Mode.Hourly && t.Count > 0 ? t.UpdatedUtc : (DateTime?)null
       };
+    }
+
+    private static string MonthKey(int key) {
+      return (key / 12).ToString("0000", CultureInfo.InvariantCulture) + "-" +
+        (key % 12 + 1).ToString("00", CultureInfo.InvariantCulture);
     }
 
     private static void Add(ClosedSums s, DateTime date, double grams, double wh, double hourlyWh) {

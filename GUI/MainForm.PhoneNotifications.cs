@@ -261,8 +261,8 @@ namespace OpenHardwareMonitor.GUI {
         section.RefreshValues();
       }, describe: DescribePhoneSender);
       section.KeywordsForLastRow("alias privacy computer name");
-      section.AddToggle("Include the computer's name", "Adds the Windows name of this PC (" + Environment.MachineName +
-        ") to every message. Off keeps it private.", () => s.IncludeComputerName, value => {
+      section.AddToggle("Include the computer's name", "Adds this PC's Windows name to every message, after the name " +
+        "above. Off keeps it private.", () => s.IncludeComputerName, value => {
           s.IncludeComputerName = value;
           ApplyPhoneSettings();
         });
