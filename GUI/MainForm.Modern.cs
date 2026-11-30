@@ -255,7 +255,7 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
-      if (ProcessHistoryKey(keyData) || ProcessPcsKey(keyData)) // MainForm.MultiPc.cs
+      if (ProcessHistoryKey(keyData) || ProcessPcsKey(keyData) || ProcessGameLabKey(keyData)) // MainForm.MultiPc.cs, MainForm.GameLab.cs
         return true;
       // Esc on the Test page stops a running test before it means "back".
       if (keyData == Keys.Escape && ProcessStressEscape())

@@ -279,5 +279,16 @@ namespace OpenHardwareMonitor.GUI {
         "deleted. This cannot be undone.", "Delete"))
         RunExtras("Game lab", service.ResetData);
     }
+
+    /// <summary>Esc or Alt+Left on the Game lab page returns to where it was opened.</summary>
+    private bool ProcessGameLabKey(Keys keyData) {
+      if (VisibleGameLabPage == null)
+        return false;
+      if (keyData == Keys.Escape || keyData == (Keys.Alt | Keys.Left)) {
+        ShowPage(currentPage);
+        return true;
+      }
+      return false;
+    }
   }
 }
