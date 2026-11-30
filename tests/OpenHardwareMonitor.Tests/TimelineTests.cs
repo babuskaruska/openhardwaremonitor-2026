@@ -335,6 +335,90 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal("bios:1", f.CauseKey);
     }
 
+    private LongHistoryService Custom(Func<DateTime, double> loadAt, Func<DateTime, double, double> temperatureAt,
+      bool hotSpot = false) {
+      LongHistoryService service = new LongHistoryService(new FanTestComputer(), new LongHistoryTests.Settings(), root,
+        () => Now);
+      service.Load(false);
+      Random random = new Random(5);
+      List<HistoryPoint> temperature = new List<HistoryPoint>(), hot = new List<HistoryPoint>(), load = new List<HistoryPoint>();
+      for (DateTime t = Now.Date.AddDays(-30); t < Now; t = t.AddMinutes(1)) {
+        float l = (float)loadAt(t);
+        float v = (float)(temperatureAt(t, l) + random.NextDouble() - 0.5);
+        temperature.Add(new HistoryPoint(t, v - 1, v, v + 1, 60));
+        hot.Add(new HistoryPoint(t, v + 10, v + 11, v + 12, 60));
+        load.Add(new HistoryPoint(t, l, l, l, 60));
+      }
+      service.AppendPoints("/gpu/0/load/0", "GPU Core", "GPU", SensorType.Load, "gpu", null, null, HistoryTier.Minute, load);
+      service.AppendPoints("/gpu/0/temperature/0", "GPU Core", "GPU", SensorType.Temperature, "gpu", "/gpu/0/load/0", null,
+        HistoryTier.Minute, temperature);
+      if (hotSpot)
+        service.AppendPoints("/gpu/0/temperature/1", "GPU Hot Spot", "GPU", SensorType.Temperature, "gpu", "/gpu/0/load/0",
+          null, HistoryTier.Minute, hot);
+      return service;
+    }
+
+    [Fact]
+    public void AnotherMixOfLoadsInsideABandIsNotAChange() {
+      DateTime update = Now.AddDays(-7);
+      // Light load (5 to 30 %) was mostly 8 % before and mostly 26 % after: the median
+      // rises by 13 °C, but every reading sits on the same line of temperature against load.
+      LongHistoryService history = Custom(
+        t => (t - t.Date).TotalMinutes is >= 600 and < 960 ? (t >= update ? 26 : 8) + (t.Minute % 4) : 2,
+        (t, l) => 30 + 0.7 * l);
+      Assert.Empty(ProblemFinder.Find(new[] { Driver(update) }, history, null, Now, false));
+    }
+
+    [Fact]
+    public void AHotSpotThatMovesWithTheCoreIsOneFinding() {
+      DateTime update = Now.AddDays(-7);
+      LongHistoryService history = Custom(
+        t => (t - t.Date).TotalMinutes is >= 600 and < 960 ? 20 + (t.Minute % 6) : 2,
+        (t, l) => 30 + 0.7 * l + (t >= update ? 6 : 0), hotSpot: true);
+      ProblemFinding f = Assert.Single(ProblemFinder.Find(new[] { Driver(update) }, history, null, Now, false));
+      Assert.StartsWith("The graphics card runs 6 °C warmer", f.Sentence);
+      Assert.Contains(f.Evidence, e => e.StartsWith("Also: The graphics card hot spot runs 6 °C warmer"));
+      Assert.Contains(f.Evidence, e => e.Contains("+6 °C at the same load"));
+    }
+
+    [Fact]
+    public void ABiosUpdateAndItsMicrocodeAreOneChange() {
+      DateTime bios = Now.AddDays(-20);
+      List<TimelineEvent> events = new List<TimelineEvent> {
+        new TimelineEvent { Key = "bios", Kind = TimelineEventKind.BiosUpdated, TimeUtc = bios, Detail = "F14 → F15" },
+        new TimelineEvent { Key = "mc", Kind = TimelineEventKind.MicrocodeChanged, TimeUtc = bios.AddMinutes(1), Detail = "0x123 → 0x129" }
+      };
+      double[] scores = { 20050, 19980, 20100, 18420, 18390, 18500 };
+      for (int i = 0; i < scores.Length; i++) {
+        TimelineEvent e = new TimelineEvent {
+          Key = "bench:" + i, Kind = TimelineEventKind.Benchmark, Component = "CPU",
+          TimeUtc = i < 3 ? bios.AddDays(-30 + i * 5) : bios.AddDays(2 + i)
+        };
+        e.Values["cpuMulti"] = scores[i];
+        e.Values["cpuSingle"] = 2100;
+        events.Add(e);
+      }
+      ProblemFinding f = Assert.Single(ProblemFinder.Find(events, null, null, Now, false));
+      Assert.Contains("since the BIOS update on", f.Sentence);
+      Assert.Contains(f.Evidence, e => e == "Together with the microcode change (0x123 → 0x129).");
+      Assert.DoesNotContain(f.Evidence, e => e.Length == 0);
+    }
+
+    [Fact]
+    public void AnAnomalyIsJudgedAtTheSameLoad() {
+      // The last day ran heavier inside the light band, and warmer only by what that load explains.
+      DateTime recent = Now.AddDays(-1);
+      Func<DateTime, double> load = t => (t - t.Date).TotalMinutes is >= 600 and < 960 ? (t >= recent ? 27 : 9) + (t.Minute % 3) : 2;
+      LongHistoryService same = Custom(load, (t, l) => 30 + 0.7 * l);
+      Assert.Empty(same.FindAnomalies());
+      Dispose();
+      Directory.CreateDirectory(root);
+      LongHistoryService warmer = Custom(load, (t, l) => 30 + 0.7 * l + (t >= recent ? 6 : 0));
+      TemperatureAnomaly a = Assert.Single(warmer.FindAnomalies());
+      Assert.InRange(a.Change, 5.5, 6.5);
+      Assert.InRange(a.Usual, 49, 51.5);   // what the usual line says at the recent load of about 28 %
+    }
+
     [Fact]
     public void HardwareErrorsThatStartAfterQuietWeeksAreFound() {
       List<TimelineEvent> events = new List<TimelineEvent> {

@@ -383,8 +383,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
         DateTime local = e.TimeUtc.ToLocalTime();
         string m = local.ToString("MMMM yyyy", c);
         if (m != month) {
-          if (railTop >= 0 && g != null)
-            Rail(g, railX, railTop, y - S(6));
           month = m;
           y += S(6);
           if (g != null && InView(clip, y, captionFont!.Height + S(8))) {
@@ -395,12 +393,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
           y += captionFont!.Height + S(10);
           railTop = y;
         }
-        if (g != null && InView(clip, y, row))
+        if (g != null && InView(clip, y, row)) {
+          // The rail first, through the row (not past the last one of a month), then the box over it.
+          bool last = shown.IndexOf(e) == shown.Count - 1 ||
+            shown[shown.IndexOf(e) + 1].TimeUtc.ToLocalTime().ToString("MMMM yyyy", c) != month;
+          Rail(g, railX, y == railTop ? y + S(8) : y, last ? y + S(14) : y + row);
           Row(g, e, local, y, width, dateWidth, railX, textX, row);
+        }
         y += row;
       }
-      if (railTop >= 0 && g != null)
-        Rail(g, railX, railTop, y - S(6));
       if (hidden > 0)
         y += Paragraph(g, hidden.ToString(CultureInfo.CurrentCulture) + " older events are kept but not listed.",
           smallFont!, textX, y + S(4), width - textX, theme.TextTertiary) + S(4);

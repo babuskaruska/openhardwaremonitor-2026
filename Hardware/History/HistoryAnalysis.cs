@@ -150,15 +150,19 @@ namespace OpenHardwareMonitor.Hardware.History {
 
     /// <summary>A reading with the load band of its slice.</summary>
     internal readonly struct Banded {
-      public Banded(DateTime timeUtc, double value, LoadBand band, double minutes) {
+      public Banded(DateTime timeUtc, double value, LoadBand band, double minutes, double load) {
         TimeUtc = timeUtc;
         Value = value;
         Band = band;
         Minutes = minutes;
+        Load = load;
       }
 
       public DateTime TimeUtc { get; }
       public double Value { get; }
+
+      /// <summary>The load of the slice, % (0 for a series without one).</summary>
+      public double Load { get; }
       public LoadBand Band { get; }
       public double Minutes { get; }
     }
@@ -197,9 +201,10 @@ namespace OpenHardwareMonitor.Hardware.History {
         if (!float.IsFinite(p.Average))
           continue;
         LoadBand band;
+        double l = 0;
         if (loads == null) {
           band = LoadBand.Idle;
-        } else if (loads.TryGetValue(p.TimeUtc, out double l)) {
+        } else if (loads.TryGetValue(p.TimeUtc, out l)) {
           band = Band(l);
         } else {
           hasPrevious = false;
@@ -208,7 +213,7 @@ namespace OpenHardwareMonitor.Hardware.History {
         bool steady = tier != HistoryTier.Minute ||
           (hasPrevious && (p.TimeUtc - previousTime).TotalSeconds <= slice && previousBand == band);
         if (steady)
-          result.Add(new Banded(p.TimeUtc, p.Average, band, minutes));
+          result.Add(new Banded(p.TimeUtc, p.Average, band, minutes, l));
         previousTime = p.TimeUtc;
         previousBand = band;
         hasPrevious = true;
@@ -308,11 +313,85 @@ namespace OpenHardwareMonitor.Hardware.History {
       return bands;
     }
 
+    /// <summary>A change between two windows at the same load, within one band.</summary>
+    internal readonly struct Adjusted {
+      public Adjusted(double change, double spread, double expected, double slope) {
+        Change = change;
+        Spread = spread;
+        Expected = expected;
+        Slope = slope;
+      }
+
+      /// <summary>How far the other window's readings sit from the baseline at the same load.</summary>
+      public double Change { get; }
+
+      /// <summary>The scaled MAD of the baseline around its own load line.</summary>
+      public double Spread { get; }
+
+      /// <summary>What the baseline says the reading is at the other window's typical load.</summary>
+      public double Expected { get; }
+
+      /// <summary>How much the reading rises per % of load within the band, from the baseline.</summary>
+      public double Slope { get; }
+    }
+
     /// <summary>
-    /// The most unusual band of a temperature: the recent median against the
-    /// baseline median, in robust standard deviations. Null unless the
-    /// baseline is broad enough and the change both large and far outside
-    /// the usual spread.
+    /// A band is wide (Light is 5 to 30 %), and how the load is spread inside
+    /// it can move a median on its own. So the baseline gets a straight line
+    /// of reading against load (least squares, never falling), and the other
+    /// window is compared with that line at its own loads: the median of its
+    /// distances from the line minus the baseline's own. Null without enough
+    /// readings on either side.
+    /// </summary>
+    internal static Adjusted? AtSameLoad(List<Banded> readings, LoadBand band, DateTime baseFrom, DateTime baseTo,
+      DateTime otherFrom, DateTime otherTo) {
+      List<Banded> baseline = new List<Banded>(), other = new List<Banded>();
+      foreach (Banded b in readings) {
+        if (b.Band != band)
+          continue;
+        if (b.TimeUtc >= baseFrom && b.TimeUtc < baseTo)
+          baseline.Add(b);
+        else if (b.TimeUtc >= otherFrom && b.TimeUtc < otherTo)
+          other.Add(b);
+      }
+      if (baseline.Count < 3 || other.Count < 1)
+        return null;
+      double meanLoad = 0, meanValue = 0;
+      foreach (Banded b in baseline) {
+        meanLoad += b.Load;
+        meanValue += b.Value;
+      }
+      meanLoad /= baseline.Count;
+      meanValue /= baseline.Count;
+      double variance = 0, covariance = 0;
+      foreach (Banded b in baseline) {
+        variance += (b.Load - meanLoad) * (b.Load - meanLoad);
+        covariance += (b.Load - meanLoad) * (b.Value - meanValue);
+      }
+      // Readings rise with load; a falling line would be noise or the season.
+      double slope = variance > 1e-6 * baseline.Count ? Math.Max(0, Math.Min(10, covariance / variance)) : 0;
+      List<double> residuals = new List<double>(baseline.Count);
+      foreach (Banded b in baseline)
+        residuals.Add(b.Value - (meanValue + slope * (b.Load - meanLoad)));
+      residuals.Sort();
+      double baseResidual = SortedPercentile(residuals, 0.5);
+      double spread = ScaledMad(residuals, baseResidual);
+      List<double> otherResiduals = new List<double>(other.Count);
+      List<double> otherLoads = new List<double>(other.Count);
+      foreach (Banded b in other) {
+        otherResiduals.Add(b.Value - (meanValue + slope * (b.Load - meanLoad)));
+        otherLoads.Add(b.Load);
+      }
+      double change = Median(otherResiduals) - baseResidual;
+      double expected = meanValue + slope * (Median(otherLoads) - meanLoad) + baseResidual;
+      return new Adjusted(change, spread, expected, slope);
+    }
+
+    /// <summary>
+    /// The most unusual band of a temperature: the recent readings against
+    /// the baseline at the same load (<see cref="AtSameLoad"/>), in robust
+    /// standard deviations. Null unless the baseline is broad enough and the
+    /// change both large and far outside the usual spread.
     /// </summary>
     internal static TemperatureAnomaly? FindAnomaly(List<Banded> readings, DateTime recentFrom, DateTime recentTo,
       DateTime usualFrom, DateTime usualTo) {
@@ -323,8 +402,11 @@ namespace OpenHardwareMonitor.Hardware.History {
         if (usual == null || recent == null || usual.Minutes < AnomalyBaselineMinutes ||
           usual.Days < AnomalyBaselineDays || recent.Minutes < AnomalyRecentMinutes)
           continue;
-        double spread = Math.Max(MinimumSpread, usual.Spread);
-        double change = recent.Median - usual.Median;
+        Adjusted? adjusted = AtSameLoad(readings, band, usualFrom, usualTo, recentFrom, recentTo);
+        if (adjusted == null)
+          continue;
+        double spread = Math.Max(MinimumSpread, adjusted.Value.Spread);
+        double change = adjusted.Value.Change;
         double score = change / spread;
         if (change < AnomalyDegrees || score < AnomalyScore)
           continue;
@@ -332,10 +414,10 @@ namespace OpenHardwareMonitor.Hardware.History {
           continue;
         best = new TemperatureAnomaly {
           Band = band,
-          Recent = recent.Median,
+          Recent = adjusted.Value.Expected + change,
           RecentMinutes = recent.Minutes,
-          Usual = usual.Median,
-          UsualSpread = usual.Spread,
+          Usual = adjusted.Value.Expected,
+          UsualSpread = adjusted.Value.Spread,
           UsualMinutes = usual.Minutes,
           UsualDays = usual.Days,
           Score = score,

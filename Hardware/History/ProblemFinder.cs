@@ -149,6 +149,8 @@ namespace OpenHardwareMonitor.Hardware.History {
       Benchmarks(sorted, nowUtc, findings);
       HardwareErrors(sorted, nowUtc, findings);
       Crashes(sorted, nowUtc, findings);
+      foreach (ProblemFinding f in findings)
+        f.Evidence = new List<string>(f.Evidence).FindAll(line => line.Length > 0);
       findings.Sort((a, b) => b.SinceUtc.CompareTo(a.SinceUtc));
       return findings;
     }
@@ -156,6 +158,37 @@ namespace OpenHardwareMonitor.Hardware.History {
     private static bool AffectsCpu(TimelineEventKind kind) {
       return kind == TimelineEventKind.BiosUpdated || kind == TimelineEventKind.MicrocodeChanged ||
         kind == TimelineEventKind.MemoryChanged;
+    }
+
+    /// <summary>Changes this close together are one update (a BIOS brings its microcode).</summary>
+    public static readonly TimeSpan SameUpdate = TimeSpan.FromHours(6);
+
+    /// <summary>True when another change of the kind <paramref name="relevant"/> accepts came shortly before: then it leads.</summary>
+    private static bool Follows(TimelineEvent change, List<TimelineEvent> events, Func<TimelineEvent, bool> relevant) {
+      foreach (TimelineEvent other in events)
+        if (other != change && relevant(other) && other.TimeUtc <= change.TimeUtc &&
+          change.TimeUtc - other.TimeUtc <= SameUpdate && (other.TimeUtc < change.TimeUtc ||
+          string.CompareOrdinal(other.Key, change.Key) < 0))
+          return true;
+      return false;
+    }
+
+    /// <summary>The changes that came with <paramref name="change"/> (within a few hours after it).</summary>
+    private static List<TimelineEvent> Companions(TimelineEvent change, List<TimelineEvent> events,
+      Func<TimelineEvent, bool> relevant) {
+      List<TimelineEvent> list = new List<TimelineEvent>();
+      foreach (TimelineEvent other in events)
+        if (other != change && relevant(other) && other.TimeUtc >= change.TimeUtc &&
+          other.TimeUtc - change.TimeUtc <= SameUpdate && !Follows(change, events, relevant))
+          list.Add(other);
+      return list;
+    }
+
+    private static string WithCompanions(List<TimelineEvent> companions) {
+      List<string> parts = new List<string>();
+      foreach (TimelineEvent c in companions)
+        parts.Add(HistoryText.ChangeName(c.Kind) + (c.Detail != null ? " (" + c.Detail + ")" : ""));
+      return "Together with " + string.Join(" and ", parts) + ".";
     }
 
     // ---- temperature and power after a change ---------------------------------------
@@ -170,11 +203,15 @@ namespace OpenHardwareMonitor.Hardware.History {
         if ((!cpu && !gpu) || change.TimeUtc < nowUtc - LookBack || nowUtc - change.TimeUtc < MinimumSide + Settle)
           continue;
         string part = cpu ? "cpu" : "gpu";
+        Func<TimelineEvent, bool> relevant = o => cpu ? AffectsCpu(o.Kind) : o.Kind == TimelineEventKind.DriverUpdated;
+        if (Follows(change, events, relevant))
+          continue;   // part of an earlier update, which speaks for both
+        List<TimelineEvent> companions = Companions(change, events, relevant);
         // The windows stop at the neighbouring changes of the same part, so a
         // difference is not pinned on the wrong one.
         DateTime beforeFrom = change.TimeUtc - ChangeWindow, afterTo = Min(nowUtc, change.TimeUtc + ChangeWindow);
         foreach (TimelineEvent other in events) {
-          if (other == change || !(cpu ? AffectsCpu(other.Kind) : other.Kind == TimelineEventKind.DriverUpdated))
+          if (other == change || !relevant(other) || companions.Contains(other))
             continue;
           if (other.TimeUtc < change.TimeUtc && other.TimeUtc + Settle > beforeFrom)
             beforeFrom = other.TimeUtc + Settle;
@@ -189,8 +226,10 @@ namespace OpenHardwareMonitor.Hardware.History {
           ? HistoryTier.Minute : HistoryTier.Quarter;
         int gpuSeries = 0;
         foreach (HistorySeriesInfo s in series)
-          if (s.Part == "gpu" && s.SensorType == SensorType.Temperature)
+          if (s.Part == "gpu" && s.SensorType == SensorType.Temperature &&
+            s.Name.IndexOf("hot", StringComparison.OrdinalIgnoreCase) < 0)
             gpuSeries++;
+        List<ProblemFinding> found = new List<ProblemFinding>();
         foreach (HistorySeriesInfo s in series) {
           if (s.Part != part || (s.SensorType != SensorType.Temperature && s.SensorType != SensorType.Power) ||
             s.Load == null)
@@ -202,9 +241,32 @@ namespace OpenHardwareMonitor.Hardware.History {
             continue;
           ProblemFinding? f = CompareSides(s, change, banded, beforeFrom, beforeTo, afterFrom, afterTo, tier,
             nowUtc, fahrenheit);
-          if (f != null)
-            findings.Add(f);
+          if (f != null) {
+            if (companions.Count > 0)
+              f.Evidence = new List<string>(f.Evidence) { WithCompanions(companions) };
+            found.Add(f);
+          }
         }
+        Merge(found, findings);
+      }
+    }
+
+    /// <summary>
+    /// One finding per part and kind: a hot spot that moved with the core is
+    /// a line of the core's evidence, not a second sentence.
+    /// </summary>
+    private static void Merge(List<ProblemFinding> found, List<ProblemFinding> findings) {
+      foreach (ProblemKind kind in new[] { ProblemKind.TemperatureAfterChange, ProblemKind.PowerAfterChange }) {
+        List<ProblemFinding> same = found.FindAll(f => f.Kind == kind);
+        if (same.Count == 0)
+          continue;
+        ProblemFinding main = same.Find(f => f.Sentence.IndexOf("hot spot", StringComparison.OrdinalIgnoreCase) < 0) ?? same[0];
+        List<string> evidence = new List<string>(main.Evidence);
+        foreach (ProblemFinding other in same)
+          if (other != main)
+            evidence.Add("Also: " + other.Sentence);
+        main.Evidence = evidence;
+        findings.Add(main);
       }
     }
 
@@ -226,11 +288,16 @@ namespace OpenHardwareMonitor.Hardware.History {
         if (before == null || after == null || before.Minutes < ChangeMinutes || after.Minutes < ChangeMinutes ||
           before.Days < ChangeDays || after.Days < ChangeDays)
           continue;
-        double delta = after.Median - before.Median;
-        double spread = Math.Max(HistoryAnalysis.MinimumSpread, Math.Max(before.Spread, after.Spread));
+        HistoryAnalysis.Adjusted? adjusted = HistoryAnalysis.AtSameLoad(banded, band, beforeFrom, beforeTo,
+          afterFrom, afterTo);
+        if (adjusted == null)
+          continue;
+        double delta = adjusted.Value.Change;
+        double spread = Math.Max(HistoryAnalysis.MinimumSpread, adjusted.Value.Spread);
         double threshold = temperature ? TemperatureThreshold
           : Math.Max(PowerWatts, PowerFraction * Math.Abs(before.Median));
-        evidence.Add(HistoryText.BandEvidence(band, before, after, s.SensorType, fahrenheit, "before", "after"));
+        evidence.Add(HistoryText.BandEvidence(band, before, after, s.SensorType, fahrenheit, "before", "after") +
+          "; " + HistoryText.Change(delta, s.SensorType, fahrenheit) + " at the same load");
         if (Math.Abs(delta) < threshold || Math.Abs(delta) < 0.8 * spread)
           continue;
         HistoryConfidence confidence = HistoryAnalysis.Confidence(before, after);
@@ -343,10 +410,11 @@ namespace OpenHardwareMonitor.Hardware.History {
         !double.IsNaN(e.Value("cpuMulti")));
       if (runs.Count < 4)
         return;
+      Func<TimelineEvent, bool> relevant = o => AffectsCpu(o.Kind) || o.Kind == TimelineEventKind.WindowsUpdated;
       foreach (TimelineEvent change in events) {
-        if (!(AffectsCpu(change.Kind) || change.Kind == TimelineEventKind.WindowsUpdated) ||
-          change.TimeUtc < nowUtc - TimeSpan.FromDays(365))
+        if (!relevant(change) || change.TimeUtc < nowUtc - TimeSpan.FromDays(365) || Follows(change, events, relevant))
           continue;
+        List<TimelineEvent> companions = Companions(change, events, relevant);
         foreach ((string key, string label) in new[] { ("cpuMulti", "all-core"), ("cpuSingle", "single-core") }) {
           List<double> before = new List<double>(), after = new List<double>();
           DateTime? firstAfter = null;
@@ -357,7 +425,7 @@ namespace OpenHardwareMonitor.Hardware.History {
           foreach (TimelineEvent r in runs)
             if (r.TimeUtc > change.TimeUtc && after.Count < 5 && SameCpu(r, change, runs)) {
               // Only until the next change of the same kind of thing.
-              if (events.Exists(o => o != change && (AffectsCpu(o.Kind) || o.Kind == TimelineEventKind.WindowsUpdated) &&
+              if (events.Exists(o => o != change && relevant(o) && !companions.Contains(o) &&
                 o.TimeUtc > change.TimeUtc && o.TimeUtc < r.TimeUtc))
                 break;
               after.Add(r.Value(key));
@@ -393,7 +461,8 @@ namespace OpenHardwareMonitor.Hardware.History {
                 before.Count.ToString(c) + " runs).",
               "After: " + string.Join(", ", after.ConvertAll(v => v.ToString("N0", c))) + " (median " + a.ToString("N0", c) + ", " +
                 after.Count.ToString(c) + " runs).",
-              HistoryText.ChangeName(change.Kind) is string n ? Capitalize(n) + (change.Detail != null ? ": " + change.Detail : "") + "." : ""
+              Capitalize(HistoryText.ChangeName(change.Kind)) + (change.Detail != null ? ": " + change.Detail : "") + ".",
+              companions.Count > 0 ? WithCompanions(companions) : ""
             },
             Limits = new[] {
               "Programs running at the same time, power plans and temperature also move scores."

@@ -146,7 +146,7 @@ namespace OpenHardwareMonitor.Hardware.History {
     public static string BandEvidence(LoadBand band, LoadBandStatistics before, LoadBandStatistics after,
       SensorType type, bool fahrenheit, string beforeWord, string afterWord) {
       return BandTitle(band) + ": " + Value(before.Median, type, fahrenheit) + " " + beforeWord + " (" +
-        Days(before.Days) + ", " + Minutes(before.Minutes) + ") against " + Value(after.Median, type, fahrenheit) +
+        Days(before.Days) + ", " + Minutes(before.Minutes) + "), " + Value(after.Median, type, fahrenheit) +
         " " + afterWord + " (" + Days(after.Days) + ", " + Minutes(after.Minutes) + ")";
     }
 
