@@ -44,7 +44,7 @@ namespace OpenHardwareMonitor.Hardware {
     private bool hasPower;
 
     public string Name {
-      get { return "Thermal resistance R = R0 + k / airflow, fitted to the whole run"; }
+      get { return Tr("Thermal resistance R = R0 + k / airflow, fitted to the whole run"); }
     }
 
     public double RmsError { get; private set; }
@@ -58,7 +58,7 @@ namespace OpenHardwareMonitor.Hardware {
       problem = null;
       IReadOnlyList<ThermalSample> samples = data.Samples;
       if (samples.Count < 60) {
-        problem = "Too few readings to fit the temperature's response.";
+        problem = Tr("Too few readings to fit the temperature's response.");
         return false;
       }
       hasPower = samples.All(x => x.PowerWatts.HasValue && x.PowerWatts.Value > 1);
@@ -109,18 +109,18 @@ namespace OpenHardwareMonitor.Hardware {
         start = gap ? end + 1 : next;
       }
       if (rows.Count < 8) {
-        problem = "Too few continuous readings to fit the temperature's response.";
+        problem = Tr("Too few continuous readings to fit the temperature's response.");
         return false;
       }
 
       double[]? theta = LeastSquares(rows, ys, n);
       if (theta == null || !(theta[2] > 0)) {
-        problem = "The temperature's response could not be fitted.";
+        problem = Tr("The temperature's response could not be fitted.");
         return false;
       }
       double tau = 1 / theta[2];
       if (tau < 3 || tau > 3000) {
-        problem = "The fitted response time is not plausible.";
+        problem = Tr("The fitted response time is not plausible.");
         return false;
       }
       TimeConstant = tau;
@@ -131,7 +131,7 @@ namespace OpenHardwareMonitor.Hardware {
         // Hotter with more air: the fan did not measurably matter.
         c += b;
         b = 0;
-        problem = "The temperature did not measurably fall at higher fan speeds.";
+        problem = Tr("The temperature did not measurably fall at higher fan speeds.");
       }
 
       // Uncertainty: settled steps against the model; otherwise from the

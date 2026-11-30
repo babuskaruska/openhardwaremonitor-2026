@@ -4,3 +4,156 @@
 # file<TAB>text for one literal. Paths are relative to the repository root.
 Hardware/Localization/Catalog.cs
 Hardware/Localization/Translations.cs
+
+# Group E (sensor engine): exports (JSON, Export for AI), log lines, sensor names from the
+# hardware, file kinds in load problems, and timeline titles kept in English in timeline.json
+# (TimelineEvent.DisplayTitle translates them when shown).
+Hardware/Health/CoolingFormat.cs
+Hardware/Health/DriveWearFormat.cs
+Hardware/Energy/EnergyFormat.cs
+Hardware/Health/CoolingDetector.cs	CPU Package
+Hardware/Health/CoolingDetector.cs	Core (Tctl/Tdie)
+Hardware/Health/CoolingDetector.cs	CPU Tctl
+Hardware/Health/CoolingDetector.cs	Core (Tctl)
+Hardware/Health/CoolingDetector.cs	Tctl
+Hardware/Health/CoolingDetector.cs	CPU Core Max
+Hardware/Health/CoolingDetector.cs	Core Max
+Hardware/Health/CoolingDetector.cs	CPU Cores
+Hardware/Health/CoolingDetector.cs	CPU CCD Max
+Hardware/Health/CoolingDetector.cs	GPU Core
+Hardware/Health/CoolingDetector.cs	GPU Package
+Hardware/Health/CoolingDetector.cs	GPU Temperature
+Hardware/Health/CoolingDetector.cs	GPU Edge
+Hardware/Health/CoolingDetector.cs	GPU Hot Spot
+Hardware/Health/CoolingDetector.cs	GPU Hotspot
+Hardware/Health/CoolingDetector.cs	GPU Junction
+Hardware/Health/CoolingDetector.cs	Hot Spot
+Hardware/Health/CoolingDetector.cs	GPU Power
+Hardware/Health/CoolingDetector.cs	GPU PPT
+Hardware/Health/CoolingDetector.cs	GPU Total
+Hardware/Health/CoolingDetector.cs	Temperature
+Hardware/Health/CoolingDetector.cs	Drive Temperature
+Hardware/Health/CoolingDetector.cs	Composite Temperature
+Hardware/Health/CoolingDetector.cs	Airflow Temperature
+Hardware/Health/CoolingDetector.cs	CPU Total
+Hardware/Health/CoolingDetector.cs	Package
+Hardware/Health/CoolingDetector.cs	CPU PPT
+Hardware/Health/CoolingDetector.cs	cpu fan
+Hardware/History/TimelineService.cs	Stability test passed: 
+Hardware/History/TimelineService.cs	Stability test failed: 
+Hardware/History/TimelineService.cs	Stability test stopped for safety: 
+Hardware/History/TimelineService.cs	processor, one core at a time
+Hardware/History/TimelineService.cs	graphics card
+Hardware/History/TimelineService.cs	processor and graphics card
+Hardware/History/TimelineService.cs	Quick benchmark
+Hardware/History/TimelineService.cs	Processor 
+Hardware/History/TimelineService.cs	 on one core, 
+Hardware/History/TimelineService.cs	 on all cores; memory 
+Hardware/History/TimelineService.cs	Cooling health started over
+Hardware/History/TimelineService.cs	New cooling baseline
+Hardware/History/TimelineService.cs	Hardware error reported by Windows
+Hardware/History/TimelineService.cs	Windows restarted without shutting down
+Hardware/History/TimelineService.cs	Windows stopped with an error (blue screen)
+Hardware/History/TimelineService.cs	A corrected hardware error reported by Windows
+Hardware/History/TimelineService.cs	 corrected hardware errors reported by Windows
+Hardware/History/TimelineService.cs	The timeline starts
+Hardware/History/TimelineService.cs	BIOS updated
+Hardware/History/TimelineService.cs	Windows updated
+Hardware/History/TimelineService.cs	Build 
+Hardware/History/TimelineService.cs	PawnIO driver changed
+Hardware/History/TimelineService.cs	Processor microcode changed
+Hardware/History/TimelineService.cs	Graphics driver updated
+Hardware/History/TimelineService.cs	Memory changed
+Hardware/History/TimelineService.cs	 found again: 
+Hardware/History/TimelineService.cs	New 
+Hardware/History/TimelineService.cs	 no longer found: 
+Hardware/History/TimelineService.cs	Last seen 
+Hardware/History/TimelineEvent.cs	Stability test passed: 
+Hardware/History/TimelineEvent.cs	Stability test failed: 
+Hardware/History/TimelineEvent.cs	Stability test stopped for safety: 
+Hardware/History/TimelineEvent.cs	New processor: 
+Hardware/History/TimelineEvent.cs	Processor found again: 
+Hardware/History/TimelineEvent.cs	Processor no longer found: 
+Hardware/History/TimelineEvent.cs	New graphics card: 
+Hardware/History/TimelineEvent.cs	Graphics card found again: 
+Hardware/History/TimelineEvent.cs	Graphics card no longer found: 
+Hardware/History/TimelineEvent.cs	New memory: 
+Hardware/History/TimelineEvent.cs	Memory found again: 
+Hardware/History/TimelineEvent.cs	Memory no longer found: 
+Hardware/History/TimelineEvent.cs	New drive: 
+Hardware/History/TimelineEvent.cs	Drive found again: 
+Hardware/History/TimelineEvent.cs	Drive no longer found: 
+Hardware/History/TimelineEvent.cs	New motherboard: 
+Hardware/History/TimelineEvent.cs	Motherboard found again: 
+Hardware/History/TimelineEvent.cs	Motherboard no longer found: 
+Hardware/History/TimelineEvent.cs	Processor 
+Hardware/History/TimelineEvent.cs	 on one core, 
+Hardware/History/TimelineEvent.cs	 on all cores; memory 
+Hardware/History/TimelineEvent.cs	Last seen 
+Hardware/History/TimelineEvent.cs	Build 
+Hardware/Health/DriveWearService.cs	Total Bytes Written
+Hardware/Health/DriveWearService.cs	Host Writes
+Hardware/Health/DriveWearService.cs	Host Writes To Controller
+Hardware/Health/DriveWearService.cs	Remaining Life
+Hardware/Health/DriveWearService.cs	Available Spare
+Hardware/Health/DriveWearService.cs	Available Spare Threshold
+Hardware/Health/DriveWearService.cs	Media Errors
+Hardware/Health/DriveWearService.cs	Unsafe Shutdowns
+Hardware/Health/DriveWearService.cs	Thermal Throttle Events
+Hardware/Health/DriveWearService.cs	Power On Hours
+Hardware/Health/DriveWearService.cs	Temperature
+Hardware/Health/DriveWearService.cs	drive wear history
+Hardware/Health/HealthFile.cs	The file was written by a newer version (format 
+Hardware/Health/HealthFile.cs	 The previous save was restored.
+Hardware/Health/HealthFile.cs	 The backup could not be read either.
+Hardware/Health/HealthFile.cs	The 
+Hardware/Health/HealthFile.cs	 could not be read: 
+Hardware/Health/HealthFile.cs	 It was kept as 
+Hardware/Health/HealthFile.cs	; recording starts over.
+Hardware/FanSafety/FanRestorer.cs	no fans
+Hardware/FanSafety/FanRestorer.cs	back on automatic
+Hardware/FanSafety/FanRestorer.cs	set to full speed (its automatic state was not known)
+Hardware/FanSafety/FanRestorer.cs	automatic state loaded
+Hardware/FanSafety/FanRestorer.cs	not found
+Hardware/FanSafety/FanRestorer.cs	left as it is (cannot be handed back from here)
+Hardware/FanSafety/FanRestorer.cs	left as it is (different chip)
+Hardware/Health/CoolingHealthService.cs	 The previous save was restored.
+Hardware/Health/CoolingHealthService.cs	 The backup could not be read either.
+Hardware/Health/CoolingHealthService.cs	The cooling history could not be read: 
+Hardware/Health/CoolingHealthService.cs	 It was kept as 
+Hardware/Health/CoolingHealthService.cs	; learning starts over.
+Hardware/Health/CoolingRecordingComparison.cs	CPU Package
+Hardware/Health/CoolingRecordingComparison.cs	Package
+Hardware/Health/CoolingRecordingComparison.cs	CPU PPT
+Hardware/Health/CoolingRecordingComparison.cs	GPU Power
+Hardware/Health/CoolingRecordingComparison.cs	GPU Package
+Hardware/Health/CoolingRecordingComparison.cs	GPU PPT
+Hardware/Health/CoolingRecordingComparison.cs	GPU Total
+Hardware/Health/ThrottleLogService.cs	CPU Power Limit PL1
+Hardware/Health/ThrottleLogService.cs	CPU Power Limit PL2
+Hardware/Health/ThrottleLogService.cs	CPU Package
+Hardware/Health/ThrottleLogService.cs	GPU Power
+Hardware/Health/ThrottleLogService.cs	Package
+Hardware/Health/ThrottleLogService.cs	throttling log
+Hardware/FanSafety/FanSafetyStartup.cs	the fan watchdog already handed them back
+Hardware/FanSafety/FanSafetyStartup.cs	Windows has restarted since, which reset them
+Hardware/FanSafety/FanSafetyStartup.cs	they are handed back as soon as the hardware is open
+Hardware/FanSafety/FanSafetyStartup.cs	, and fan control stays paused until it is turned on again.
+Hardware/FanSafety/FanSafetyStartup.cs	, and the saved fan settings are applied (as chosen in the settings).
+Hardware/Energy/Co2Report.cs	US EPA, typical passenger vehicle (about 400 g CO₂ per mile)
+Hardware/Energy/Co2Report.cs	Energy-Charts (Fraunhofer ISE)
+Hardware/Energy/Co2Report.cs	The 
+Hardware/Health/ThrottleReport.cs	Today
+Hardware/Health/ThrottleReport.cs	Last 7 days
+Hardware/Health/ThrottleReport.cs	Last 30 days
+Hardware/FanSafety/FanSafetyHost.cs	 fan is
+Hardware/FanSafety/FanSafetyHost.cs	 fans are
+Hardware/Health/CoolingSampler.cs	Room temperature now from 
+Hardware/Health/CoolingSampler.cs	Room temperature sensor found: 
+Hardware/FanSafety/FanSafetyDebug.cs	, holding the Super I/O bus lock
+Hardware/FanSafety/FanWatchdog.cs	1 fan
+Hardware/Health/CoolingStore.cs	The history file was written by a newer version (format 
+Hardware/History/ProblemFinder.cs	drive wear history
+Hardware/Lighting/OpenRgb/OpenRgbClient.cs	OHM Bench
+Hardware/Stress/Benchmarks.cs	benchmark history
+Hardware/Stress/StressService.cs	Certificates

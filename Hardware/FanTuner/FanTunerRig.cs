@@ -104,13 +104,13 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     public string Description {
-      get { return "Processor stress test, moderate (medium data, every thread)"; }
+      get { return Tr("Processor stress test, moderate (medium data, every thread)"); }
     }
 
     public bool Start(out string? problem) {
       problem = null;
       if (service.IsRunning) {
-        problem = "a stability test is already running";
+        problem = Tr("a stability test is already running");
         return false;
       }
       try {

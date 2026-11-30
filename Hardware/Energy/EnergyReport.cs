@@ -198,7 +198,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     // ---- added by the engine (not in the first contract) ----
 
     /// <summary>The price rule in words, for example "Day-ahead price EE + 0.05 €/kWh, VAT 24 %" or "No price".</summary>
-    public string PriceDescription { get; init; } = "No price";
+    public string PriceDescription { get; init; } = Tr("No price");
     /// <summary>
     /// The price per kWh the "typical" costs use: the mean of what was paid over the
     /// last 30 days, or from the settings until enough is recorded; null without a price.

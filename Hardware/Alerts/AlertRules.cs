@@ -91,27 +91,27 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     public static readonly IReadOnlyList<AlertRuleInfo> All = Array.AsReadOnly(new[] {
       new AlertRuleInfo(DiagnosticRules.CpuTemperatureNearTjMax,
-        "Processor near its temperature limit", TimeSpan.FromSeconds(30)),
+        Tr("Processor near its temperature limit"), TimeSpan.FromSeconds(30)),
       new AlertRuleInfo(DiagnosticRules.GpuTemperatureHigh,
-        "Graphics card hot", TimeSpan.FromSeconds(30)),
+        Tr("Graphics card hot"), TimeSpan.FromSeconds(30)),
       new AlertRuleInfo(DiagnosticRules.StorageTemperatureHigh,
-        "Drive hot", TimeSpan.FromSeconds(60)),
+        Tr("Drive hot"), TimeSpan.FromSeconds(60)),
       new AlertRuleInfo(DiagnosticRules.FanStoppedWhileHot,
-        "Fan stopped while hot", TimeSpan.FromSeconds(30)),
+        Tr("Fan stopped while hot"), TimeSpan.FromSeconds(30)),
       new AlertRuleInfo(DiagnosticRules.StorageMediaErrors,
-        "New drive media errors", TimeSpan.Zero),
+        Tr("New drive media errors"), TimeSpan.Zero),
       new AlertRuleInfo(DiagnosticRules.StorageSpareLow,
-        "SSD spare capacity low", TimeSpan.Zero),
+        Tr("SSD spare capacity low"), TimeSpan.Zero),
       new AlertRuleInfo(DiagnosticRules.VoltageOutOfRange,
-        "Supply voltage out of range", TimeSpan.FromSeconds(10)),
+        Tr("Supply voltage out of range"), TimeSpan.FromSeconds(10)),
       new AlertRuleInfo(DiagnosticRules.CmosBatteryLow,
-        "CMOS battery low", TimeSpan.FromSeconds(60)),
+        Tr("CMOS battery low"), TimeSpan.FromSeconds(60)),
       // Raised from cooling health (weeks of history), at most weekly per component.
       new AlertRuleInfo(DiagnosticRules.CoolingWorse,
-        "Cooling got worse", TimeSpan.Zero),
+        Tr("Cooling got worse"), TimeSpan.Zero),
       // Raised from network data usage, once per billing cycle at 80 % and at 100 %.
       new AlertRuleInfo(DiagnosticRules.DataCap,
-        "Monthly data cap nearly used", TimeSpan.Zero)
+        Tr("Monthly data cap nearly used"), TimeSpan.Zero)
     });
 
     public static TimeSpan Duration(string ruleId) {

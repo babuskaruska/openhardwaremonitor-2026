@@ -245,6 +245,12 @@ namespace OpenHardwareMonitor.Hardware.Energy {
 
     /// <summary>A short Markdown section for Export for AI and bug reports.</summary>
     public static string ToMarkdown(EnergyReport r) {
+      // Export for AI stays English whatever the interface language.
+      using (OpenHardwareMonitor.Localization.Translations.Scope(OpenHardwareMonitor.Localization.Catalog.English))
+        return Markdown(r);
+    }
+
+    private static string Markdown(EnergyReport r) {
       CultureInfo c = CultureInfo.InvariantCulture;
       StringBuilder md = new StringBuilder();
       md.Append("## Energy\n\n");
