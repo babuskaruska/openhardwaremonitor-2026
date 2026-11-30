@@ -15,16 +15,21 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenHardwareMonitor.Hardware;
+using OpenHardwareMonitor.Hardware.History;
 
 namespace OpenHardwareMonitor.GUI.Modern {
 
   /// <summary>
-  /// The history page: one sensor over the last 10 minutes to 24 hours,
-  /// optionally compared with another sensor of the same type. Opened from a
-  /// sensor in the list or from an overview card's trend; Back or Esc returns
-  /// to where it was opened.
+  /// The history page: one sensor over the last 10 minutes to 24 hours from
+  /// its own samples, or 7 days to a year from the long history once it holds
+  /// that much, optionally against another sensor of the same type; under the
+  /// chart the sensor against the same load a week, a month and a year ago.
+  /// Its second view is the timeline. Opened from a sensor in the list, an
+  /// overview card's trend or the menu; Back or Esc returns to where it was
+  /// opened.
   /// </summary>
   public sealed class HistoryPanel : UserControl {
 
@@ -34,8 +39,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const string Hint = "Line: average  ·  Band: lowest to highest  ·  Esc goes back";
 
     private static readonly TimeSpan[] Ranges = {
-      TimeSpan.FromMinutes(10), TimeSpan.FromHours(1), TimeSpan.FromHours(6), TimeSpan.FromHours(24)
+      TimeSpan.FromMinutes(10), TimeSpan.FromHours(1), TimeSpan.FromHours(6), TimeSpan.FromHours(24),
+      TimeSpan.FromDays(7), TimeSpan.FromDays(30), TimeSpan.FromDays(90), TimeSpan.FromDays(365)
     };
+
+    private static readonly string[] RangeNames = { "10 min", "1 h", "6 h", "24 h", "7 d", "30 d", "90 d", "1 y" };
+
+    /// <summary>Ranges 0 to 3 come from the sensor's own samples; 4 and up from the long history.</summary>
+    public const int FirstLongRange = 4;
 
     private readonly IComputer computer;
     private readonly object sync;
@@ -45,6 +56,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly ModernButton sensorButton;
     private readonly HistoryChart chart;
     private readonly AnimatedValue backHover;
+    private readonly SegmentedControl viewSelector;
+    private readonly HistoryComparePanel comparePanel;
+    private readonly TimelineView timelineView;
+    private int longRanges;
+    private int wantedRange = 1;
+    private bool showingTimeline;
+    private int queryVersion;
+    private bool queryRunning, queryPending;
+    private DateTime lastQueryUtc, lastCompareUtc;
+    private string? comparedSensor;
 
     private Theme theme = Theme.Current;
     private ISensor? sensor;
@@ -70,23 +91,46 @@ namespace OpenHardwareMonitor.GUI.Modern {
       backHover.Set(0);
 
       rangeSelector = new SegmentedControl {
-        Items = new[] { "10 min", "1 h", "6 h", "24 h" },
+        Items = RangeNames.Take(FirstLongRange).ToArray(),
         SelectedIndex = 1,
         AccessibleName = "Time range"
       };
+      viewSelector = new SegmentedControl {
+        Items = new[] { "Readings", "Timeline" },
+        SelectedIndex = 0,
+        AccessibleName = "View"
+      };
+      comparePanel = new HistoryComparePanel { Visible = false };
+      timelineView = new TimelineView { Visible = false };
       compareButton = new ModernButton { Text = "Compare", Kind = ButtonKind.Secondary };
       sensorButton = new ModernButton { Text = "Change sensor", Kind = ButtonKind.Secondary };
       chart = new HistoryChart { Range = Ranges[1] };
 
       rangeSelector.SelectedIndexChanged += delegate {
+        if (rangeSelector.SelectedIndex < 0)
+          return;
+        wantedRange = rangeSelector.SelectedIndex;
         chart.Range = Ranges[rangeSelector.SelectedIndex];
         CopySamplesLocked();
         RangeIndexChanged?.Invoke(this, EventArgs.Empty);
+      };
+      viewSelector.SelectedIndexChanged += delegate {
+        SetTimelineMode(viewSelector.SelectedIndex == 1);
+      };
+      comparePanel.RecordToggled += (sender, record) => {
+        if (sensor != null && SetRecorded != null) {
+          SetRecorded(sensor.Identifier.ToString(), record);
+          lastCompareUtc = DateTime.MinValue;
+          RequestCompare(true);
+        }
       };
       compareButton.Click += delegate { ShowCompareMenu(); };
       sensorButton.Click += delegate { ShowSensorMenu(); };
 
       Controls.Add(chart);
+      Controls.Add(comparePanel);
+      Controls.Add(timelineView);
+      Controls.Add(viewSelector);
       Controls.Add(rangeSelector);
       Controls.Add(compareButton);
       Controls.Add(sensorButton);
@@ -97,6 +141,189 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public event EventHandler? BackClicked;
+
+    /// <summary>Raised when the timeline view shows and wants fresh data (see <see cref="SetTimeline"/>).</summary>
+    public event EventHandler? TimelineRequested;
+
+    // ---- the long history, supplied by the window ---------------------------------------
+
+    /// <summary>Reads a sensor's long history over a range; called off the UI thread. Null: no long history.</summary>
+    public Func<string, DateTime, DateTime, HistorySeries?>? LongQuery { get; set; }
+
+    /// <summary>A sensor against a week, a month and a year ago; called off the UI thread.</summary>
+    public Func<string, IReadOnlyList<PastComparison>>? CompareQuery { get; set; }
+
+    public Func<string, bool>? IsRecorded { get; set; }
+    public Action<string, bool>? SetRecorded { get; set; }
+
+    /// <summary>Whether temperatures show in °F.</summary>
+    public Func<bool> Fahrenheit { get; set; } = () => false;
+
+    /// <summary>
+    /// How many of the long ranges (7 d, 30 d, 90 d, 1 y) to offer: one for
+    /// each the long history holds data for. Call on the UI thread.
+    /// </summary>
+    public int LongRanges {
+      get { return longRanges; }
+      set {
+        int count = Math.Max(0, Math.Min(Ranges.Length - FirstLongRange, value));
+        if (count == longRanges)
+          return;
+        longRanges = count;
+        int wanted = wantedRange;
+        rangeSelector.Items = RangeNames.Take(FirstLongRange + count).ToArray();
+        rangeSelector.SelectedIndex = Math.Min(wanted, FirstLongRange + count - 1);
+        wantedRange = wanted;
+        PerformLayout();
+      }
+    }
+
+    /// <summary>The data of the timeline view.</summary>
+    public void SetTimeline(IReadOnlyList<TimelineEvent>? events, IReadOnlyList<ProblemFinding>? findings,
+      IReadOnlyList<TemperatureAnomaly>? anomalies) {
+      timelineView.SetData(events, findings, anomalies, Fahrenheit(), DateTime.UtcNow);
+    }
+
+    /// <summary>Whether the timeline view is the one showing.</summary>
+    public bool ShowingTimeline {
+      get { return showingTimeline; }
+    }
+
+    /// <summary>Opens the timeline view (with a filter: 0 all, 2 problems).</summary>
+    public void ShowTimeline(int filterIndex = 0) {
+      timelineView.FilterIndex = filterIndex;
+      viewSelector.SelectedIndex = 1;
+      SetTimelineMode(true);
+    }
+
+    /// <summary>Back to the readings view.</summary>
+    public void ShowReadings() {
+      viewSelector.SelectedIndex = 0;
+      SetTimelineMode(false);
+    }
+
+    private void SetTimelineMode(bool timeline) {
+      bool changed = timeline != showingTimeline;
+      showingTimeline = timeline;
+      chart.Visible = !timeline;
+      rangeSelector.Visible = !timeline;
+      compareButton.Visible = !timeline;
+      sensorButton.Visible = !timeline;
+      comparePanel.Visible = !timeline && CompareQuery != null;
+      timelineView.Visible = timeline;
+      PerformLayout();
+      Invalidate();
+      if (timeline && changed)
+        TimelineRequested?.Invoke(this, EventArgs.Empty);
+      if (!timeline)
+        RequestCompare(false);
+    }
+
+    private bool LongMode {
+      get { return rangeSelector.SelectedIndex >= FirstLongRange; }
+    }
+
+    /// <summary>
+    /// Reads the long range in the background and shows it when it arrives;
+    /// a request while one runs is remembered and runs after it.
+    /// </summary>
+    private void RequestLong() {
+      if (LongQuery == null || sensor == null || !LongMode)
+        return;
+      if (queryRunning) {
+        queryPending = true;
+        return;
+      }
+      if (!IsHandleCreated)
+        return;
+      Func<string, DateTime, DateTime, HistorySeries?> query = LongQuery;
+      string id = sensor.Identifier.ToString();
+      string? compareId = compare?.Identifier.ToString();
+      bool acrossHardware = compare != null && compare.Hardware != sensor.Hardware;
+      string name = SeriesName(sensor, acrossHardware);
+      string compareName = compare != null ? SeriesName(compare, acrossHardware) : "";
+      TimeSpan range = Ranges[rangeSelector.SelectedIndex];
+      DateTime now = DateTime.UtcNow;
+      DateTime from = now - range - TimeSpan.FromTicks(range.Ticks / 50);
+      int version = ++queryVersion;
+      queryRunning = true;
+      queryPending = false;
+      lastQueryUtc = now;
+      Task.Run(() => {
+        HistorySeries? a = null, b = null;
+        try {
+          a = query(id, from, now.AddMinutes(1));
+          if (compareId != null)
+            b = query(compareId, from, now.AddMinutes(1));
+        } catch (Exception) {
+          // Nothing to show is shown as no readings.
+        }
+        return (a, b);
+      }).ContinueWith(task => {
+        if (IsDisposed || !IsHandleCreated)
+          return;
+        try {
+          BeginInvoke((Action)(() => {
+            queryRunning = false;
+            if (version == queryVersion && LongMode && sensor != null) {
+              chart.SetLongSeries(0, task.Result.a, name, sensor.Value ?? float.NaN);
+              if (compare != null)
+                chart.SetLongSeries(1, task.Result.b, compareName, compare.Value ?? float.NaN);
+              else
+                chart.CopySamples(1, null, "");
+            }
+            if (queryPending)
+              RequestLong();
+          }));
+        } catch (InvalidOperationException) {
+          // The window closed meanwhile.
+        }
+      }, System.Threading.Tasks.TaskScheduler.Default);
+    }
+
+    /// <summary>Reads the comparison with the past in the background (at most every ten minutes unless forced).</summary>
+    private void RequestCompare(bool force) {
+      if (CompareQuery == null || showingTimeline || !IsHandleCreated)
+        return;
+      string? id = sensor?.Identifier.ToString();
+      bool recorded = id != null && IsRecorded != null && IsRecorded(id);
+      if (!force && id == comparedSensor && DateTime.UtcNow - lastCompareUtc < TimeSpan.FromMinutes(10))
+        return;
+      comparedSensor = id;
+      lastCompareUtc = DateTime.UtcNow;
+      if (id == null) {
+        comparePanel.Bind(null, false, false, Fahrenheit());
+        LayoutCompare();
+        return;
+      }
+      comparePanel.Bind(null, recorded, true, Fahrenheit());
+      LayoutCompare();
+      Func<string, IReadOnlyList<PastComparison>> query = CompareQuery;
+      Task.Run(() => {
+        try {
+          return query(id);
+        } catch (Exception) {
+          return (IReadOnlyList<PastComparison>)Array.Empty<PastComparison>();
+        }
+      }).ContinueWith(task => {
+        if (IsDisposed || !IsHandleCreated)
+          return;
+        try {
+          BeginInvoke((Action)(() => {
+            if (comparedSensor != id)
+              return;
+            comparePanel.Bind(task.Result, IsRecorded != null && IsRecorded(id), true, Fahrenheit());
+            LayoutCompare();
+          }));
+        } catch (InvalidOperationException) {
+        }
+      }, System.Threading.Tasks.TaskScheduler.Default);
+    }
+
+    private void LayoutCompare() {
+      PerformLayout();
+      comparePanel.Invalidate();
+    }
     public event EventHandler? RangeIndexChanged;
     public event EventHandler? SensorChanged;
 
@@ -109,10 +336,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    /// <summary>0: 10 minutes, 1: 1 hour, 2: 6 hours, 3: 24 hours.</summary>
+    /// <summary>0: 10 minutes, 1: 1 hour, 2: 6 hours, 3: 24 hours, 4: 7 days, 5: 30 days, 6: 90 days, 7: a year.</summary>
     public int RangeIndex {
-      get { return rangeSelector.SelectedIndex; }
-      set { rangeSelector.SelectedIndex = Math.Max(0, Math.Min(Ranges.Length - 1, value)); }
+      get { return wantedRange; }
+      set {
+        int keep = Math.Max(0, Math.Min(Ranges.Length - 1, value));
+        rangeSelector.SelectedIndex = Math.Min(keep, rangeSelector.Items.Length - 1);
+        wantedRange = keep;
+      }
     }
 
     public ISensor? Sensor {
@@ -130,6 +361,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void ApplyTheme() {
       BackColor = theme.Background;
       rangeSelector.Theme = theme;
+      viewSelector.Theme = theme;
+      comparePanel.Theme = theme;
+      timelineView.Theme = theme;
       compareButton.Theme = theme;
       sensorButton.Theme = theme;
       chart.Theme = theme;
@@ -166,6 +400,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       available = true;
       CopySamplesLocked();
       Invalidate();
+      RequestCompare(true);
       SensorChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -176,7 +411,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void UpdateValues() {
       if (hardwareChanged)
         Resolve();
-      CopySamples();
+      if (showingTimeline)
+        return;
+      if (LongMode) {
+        // The long range moves slowly: the "Now" reading every update, the rest every five minutes.
+        if (sensor != null)
+          chart.SetCurrent(0, sensor.Value ?? float.NaN);
+        if (compare != null)
+          chart.SetCurrent(1, compare.Value ?? float.NaN);
+        if (DateTime.UtcNow - lastQueryUtc >= TimeSpan.FromMinutes(5))
+          RequestLong();
+      } else {
+        CopySamples();
+      }
+      RequestCompare(false);
     }
 
     private void CopySamplesLocked() {
@@ -192,6 +440,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       chart.Unit = HistoryUnit.For(sensor.SensorType,
         unitManager.TemperatureUnit == TemperatureUnit.Fahrenheit);
+      if (LongMode) {
+        if (LongQuery == null) {
+          chart.CopySamples(0, null, "");
+          chart.CopySamples(1, null, "");
+        } else {
+          RequestLong();
+        }
+        return;
+      }
       bool acrossHardware = compare != null && compare.Hardware != sensor.Hardware;
       chart.CopySamples(0, sensor, SeriesName(sensor, acrossHardware));
       chart.CopySamples(1, compare, compare != null ? SeriesName(compare, acrossHardware) : "");
@@ -356,6 +613,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return RowTop + RowHeight + S(14); }
     }
 
+    /// <summary>The row of the range selector, under the title and subtitle.</summary>
+    private int RangeTop {
+      get { return (int)Math.Ceiling(TitleTop + titleFont!.Height + S(4) + subtitleFont!.Height + S(14)); }
+    }
+
     protected override void OnLayout(LayoutEventArgs e) {
       base.OnLayout(e);
       EnsureFonts();
@@ -369,13 +631,35 @@ namespace OpenHardwareMonitor.GUI.Modern {
       size = compareButton.GetPreferredSize(Size.Empty);
       compareButton.Bounds = new Rectangle(right - size.Width, top, size.Width, size.Height);
       right = compareButton.Left - (int)Math.Round(S(16));
-      size = rangeSelector.GetPreferredSize(Size.Empty);
-      rangeSelector.Bounds = new Rectangle(right - size.Width, top, size.Width, size.Height);
+      // The view switch sits right of the back button (whose width is known once painted).
+      size = viewSelector.GetPreferredSize(Size.Empty);
+      int backRight = backBounds.Width > 0 ? backBounds.Right : margin + (int)S(110);
+      viewSelector.Bounds = new Rectangle(backRight + (int)Math.Round(S(16)), top, size.Width, size.Height);
 
-      int chartTop = (int)Math.Ceiling(TitleTop + titleFont!.Height + S(4) +
-        subtitleFont!.Height + S(16));
-      chart.Bounds = new Rectangle(margin, chartTop, Math.Max(1, Width - 2 * margin),
-        Math.Max(1, Height - chartTop - margin));
+      int rangeTop = RangeTop;
+      size = rangeSelector.GetPreferredSize(Size.Empty);
+      rangeSelector.Bounds = new Rectangle(margin, rangeTop, size.Width, size.Height);
+
+      int width = Math.Max(1, Width - 2 * margin);
+      if (showingTimeline) {
+        timelineView.Bounds = new Rectangle(margin, rangeTop, width, Math.Max(1, Height - rangeTop - margin));
+        return;
+      }
+      int chartTop = rangeTop + size.Height + (int)Math.Round(S(12));
+      int bottom = Height - margin;
+      bool compareShown = CompareQuery != null;
+      if (compareShown) {
+        int h = comparePanel.MeasureHeight(width);
+        // A short window keeps the chart; the comparison gives way.
+        if (bottom - chartTop - h - (int)S(12) >= (int)S(220)) {
+          comparePanel.Bounds = new Rectangle(margin, bottom - h, width, h);
+          bottom -= h + (int)Math.Round(S(12));
+        } else {
+          compareShown = false;
+        }
+      }
+      comparePanel.Visible = compareShown;
+      chart.Bounds = new Rectangle(margin, chartTop, width, Math.Max(1, bottom - chartTop));
     }
 
     protected override void OnPaint(PaintEventArgs e) {
@@ -416,32 +700,43 @@ namespace OpenHardwareMonitor.GUI.Modern {
         new Point((int)(back.Left + S(14) + chevronWidth + S(8)),
           (int)(back.Top + (back.Height - labelSize.Height) / 2)),
         theme.Text, Flags);
+      Rectangle oldBack = backBounds;
       backBounds = Rectangle.Round(back);
+      if (oldBack.Right != backBounds.Right && !backPressed && IsHandleCreated)
+        BeginInvoke((Action)PerformLayout);
 
       // Sensor and hardware.
       int width = (int)Math.Max(1, Width - 2 * margin);
       float titleTop = TitleTop;
-      TextRenderer.DrawText(g, sensor?.Name ?? "Sensor history", titleFont!,
+      TextRenderer.DrawText(g, showingTimeline ? "Timeline" : sensor?.Name ?? "Sensor history", titleFont!,
         new Rectangle((int)margin, (int)titleTop, width, titleFont!.Height),
         theme.Text, Flags | TextFormatFlags.EndEllipsis);
 
-      string subtitle = sensor == null
-        ? "Choose a sensor to see its readings over the last 24 hours."
+      string subtitle = showingTimeline
+        ? "Hardware changes, tests, care and problems on one line, and what changed since."
+        : sensor == null
+        ? "Choose a sensor to see its readings over the last 24 hours" + (LongQuery != null ? ", or longer." : ".")
         : sensor.Hardware.Name + "  ·  " + TypeName(sensor.SensorType, false) +
           (available ? "" : "  ·  No longer available");
       float subtitleTop = titleTop + titleFont.Height + S(4);
       Size subtitleSize = TextRenderer.MeasureText(subtitle, subtitleFont!, Size.Empty, Flags);
       TextRenderer.DrawText(g, subtitle, subtitleFont!,
         new Rectangle((int)margin, (int)subtitleTop, width, subtitleFont!.Height),
-        available ? theme.TextSecondary : theme.Warm, Flags | TextFormatFlags.EndEllipsis);
+        available || showingTimeline ? theme.TextSecondary : theme.Warm, Flags | TextFormatFlags.EndEllipsis);
 
-      Size hintSize = TextRenderer.MeasureText(Hint, hintFont!, Size.Empty, Flags);
+      if (showingTimeline)
+        return;
+      string hint = LongMode ? HintLong : Hint;
+      Size hintSize = TextRenderer.MeasureText(hint, hintFont!, Size.Empty, Flags);
       float hintX = Width - margin - hintSize.Width;
-      if (hintX > margin + subtitleSize.Width + S(24))
-        TextRenderer.DrawText(g, Hint, hintFont!,
-          new Point((int)hintX, (int)(subtitleTop + (subtitleFont.Height - hintSize.Height) / 2)),
+      Rectangle range = rangeSelector.Bounds;
+      if (hintX > range.Right + S(24))
+        TextRenderer.DrawText(g, hint, hintFont!,
+          new Point((int)hintX, range.Top + (range.Height - hintSize.Height) / 2),
           theme.TextTertiary, Flags);
     }
+
+    private const string HintLong = "Line: average  ·  Band: lowest to highest  ·  From the long history";
 
     protected override void OnMouseMove(MouseEventArgs e) {
       base.OnMouseMove(e);

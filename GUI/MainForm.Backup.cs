@@ -67,6 +67,9 @@ namespace OpenHardwareMonitor.GUI {
           ResetThrottleLogData);
       if (networkUsage != null)
         learned.AddButton("Network data usage", "Downloads and uploads per day.", "Delete…", ResetNetworkUsageData);
+      if (longHistory != null)
+        learned.AddButton("Sensor history and timeline", "Up to a year of chosen sensors, and the timeline of " +
+          "hardware changes, tests and problems.", "Delete…", DeleteLongHistoryData); // MainForm.LongHistory.cs
 
       SettingsSection folder = page.AddSection("Where things are kept",
         "Everything stays on this PC. Nothing is sent anywhere unless you send it yourself, such as a problem " +
@@ -150,7 +153,8 @@ namespace OpenHardwareMonitor.GUI {
         ModernMessage.Show(this, "Back up", "There is nothing to back up yet.");
         return;
       }
-      if (!BackupSheets.ConfirmBackup(this, uiTheme, names))
+      long historyBytes = DataBackup.HistorySize(root);
+      if (!BackupSheets.ConfirmBackup(this, uiTheme, names, historyBytes, out bool includeHistory))
         return;
       string path;
       using (SaveFileDialog dialog = new SaveFileDialog {
@@ -169,7 +173,7 @@ namespace OpenHardwareMonitor.GUI {
         DataBackupManifest manifest = await Task.Run(() => {
           // The latest of what was learned, not the last periodic save.
           SaveLearnedData();
-          return DataBackup.Create(root, path, Application.ProductVersion, DateTimeOffset.Now);
+          return DataBackup.Create(root, path, Application.ProductVersion, DateTimeOffset.Now, includeHistory);
         });
         ApplicationLog.Info("Backed up " + manifest.Files.Count.ToString(CultureInfo.InvariantCulture) + " files.");
         using (MessageSheet sheet = new MessageSheet(uiTheme, "Backup saved",
@@ -197,6 +201,8 @@ namespace OpenHardwareMonitor.GUI {
       try { driveWear?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
       try { throttleLog?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
       try { networkUsage?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
+      try { longHistory?.Flush(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
+      try { timeline?.Save(); } catch (Exception ex) { NonFatalErrors.Report("Backup", ex); }
     }
 
     /// <summary>Checks a backup, shows what it replaces, stages it and restarts.</summary>

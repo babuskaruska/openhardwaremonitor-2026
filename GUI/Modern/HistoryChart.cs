@@ -119,7 +119,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static readonly string[] ColumnNames = { "Lowest", "Average", "Highest", "Now" };
 
     private static readonly int[] TimeSteps = {
-      60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200
+      60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200,
+      86400, 172800, 345600, 604800, 1209600, 2419200, 4838400
     };
 
     private sealed class Series {
@@ -130,6 +131,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public float Current = float.NaN;
       public HistoryBucket[] Buckets = Array.Empty<HistoryBucket>();
       public HistoryStatistics Statistics;
+
+      // A range from the long history instead of the sensor's own samples.
+      public OpenHardwareMonitor.Hardware.History.HistorySeries? Long;
 
       // What the last copy looked like, to skip a rebuild when nothing changed.
       public DateTime FirstTime, LastTime;
@@ -244,6 +248,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// </summary>
     public void CopySamples(int index, ISensor? sensor, string name) {
       Series target = series[index];
+      if (target.Long != null) {
+        target.Long = null;
+        target.Active = false;
+        InvalidateCache();
+      }
       if (sensor == null) {
         if (target.Active) {
           target.Active = false;
@@ -301,6 +310,35 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (changed || !cacheValid ||
         AlignedEnd(now) != windowStart.Ticks + bucketTicks * bucketCount)
         InvalidateCache();
+    }
+
+    /// <summary>
+    /// Shows a range of the long history in series <paramref name="index"/>
+    /// (null clears it): its slices are drawn as they are, lowest to highest
+    /// as the band and the average as the line. <paramref name="current"/> is
+    /// the "Now" reading.
+    /// </summary>
+    public void SetLongSeries(int index, OpenHardwareMonitor.Hardware.History.HistorySeries? data, string name,
+      float current) {
+      Series target = series[index];
+      target.Long = data;
+      target.Active = data != null;
+      target.Name = name;
+      target.Current = current;
+      target.Count = 0;
+      dataTime = DateTime.UtcNow;
+      InvalidateCache();
+    }
+
+    /// <summary>Updates the "Now" reading of a long-history series without reading it again.</summary>
+    public void SetCurrent(int index, float current) {
+      Series target = series[index];
+      if (!target.Active || Same(target.Current, current))
+        return;
+      target.Current = current;
+      if (target.Long != null && AlignedEnd(DateTime.UtcNow) != windowStart.Ticks + bucketTicks * bucketCount)
+        dataTime = DateTime.UtcNow;
+      InvalidateCache();
     }
 
     private static bool Same(float a, float b) {
@@ -445,9 +483,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
           continue;
         }
         EnsureCapacity(ref item.Buckets, count);
-        item.Statistics = SensorHistory.Downsample(
-          new ArraySegment<SensorValue>(item.Samples, 0, item.Count),
-          windowStart, windowEnd, item.Buckets, count);
+        item.Statistics = item.Long != null
+          ? item.Long.Downsample(windowStart, windowEnd, item.Buckets, count)
+          : SensorHistory.Downsample(new ArraySegment<SensorValue>(item.Samples, 0, item.Count),
+            windowStart, windowEnd, item.Buckets, count);
         hasData |= item.Statistics.HasData;
       }
     }
@@ -667,12 +706,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return local.ToString(seconds ? "T" : "t", CultureInfo.CurrentCulture);
     }
 
-    /// <summary>"14:02", or "Sat 14:02" on another day.</summary>
+    /// <summary>"14:02", "Sat 14:02" on another day this week, "3 Mar 14:02" before that.</summary>
     private static string FormatWhen(DateTime utc, bool seconds) {
       DateTime local = utc.ToLocalTime();
       string clock = FormatClock(local, seconds);
-      return local.Date == DateTime.Today ? clock
-        : local.ToString("ddd", CultureInfo.CurrentCulture) + " " + clock;
+      if (local.Date == DateTime.Today)
+        return clock;
+      if (local.Date > DateTime.Today.AddDays(-6))
+        return local.ToString("ddd", CultureInfo.CurrentCulture) + " " + clock;
+      return local.ToString("d MMM", CultureInfo.CurrentCulture) + " " + clock;
     }
 
     private void DrawStatistics(Graphics g) {

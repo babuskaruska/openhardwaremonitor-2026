@@ -65,6 +65,8 @@ namespace OpenHardwareMonitor.GUI {
         ShowHistory(sensor);
       };
 
+      InitializeLongHistory(); // MainForm.LongHistory.cs
+
     }
 
     /// <summary>The history page while it is showing, for ShowPage to leave from.</summary>
@@ -78,6 +80,7 @@ namespace OpenHardwareMonitor.GUI {
         return;
       historyPage.BackText = currentPage < navigation.Tabs.Length
         ? navigation.Tabs[currentPage] : "Back";
+      historyPage.ShowReadings();
       historyPage.ShowSensor(sensor);
       if (!historyPage.Visible)
         ViewTransition.Switch(pages[currentPage], historyPage, true);

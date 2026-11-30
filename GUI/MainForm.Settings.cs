@@ -155,10 +155,12 @@ namespace OpenHardwareMonitor.GUI {
         BuildNetworkUsageSettings); // MainForm.Extras.cs
 
       SettingsCategory logging = page.AddCategory(SettingsCategories.Logging, "Logging and recording",
-        "A sensor log in CSV files, and recordings of a benchmark or game session.", SettingsGlyph.Logging,
+        "A sensor log in CSV files, recordings of a benchmark or game session, and the long sensor history.",
+        SettingsGlyph.Logging,
         p => {
           BuildLoggingSettings(p);
           BuildRecordingSettings(p); // MainForm.Recording.cs
+          BuildLongHistorySettings(p); // MainForm.LongHistory.cs
         });
       logging.Reset = ResetLoggingSettings;
       logging.ResetSummary = "Logging to a file goes off, the log interval goes back to 1 s with every sensor " +

@@ -33,7 +33,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "throttle-log.json": return "Throttling log";
         case "benchmarks.json": return "Benchmark results";
         case "stress-history.json": return "Stability test history";
+        case "timeline.json": return "Timeline";
       }
+      if (DataBackup.IsHistory(name))
+        return "Sensor history";
       return name.StartsWith(DataBackup.CertificatesFolder + "/", StringComparison.OrdinalIgnoreCase)
         ? "Test certificates" : name;
     }
@@ -50,6 +53,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "Benchmark results": return "Your quick benchmark scores.";
         case "Stability test history": return "Every stability test run, with its result and any hardware errors.";
         case "Test certificates": return "Certificates of passed stability tests.";
+        case "Timeline": return "Hardware changes, tests and problems over time.";
+        case "Sensor history": return "Up to a year of chosen sensors.";
       }
       return "";
     }
@@ -105,6 +110,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
       sheet.Facts(Facts(names));
       sheet.Paragraph(PasswordNote + " Anyone with the file can read your settings, so keep it like any personal file.");
       return sheet;
+    }
+
+    /// <summary>
+    /// Before saving a backup, with the choice to take the long sensor history
+    /// too (<paramref name="historyBytes"/> on disk; 0 offers no choice).
+    /// </summary>
+    public static bool ConfirmBackup(IWin32Window owner, Theme theme, IReadOnlyList<string> names, long historyBytes,
+      out bool includeHistory) {
+      includeHistory = false;
+      using (MessageSheet sheet = BackupSheet(theme, names)) {
+        if (historyBytes > 0)
+          sheet.Paragraph("The sensor history (" + FormatSize(historyBytes) + ") is left out to keep the file small. " +
+            "Take it too to keep the comparisons with the past on a new installation.");
+        sheet.Button("Choose where to save…", ButtonKind.Primary, DialogResult.OK);
+        if (historyBytes > 0)
+          sheet.Button("With the sensor history…", ButtonKind.Secondary, DialogResult.Yes);
+        sheet.Button("Cancel", ButtonKind.Secondary, DialogResult.Cancel);
+        DialogResult answer = sheet.Ask(owner);
+        includeHistory = answer == DialogResult.Yes;
+        return answer == DialogResult.OK || answer == DialogResult.Yes;
+      }
     }
 
     public static bool ConfirmBackup(IWin32Window owner, Theme theme, IReadOnlyList<string> names) {
