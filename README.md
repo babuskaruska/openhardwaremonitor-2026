@@ -150,6 +150,10 @@ computer is called GAMING-PC); they are not measurements of a real PC.
   - Silent, Balanced and Performance profiles;
   - automatic fan detection and calibration, and a fail-safe;
   - one switch that turns fan control off.
+  - **fans stay safe when something goes wrong**: a watchdog hands the fans
+    back to the hardware if OHM Bench is ended or freezes, a fan whose sensor
+    disappears goes to full speed, and after a crash fans are handed back
+    first (see [docs/fan-safety.md](docs/fan-safety.md)).
 - **RGB lighting** for motherboards, memory, graphics cards, fans, LED strips
   and peripherals through [OpenRGB](https://openrgb.org). Effects include
   static, breathing and rainbow, and colours that follow a temperature or a
@@ -190,6 +194,12 @@ computer is called GAMING-PC); they are not measurements of a real PC.
   for an AI assistant of your choice. It covers peaks, time spent
   at each power limit and throttling, and asks about undervolting,
   overclocking and cooling.
+- **Check my PC**: one plain answer (fine, needs attention, not measured),
+  each with how sure it is and what it rests on.
+- **Before and after maintenance**: shows whether cleaning or new thermal
+  paste really made the parts cooler at the same load.
+- **Help verify your hardware**: an anonymous 60-second sensor report you can
+  read first and send as a ready-filled GitHub report.
 - **Export for AI**: a one-click diagnostics snapshot with automatic findings.
 - **Alerts** with Windows notifications: a CPU near TjMax, a hot GPU or drive,
   a stopped fan, a voltage out of range, NVMe errors. An alert can also play a

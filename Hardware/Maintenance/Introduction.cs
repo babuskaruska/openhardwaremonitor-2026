@@ -45,6 +45,18 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           new ReleaseHighlight("Updates that cannot be faked",
             "Every update is checked against the OHM Bench signing key before it is installed. An update " +
             "without a valid signature is refused."),
+          new ReleaseHighlight("Fans safe when things go wrong",
+            "If OHM Bench is ended or freezes, a small watchdog hands the fans back to the hardware. A fan " +
+            "whose sensor disappears goes to full speed."),
+          new ReleaseHighlight("Check my PC",
+            "One plain answer: what is fine, what needs attention and what could not be measured, each " +
+            "with how sure it is."),
+          new ReleaseHighlight("Before and after maintenance",
+            "Tell OHM Bench before you clean or repaste; a few days later it shows whether the parts " +
+            "really run cooler at the same load."),
+          new ReleaseHighlight("Help verify your hardware",
+            "A 60-second anonymous sensor report you can read, save and send as a ready-filled GitHub " +
+            "report. Nothing is uploaded by itself."),
           new ReleaseHighlight("A hardened release pipeline",
             "Releases are built by GitHub Actions pinned to exact versions, with build provenance for " +
             "every file.")
