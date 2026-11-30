@@ -152,9 +152,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     }
 
     public static string UpdateVerification() {
-      return "Updates come only from the releases at " + ReleasesSource + ". Before an update is installed, its SHA-256 " +
-        "checksum is compared with the release's SHA256SUMS.txt; a mismatch is refused, and the previous version comes " +
-        "back if the new one does not start.";
+      return "Updates are signed and checked against the OHM Bench key. They come only from the releases at " +
+        ReleasesSource + ". Before an update is installed, the signature of the release's SHA256SUMS.txt is checked " +
+        "and the download's SHA-256 checksum is compared with it; an unsigned or mismatching update is refused, and " +
+        "the previous version comes back if the new one does not start.";
     }
 
     public static string CodeSigning((bool Signed, bool Valid, string? Signer) signature) {

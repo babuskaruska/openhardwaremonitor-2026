@@ -345,7 +345,8 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(result.Error, checker.LastError);
       // A failure counts as the day's check, so an outage causes no retries.
       Assert.Equal(UpdateCheckOutcome.NotDue, (await checker.CheckIfDueAsync()).Outcome);
-      Assert.Equal(1, handler.Requests);
+      // A 404 asks the renamed repository too (see ReleaseRepository).
+      Assert.Equal(status == HttpStatusCode.NotFound ? 2 : 1, handler.Requests);
     }
 
     [Fact]

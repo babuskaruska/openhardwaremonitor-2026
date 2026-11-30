@@ -101,7 +101,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// </summary>
   public sealed class UpdateChecker {
 
-    public const string Repository = "babuskaruska/openhardwaremonitor-2026";
+    /// <summary>The repository asked first; see <see cref="ReleaseRepository"/> for the rename.</summary>
+    public const string Repository = ReleaseRepository.Primary;
     public const string LatestReleaseApiUrl =
       "https://api.github.com/repos/" + Repository + "/releases/latest";
     public const string ReleasesPageUrl = "https://github.com/" + Repository + "/releases";
@@ -357,21 +358,18 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         timeout.CancelAfter(RequestTimeout);
         CancellationToken token = timeout.Token;
 
+        // Redirects are followed by ReleaseRepository, only within
+        // api.github.com (a renamed repository answers with a 301).
         HttpMessageHandler messageHandler = handler ?? new SocketsHttpHandler {
-          AutomaticDecompression = DecompressionMethods.All
+          AutomaticDecompression = DecompressionMethods.All,
+          AllowAutoRedirect = false
         };
         using (HttpClient client = new HttpClient(messageHandler, handler == null) {
           Timeout = System.Threading.Timeout.InfiniteTimeSpan
-        })
-        using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get,
-          LatestReleaseApiUrl)) {
-          // GitHub rejects API requests without a User-Agent.
-          request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
-          request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
-          request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
-
-          using (HttpResponseMessage response = await client.SendAsync(request,
-            HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false)) {
+        }) {
+          using (HttpResponseMessage response = await ReleaseRepository.GetFromApiAsync(client,
+            "/releases/latest", CreateRequest, message => new UpdateCheckException(message),
+            token).ConfigureAwait(false)) {
             int status = (int)response.StatusCode;
             if (status == 404)
               throw new UpdateCheckException("No release has been published yet.");
@@ -389,6 +387,15 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           }
         }
       }
+    }
+
+    private HttpRequestMessage CreateRequest(string url) {
+      HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
+      // GitHub rejects API requests without a User-Agent.
+      request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+      request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+      request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
+      return request;
     }
 
     private const string TooLarge = "The answer from GitHub was unexpectedly large.";
@@ -446,17 +453,13 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     /// <summary>
     /// The address comes from the network and is opened in a browser, so it
-    /// must be a release page of this repository on github.com. Anything else
+    /// must be a release page of this repository (under its old or new
+    /// name) on github.com. Anything else
     /// falls back to the page built from the tag.
     /// </summary>
     internal static string TrustedPageUrl(string? url, string tag) {
-      if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) &&
-        uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort &&
-        string.IsNullOrEmpty(uri.UserInfo) &&
-        string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase) &&
-        uri.AbsolutePath.StartsWith("/" + Repository + "/releases/",
-          StringComparison.OrdinalIgnoreCase))
-        return uri.AbsoluteUri;
+      if (ReleaseRepository.IsTrustedReleasePage(url))
+        return new Uri(url!).AbsoluteUri;
       return ReleasesPageUrl + "/tag/" + Uri.EscapeDataString(tag);
     }
 

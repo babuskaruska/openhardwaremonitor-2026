@@ -54,10 +54,11 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// A running recording or fan detection is never interrupted, because
   /// nothing restarts while the application is in use.
   ///
-  /// Off by default. The checksum list comes from the same release as the
-  /// executable, so it proves the download is intact, not that the release
-  /// is genuine; replacing a program that runs as administrator without
-  /// asking should be the user's choice.
+  /// Off by default: replacing a program that runs as administrator without
+  /// asking should be the user's choice. Since 1.0.1 the checksum list must
+  /// carry a valid signature by the OHM Bench key (see
+  /// <see cref="UpdateSignature"/>), so a release that is not genuine is
+  /// never staged; <see cref="LastProblem"/> then says so.
   ///
   /// No loops: each version is downloaded at most once per
   /// <see cref="UpdateChecker.CheckInterval"/> and installed at most once. If a

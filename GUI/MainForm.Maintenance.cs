@@ -192,7 +192,7 @@ namespace OpenHardwareMonitor.GUI {
       updates.AddToggle("Check for updates", "Looks for a new release on GitHub once a day.",
         () => updateChecker.AutomaticChecks, value => updateChecker.AutomaticChecks = value);
       updates.AddToggle("Install updates automatically",
-        "Downloads a new version in the background, checks it against the release's checksums " +
+        "Downloads a new version in the background, checks its signature and the release's checksums " +
         "and installs it when you exit or restart Open Hardware Monitor. Nothing restarts while " +
         "you use it, and your settings stay as they are.",
         () => AutoInstallEnabled, SetAutoInstall,
@@ -201,7 +201,7 @@ namespace OpenHardwareMonitor.GUI {
       updates.AddButton("Check for a new version", null, "Check now",
         () => { _ = updateChecker.CheckNowAsync(updateCancellation.Token); });
       updates.AddButton("Install the new version",
-        "Downloads it from GitHub, checks it against the release's checksums, replaces " +
+        "Downloads it from GitHub, checks its signature and the release's checksums, replaces " +
         "this copy and restarts. Starting with Windows keeps working.",
         "Install", InstallAvailableUpdate, ButtonKind.Primary);
       updates.ShowLastRowWhen(() => AvailableUpdate != null && InstallableExecutable != null &&
@@ -224,6 +224,9 @@ namespace OpenHardwareMonitor.GUI {
 
       string running = checker.RunningVersion?.ToString() ?? Application.ProductVersion;
       ReleaseInfo? update = checker.AvailableUpdate;
+      if (update != null && unsignedUpdate != null && unsignedUpdate.Equals(update.Version))
+        return UpdateSignature.NotSignedMessage + " Version " + update.Version +
+          " is available, but it could not be verified. You have " + running + ".";
       ReleaseInfo? latest = checker.LatestRelease;
       DateTimeOffset? lastCheck = checker.LastCheck;
       string status;
@@ -267,6 +270,8 @@ namespace OpenHardwareMonitor.GUI {
 
     private bool installingUpdate;
     private string? installStatus;
+    /// <summary>The version whose signature was missing or wrong in this session.</summary>
+    private SemanticVersion? unsignedUpdate;
 
     /// <summary>
     /// The executable an update can replace: the published single-file build.
@@ -349,6 +354,14 @@ namespace OpenHardwareMonitor.GUI {
             "Installed", Severity.Warm);
         }
         Close();
+      } catch (UpdateSignatureException ex) {
+        // Not offered for download either: a release without a valid
+        // signature may not be genuine.
+        unsignedUpdate = update.Version;
+        ApplicationLog.Warning("Update to " + version + " refused: " + ex.Message);
+        if (!IsDisposed)
+          ModernMessage.Show(this, "The update was not installed", ex.Message +
+            " This copy is unchanged.", "OK", Severity.Hot);
       } catch (UpdateInstallException ex) {
         ApplicationLog.Warning("Update to " + version + " failed: " + ex.Message);
         OfferReleasePage(ex.Message);

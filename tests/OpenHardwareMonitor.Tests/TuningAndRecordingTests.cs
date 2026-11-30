@@ -155,13 +155,15 @@ namespace OpenHardwareMonitor.Tests {
 
     private const string ExeUrl = "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v9.0.0/OpenHardwareMonitor.exe";
     private const string SumsUrl = "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v9.0.0/SHA256SUMS.txt";
+    private const string SigUrl = SumsUrl + ".sig";
 
     private static string ReleaseJson(long size, string exeUrl = ExeUrl) {
       return "{\"tag_name\":\"v9.0.0\",\"assets\":[" +
         "{\"name\":\"OpenHardwareMonitor-win-x64.zip\",\"size\":10,\"browser_download_url\":\"" +
           "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v9.0.0/OpenHardwareMonitor-win-x64.zip\"}," +
         "{\"name\":\"OpenHardwareMonitor.exe\",\"size\":" + size + ",\"browser_download_url\":\"" + exeUrl + "\"}," +
-        "{\"name\":\"SHA256SUMS.txt\",\"size\":200,\"browser_download_url\":\"" + SumsUrl + "\"}]}";
+        "{\"name\":\"SHA256SUMS.txt\",\"size\":200,\"browser_download_url\":\"" + SumsUrl + "\"}," +
+        "{\"name\":\"SHA256SUMS.txt.sig\",\"size\":100,\"browser_download_url\":\"" + SigUrl + "\"}]}";
     }
 
     private sealed class FakeHandler : HttpMessageHandler {
@@ -237,6 +239,7 @@ namespace OpenHardwareMonitor.Tests {
         ["https://api.github.com/repos/babuskaruska/openhardwaremonitor-2026/releases/tags/v9.0.0"] =
           Encoding.UTF8.GetBytes(ReleaseJson(exe.Length)),
         [SumsUrl] = Encoding.UTF8.GetBytes(Hash(exe) + "  OpenHardwareMonitor.exe\n"),
+        [SigUrl] = TestSigningKey.First.SignText(Encoding.UTF8.GetBytes(Hash(exe) + "  OpenHardwareMonitor.exe\n")),
         [ExeUrl] = exe
       }, chunkSize: 4096);
       string folder = TempFolder();
@@ -244,7 +247,7 @@ namespace OpenHardwareMonitor.Tests {
         string current = Path.Combine(folder, "OpenHardwareMonitor.exe");
         File.WriteAllText(current, "old executable");
         List<double> progress = new List<double>();
-        await new UpdateInstaller("1.0.0", handler).DownloadAsync(Release(), current,
+        await new UpdateInstaller("1.0.0", handler, TestSigningKey.Keys).DownloadAsync(Release(), current,
           new SynchronousProgress(progress), CancellationToken.None);
         Assert.InRange(progress.Count, 2, 101);
         Assert.Equal(1.0, progress.Last(), 3);
@@ -262,6 +265,7 @@ namespace OpenHardwareMonitor.Tests {
         ["https://api.github.com/repos/babuskaruska/openhardwaremonitor-2026/releases/tags/v9.0.0"] =
           Encoding.UTF8.GetBytes(ReleaseJson(exe.Length)),
         [SumsUrl] = Encoding.UTF8.GetBytes(sums),
+        [SigUrl] = TestSigningKey.First.SignText(Encoding.UTF8.GetBytes(sums)),
         [ExeUrl] = exe
       });
       string folder = TempFolder();
@@ -269,7 +273,7 @@ namespace OpenHardwareMonitor.Tests {
         string current = Path.Combine(folder, "OpenHardwareMonitor.exe");
         File.WriteAllText(current, "old executable");
         List<double> progress = new List<double>();
-        string downloaded = await new UpdateInstaller("1.0.0", handler).DownloadAsync(Release(),
+        string downloaded = await new UpdateInstaller("1.0.0", handler, TestSigningKey.Keys).DownloadAsync(Release(),
           current, new SynchronousProgress(progress), CancellationToken.None);
         Assert.Equal(exe, File.ReadAllBytes(downloaded));
         Assert.Equal(1.0, progress.Last(), 3);
@@ -293,6 +297,7 @@ namespace OpenHardwareMonitor.Tests {
         ["https://api.github.com/repos/babuskaruska/openhardwaremonitor-2026/releases/tags/v9.0.0"] =
           Encoding.UTF8.GetBytes(ReleaseJson(exe.Length)),
         [SumsUrl] = Encoding.UTF8.GetBytes(new string('b', 64) + "  OpenHardwareMonitor.exe\n"),
+        [SigUrl] = TestSigningKey.First.SignText(Encoding.UTF8.GetBytes(new string('b', 64) + "  OpenHardwareMonitor.exe\n")),
         [ExeUrl] = exe
       });
       string folder = TempFolder();
@@ -300,7 +305,7 @@ namespace OpenHardwareMonitor.Tests {
         string current = Path.Combine(folder, "OpenHardwareMonitor.exe");
         File.WriteAllText(current, "old");
         UpdateInstallException error = await Assert.ThrowsAsync<UpdateInstallException>(() =>
-          new UpdateInstaller("1.0.0", handler).DownloadAsync(Release(), current, null,
+          new UpdateInstaller("1.0.0", handler, TestSigningKey.Keys).DownloadAsync(Release(), current, null,
             CancellationToken.None));
         Assert.Contains("checksum", error.Message);
         Assert.False(File.Exists(current + ".download"));

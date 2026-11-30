@@ -11,6 +11,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -35,7 +36,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     RolledBack
   }
 
-  public sealed class UpdateInstallException : Exception {
+  public class UpdateInstallException : Exception {
     public UpdateInstallException(string message) : base(message) { }
     public UpdateInstallException(string message, Exception inner) : base(message, inner) { }
   }
@@ -44,9 +45,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// Installs a release in place of the running executable, only when the user
   /// asks for it.
   ///
-  /// The single-file executable is downloaded from the release, its SHA-256 is
-  /// checked against the release's SHA256SUMS.txt, and only then is it swapped
-  /// in: Windows allows renaming a running executable, so the current file
+  /// The single-file executable is downloaded from the release, the release's
+  /// SHA256SUMS.txt is checked against its signature (SHA256SUMS.txt.sig, see
+  /// <see cref="UpdateSignature"/>), the executable's SHA-256 is checked
+  /// against SHA256SUMS.txt, and only then is it swapped in: Windows allows renaming a running executable, so the current file
   /// becomes OpenHardwareMonitor.exe.old and the new one takes its name. The
   /// path stays the same, so shortcuts and the logon task start the new
   /// version. Installing in place matters: a downloaded copy elsewhere left
@@ -66,33 +68,39 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// <summary>A background download for automatic installation, while it is incomplete.</summary>
     public const string StagingDownloadSuffix = ".staging";
     public const string ChecksumsName = "SHA256SUMS.txt";
-    private const string ReleaseByTagApiUrl =
-      "https://api.github.com/repos/" + UpdateChecker.Repository + "/releases/tags/";
-    private const string DownloadPrefix =
-      "https://github.com/" + UpdateChecker.Repository + "/releases/download/";
     internal const long MaxExecutableBytes = 300L * 1024 * 1024;
     private const int MaxSmallBytes = 1024 * 1024;
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     private readonly HttpMessageHandler? handler;
     private readonly string userAgent;
+    private readonly IReadOnlyList<string> trustedKeys;
 
-    public UpdateInstaller(string? runningVersion = null, HttpMessageHandler? handler = null) {
+    /// <param name="trustedKeys">The public keys a release's signature is
+    /// checked against; null uses <see cref="UpdateSignature.TrustedPublicKeys"/>.
+    /// Tests pass their own.</param>
+    public UpdateInstaller(string? runningVersion = null, HttpMessageHandler? handler = null,
+      IReadOnlyList<string>? trustedKeys = null) {
       this.handler = handler;
+      this.trustedKeys = trustedKeys ?? UpdateSignature.TrustedPublicKeys;
       userAgent = "OpenHardwareMonitor/" + (runningVersion ?? "unknown") +
         " (+https://github.com/" + UpdateChecker.Repository + ")";
     }
 
     /// <summary>The asset addresses of a release, as far as installing needs them.</summary>
     internal sealed class ReleaseAssets {
-      public ReleaseAssets(string executableUrl, long executableSize, string checksumsUrl) {
+      public ReleaseAssets(string executableUrl, long executableSize, string checksumsUrl,
+        string? signatureUrl = null) {
         ExecutableUrl = executableUrl;
         ExecutableSize = executableSize;
         ChecksumsUrl = checksumsUrl;
+        SignatureUrl = signatureUrl;
       }
       public string ExecutableUrl { get; }
       public long ExecutableSize { get; }
       public string ChecksumsUrl { get; }
+      /// <summary>SHA256SUMS.txt.sig; null when the release has none.</summary>
+      public string? SignatureUrl { get; }
     }
 
     /// <summary>
@@ -125,11 +133,14 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         }) {
           try {
             byte[] releaseJson = await GetSmallAsync(client,
-              ReleaseByTagApiUrl + Uri.EscapeDataString(release.Tag), true, token)
+              "/releases/tags/" + Uri.EscapeDataString(release.Tag), true, token)
               .ConfigureAwait(false);
             ReleaseAssets assets = ParseAssets(releaseJson);
             byte[] sums = await GetSmallAsync(client, assets.ChecksumsUrl, false, token)
               .ConfigureAwait(false);
+            byte[]? signature = assets.SignatureUrl == null ? null :
+              await GetSmallAsync(client, assets.SignatureUrl, false, token).ConfigureAwait(false);
+            CheckSignature(release.Version, sums, signature, trustedKeys);
             string expected = FindChecksum(Encoding.UTF8.GetString(sums), ExecutableName) ??
               throw new UpdateInstallException("The release does not list a checksum for " +
                 ExecutableName + ".");
@@ -152,18 +163,46 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
             throw new UpdateInstallException("The new version could not be saved: " + ex.Message, ex);
           } catch (UnauthorizedAccessException ex) {
             TryDelete(target);
-            throw new UpdateInstallException("Open Hardware Monitor may not write to its own " +
+            throw new UpdateInstallException("OHM Bench may not write to its own " +
               "folder. Download the new version from the release page instead.", ex);
           }
         }
       }
     }
 
+    /// <summary>
+    /// Throws <see cref="UpdateSignatureException"/> unless the checksum list
+    /// carries a valid signature by a trusted key. A release up to
+    /// <see cref="UpdateSignature.LastUnsignedVersion"/> may have none; a
+    /// signature that is present must always be valid.
+    /// </summary>
+    internal static void CheckSignature(SemanticVersion version, byte[] sums, byte[]? signature,
+      IReadOnlyList<string> keys) {
+      if (signature == null) {
+        if (UpdateSignature.IsRequired(version)) {
+          ApplicationLog.Warning("Update: version " + version + " has no " +
+            UpdateSignature.SignatureName + "; it was not installed.");
+          throw new UpdateSignatureException();
+        }
+        ApplicationLog.Info("Update: version " + version + " is not signed; it is checked by " +
+          "its checksums only, which is allowed up to " + UpdateSignature.LastUnsignedVersion + ".");
+        return;
+      }
+      if (!UpdateSignature.Verify(sums, signature, keys)) {
+        ApplicationLog.Warning("Update: the signature of version " + version +
+          " does not match the OHM Bench key; it was not installed.");
+        throw new UpdateSignatureException();
+      }
+      ApplicationLog.Info("Update: the signature of version " + version + " is valid.");
+    }
+
+    /// <param name="url">An absolute address, or for the API a path below the repository.</param>
     private async Task<byte[]> GetSmallAsync(HttpClient client, string url, bool api,
       CancellationToken token) {
-      using (HttpRequestMessage request = CreateRequest(url, api))
-      using (HttpResponseMessage response = await client.SendAsync(request,
-        HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false)) {
+      using (HttpResponseMessage response = api
+        ? await ReleaseRepository.GetFromApiAsync(client, url, u => CreateRequest(u, true),
+          message => new UpdateInstallException(message), token).ConfigureAwait(false)
+        : await SendAsync(client, url, token).ConfigureAwait(false)) {
         Check(response);
         using (Stream stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
         using (MemoryStream buffer = new MemoryStream()) {
@@ -223,6 +262,13 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       }
     }
 
+    private async Task<HttpResponseMessage> SendAsync(HttpClient client, string url,
+      CancellationToken token) {
+      using (HttpRequestMessage request = CreateRequest(url, false))
+        return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)
+          .ConfigureAwait(false);
+    }
+
     private HttpRequestMessage CreateRequest(string url, bool api) {
       HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
       request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
@@ -255,7 +301,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     internal static ReleaseAssets ParseAssets(byte[] json) {
       try {
         using (JsonDocument document = JsonDocument.Parse(json)) {
-          string? exe = null, sums = null;
+          string? exe = null, sums = null, signature = null;
           long exeSize = 0;
           if (document.RootElement.ValueKind == JsonValueKind.Object &&
             document.RootElement.TryGetProperty("assets", out JsonElement assets) &&
@@ -275,6 +321,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
                   s.ValueKind == JsonValueKind.Number && s.TryGetInt64(out long size) ? size : 0;
               } else if (name == ChecksumsName) {
                 sums = url;
+              } else if (name == UpdateSignature.SignatureName) {
+                signature = url;
               }
             }
           }
@@ -286,7 +334,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
               "be checked. Download it from the release page instead.");
           if (exeSize <= 0 || exeSize > MaxExecutableBytes)
             throw new UpdateInstallException("The release lists an unexpected file size.");
-          return new ReleaseAssets(exe, exeSize, sums);
+          return new ReleaseAssets(exe, exeSize, sums, signature);
         }
       } catch (JsonException) {
         throw new UpdateInstallException("The answer from GitHub could not be read.");
@@ -294,10 +342,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     }
 
     internal static bool IsTrustedDownload(string? url) {
-      return Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) &&
-        uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort &&
-        string.IsNullOrEmpty(uri.UserInfo) &&
-        uri.AbsoluteUri.StartsWith(DownloadPrefix, StringComparison.OrdinalIgnoreCase);
+      return ReleaseRepository.IsTrustedDownload(url);
     }
 
     /// <summary>Reads "&lt;sha256&gt;  &lt;file&gt;" lines as written by the release workflow.</summary>
