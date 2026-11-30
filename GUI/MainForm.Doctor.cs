@@ -122,8 +122,8 @@ namespace OpenHardwareMonitor.GUI {
 
     /// <summary>
     /// The PC doctor's findings for the PC health report: the latest report
-    /// when it is fresh, else a new analysis (reads the Windows logs, a few
-    /// hundred milliseconds). UI thread; never throws.
+    /// when it is fresh, else a new analysis (reads the Windows logs, up to a
+    /// few seconds). Any thread; prefer the thread pool. Never throws.
     /// </summary>
     private List<HealthItem>? DoctorItemsForReport() {
       DoctorService? service = doctor;

@@ -227,18 +227,35 @@ namespace OpenHardwareMonitor.GUI {
       return HealthReportImage.Save(report, path);
     }
 
-    private void MakeHealthReport() {
+    private bool healthReportRunning;
+
+    /// <summary>
+    /// Builds the report on the thread pool: it reads the Windows logs twice
+    /// (errors, and the PC doctor's crash events when its analysis is older
+    /// than ten minutes), a few seconds on a busy PC, which froze the window.
+    /// The image is drawn and the files saved back on the UI thread.
+    /// </summary>
+    private async void MakeHealthReport() {
+      if (healthReportRunning)
+        return;
+      healthReportRunning = true;
       HealthReport report;
       (string Json, string Html, string? Png) files;
       try {
-        Cursor.Current = Cursors.WaitCursor;
-        report = BuildHealthReport();
+        UseWaitCursor = true;
+        ReportSources sources = CaptureReportSources();
+        report = await System.Threading.Tasks.Task.Run(() => BuildHealthReport(sources));
+        if (IsDisposed)
+          return;
         files = report.Save(ReportsFolder, DateTime.Now, WriteHealthImage);
       } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
-        ReportFailed("PC health report", ex);
+        if (!IsDisposed)
+          ReportFailed("PC health report", ex);
         return;
       } finally {
-        Cursor.Current = Cursors.Default;
+        healthReportRunning = false;
+        if (!IsDisposed)
+          UseWaitCursor = false;
       }
       ShowHealthReportResult(report, files);
     }
