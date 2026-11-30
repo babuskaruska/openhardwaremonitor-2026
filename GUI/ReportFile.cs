@@ -49,7 +49,7 @@ namespace OpenHardwareMonitor.GUI {
 
       string directory = Hardware.Maintenance.AppDataPaths.Combine("Reports");
       string path = Path.Combine(directory, kind + "-report-" +
-        DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
+        DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".txt");
 
       try {
         Directory.CreateDirectory(directory);
