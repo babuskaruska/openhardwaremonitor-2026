@@ -333,16 +333,18 @@ namespace OpenHardwareMonitor.GUI.Widgets {
     /// The monitor taken by a full-screen program, or null. The shell says so
     /// for exclusive full screen and presentations; a borderless game shows as
     /// a foreground window that covers its whole monitor (not the desktop or
-    /// the taskbar itself).
+    /// the taskbar itself, and not a maximized window with a title bar, which
+    /// covers it when the taskbar hides itself).
     /// </summary>
     public static Rectangle? Covered(int notificationState, Rectangle? foreground, Rectangle foregroundMonitor,
-      bool foregroundIsShell) {
+      bool foregroundIsShell, bool foregroundHasTitleBar = false) {
       if (foregroundIsShell)
         return null;
       if (notificationState == RunningD3DFullScreen || notificationState == PresentationMode ||
         notificationState == Busy)
         return foregroundMonitor.IsEmpty ? (Rectangle?)null : foregroundMonitor;
-      if (foreground.HasValue && !foregroundMonitor.IsEmpty && foreground.Value.Contains(foregroundMonitor))
+      if (foreground.HasValue && !foregroundMonitor.IsEmpty && !foregroundHasTitleBar &&
+        foreground.Value.Contains(foregroundMonitor))
         return foregroundMonitor;
       return null;
     }

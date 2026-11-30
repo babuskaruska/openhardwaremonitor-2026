@@ -199,6 +199,8 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Null(FullScreenRule.Covered(5, new Rectangle(0, 0, 1920, 1040), monitor, false));
       // The desktop covers the monitor too, but is no game.
       Assert.Null(FullScreenRule.Covered(5, new Rectangle(0, 0, 1920, 1080), monitor, true));
+      // Nor is a maximized window under an auto-hidden taskbar.
+      Assert.Null(FullScreenRule.Covered(5, new Rectangle(-8, -8, 1936, 1096), monitor, false, foregroundHasTitleBar: true));
     }
   }
 

@@ -43,6 +43,8 @@ namespace OpenHardwareMonitor.GUI {
       WidgetManager manager = new WidgetManager(computer, settings, unitManager);
       widgets = manager;
       manager.Energy = WidgetEnergyNow;
+      // Through the saved switch, so the classic menu and Settings agree.
+      manager.VisibleRequested += value => showGadget.Value = value;
       manager.OpenMainWindowRequested += delegate { BringWindowForward(); };
       manager.OpenSettingsRequested += config => {
         ShowSettings(SettingsCategories.Widgets, config == null ? null : "Your widgets");

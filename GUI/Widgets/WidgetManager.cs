@@ -66,6 +66,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
     private HotkeyWindow? hotkey;
     private bool showDesktopHooked;
     private readonly char[] classBuffer = new char[64];
+    private const long WS_CAPTION = 0x00C00000;
     private readonly List<Rectangle> scratch = new List<Rectangle>();
 
     public WidgetManager(IComputer computer, PersistentSettings settings, UnitManager units) {
@@ -97,6 +98,20 @@ namespace OpenHardwareMonitor.GUI.Widgets {
 
     /// <summary>The list or a setting changed (to refresh the Settings page).</summary>
     public event EventHandler? Changed;
+
+    /// <summary>
+    /// Asks the owner to switch the widgets on or off through its saved
+    /// option (the classic menu shows the same switch); without a handler
+    /// the manager switches itself.
+    /// </summary>
+    public event Action<bool>? VisibleRequested;
+
+    private void RequestVisible(bool value) {
+      if (VisibleRequested != null)
+        VisibleRequested(value);
+      else
+        Visible = value;
+    }
 
     /// <summary>Click-through went on from a widget's menu; the caller says how to get back.</summary>
     public event EventHandler? LockedFromWidget;
@@ -185,7 +200,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       WidgetStore.Save(settings, config);
       WidgetStore.SaveList(settings, Widgets);
       if (!visible) {
-        Visible = true; // shows every widget, this one included
+        RequestVisible(true); // shows every widget, this one included
       } else {
         ShowEntry(entry);
       }
@@ -261,7 +276,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
         config.Sensors.Add(id);
       Apply(config);
       if (!visible)
-        Visible = true;
+        RequestVisible(true);
     }
 
     // ---- update ---------------------------------------------------------------------
@@ -537,7 +552,9 @@ namespace OpenHardwareMonitor.GUI.Widgets {
           bool candidate = state == FullScreenRule.Busy || state == FullScreenRule.RunningD3DFullScreen ||
             state == FullScreenRule.PresentationMode || bounds.HasValue && bounds.Value.Contains(monitor);
           bool shell = candidate && IsShell(foreground);
-          covered = FullScreenRule.Covered(state, bounds, monitor, shell);
+          // A maximized window under an auto-hidden taskbar covers the monitor too, but keeps its title bar.
+          bool framed = candidate && ((long)NativeMethods.GetWindowLongPtr(foreground, -16) & WS_CAPTION) == WS_CAPTION;
+          covered = FullScreenRule.Covered(state, bounds, monitor, shell, framed);
         }
       } catch (Exception ex) {
         NonFatalErrors.Report("Desktop widgets", ex);
@@ -686,7 +703,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       ToolStripMenuItem root = new ToolStripMenuItem("Desktop widgets");
       ToolStripMenuItem show = new ToolStripMenuItem("Show widgets");
       show.Click += delegate {
-        Visible = !Visible;
+        RequestVisible(!Visible);
         if (Visible && entries.Count == 0)
           OpenSettingsRequested?.Invoke(null);
       };
@@ -779,6 +796,9 @@ namespace OpenHardwareMonitor.GUI.Widgets {
 
       [DllImport("user32.dll")]
       public static extern IntPtr GetForegroundWindow();
+
+      [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+      public static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
 
       [DllImport("user32.dll")]
       [return: MarshalAs(UnmanagedType.Bool)]
