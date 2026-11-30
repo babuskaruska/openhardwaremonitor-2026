@@ -672,8 +672,20 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private readonly float[] advance = new float[128];
     private readonly Dictionary<char, float> otherAdvance = new Dictionary<char, float>();
     private readonly float digitCell;
-    private readonly Graphics measure;
-    private readonly Bitmap measureBitmap;
+    // One measuring surface for every font (UI thread only).
+    private static Bitmap? measureBitmap;
+    private static Graphics? measureGraphics;
+
+    private static Graphics Measuring {
+      get {
+        if (measureGraphics == null) {
+          measureBitmap = new Bitmap(1, 1);
+          measureGraphics = Graphics.FromImage(measureBitmap);
+          measureGraphics.TextRenderingHint = TextRenderingHint.AntiAlias;
+        }
+        return measureGraphics;
+      }
+    }
 
     public GlyphFont(string family, float pixels, FontStyle style, StringFormat format) {
       this.format = format;
@@ -684,9 +696,6 @@ namespace OpenHardwareMonitor.GUI.Panels {
       Ascent = pixels * f.GetCellAscent(Font.Style) / em;
       LineHeight = pixels * (f.GetCellAscent(Font.Style) + f.GetCellDescent(Font.Style)) / em;
       Height = LineHeight;
-      measureBitmap = new Bitmap(1, 1);
-      measure = Graphics.FromImage(measureBitmap);
-      measure.TextRenderingHint = TextRenderingHint.AntiAlias;
       for (int i = 0; i < advance.Length; i++)
         advance[i] = -1;
       float widest = 0;
@@ -722,21 +731,21 @@ namespace OpenHardwareMonitor.GUI.Panels {
       if (c < 128) {
         float a = advance[c];
         if (a < 0) {
-          a = c == ' ' ? MeasureSpace() : measure.MeasureString(Glyph(c), Font, PointF.Empty, format).Width;
+          a = c == ' ' ? MeasureSpace() : Measuring.MeasureString(Glyph(c), Font, PointF.Empty, format).Width;
           advance[c] = a;
         }
         return a;
       }
       if (!otherAdvance.TryGetValue(c, out float w)) {
-        w = measure.MeasureString(Glyph(c), Font, PointF.Empty, format).Width;
+        w = Measuring.MeasureString(Glyph(c), Font, PointF.Empty, format).Width;
         otherAdvance[c] = w;
       }
       return w;
     }
 
     private float MeasureSpace() {
-      float two = measure.MeasureString("0 0", Font, PointF.Empty, format).Width;
-      float none = measure.MeasureString("00", Font, PointF.Empty, format).Width;
+      float two = Measuring.MeasureString("0 0", Font, PointF.Empty, format).Width;
+      float none = Measuring.MeasureString("00", Font, PointF.Empty, format).Width;
       return Math.Max(Size * 0.2f, two - none);
     }
 
@@ -773,8 +782,6 @@ namespace OpenHardwareMonitor.GUI.Panels {
 
     public void Dispose() {
       Font.Dispose();
-      measure.Dispose();
-      measureBitmap.Dispose();
     }
   }
 }
