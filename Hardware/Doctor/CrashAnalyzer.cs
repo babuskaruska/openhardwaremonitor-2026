@@ -28,7 +28,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
   }
 
   /// <summary>What the PC was doing just before an event, as far as the history knows.</summary>
-  public sealed class CrashContext {
+  public sealed class IncidentContext {
     /// <summary>The history had readings close enough before the event.</summary>
     public bool HasReadings { get; init; }
     /// <summary>Why there are no readings, when there are none.</summary>
@@ -87,7 +87,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public StopCodeInfo? Stop { get; init; }
     public bool PowerButton { get; init; }
     public string? Device { get; init; }
-    public CrashContext Context { get; init; } = new CrashContext();
+    public IncidentContext Context { get; init; } = new IncidentContext();
 
     /// <summary>"Stop error 0x00000124 WHEA_UNCORRECTABLE_ERROR".</summary>
     public string Title {
@@ -337,11 +337,11 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     };
 
     /// <summary>What the history and the throttling log say about the minutes before <paramref name="timeUtc"/>.</summary>
-    internal static CrashContext Context(ISensorHistorySource? history, IReadOnlyList<ThrottleEvent>? throttling,
+    internal static IncidentContext Context(ISensorHistorySource? history, IReadOnlyList<ThrottleEvent>? throttling,
       DateTime timeUtc, double maxGapMinutes, DateTime nowUtc) {
       (string? app, string? held) = Throttle(throttling, timeUtc, maxGapMinutes);
       if (history == null)
-        return new CrashContext { Missing = "No sensor history was available.", App = app, Throttling = held };
+        return new IncidentContext { Missing = "No sensor history was available.", App = app, Throttling = held };
       DateTime oldest = timeUtc.AddMinutes(-maxGapMinutes - CrashThresholds.WindowMinutes);
       DateTime last = DateTime.MinValue;
       Dictionary<DoctorSignal, IReadOnlyList<SignalSample>> series = new Dictionary<DoctorSignal, IReadOnlyList<SignalSample>>();
@@ -357,7 +357,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       }
       if (series.Count == 0) {
         bool covered = timeUtc >= nowUtc - history.Retention;
-        return new CrashContext {
+        return new IncidentContext {
           Missing = covered
             ? "No readings from just before: OHM Bench was not recording, or the readings were not saved before the PC went down."
             : "No readings: this is older than " + history.Name + " reaches.",
@@ -403,7 +403,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       bool hot = (cpuTemp != null && cpuTemp.Max >= CrashThresholds.HotCpu) || (gpuTemp != null && gpuTemp.Max >= CrashThresholds.HotGpu);
       bool idle = (cpuLoad != null || gpuLoad != null) && (cpuLoad == null || cpuLoad.Mean < CrashThresholds.IdleLoad) &&
         (gpuLoad == null || gpuLoad.Mean < CrashThresholds.IdleLoad) && !high;
-      return new CrashContext {
+      return new IncidentContext {
         HasReadings = true, LastReadingUtc = last, Readings = readings, App = app, Throttling = held,
         HeavyCpu = heavyCpu, HeavyGpu = heavyGpu, HighPower = high, Hot = hot, Idle = idle, Power = power, PowerBasis = basis
       };
@@ -430,14 +430,14 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     // ---- findings -----------------------------------------------------------------------
 
     internal static (CrashPattern Pattern, int Matches, int WithReadings) FindPattern(IReadOnlyList<CrashIncident> incidents) {
-      List<CrashContext> contexts = new List<CrashContext>();
+      List<IncidentContext> contexts = new List<IncidentContext>();
       foreach (CrashIncident i in incidents)
         if (i.Context.HasReadings && !i.PowerButton)
           contexts.Add(i.Context);
       int k = contexts.Count;
       if (k < CrashThresholds.MinPatternMatches)
         return (CrashPattern.None, 0, k);
-      (CrashPattern, Func<CrashContext, bool>)[] rules = {
+      (CrashPattern, Func<IncidentContext, bool>)[] rules = {
         (CrashPattern.GpuHeavyHighPower, c => c.HeavyGpu && c.HighPower),
         (CrashPattern.CpuHeavyHighPower, c => c.HeavyCpu && c.HighPower),
         (CrashPattern.HeavyHighPower, c => (c.HeavyCpu || c.HeavyGpu) && c.HighPower),
@@ -446,7 +446,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       };
       CrashPattern best = CrashPattern.None;
       int bestMatches = 0;
-      foreach ((CrashPattern pattern, Func<CrashContext, bool> rule) in rules) {
+      foreach ((CrashPattern pattern, Func<IncidentContext, bool> rule) in rules) {
         int m = contexts.FindAll(c => rule(c)).Count;
         // Earlier rules are more specific: a later one must match more incidents to win.
         if (m >= CrashThresholds.MinPatternMatches && m >= CrashThresholds.MinPatternShare * k - 1e-9 && m > bestMatches) {
