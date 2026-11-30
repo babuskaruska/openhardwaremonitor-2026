@@ -152,14 +152,14 @@ namespace OpenHardwareMonitor.Hardware.Health {
         if (Source != null)
           return Source.Name;
         switch (Kind) {
-          case ThermalPartKind.Cpu: return "Processor (not detected)";
-          case ThermalPartKind.Gpu: return "Graphics card slot";
-          case ThermalPartKind.Psu: return "Power supply (no sensor)";
-          case ThermalPartKind.Vrm: return "Power stage (no sensor)";
-          case ThermalPartKind.Chipset: return "Chipset (no sensor)";
-          case ThermalPartKind.Memory: return "Memory (not detected)";
-          case ThermalPartKind.CaseFan: return "Case fan (no reading)";
-          default: return Code + " (no sensor)";
+          case ThermalPartKind.Cpu: return Tr("Processor (not detected)");
+          case ThermalPartKind.Gpu: return Tr("Graphics card slot");
+          case ThermalPartKind.Psu: return Tr("Power supply (no sensor)");
+          case ThermalPartKind.Vrm: return Tr("Power stage (no sensor)");
+          case ThermalPartKind.Chipset: return Tr("Chipset (no sensor)");
+          case ThermalPartKind.Memory: return Tr("Memory (not detected)");
+          case ThermalPartKind.CaseFan: return Tr("Case fan (no reading)");
+          default: return TrF("{0} (no sensor)", Code);
         }
       }
     }
@@ -321,10 +321,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     public static string Word(HeatState state) {
       switch (state) {
-        case HeatState.Cool: return "Cool";
-        case HeatState.Warm: return "Warm";
-        case HeatState.Hot: return "Hot";
-        default: return "No reading";
+        case HeatState.Cool: return Tr("Cool");
+        case HeatState.Warm: return Tr("Warm");
+        case HeatState.Hot: return Tr("Hot");
+        default: return Tr("No reading");
       }
     }
 
@@ -590,10 +590,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
       ComponentBinding? vrm = Binding(CoolingComponentKind.Vrm);
       if (vrm != null)
-        inventory.Vrm = From(vrm, "Power stage (VRM)");
+        inventory.Vrm = From(vrm, Tr("Power stage (VRM)"));
       ComponentBinding? chipset = Binding(CoolingComponentKind.Chipset);
       if (chipset != null)
-        inventory.Chipset = From(chipset, "Chipset");
+        inventory.Chipset = From(chipset, Tr("Chipset"));
 
       // Installed modules from the firmware; modules without a sensor are
       // still drawn, greyed.
@@ -604,7 +604,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
             installed++;
         inventory.MemorySlots = devices.Length;
         while (inventory.Memory.Count < installed)
-          inventory.Memory.Add(new ThermalSource("Memory module " + (inventory.Memory.Count + 1)));
+          inventory.Memory.Add(new ThermalSource(TrF("Memory module {0}", inventory.Memory.Count + 1)));
       }
 
       // Case fans: the board's fan headers, except the processor's.

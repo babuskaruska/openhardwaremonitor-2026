@@ -46,9 +46,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       get {
         switch (Intensity) {
           case StressIntensity.Small:
-            return (CpuKernels.HasFma128 ? "128-bit FMA" : "128-bit SSE2") + ", 64 KiB per thread";
+            return TrF("{0}, 64 KiB per thread", CpuKernels.HasFma128 ? "128-bit FMA" : "128-bit SSE2");
           case StressIntensity.Medium:
-            return "integer, hashing and FP, 4 MiB per thread";
+            return Tr("integer, hashing and FP, 4 MiB per thread");
           default:
             return CpuKernels.Describe(Path);
         }
@@ -187,14 +187,14 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         if (a[i] == b[i] || a[i] == c[i]) {
           reference[i] = a[i];
           if (a[i] != b[i])
-            run.Error("Wrong result on " + topology.Cores[coreB].Label + " while preparing the test.", topology.Cores[coreB].Threads[0].Index);
+            run.Error(TrF("Wrong result on {0} while preparing the test.", topology.Cores[coreB].Label), topology.Cores[coreB].Threads[0].Index);
           else if (a[i] != c[i])
-            run.Error("Wrong result on " + topology.Cores[coreC].Label + " while preparing the test.", topology.Cores[coreC].Threads[0].Index);
+            run.Error(TrF("Wrong result on {0} while preparing the test.", topology.Cores[coreC].Label), topology.Cores[coreC].Threads[0].Index);
         } else if (b[i] == c[i]) {
           reference[i] = b[i];
-          run.Error("Wrong result on " + topology.Cores[coreA].Label + " while preparing the test.", topology.Cores[coreA].Threads[0].Index);
+          run.Error(TrF("Wrong result on {0} while preparing the test.", topology.Cores[coreA].Label), topology.Cores[coreA].Threads[0].Index);
         } else {
-          run.Error("Three cores gave three different results while preparing the test: the processor is not stable.");
+          run.Error(Tr("Three cores gave three different results while preparing the test: the processor is not stable."));
           return false;
         }
       }
@@ -320,7 +320,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       try {
         scratch = workload.NewScratch();
       } catch (OutOfMemoryException) {
-        run.CouldNotRun("Not enough memory for the processor test's working set.");
+        run.CouldNotRun(Tr("Not enough memory for the processor test's working set."));
         return;
       }
       double work = workload.WorkPerUnit;
@@ -346,13 +346,13 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       string where = run.Topology.Describe(processor.Index);
       switch (verdict) {
         case MismatchVerdict.WorkerWrong:
-          run.Error("Wrong result on " + where + ": the processor is not stable at these settings.", processor.Index);
+          run.Error(TrF("Wrong result on {0}: the processor is not stable at these settings.", where), processor.Index);
           break;
         case MismatchVerdict.ReferenceWrong:
-          run.Error("A stored reference result was wrong and was replaced: a core or the memory holding it is not stable.");
+          run.Error(Tr("A stored reference result was wrong and was replaced: a core or the memory holding it is not stable."));
           break;
         default:
-          run.Error("Wrong result on " + where + ", and another core disagreed as well: the processor is not stable.", processor.Index);
+          run.Error(TrF("Wrong result on {0}, and another core disagreed as well: the processor is not stable.", where), processor.Index);
           break;
       }
     }

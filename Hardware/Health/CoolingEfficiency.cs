@@ -120,18 +120,18 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     public static string Word(EfficiencyRating rating) {
       switch (rating) {
-        case EfficiencyRating.Excellent: return "Excellent";
-        case EfficiencyRating.Good: return "Good";
-        case EfficiencyRating.Fair: return "Fair";
-        default: return "Weak";
+        case EfficiencyRating.Excellent: return Tr("Excellent");
+        case EfficiencyRating.Good: return Tr("Good");
+        case EfficiencyRating.Fair: return Tr("Fair");
+        default: return Tr("Weak");
       }
     }
 
     public static string ConfidenceWord(EfficiencyConfidence confidence) {
       switch (confidence) {
-        case EfficiencyConfidence.High: return "High confidence";
-        case EfficiencyConfidence.Medium: return "Medium confidence";
-        default: return "Low confidence";
+        case EfficiencyConfidence.High: return Tr("High confidence");
+        case EfficiencyConfidence.Medium: return Tr("Medium confidence");
+        default: return Tr("Low confidence");
       }
     }
 
@@ -209,32 +209,32 @@ namespace OpenHardwareMonitor.Hardware.Health {
         if (!double.IsNaN(sum.Resistance)) {
           value = sum.Resistance;
           basisQuality = 2;
-          basis = "Temperature above room per watt, room temperature from the board's sensor.";
+          basis = Tr("Temperature above room per watt, room temperature from the board's sensor.");
         } else {
           double incremental = p.FromRecent ? band.RecentResistance : band.BaselineResistance;
           if (!double.IsNaN(incremental) && incremental > 0) {
             value = incremental;
             basisQuality = 1;
-            basis = "No room sensor: the rise over the same day's idle temperature per extra watt, which is " +
-              "close to, and usually a little below, the rise above room per watt.";
+            basis = Tr("No room sensor: the rise over the same day's idle temperature per extra watt, which is " +
+              "close to, and usually a little below, the rise above room per watt.");
           } else {
             value = (sum.MeanTemperature - AssumedRoom) / power;
             basisQuality = 0;
-            basis = "No room sensor: room temperature assumed to be " + AssumedRoom.ToString("0", C) +
-              " °C, so a warm or cold room moves this value.";
+            basis = TrF("No room sensor: room temperature assumed to be {0} °C, so a warm or cold room moves this value.",
+              AssumedRoom.ToString("0", C));
           }
         }
       } else {
         if (!double.IsNaN(sum.MeanRise)) {
           value = sum.MeanRise;
           basisQuality = 2;
-          basis = "Temperature above room, room temperature from the board's sensor. Drives report no power, so " +
-            "this is not per watt.";
+          basis = Tr("Temperature above room, room temperature from the board's sensor. Drives report no power, so " +
+            "this is not per watt.");
         } else {
           value = sum.MeanTemperature - AssumedRoom;
           basisQuality = 0;
-          basis = "No room sensor: room temperature assumed to be " + AssumedRoom.ToString("0", C) +
-            " °C. Drives report no power, so this is not per watt.";
+          basis = TrF("No room sensor: room temperature assumed to be {0} °C. Drives report no power, so this is not per watt.",
+            AssumedRoom.ToString("0", C));
         }
       }
       if (double.IsNaN(value) || value <= 0) {
@@ -250,28 +250,37 @@ namespace OpenHardwareMonitor.Hardware.Health {
       List<string> improve = new List<string>();
       string bandName = BandWord(p.Band);
       string valueText = CoolingReferenceTable.Number(value, reference.Unit) + " " + reference.Unit;
-      evidence.Add(Cap(bandName) + " load: " + valueText + " above room over " + Hours(sum.Hours) + " (" +
-        Days(sum.Days) + (perWatt ? ", " + power.ToString("0", C) + " W on average" : "") +
-        (c.Kind == CoolingComponentKind.Vrm ? " processor power" : "") + ").");
+      bool vrm = c.Kind == CoolingComponentKind.Vrm;
+      string over = perWatt
+        ? (vrm ? TrF("{0}, {1} W on average processor power", Days(sum.Days), power.ToString("0", C))
+          : TrF("{0}, {1} W on average", Days(sum.Days), power.ToString("0", C)))
+        : (vrm ? TrF("{0} processor power", Days(sum.Days)) : Days(sum.Days));
+      evidence.Add(TrF("{0} load: {1} above room over {2} ({3}).", Cap(bandName), valueText, Hours(sum.Hours), over));
       CoolingReferenceRow? closest = reference.Closest(value);
       s.ClosestMatch = closest;
-      evidence.Add("Typical for a " + reference.Name + ": " + reference.RangesText() + " " + reference.Unit + "." +
-        (closest != null ? " This is " + (closest.Contains(value) ? "in the range of" : "nearest to") + " a " +
-          closest.Cooler + "." : ""));
+      string typical = TrF("Typical for a {0}: {1} {2}.", reference.Name, reference.RangesText(), reference.Unit);
+      if (closest != null)
+        typical += " " + (closest.Contains(value) ? TrF("This is in the range of a {0}.", closest.Cooler)
+          : TrF("This is nearest to a {0}.", closest.Cooler));
+      evidence.Add(typical);
       if (p.Band == LoadBand.Medium)
-        evidence.Add("Medium load stands in for heavy load, which is not recorded yet; at medium load the value " +
-          "reads a little high, because the idle warmth is a larger share.");
+        evidence.Add(Tr("Medium load stands in for heavy load, which is not recorded yet; at medium load the value " +
+          "reads a little high, because the idle warmth is a larger share."));
 
       bool fanNearFull = false, fanHeadroom = false;
       if (!double.IsNaN(sum.MeanFanRpm) && sum.MeanFanRpm >= CoolingThresholds.MinFanRpm) {
-        string fan = (c.FanName ?? "Fan") + ": " + sum.MeanFanRpm.ToString("#,0", C) + " RPM at " + bandName + " load";
+        string fanName = c.FanName ?? Tr("Fan");
+        string rpm = sum.MeanFanRpm.ToString("#,0", C);
+        string fan;
         if (!double.IsNaN(sum.MeanDuty)) {
-          fan += " (" + sum.MeanDuty.ToString("0", C) + " %)";
+          string duty = sum.MeanDuty.ToString("0", C);
           fanNearFull = sum.MeanDuty >= FanNearFull;
           fanHeadroom = sum.MeanDuty < 60;
-          fan += fanNearFull ? ", near full speed." : fanHeadroom ? ", with headroom." : ".";
+          fan = fanNearFull ? TrF("{0}: {1} RPM at {2} load ({3} %), near full speed.", fanName, rpm, bandName, duty)
+            : fanHeadroom ? TrF("{0}: {1} RPM at {2} load ({3} %), with headroom.", fanName, rpm, bandName, duty)
+            : TrF("{0}: {1} RPM at {2} load ({3} %).", fanName, rpm, bandName, duty);
         } else {
-          fan += ".";
+          fan = TrF("{0}: {1} RPM at {2} load.", fanName, rpm, bandName);
         }
         evidence.Add(fan);
         if (fanNearFull)
@@ -283,10 +292,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
       if (c.Kind == CoolingComponentKind.Gpu && !double.IsNaN(gap)) {
         gapHigh = gap > HotSpotHigh;
         gapRaised = !gapHigh && gap > HotSpotNormal;
-        evidence.Add("Hot spot " + gap.ToString("0", C) + " °C above the core: " +
-          (gapHigh ? "high (up to " + HotSpotNormal.ToString("0", C) + " °C is usual)."
-            : gapRaised ? "a little high (up to " + HotSpotNormal.ToString("0", C) + " °C is usual)."
-            : "normal (up to " + HotSpotNormal.ToString("0", C) + " °C is usual)."));
+        string gapText = gap.ToString("0", C), normalText = HotSpotNormal.ToString("0", C);
+        evidence.Add(gapHigh ? TrF("Hot spot {0} °C above the core: high (up to {1} °C is usual).", gapText, normalText)
+          : gapRaised ? TrF("Hot spot {0} °C above the core: a little high (up to {1} °C is usual).", gapText, normalText)
+          : TrF("Hot spot {0} °C above the core: normal (up to {1} °C is usual).", gapText, normalText));
         score -= gapHigh ? 14 : gapRaised ? 6 : 0;
       }
 
@@ -300,7 +309,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
       EfficiencyConfidence confidence = sum.Hours >= 6 && sum.Days >= 4 ? EfficiencyConfidence.High
         : sum.Hours >= 2 && sum.Days >= MinDays ? EfficiencyConfidence.Medium
         : EfficiencyConfidence.Low;
-      List<string> reasons = new List<string> { Hours(sum.Hours) + " of steady " + bandName + " load over " + Days(sum.Days) };
+      List<string> reasons = new List<string> { TrF("{0} of steady {1} load over {2}", Hours(sum.Hours), bandName, Days(sum.Days)) };
       if (basisQuality == 1 && confidence == EfficiencyConfidence.High) {
         confidence = EfficiencyConfidence.Medium;
       } else if (basisQuality == 0) {
@@ -308,9 +317,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
       }
       if (p.Band == LoadBand.Medium && confidence == EfficiencyConfidence.High)
         confidence = EfficiencyConfidence.Medium;
-      reasons.Add(basisQuality == 2 ? "room temperature measured" : basisQuality == 1 ? "no room sensor (compared with idle)"
-        : "room temperature assumed");
-      reasons.Add("reference ranges are rough");
+      reasons.Add(basisQuality == 2 ? Tr("room temperature measured") : basisQuality == 1 ? Tr("no room sensor (compared with idle)")
+        : Tr("room temperature assumed"));
+      reasons.Add(Tr("reference ranges are rough"));
       s.Confidence = confidence;
       s.ConfidenceReason = Cap(string.Join("; ", reasons)) + ".";
 
@@ -319,9 +328,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
       // What would help.
       Improve(c.Kind, s.Rating, fanNearFull, fanHeadroom, gapHigh, gapRaised, improve);
       if (basisQuality < 2)
-        improve.Add("A room temperature reading would make the score more exact; this board has no sensor for it.");
+        improve.Add(Tr("A room temperature reading would make the score more exact; this board has no sensor for it."));
       if (confidence != EfficiencyConfidence.High && basisQuality == 2)
-        improve.Add("More " + (p.Band == LoadBand.Medium ? "heavy" : bandName) + " load over more days raises the confidence.");
+        improve.Add(TrF("More {0} load over more days raises the confidence.", p.Band == LoadBand.Medium ? BandWord(LoadBand.Heavy) : bandName));
       s.Evidence = evidence;
       s.Improvements = improve;
       return s;
@@ -361,68 +370,68 @@ namespace OpenHardwareMonitor.Hardware.Health {
       s.Progress = Math.Max(0, Math.Min(0.99, progress));
       s.Hours = hours;
       s.Days = days;
-      string what = c.Kind == CoolingComponentKind.Drive ? "heavy use (large copies or installs)"
-        : c.Kind == CoolingComponentKind.Vrm ? "heavy processor load (a render or a benchmark)"
-        : "heavy load (a game or a benchmark)";
+      string what = c.Kind == CoolingComponentKind.Drive ? Tr("heavy use (large copies or installs)")
+        : c.Kind == CoolingComponentKind.Vrm ? Tr("heavy processor load (a render or a benchmark)")
+        : Tr("heavy load (a game or a benchmark)");
       s.ProgressText = noPower
-        ? "Needs " + what + " with a power reading; the power under load is too low to score so far."
-        : "Needs about " + Hours(MinHours) + " of " + what + " over " + MinDays.ToString(C) + " days; " +
-          (hours > 0 ? Hours(hours) + " over " + Days(days) + " so far." : "none so far.");
-      s.Headline = "Learning";
+        ? TrF("Needs {0} with a power reading; the power under load is too low to score so far.", what)
+        : TrF("Needs about {0} of {1} over {2} days; {3}", Hours(MinHours), what, MinDays.ToString(C),
+          hours > 0 ? TrF("{0} over {1} so far.", Hours(hours), Days(days)) : Tr("none so far."));
+      s.Headline = Tr("Learning");
     }
 
     private static string Headline(EfficiencyRating rating, CoolingReferenceClass reference) {
       switch (rating) {
-        case EfficiencyRating.Excellent: return "Cools very well for a " + reference.Name + ".";
-        case EfficiencyRating.Good: return "Cools well for a " + reference.Name + ".";
-        case EfficiencyRating.Fair: return "Runs warmer than most for a " + reference.Name + ".";
-        default: return "Runs much warmer than usual for a " + reference.Name + ".";
+        case EfficiencyRating.Excellent: return TrF("Cools very well for a {0}.", reference.Name);
+        case EfficiencyRating.Good: return TrF("Cools well for a {0}.", reference.Name);
+        case EfficiencyRating.Fair: return TrF("Runs warmer than most for a {0}.", reference.Name);
+        default: return TrF("Runs much warmer than usual for a {0}.", reference.Name);
       }
     }
 
     private static void Improve(CoolingComponentKind kind, EfficiencyRating rating, bool fanNearFull, bool fanHeadroom,
       bool gapHigh, bool gapRaised, List<string> improve) {
       if (gapHigh)
-        improve.Add("A hot spot this far above the core often means dried thermal paste or uneven mounting " +
-          "pressure; a repaste (or a warranty service) usually brings it down.");
+        improve.Add(Tr("A hot spot this far above the core often means dried thermal paste or uneven mounting " +
+          "pressure; a repaste (or a warranty service) usually brings it down."));
       else if (gapRaised)
-        improve.Add("The hot spot is a little high; keep an eye on it in the module's trend.");
+        improve.Add(Tr("The hot spot is a little high; keep an eye on it in the module's trend."));
       if (rating >= EfficiencyRating.Good) {
         if (improve.Count == 0)
-          improve.Add("Nothing needed. Keep dust filters and heatsinks clean to stay here.");
+          improve.Add(Tr("Nothing needed. Keep dust filters and heatsinks clean to stay here."));
         return;
       }
       if (fanNearFull)
-        improve.Add("The fans already run near full speed under load, so a steeper fan curve will not help " +
-          "much: more case airflow or a larger cooler will.");
+        improve.Add(Tr("The fans already run near full speed under load, so a steeper fan curve will not help " +
+          "much: more case airflow or a larger cooler will."));
       else if (fanHeadroom)
-        improve.Add("The fans still have headroom under load: a steeper fan curve lowers the temperature, " +
-          "at the cost of some noise.");
+        improve.Add(Tr("The fans still have headroom under load: a steeper fan curve lowers the temperature, " +
+          "at the cost of some noise."));
       switch (kind) {
         case CoolingComponentKind.Cpu:
-          improve.Add("Clean the cooler and the dust filters, check the cooler sits flat with fresh paste, or " +
-            "fit a larger cooler (a tower air cooler or a 240 mm AIO).");
+          improve.Add(Tr("Clean the cooler and the dust filters, check the cooler sits flat with fresh paste, or " +
+            "fit a larger cooler (a tower air cooler or a 240 mm AIO)."));
           break;
         case CoolingComponentKind.Gpu:
-          improve.Add("Clean the card's heatsink, give it more front intake air, or try a mild undervolt or " +
-            "power limit, which costs little performance.");
+          improve.Add(Tr("Clean the card's heatsink, give it more front intake air, or try a mild undervolt or " +
+            "power limit, which costs little performance."));
           break;
         case CoolingComponentKind.Drive:
-          improve.Add("An M.2 heatsink, or moving the drive into the case airflow, usually lowers it by 10 °C or more.");
+          improve.Add(Tr("An M.2 heatsink, or moving the drive into the case airflow, usually lowers it by 10 °C or more."));
           break;
         case CoolingComponentKind.Vrm:
-          improve.Add("Airflow over the area around the processor socket helps: a rear or top exhaust fan, or a " +
-            "tower cooler that also blows over the board.");
+          improve.Add(Tr("Airflow over the area around the processor socket helps: a rear or top exhaust fan, or a " +
+            "tower cooler that also blows over the board."));
           break;
       }
     }
 
     internal static string BandWord(LoadBand band) {
       switch (band) {
-        case LoadBand.Idle: return "idle";
-        case LoadBand.Light: return "light";
-        case LoadBand.Medium: return "medium";
-        default: return "heavy";
+        case LoadBand.Idle: return Tr("idle");
+        case LoadBand.Light: return Tr("light");
+        case LoadBand.Medium: return Tr("medium");
+        default: return Tr("heavy");
       }
     }
 
@@ -433,7 +442,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     }
 
     private static string Days(int days) {
-      return days.ToString(C) + (days == 1 ? " day" : " days");
+      return TrN(days, "{0} day", "{0} days");
     }
 
     private static string Cap(string text) {

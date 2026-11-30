@@ -333,19 +333,28 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         return null;
       CultureInfo c = CultureInfo.InvariantCulture;
       double share = Math.Min(1, seconds / runSeconds);
-      string limit = tjMax.HasValue ? " (" + tjMax.Value.ToString("0", c) + " °C)" : "";
-      if (share >= 0.1)
-        return "The processor ran at its thermal limit" + limit + " for " + Math.Round(100 * share).ToString("0", c) +
-          " % of the test and slowed itself to stay there; the cooling is at its limit.";
-      return "The processor reached its thermal limit" + limit + " for " + StressText.Duration(seconds) +
-        " and slowed itself briefly to stay there.";
+      string? limit = tjMax.HasValue ? tjMax.Value.ToString("0", c) : null;
+      if (share >= 0.1) {
+        string percent = Math.Round(100 * share).ToString("0", c);
+        return limit != null
+          ? TrF("The processor ran at its thermal limit ({0} °C) for {1} % of the test and slowed itself to stay there; " +
+            "the cooling is at its limit.", limit, percent)
+          : TrF("The processor ran at its thermal limit for {0} % of the test and slowed itself to stay there; the " +
+            "cooling is at its limit.", percent);
+      }
+      return limit != null
+        ? TrF("The processor reached its thermal limit ({0} °C) for {1} and slowed itself briefly to stay there.", limit,
+          StressText.Duration(seconds))
+        : TrF("The processor reached its thermal limit for {0} and slowed itself briefly to stay there.",
+          StressText.Duration(seconds));
     }
 
     /// <summary>"12 min 30 s (21 % of the test)", for the results.</summary>
     public static string ThermalShare(double seconds, double runSeconds) {
-      string share = runSeconds > 0
-        ? " (" + Math.Round(100 * Math.Min(1, seconds / runSeconds)).ToString("0", CultureInfo.InvariantCulture) + " % of the test)" : "";
-      return StressText.Duration(seconds) + share;
+      if (runSeconds <= 0)
+        return StressText.Duration(seconds);
+      return TrF("{0} ({1} % of the test)", StressText.Duration(seconds),
+        Math.Round(100 * Math.Min(1, seconds / runSeconds)).ToString("0", CultureInfo.InvariantCulture));
     }
 
     /// <summary>Seconds held back by each limit, longest first.</summary>
@@ -360,18 +369,21 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// <summary>"The processor was held back by its power limit (Power Limit PL1) for 12 min 30 s (21 % of the run)."</summary>
     public static string Describe(ThrottleDevice device, string name, double seconds, double runSeconds) {
       CultureInfo c = CultureInfo.InvariantCulture;
-      string part = device == ThrottleDevice.Cpu ? "The processor" : "The graphics card";
       string reason;
       switch (ThrottleLogService.Classify(name).Reason) {
-        case ThrottleReason.Thermal: reason = "heat"; break;
-        case ThrottleReason.Power: reason = "its power limit"; break;
-        case ThrottleReason.Current: reason = "its current limit"; break;
-        case ThrottleReason.Prochot: reason = "a PROCHOT signal from the board"; break;
-        case ThrottleReason.Hardware: reason = "a hardware slowdown"; break;
-        default: reason = "a limit"; break;
+        case ThrottleReason.Thermal: reason = Tr("heat"); break;
+        case ThrottleReason.Power: reason = Tr("its power limit"); break;
+        case ThrottleReason.Current: reason = Tr("its current limit"); break;
+        case ThrottleReason.Prochot: reason = Tr("a PROCHOT signal from the board"); break;
+        case ThrottleReason.Hardware: reason = Tr("a hardware slowdown"); break;
+        default: reason = Tr("a limit"); break;
       }
-      string share = runSeconds > 0 ? " (" + Math.Round(100 * seconds / runSeconds).ToString("0", c) + " % of the run)" : "";
-      return part + " was held back by " + reason + " (" + name + ") for " + StressText.Duration(seconds) + share + ".";
+      string time = runSeconds > 0
+        ? TrF("{0} ({1} % of the run)", StressText.Duration(seconds), Math.Round(100 * seconds / runSeconds).ToString("0", c))
+        : StressText.Duration(seconds);
+      return device == ThrottleDevice.Cpu
+        ? TrF("The processor was held back by {0} ({1}) for {2}.", reason, name, time)
+        : TrF("The graphics card was held back by {0} ({1}) for {2}.", reason, name, time);
     }
   }
 
@@ -390,19 +402,19 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     public static string KindName(StressKind kind) {
       switch (kind) {
-        case StressKind.Cpu: return "Processor";
-        case StressKind.CpuCoreCycle: return "Processor, core by core";
-        case StressKind.Memory: return "Memory";
-        case StressKind.Gpu: return "Graphics card";
-        default: return "Power (processor and graphics card)";
+        case StressKind.Cpu: return Tr("Processor");
+        case StressKind.CpuCoreCycle: return Tr("Processor, core by core");
+        case StressKind.Memory: return Tr("Memory");
+        case StressKind.Gpu: return Tr("Graphics card");
+        default: return Tr("Power (processor and graphics card)");
       }
     }
 
     public static string IntensityName(StressIntensity intensity) {
       switch (intensity) {
-        case StressIntensity.Small: return "Small";
-        case StressIntensity.Medium: return "Medium";
-        default: return "Extreme";
+        case StressIntensity.Small: return Tr("Small");
+        case StressIntensity.Medium: return Tr("Medium");
+        default: return Tr("Extreme");
       }
     }
   }

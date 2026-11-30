@@ -111,7 +111,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Problem = null;
       } catch (Exception ex) when (ex is Win32Exception || ex is DllNotFoundException ||
         ex is EntryPointNotFoundException || ex is UnauthorizedAccessException) {
-        Problem = "Windows hardware error records could not be read: " + ex.Message;
+        Problem = TrF("Windows hardware error records could not be read: {0}", ex.Message);
       }
       return list;
     }
@@ -153,8 +153,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         if (m.Success)
           device = m.Groups[1].Value;
       }
-      string name = component ?? (record.EventId == 17 ? "PCI Express device"
-        : record.EventId == 47 ? "Memory" : record.EventId == 19 || record.EventId == 18 ? "Processor" : "Hardware");
+      string name = component ?? (record.EventId == 17 ? Tr("PCI Express device")
+        : record.EventId == 47 ? Tr("Memory") : record.EventId == 19 || record.EventId == 18 ? Tr("Processor") : Tr("Hardware"));
       if (device != null)
         name += " (" + device + ")";
       if (record.Level != 3)
@@ -178,11 +178,14 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// </summary>
     public static string DeviceNote(string component, int during, int before) {
       CultureInfo c = CultureInfo.InvariantCulture;
-      string text = component + " reported " + during.ToString("#,0", c) + (during == 1 ? " corrected error" : " corrected errors") +
-        " during the test (Windows hardware error log). This is a device report, not a processor or memory error, so it does not fail the test.";
+      string text = string.Format(c, TrNFormat(during,
+        "{1} reported {0} corrected error during the test (Windows hardware error log). This is a device report, not a " +
+        "processor or memory error, so it does not fail the test.",
+        "{1} reported {0} corrected errors during the test (Windows hardware error log). This is a device report, not a " +
+        "processor or memory error, so it does not fail the test."), during.ToString("#,0", c), component);
       if (ClearlyMore(during, before))
-        text += " That is clearly more than in the same time before the test (" + before.ToString("#,0", c) +
-          "): check that device and its connection.";
+        text += " " + TrF("That is clearly more than in the same time before the test ({0}): check that device and its " +
+          "connection.", before.ToString("#,0", c));
       return text;
     }
 
@@ -231,8 +234,10 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// </summary>
     public static (string Message, int Logical) Describe(WheaRecord record, CpuTopology? topology) {
       CultureInfo c = CultureInfo.InvariantCulture;
-      string kind = record.Level == 3 ? "a corrected hardware error" : record.Level == 1 ? "a fatal hardware error" : "a hardware error";
-      string message = "Windows logged " + kind + " (event " + record.EventId.ToString(c) + ")";
+      string id = record.EventId.ToString(c);
+      string message = record.Level == 3 ? TrF("Windows logged a corrected hardware error (event {0})", id)
+        : record.Level == 1 ? TrF("Windows logged a fatal hardware error (event {0})", id)
+        : TrF("Windows logged a hardware error (event {0})", id);
       int logical = -1;
       var parts = new List<string>();
       uint? apic = record.ApicId;
@@ -250,7 +255,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       }
       if (apic.HasValue) {
         logical = topology?.FindByApicId(apic.Value) ?? -1;
-        parts.Add(logical >= 0 ? "on " + topology!.Describe(logical) : "processor APIC ID " + apic.Value.ToString(c));
+        parts.Add(logical >= 0 ? TrF("on {0}", topology!.Describe(logical)) : TrF("processor APIC ID {0}", apic.Value.ToString(c)));
       }
       if (parts.Count > 0)
         message += ": " + string.Join(", ", parts);

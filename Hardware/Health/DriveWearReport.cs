@@ -410,52 +410,59 @@ namespace OpenHardwareMonitor.Hardware.Health {
       CultureInfo c = CultureInfo.CurrentCulture;
 
       if (!double.IsNaN(d.MediaErrorsRecent) && d.MediaErrorsRecent > 0)
-        Add(DriveFindingKind.Worse, "media-errors-rising", DriveWearText.Count(d.MediaErrorsRecent, "new media error",
-          "new media errors") + " in the last " + RecentDays.ToString(c) + " days (" + d.MediaErrors.ToString("0", c) +
-          " in total). The drive could not read some data back. Back up what matters now, and consider replacing it.");
+        Add(DriveFindingKind.Worse, "media-errors-rising", string.Format(c, TrNFormat((long)Math.Round(d.MediaErrorsRecent),
+          "{0} new media error in the last {1} days ({2} in total). The drive could not read some data back. Back up " +
+          "what matters now, and consider replacing it.",
+          "{0} new media errors in the last {1} days ({2} in total). The drive could not read some data back. Back up " +
+          "what matters now, and consider replacing it."),
+          d.MediaErrorsRecent.ToString("0", c), RecentDays.ToString(c), d.MediaErrors.ToString("0", c)));
       else if (d.MediaErrors > 0)
-        Add(DriveFindingKind.Watch, "media-errors", DriveWearText.Count(d.MediaErrors, "media error", "media errors") +
-          " over the drive's life, none new lately. Worth keeping backups current.");
+        Add(DriveFindingKind.Watch, "media-errors", string.Format(c, TrNFormat((long)Math.Round(d.MediaErrors),
+          "{0} media error over the drive's life, none new lately. Worth keeping backups current.",
+          "{0} media errors over the drive's life, none new lately. Worth keeping backups current."),
+          d.MediaErrors.ToString("0", c)));
 
       if (!double.IsNaN(d.Spare) && !double.IsNaN(d.SpareThreshold) && d.SpareThreshold > 0) {
         if (d.Spare <= d.SpareThreshold)
-          Add(DriveFindingKind.Worse, "spare-exhausted", "Spare blocks are down to " + d.Spare.ToString("0", c) +
-            " %, at the drive's own limit of " + d.SpareThreshold.ToString("0", c) + " %. Replace it soon.");
+          Add(DriveFindingKind.Worse, "spare-exhausted", TrF("Spare blocks are down to {0} %, at the drive's own limit " +
+            "of {1} %. Replace it soon.", d.Spare.ToString("0", c), d.SpareThreshold.ToString("0", c)));
         else if (d.Spare <= d.SpareThreshold + 10)
-          Add(DriveFindingKind.Watch, "spare-low", "Spare blocks are down to " + d.Spare.ToString("0", c) +
-            " %, close to the drive's limit of " + d.SpareThreshold.ToString("0", c) + " %.");
+          Add(DriveFindingKind.Watch, "spare-low", TrF("Spare blocks are down to {0} %, close to the drive's limit of {1} %.",
+            d.Spare.ToString("0", c), d.SpareThreshold.ToString("0", c)));
       }
 
       if (!double.IsNaN(d.LifeRemaining)) {
         if (d.LifeRemaining <= 5)
-          Add(DriveFindingKind.Worse, "life-low", "The drive's wear indicator is at " + d.UsedPercent.ToString("0", c) +
-            " % used. It may keep working past 100 %, but keep backups current and plan a replacement.");
+          Add(DriveFindingKind.Worse, "life-low", TrF("The drive's wear indicator is at {0} % used. It may keep working " +
+            "past 100 %, but keep backups current and plan a replacement.", d.UsedPercent.ToString("0", c)));
         else if (d.LifeRemaining <= 20)
-          Add(DriveFindingKind.Watch, "life-low", "The drive's wear indicator is at " + d.UsedPercent.ToString("0", c) +
-            " % used.");
+          Add(DriveFindingKind.Watch, "life-low", TrF("The drive's wear indicator is at {0} % used.",
+            d.UsedPercent.ToString("0", c)));
       }
 
       if (!double.IsNaN(d.YearsLeft) && d.YearsLeft < 3 && (!d.PaceIsEarly || d.YearsLeft < 1))
-        Add(DriveFindingKind.Watch, "endurance-soon", "At this pace the rated endurance is used up in " +
-          DriveWearText.Duration(d.YearsLeft) + ".");
+        Add(DriveFindingKind.Watch, "endurance-soon", TrF("At this pace the rated endurance is used up in {0}.",
+          DriveWearText.Duration(d.YearsLeft)));
 
       if (d.UnsafeShutdownsRecent >= 1)
-        Add(DriveFindingKind.Note, "unsafe-shutdowns", DriveWearText.Count(d.UnsafeShutdownsRecent,
-          "unsafe shutdown", "unsafe shutdowns") + " in the last " + RecentDays.ToString(c) + " days: power cuts or " +
-          "forced restarts. Each can lose what was being written at that moment.");
+        Add(DriveFindingKind.Note, "unsafe-shutdowns", string.Format(c, TrNFormat((long)Math.Round(d.UnsafeShutdownsRecent),
+          "{0} unsafe shutdown in the last {1} days: power cuts or forced restarts. Each can lose what was being " +
+          "written at that moment.",
+          "{0} unsafe shutdowns in the last {1} days: power cuts or forced restarts. Each can lose what was being " +
+          "written at that moment."), d.UnsafeShutdownsRecent.ToString("0", c), RecentDays.ToString(c)));
 
       if (d.ThrottleEventsRecent >= 1)
         Add(d.ThrottleEventsRecent >= 50 ? DriveFindingKind.Watch : DriveFindingKind.Note, "thermal-throttling",
-          "It slowed itself down " + DriveWearText.Times(d.ThrottleEventsRecent) + " in the last " +
-          RecentDays.ToString(c) + " days because it got too hot. A heatsink or more airflow helps.");
+          TrF("It slowed itself down {0} in the last {1} days because it got too hot. A heatsink or more airflow helps.",
+            DriveWearText.Times(d.ThrottleEventsRecent), RecentDays.ToString(c)));
 
       if (verdict == DriveWearVerdict.Good) {
-        string health = "No media errors";
-        if (double.IsNaN(d.MediaErrors))
-          health = "No warnings";
-        if (!double.IsNaN(d.Spare))
-          health += ", spare at " + d.Spare.ToString("0", c) + " %";
-        Add(DriveFindingKind.Good, "healthy", health + ".");
+        bool noErrors = !double.IsNaN(d.MediaErrors);
+        string health = double.IsNaN(d.Spare)
+          ? (noErrors ? Tr("No media errors.") : Tr("No warnings."))
+          : noErrors ? TrF("No media errors, spare at {0} %.", d.Spare.ToString("0", c))
+            : TrF("No warnings, spare at {0} %.", d.Spare.ToString("0", c));
+        Add(DriveFindingKind.Good, "healthy", health);
         if (!d.HasPace)
           verdict = DriveWearVerdict.Learning;
       }
@@ -470,12 +477,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
       get { return CultureInfo.CurrentCulture; }
     }
 
-    internal static string Count(double n, string one, string many) {
-      return n.ToString("0", C) + " " + (Math.Round(n) == 1 ? one : many);
-    }
-
     internal static string Times(double n) {
-      return Math.Round(n) == 1 ? "once" : Math.Round(n) == 2 ? "twice" : n.ToString("0", C) + " times";
+      return Math.Round(n) == 1 ? Tr("once") : Math.Round(n) == 2 ? Tr("twice")
+        : string.Format(C, TrNFormat((long)Math.Round(n), "{0} time", "{0} times"), n.ToString("0", C));
     }
 
     /// <summary>GB a day as a short figure: "38 GB", "0.4 GB", "1.2 TB".</summary>
@@ -508,55 +512,68 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public static string Duration(double years) {
       if (double.IsNaN(years))
         return "";
+      return Duration(years, false);
+    }
+
+    /// <summary>"about 41 more years" when <paramref name="more"/>; months and "less than a month" stay as they are.</summary>
+    private static string Duration(double years, bool more) {
+      if (double.IsNaN(years))
+        return "";
       if (years >= 100)
-        return "well over 100 years";
+        return more ? Tr("well over 100 more years") : Tr("well over 100 years");
       if (years < 1.0 / 12)
-        return "less than a month";
+        return Tr("less than a month");
       if (years < 1) {
         int months = Math.Max(1, (int)Math.Round(years * 12));
-        return "about " + months.ToString(C) + (months == 1 ? " month" : " months");
+        return string.Format(C, TrNFormat(months, "about {0} month", "about {0} months"), months.ToString(C));
       }
-      if (years < 3)
-        return "about " + years.ToString("0.#", C) + (Math.Round(years, 1) == 1 ? " year" : " years");
-      return "about " + Math.Round(years).ToString("0", C) + " years";
+      if (years < 3) {
+        string text = years.ToString("0.#", C);
+        if (Math.Round(years, 1) == 1)
+          return more ? Tr("about 1 more year") : Tr("about 1 year");
+        return string.Format(C, more ? TrC("decimal", "about {0} more years") : TrC("decimal", "about {0} years"), text);
+      }
+      long whole = (long)Math.Round(years);
+      return string.Format(C, more ? TrNFormat(whole, "about {0} more year", "about {0} more years")
+        : TrNFormat(whole, "about {0} year", "about {0} years"), Math.Round(years).ToString("0", C));
     }
 
     internal static string Forecast(DriveWear d) {
       if (!double.IsNaN(d.LifeRemaining) && d.LifeRemaining <= 0)
-        return "The drive's wear indicator is past its rated endurance. It may keep working, but keep backups current.";
+        return Tr("The drive's wear indicator is past its rated endurance. It may keep working, but keep backups current.");
       if (!d.HasPace) {
-        string so = d.WrittenGigabytes > 0 ? " So far " + Terabytes(d.WrittenGigabytes) + " written" +
-          (double.IsNaN(d.UsedPercent) ? "." : ", " + d.UsedPercent.ToString("0", C) + " % of its rated life used.") : "";
-        return "Learning how much you write: the forecast appears after the second day." + so;
+        string so = d.WrittenGigabytes > 0 ? " " + (double.IsNaN(d.UsedPercent)
+          ? TrF("So far {0} written.", Terabytes(d.WrittenGigabytes))
+          : TrF("So far {0} written, {1} % of its rated life used.", Terabytes(d.WrittenGigabytes),
+            d.UsedPercent.ToString("0", C))) : "";
+        return Tr("Learning how much you write: the forecast appears after the second day.") + so;
       }
       if (d.Pace < DriveWearEvaluator.IdlePace)
-        return "Almost nothing was written lately, so the drive is hardly wearing at all.";
-      string pace = "At your pace of " + PerDay(d.Pace) + " a day";
+        return Tr("Almost nothing was written lately, so the drive is hardly wearing at all.");
+      string pace = PerDay(d.Pace);
       if (d.Source == EnduranceSource.None || double.IsNaN(d.YearsLeft))
-        return pace + ". The drive does not report its wear or its size, so there is no forecast.";
-      string years = Duration(d.YearsLeft);
-      string sentence = years == "well over 100 years"
-        ? pace + ", this drive's rated endurance lasts well over 100 more years."
-        : pace + ", this drive's rated endurance lasts " + years.Replace(" year", " more year") + ".";
-      if (years.EndsWith("month", StringComparison.Ordinal) || years.EndsWith("months", StringComparison.Ordinal))
-        sentence = pace + ", this drive's rated endurance is used up in " + years + ".";
-      return sentence + (d.PaceIsEarly ? " An early estimate, from " +
-        Count(d.PaceDays, "day", "days") + "." : "");
+        return TrF("At your pace of {0} a day. The drive does not report its wear or its size, so there is no forecast.", pace);
+      string sentence = d.YearsLeft < 1
+        ? TrF("At your pace of {0} a day, this drive's rated endurance is used up in {1}.", pace, Duration(d.YearsLeft))
+        : TrF("At your pace of {0} a day, this drive's rated endurance lasts {1}.", pace, Duration(d.YearsLeft, true));
+      return sentence + (d.PaceIsEarly ? " " + string.Format(C, TrNFormat(d.PaceDays, "An early estimate, from {0} day.",
+        "An early estimate, from {0} days."), d.PaceDays.ToString("0", C)) : "");
     }
 
     internal static string Basis(DriveWear d) {
       switch (d.Source) {
         case EnduranceSource.Measured:
-          return "Measured on this drive: each 1 % of wear took " + Terabytes(d.GigabytesPerPercent) +
-            " of writes, so its rated life is about " + Terabytes(d.EnduranceGigabytes) + ".";
+          return TrF("Measured on this drive: each 1 % of wear took {0} of writes, so its rated life is about {1}.",
+            Terabytes(d.GigabytesPerPercent), Terabytes(d.EnduranceGigabytes));
         case EnduranceSource.WearIndicator:
-          return "From the drive's own wear indicator: " + d.UsedPercent.ToString("0", C) + " % used after " +
-            Terabytes(d.WrittenGigabytes) + " written, about " + Terabytes(d.EnduranceGigabytes) + " in all.";
+          return TrF("From the drive's own wear indicator: {0} % used after {1} written, about {2} in all.",
+            d.UsedPercent.ToString("0", C), Terabytes(d.WrittenGigabytes), Terabytes(d.EnduranceGigabytes));
         case EnduranceSource.Typical:
-          return "Based on a typical " + d.TypicalTerabytes.ToString("0", C) + " TB written for " +
-            Capacity(d.TypicalClassGigabytes) + " drives" + (double.IsNaN(d.LifeRemaining)
-              ? "; the drive does not report its own wear."
-              : "; the drive's own wear indicator still reads 0 % used.");
+          return double.IsNaN(d.LifeRemaining)
+            ? TrF("Based on a typical {0} TB written for {1} drives; the drive does not report its own wear.",
+              d.TypicalTerabytes.ToString("0", C), Capacity(d.TypicalClassGigabytes))
+            : TrF("Based on a typical {0} TB written for {1} drives; the drive's own wear indicator still reads 0 % used.",
+              d.TypicalTerabytes.ToString("0", C), Capacity(d.TypicalClassGigabytes));
         default:
           return "";
       }

@@ -77,9 +77,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// <summary>"P-Core #3 (logical processor 5)".</summary>
     public string Describe(int logicalIndex) {
       if (logicalIndex < 0 || logicalIndex >= Logical.Count)
-        return "logical processor " + logicalIndex.ToString(CultureInfo.InvariantCulture);
+        return TrF("logical processor {0}", logicalIndex.ToString(CultureInfo.InvariantCulture));
       LogicalProcessor p = Logical[logicalIndex];
-      return Cores[p.Core].Label + " (logical processor " + p.Index.ToString(CultureInfo.InvariantCulture) + ")";
+      return TrF("{0} (logical processor {1})", Cores[p.Core].Label, p.Index.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>The logical processor with this APIC id, or -1.</summary>
