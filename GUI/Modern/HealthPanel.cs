@@ -609,7 +609,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Measures, and draws when given a Graphics. Returns the height.</summary>
     private int Render(Graphics? g) {
       EnsureFonts();
-      int margin = (int)S(24);
+      int margin = (int)S(Theme.PageMargin);
       int width = Math.Max(100, Width - 2 * margin);
       float y = S(22);
       Size lampSize = lamp.Length > 0 ? LampSize() : Size.Empty;

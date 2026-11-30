@@ -1186,7 +1186,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       g.SmoothingMode = SmoothingMode.AntiAlias;
 
       float enter = EntranceProgress;
-      float margin = S(24);
+      float margin = S(Theme.PageMargin);
       float y = S(22) + (1 - enter) * S(10);
 
       TextRenderer.DrawText(g, Title, titleFont!, new Point((int)margin, (int)y),

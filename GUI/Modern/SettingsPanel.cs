@@ -452,7 +452,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       base.OnLayout(e);
       if (!HasCategories || rail == null)
         return;
-      int margin = S(24);
+      int margin = S(Theme.PageMargin);
       bool narrow = Width < S(880);
       if (narrow != compact) {
         compact = narrow;
@@ -479,7 +479,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private void LayoutSections() {
-      int margin = S(24), gap = S(16);
+      int margin = S(Theme.PageMargin), gap = S(16);
       int x = margin;
       int available = scroller.ClientSize.Width - 2 * margin;
       if (HasCategories && !compact) {

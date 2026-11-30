@@ -312,13 +312,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
               g.DrawPath(PaintCache.Pen(t.Border, Math.Max(1f, k * 0.75f)), path);
           }
           float figure = (item.Layout.LargeFigures ? 4f : 3f) * k;
-          g.FillRectangle(PaintCache.Brush(t.Text), r.X + 2 * k, r.Y + 2 * k, Math.Min(r.Width / 2.5f, 10 * k), figure);
+          g.FillRectangle(PaintCache.Brush(t.Text), r.X + 2 * k, folded ? r.Y + (r.Height - figure) / 2 : r.Y + 2 * k,
+            Math.Min(r.Width / 2.5f, 10 * k), figure);
           // A sparkline in the nominal colour.
-          float baseY = r.Bottom - 2.5f * k;
-          float amplitude = folded ? 1.2f * k : 2.5f * k;
+          // A folded strip has its trend beside the figure, an open module below it.
+          float lineLeft = folded ? r.X + r.Width / 2 : r.X + 2 * k;
+          float baseY = folded ? r.Y + r.Height / 2 + 1.2f * k : r.Bottom - 2.5f * k;
+          float amplitude = folded ? 2f * k : 2.5f * k;
           PointF[] line = new PointF[6];
           for (int i = 0; i < line.Length; i++)
-            line[i] = new PointF(r.X + 2 * k + i * (r.Width - 4 * k) / (line.Length - 1),
+            line[i] = new PointF(lineLeft + i * (r.Right - 2 * k - lineLeft) / (line.Length - 1),
               baseY - amplitude * (float)(0.5 + 0.5 * Math.Sin(i * 1.3 + shown)));
           g.DrawLines(PaintCache.Pen(t.Signal, Math.Max(1f, k)), line);
         }
