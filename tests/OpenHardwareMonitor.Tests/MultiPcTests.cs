@@ -435,6 +435,42 @@ namespace OpenHardwareMonitor.Tests {
       Assert.False(string.IsNullOrEmpty(result.Error));
     }
 
+    [Fact]
+    public async Task TheRealFetcherGivesUpOnAPcThatTricklesItsAnswer() {
+      // Headers at once, then one byte and silence: HttpClient.Timeout alone
+      // would not end this, because it stops counting at the headers.
+      System.Net.Sockets.TcpListener listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+      listener.Start();
+      int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+      using CancellationTokenSource stop = new CancellationTokenSource();
+      Task server = Task.Run(async () => {
+        try {
+          using System.Net.Sockets.TcpClient client = await listener.AcceptTcpClientAsync(stop.Token);
+          System.IO.Stream stream = client.GetStream();
+          byte[] head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" +
+            "Content-Length: 1000\r\n\r\n{");
+          await stream.WriteAsync(head, stop.Token);
+          await Task.Delay(Timeout.Infinite, stop.Token);
+        } catch (OperationCanceledException) {
+        } catch (System.IO.IOException) {
+        } catch (System.Net.Sockets.SocketException) {
+        }
+      });
+      try {
+        using HttpRemoteFetcher fetcher = new HttpRemoteFetcher();
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        RemoteFetchResult result = await fetcher.GetAsync(new Uri("http://127.0.0.1:" + port + "/api/v1/summary"),
+          Token, CancellationToken.None);
+        Assert.Null(result.Body);
+        Assert.Equal("No answer in time.", result.Error);
+        Assert.True(watch.Elapsed < HttpRemoteFetcher.TotalTimeout + TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
+      } finally {
+        stop.Cancel();
+        listener.Stop();
+        await server;
+      }
+    }
+
     private static int FreePort() {
       System.Net.Sockets.TcpListener probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
       probe.Start();
@@ -614,6 +650,44 @@ namespace OpenHardwareMonitor.Tests {
       DiscoveredPc pc = Assert.Single(discovery.Found(now));
       Assert.Equal("192.168.1.30:8085", pc.Address);   // the sender's address, not one from the packet
       Assert.Empty(discovery.Found(now + LanDiscovery.Freshness + TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public void TheAnnouncementNeverCarriesTheComputerName() {
+      const string id = "3f2a00112233aabb";
+      Assert.Equal("OHM Bench PC 3F2A", PcDisplayName.ForAnnouncement(null, id));
+      Assert.Equal("OHM Bench PC 3F2A", PcDisplayName.ForAnnouncement("  ‮​ ", id));
+      Assert.Equal("Studio", PcDisplayName.ForAnnouncement(" Studio\r\n", id));
+      Assert.Equal("OHM Bench PC", PcDisplayName.Generic("not-an-id"));
+      // The same in the packet that goes out.
+      DiscoveryPacket packet = new DiscoveryPacket(id, 8085, PcDisplayName.ForAnnouncement("", id));
+      string text = Encoding.UTF8.GetString(packet.ToBytes());
+      Assert.Contains("name=OHM Bench PC 3F2A\n", text);
+      Assert.DoesNotContain(Environment.MachineName, text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TheTokenGatedSummaryUsesTheChosenNameElseTheComputerName() {
+      Assert.Equal("Studio", PcDisplayName.ForSummary("Studio", "DESKTOP-ABC123"));
+      Assert.Equal("DESKTOP-ABC123", PcDisplayName.ForSummary("", "DESKTOP-ABC123"));
+      Assert.Equal("DESKTOP-ABC123", PcDisplayName.ForSummary(null, "DESKTOP-ABC123"));
+      Assert.Equal(48, PcDisplayName.Clean(new string('x', 200)).Length);
+    }
+
+    [Fact]
+    public void AFloodOfFakeAnnouncementsDoesNotLockOutRealPcsForever() {
+      using LanDiscovery discovery = new LanDiscovery("ffffffffffffffff");
+      DateTime now = DateTime.UtcNow;
+      IPEndPoint from = new IPEndPoint(IPAddress.Parse("192.168.1.66"), 50000);
+      for (int i = 0; i < 100; i++)
+        discovery.Receive(new DiscoveryPacket(i.ToString("x16"), 8085, "Fake").ToBytes(), from, now);
+      // Full: a new PC is not taken in while the fakes are fresh...
+      IPEndPoint real = new IPEndPoint(IPAddress.Parse("192.168.1.30"), 50000);
+      Assert.False(discovery.Receive(new DiscoveryPacket("0011223344556677", 8085, "Office").ToBytes(), real, now));
+      // ...but once they go stale it is, even if nobody asked for the list meanwhile.
+      DateTime later = now + LanDiscovery.Freshness + TimeSpan.FromSeconds(1);
+      Assert.True(discovery.Receive(new DiscoveryPacket("0011223344556677", 8085, "Office").ToBytes(), real, later));
+      Assert.Equal("Office", Assert.Single(discovery.Found(later)).Name);
     }
 
     // ---- the web dashboard's files -------------------------------------------------------------

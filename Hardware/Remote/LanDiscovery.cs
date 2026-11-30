@@ -259,6 +259,8 @@ namespace OpenHardwareMonitor.Hardware.Remote {
       lock (sync) {
         bool known = found.TryGetValue(packet.Id, out DiscoveredPc? previous);
         if (!known && found.Count >= MaxFound)
+          RemoveStale(now);   // Found() prunes too, but only while the page asks
+        if (!known && found.Count >= MaxFound)
           return false;
         DiscoveredPc pc = new DiscoveredPc {
           Id = packet.Id, Host = address.ToString(), Port = packet.Port, Name = packet.Name, LastSeenUtc = now
@@ -266,6 +268,15 @@ namespace OpenHardwareMonitor.Hardware.Remote {
         found[packet.Id] = pc;
         return !known || previous!.Host != pc.Host || previous.Port != pc.Port || previous.Name != pc.Name;
       }
+    }
+
+    private void RemoveStale(DateTime now) {
+      List<string> stale = new List<string>();
+      foreach (KeyValuePair<string, DiscoveredPc> pair in found)
+        if (now - pair.Value.LastSeenUtc > Freshness)
+          stale.Add(pair.Key);
+      foreach (string id in stale)
+        found.Remove(id);
     }
 
     /// <summary>PCs heard recently, by name.</summary>

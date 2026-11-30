@@ -270,11 +270,71 @@ namespace OpenHardwareMonitor.Tests {
         Assert.Equal(2, server.Requests.Count);
       }
       FakeServer loop = new FakeServer();
-      loop.Answer = r => new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri("/again", UriKind.Relative) } };
+      loop.Answer = r => new HttpResponseMessage(HttpStatusCode.TemporaryRedirect) { Headers = { Location = new Uri("/again", UriKind.Relative) } };
       using (HttpNotificationSender sender = new HttpNotificationSender(loop)) {
         SendResult result = await sender.SendAsync(Request("https://hooks.example.org/"), CancellationToken.None);
         Assert.False(result.Ok);
         Assert.Equal(HttpNotificationSender.MaxRedirects + 1, loop.Requests.Count);
+      }
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.MovedPermanently)]
+    [InlineData(HttpStatusCode.Found)]
+    [InlineData(HttpStatusCode.SeeOther)]
+    [InlineData((HttpStatusCode)300)]
+    public async Task RedirectsThatWouldNotKeepThePostAreNeverFollowed(HttpStatusCode code) {
+      // 301/302/303 tell clients to repeat a POST as a GET; the alert must
+      // not be posted a second time, not even to the same host.
+      FakeServer server = new FakeServer();
+      server.Answer = r => r.RequestUri!.AbsolutePath == "/new"
+        ? new HttpResponseMessage(HttpStatusCode.OK)
+        : new HttpResponseMessage(code) { Headers = { Location = new Uri("/new", UriKind.Relative) } };
+      using (HttpNotificationSender sender = new HttpNotificationSender(server)) {
+        SendResult result = await sender.SendAsync(Request("https://hooks.example.org/secret-path"), CancellationToken.None);
+        Assert.False(result.Ok);
+        Assert.Equal((int)code, result.Status);
+        Assert.Single(server.Requests);
+        Assert.Contains("not followed", result.Message);
+        Assert.DoesNotContain("secret-path", result.Message);
+      }
+    }
+
+    /// <summary>A body that sends one byte and then nothing, until cancelled.</summary>
+    private sealed class TrickleStream : System.IO.Stream {
+      private bool sent;
+      public override bool CanRead => true;
+      public override bool CanSeek => false;
+      public override bool CanWrite => false;
+      public override long Length => throw new NotSupportedException();
+      public override long Position { get => 0; set => throw new NotSupportedException(); }
+      public override void Flush() { }
+      public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+      public override long Seek(long offset, System.IO.SeekOrigin origin) => throw new NotSupportedException();
+      public override void SetLength(long value) => throw new NotSupportedException();
+      public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+      public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) {
+        if (!sent) {
+          sent = true;
+          buffer[offset] = (byte)'x';
+          return 1;
+        }
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return 0;
+      }
+    }
+
+    [Fact]
+    public async Task AServerThatTricklesItsAnswerCannotHoldTheSend() {
+      FakeServer server = new FakeServer();
+      server.Answer = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new TrickleStream()) };
+      using (HttpNotificationSender sender = new HttpNotificationSender(server, TimeSpan.FromMilliseconds(300))) {
+        Task<SendResult> send = sender.SendAsync(Request("https://ntfy.example.org/"), CancellationToken.None);
+        Task first = await Task.WhenAny(send, Task.Delay(TimeSpan.FromSeconds(20)));
+        Assert.Same(send, first);
+        SendResult result = await send;
+        Assert.False(result.Ok);
+        Assert.Contains("did not answer in time", result.Message);
       }
     }
 

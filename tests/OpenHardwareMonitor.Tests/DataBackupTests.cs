@@ -90,6 +90,15 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData("Certificates/sub/x.html", false)]
     [InlineData("C:/Windows/x.json", false)]
     [InlineData("PawnIOModules/IntelMSR.bin", false)]
+    [InlineData("fans-under-control.txt", false)]
+    [InlineData("panels/Desk panel.json", true)]
+    [InlineData("panels/images/logo-1a2b3c4d.png", true)]
+    [InlineData("panels/deleted/Old-20261101.json", false)]
+    [InlineData("panels/images/../../OpenHardwareMonitor.config", false)]
+    [InlineData("panels/../evil.json", false)]
+    [InlineData("panels/images/x.svg", false)]
+    [InlineData("panels/CON.json", false)]
+    [InlineData("panels/sub/x.json", false)]
     public void IncludesOnlySafeNames(string name, bool included) {
       Assert.Equal(included, DataBackup.IsIncluded(name));
     }
@@ -143,6 +152,25 @@ namespace OpenHardwareMonitor.Tests {
       // Logs and modules are untouched.
       Assert.Equal("log", File.ReadAllText(Path.Combine(data, "Logs", "app.log")));
       Assert.Equal("module", File.ReadAllText(Path.Combine(data, "PawnIOModules", "IntelMSR.bin")));
+    }
+
+    [Fact]
+    public void ThePanelsTheUserDesignedAreBackedUpAndRestored() {
+      Write(data, "OpenHardwareMonitor.config", "<configuration/>");
+      Write(data, "panels/Desk.json", "{\"panel\":1}");
+      Write(data, "panels/images/logo-1a2b3c4d.png", "png");
+      Write(data, "panels/deleted/Old-20261101.json", "{\"old\":1}");
+      Assert.Equal(new[] { "OpenHardwareMonitor.config", "panels/Desk.json", "panels/images/logo-1a2b3c4d.png" },
+        DataBackup.CollectFiles(data));
+
+      string zip = Path.Combine(other, "backup.zip");
+      DataBackup.Create(data, zip, "1.0.0", DateTimeOffset.Now);
+      Directory.Delete(Path.Combine(data, "panels"), true);
+      DataBackup.Stage(zip, data);
+      DataRestoreResult? result = DataBackup.ApplyPending(data, DateTime.Now);
+      Assert.Equal(3, result!.Restored);
+      Assert.Equal("{\"panel\":1}", File.ReadAllText(Path.Combine(data, "panels", "Desk.json")));
+      Assert.Equal("png", File.ReadAllText(Path.Combine(data, "panels", "images", "logo-1a2b3c4d.png")));
     }
 
     [Fact]
@@ -224,9 +252,43 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void RejectsNewerFormat() {
-      string zip = MakeZip((DataBackup.ManifestName, Manifest(Entry("drive-wear.json", "{}"), version: 2)),
-        ("drive-wear.json", "{}"));
+      string zip = MakeZip((DataBackup.ManifestName, Manifest(Entry("drive-wear.json", "{}"),
+        version: DataBackup.FormatVersion + 1)), ("drive-wear.json", "{}"));
       Assert.Contains("newer version", Assert.Throws<DataBackupException>(() => DataBackup.Read(zip)).Message);
+    }
+
+    private static int ManifestVersion(string zip) {
+      using ZipArchive archive = ZipFile.OpenRead(zip);
+      using Stream stream = archive.GetEntry(DataBackup.ManifestName)!.Open();
+      using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(stream);
+      return doc.RootElement.GetProperty("version").GetInt32();
+    }
+
+    [Fact]
+    public void OnlyBackupsWithHistoryOrPanelsAreWrittenAsVersion2() {
+      // 1.0.1 reads version 1 and says "made by a newer version" for 2, which
+      // is what it should say for files it does not know.
+      Write(data, "OpenHardwareMonitor.config", "<configuration/>");
+      Write(data, "drive-wear.json", "{}");
+      string plain = Path.Combine(other, "plain.zip");
+      DataBackup.Create(data, plain, "1.0.0", DateTimeOffset.Now);
+      Assert.Equal(1, ManifestVersion(plain));
+
+      Write(data, "panels/Desk.json", "{}");
+      string withPanels = Path.Combine(other, "panels.zip");
+      DataBackup.Create(data, withPanels, "1.0.0", DateTimeOffset.Now);
+      Assert.Equal(2, ManifestVersion(withPanels));
+      Assert.Equal(3, DataBackup.Read(withPanels).Files.Count);   // and this version reads it
+
+      Assert.Equal(2, DataBackup.VersionFor(new[] { "OpenHardwareMonitor.config", "history/series.json" }));
+      Assert.Equal(1, DataBackup.VersionFor(new[] { "OpenHardwareMonitor.config", "Certificates/a.html" }));
+    }
+
+    [Fact]
+    public void Version1BackupsAreStillRead() {
+      string zip = MakeZip((DataBackup.ManifestName, Manifest(Entry("drive-wear.json", "{}"), version: 1)),
+        ("drive-wear.json", "{}"));
+      Assert.Single(DataBackup.Read(zip).Files);
     }
 
     [Fact]
