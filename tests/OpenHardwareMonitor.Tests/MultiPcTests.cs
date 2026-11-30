@@ -653,6 +653,28 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void TheAnnouncementNeverCarriesTheComputerName() {
+      const string id = "3f2a00112233aabb";
+      Assert.Equal("OHM Bench PC 3F2A", PcDisplayName.ForAnnouncement(null, id));
+      Assert.Equal("OHM Bench PC 3F2A", PcDisplayName.ForAnnouncement("  ‮​ ", id));
+      Assert.Equal("Studio", PcDisplayName.ForAnnouncement(" Studio\r\n", id));
+      Assert.Equal("OHM Bench PC", PcDisplayName.Generic("not-an-id"));
+      // The same in the packet that goes out.
+      DiscoveryPacket packet = new DiscoveryPacket(id, 8085, PcDisplayName.ForAnnouncement("", id));
+      string text = Encoding.UTF8.GetString(packet.ToBytes());
+      Assert.Contains("name=OHM Bench PC 3F2A\n", text);
+      Assert.DoesNotContain(Environment.MachineName, text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TheTokenGatedSummaryUsesTheChosenNameElseTheComputerName() {
+      Assert.Equal("Studio", PcDisplayName.ForSummary("Studio", "DESKTOP-ABC123"));
+      Assert.Equal("DESKTOP-ABC123", PcDisplayName.ForSummary("", "DESKTOP-ABC123"));
+      Assert.Equal("DESKTOP-ABC123", PcDisplayName.ForSummary(null, "DESKTOP-ABC123"));
+      Assert.Equal(48, PcDisplayName.Clean(new string('x', 200)).Length);
+    }
+
+    [Fact]
     public void AFloodOfFakeAnnouncementsDoesNotLockOutRealPcsForever() {
       using LanDiscovery discovery = new LanDiscovery("ffffffffffffffff");
       DateTime now = DateTime.UtcNow;

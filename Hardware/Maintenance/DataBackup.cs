@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -95,7 +96,22 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   public static class DataBackup {
 
     public const string Format = "ohm-backup";
-    public const int FormatVersion = 1;
+    /// <summary>The newest format this version reads.</summary>
+    public const int FormatVersion = 2;
+    /// <summary>
+    /// Written when the backup holds only what 1.0.1 knows. A backup with the
+    /// long history or panels is version 2, so 1.0.1 says "made by a newer
+    /// version, update first" instead of refusing a file it does not know.
+    /// </summary>
+    internal const int BaseFormatVersion = 1;
+
+    /// <summary>The format version a backup of <paramref name="names"/> is written with.</summary>
+    internal static int VersionFor(IEnumerable<string> names) {
+      foreach (string name in names)
+        if (IsHistory(name) || name.StartsWith(PanelsFolder + "/", StringComparison.OrdinalIgnoreCase))
+          return FormatVersion;
+      return BaseFormatVersion;
+    }
     public const string ManifestName = "manifest.json";
     public const string ConfigurationName = "OpenHardwareMonitor.config";
     public const string CertificatesFolder = "Certificates";
@@ -321,7 +337,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true })) {
           writer.WriteStartObject();
           writer.WriteString("format", Format);
-          writer.WriteNumber("version", FormatVersion);
+          writer.WriteNumber("version", VersionFor(manifest.Files.Select(f => f.Name)));
           writer.WriteString("app", manifest.AppVersion);
           writer.WriteString("created", manifest.Created.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
           writer.WriteStartArray("files");

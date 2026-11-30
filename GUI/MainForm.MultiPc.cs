@@ -307,9 +307,10 @@ namespace OpenHardwareMonitor.GUI {
         return;
       }
       string id = InstanceId;
-      string name = Environment.MachineName;
+      // The whole network hears this: the chosen name, never the computer name.
       Discovery.SetAnnouncing(() => server.AllowRemoteConnections && server.IsListening
-        ? new DiscoveryPacket(id, server.ListenerPort, name) : null);
+        ? new DiscoveryPacket(id, server.ListenerPort,
+            PcDisplayName.ForAnnouncement(settings.GetValue(PcDisplayName.Setting, ""), id)) : null);
     }
 
     // ---- settings -------------------------------------------------------------------
@@ -328,9 +329,25 @@ namespace OpenHardwareMonitor.GUI {
         "code; nothing is shared until you pair.");
       section.AddButton("PCs on your network", null, "Open", ShowPcs);
       section.KeywordsForLastRow("multi pc remote lan network computers");
+      ModernTextField nameField = new ModernTextField {
+        LogicalWidth = 180,
+        Text = PcDisplayName.Clean(settings.GetValue(PcDisplayName.Setting, "")),
+        PlaceholderSource = () => PcDisplayName.Generic(InstanceId)
+      };
+      nameField.TextChanged += delegate {
+        string chosen = PcDisplayName.Clean(nameField.Text);
+        if (chosen.Length == 0)
+          settings.Remove(PcDisplayName.Setting);
+        else
+          settings.SetValue(PcDisplayName.Setting, chosen);
+      };
+      section.AddEditor("Name for other devices",
+        "How this PC is listed when other PCs find it, and on paired phones and PCs. Empty: found PCs see " +
+        "\"" + PcDisplayName.GenericName + "\" with a code, paired devices see the computer name.", nameField);
+      section.KeywordsForLastRow("alias display name computer name");
       section.AddToggle("Let other PCs find this one",
-        "While connections from other devices are allowed, announces this PC's name and web server port on " +
-        "the local network every 15 seconds. Never the pairing code.",
+        "While connections from other devices are allowed, announces the name above (never the computer " +
+        "name) and the web server port on the local network every 15 seconds. Never the pairing code.",
         () => settings.GetValue(AnnounceSetting, false), value => {
           settings.SetValue(AnnounceSetting, value);
           UpdateAnnouncing();

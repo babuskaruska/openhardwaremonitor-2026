@@ -252,9 +252,43 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void RejectsNewerFormat() {
-      string zip = MakeZip((DataBackup.ManifestName, Manifest(Entry("drive-wear.json", "{}"), version: 2)),
-        ("drive-wear.json", "{}"));
+      string zip = MakeZip((DataBackup.ManifestName, Manifest(Entry("drive-wear.json", "{}"),
+        version: DataBackup.FormatVersion + 1)), ("drive-wear.json", "{}"));
       Assert.Contains("newer version", Assert.Throws<DataBackupException>(() => DataBackup.Read(zip)).Message);
+    }
+
+    private static int ManifestVersion(string zip) {
+      using ZipArchive archive = ZipFile.OpenRead(zip);
+      using Stream stream = archive.GetEntry(DataBackup.ManifestName)!.Open();
+      using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(stream);
+      return doc.RootElement.GetProperty("version").GetInt32();
+    }
+
+    [Fact]
+    public void OnlyBackupsWithHistoryOrPanelsAreWrittenAsVersion2() {
+      // 1.0.1 reads version 1 and says "made by a newer version" for 2, which
+      // is what it should say for files it does not know.
+      Write(data, "OpenHardwareMonitor.config", "<configuration/>");
+      Write(data, "drive-wear.json", "{}");
+      string plain = Path.Combine(other, "plain.zip");
+      DataBackup.Create(data, plain, "1.0.0", DateTimeOffset.Now);
+      Assert.Equal(1, ManifestVersion(plain));
+
+      Write(data, "panels/Desk.json", "{}");
+      string withPanels = Path.Combine(other, "panels.zip");
+      DataBackup.Create(data, withPanels, "1.0.0", DateTimeOffset.Now);
+      Assert.Equal(2, ManifestVersion(withPanels));
+      Assert.Equal(3, DataBackup.Read(withPanels).Files.Count);   // and this version reads it
+
+      Assert.Equal(2, DataBackup.VersionFor(new[] { "OpenHardwareMonitor.config", "history/series.json" }));
+      Assert.Equal(1, DataBackup.VersionFor(new[] { "OpenHardwareMonitor.config", "Certificates/a.html" }));
+    }
+
+    [Fact]
+    public void Version1BackupsAreStillRead() {
+      string zip = MakeZip((DataBackup.ManifestName, Manifest(Entry("drive-wear.json", "{}"), version: 1)),
+        ("drive-wear.json", "{}"));
+      Assert.Single(DataBackup.Read(zip).Files);
     }
 
     [Fact]

@@ -57,7 +57,10 @@ namespace OpenHardwareMonitor.Utilities {
         EnergyReport? energyReport = energy != null && energy.Enabled ? EnergyReportOrNull() : null;
         CoolingReport? cooling = CoolingHealth?.LatestReport;
         IReadOnlyList<AlertRecord>? alerts = Alerts?.GetRecentAlerts();
-        RemoteSummary summary = RemoteSummaryBuilder.Build(Environment.MachineName, GetVersion(),
+        // The name the user chose for this PC, else the computer name; only
+        // devices with the pairing code see it (as in data.json).
+        string machine = PcDisplayName.ForSummary(settings.GetValue(PcDisplayName.Setting, ""), Environment.MachineName);
+        RemoteSummary summary = RemoteSummaryBuilder.Build(machine, GetVersion(),
           DateTimeOffset.Now, chips.Cpu, chips.Gpu, energyReport, cooling, alerts);
         body = RemoteSummaryFormat.ToUtf8Bytes(summary);
       } catch (Exception) {

@@ -56,6 +56,11 @@ namespace OpenHardwareMonitor.Hardware.Remote {
     public const int ApiVersion = 1;
     public const string Kind = "ohm-bench-summary";
 
+    /// <summary>
+    /// The name chosen under Settings › Integrations › Other PCs › Name for
+    /// other devices, else the Windows computer name. The summary needs the
+    /// pairing code from other devices, like data.json (<see cref="PcDisplayName.ForSummary"/>).
+    /// </summary>
     public string Machine { get; init; } = "";
     public string Version { get; init; } = "";
     public DateTimeOffset? Timestamp { get; init; }
