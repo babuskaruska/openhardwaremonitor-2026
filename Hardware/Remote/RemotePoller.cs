@@ -78,22 +78,28 @@ namespace OpenHardwareMonitor.Hardware.Remote {
     }
 
     public async Task<RemoteFetchResult> GetAsync(Uri uri, string token, CancellationToken cancellation) {
+      // HttpClient.Timeout ends when the headers arrive (ResponseHeadersRead);
+      // this one also bounds reading the body, so a PC that trickles its
+      // answer a byte at a time cannot hold the request open.
+      using (CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
       using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri)) {
+        deadline.CancelAfter(TotalTimeout);
+        CancellationToken reading = deadline.Token;
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         try {
           using (HttpResponseMessage response = await client.SendAsync(request,
-            HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false)) {
+            HttpCompletionOption.ResponseHeadersRead, reading).ConfigureAwait(false)) {
             int status = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode)
               return new RemoteFetchResult { StatusCode = status };
             long? length = response.Content.Headers.ContentLength;
             if (length.HasValue && length.Value > maxBytes)
               return new RemoteFetchResult { StatusCode = status, Error = "The answer was too large." };
-            using (Stream stream = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false)) {
+            using (Stream stream = await response.Content.ReadAsStreamAsync(reading).ConfigureAwait(false)) {
               byte[] buffer = new byte[maxBytes + 1];
               int total = 0, read;
               while (total < buffer.Length &&
-                (read = await stream.ReadAsync(buffer.AsMemory(total), cancellation).ConfigureAwait(false)) > 0)
+                (read = await stream.ReadAsync(buffer.AsMemory(total), reading).ConfigureAwait(false)) > 0)
                 total += read;
               if (total > maxBytes)
                 return new RemoteFetchResult { StatusCode = status, Error = "The answer was too large." };

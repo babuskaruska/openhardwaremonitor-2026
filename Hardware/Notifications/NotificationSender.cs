@@ -45,8 +45,9 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
   /// Sends notifications over HTTPS with strict limits: a 10-second
   /// timeout, at most <see cref="NotificationPayloads.MaxBodyBytes"/> out
   /// and <see cref="MaxResponseBytes"/> read back, no cookies, no proxy
-  /// credentials, and redirects followed by hand only to the same host and
-  /// never from HTTPS to HTTP (at most three).
+  /// credentials, and redirects followed by hand only when they keep the
+  /// POST (307 and 308), only to the same host and never from HTTPS to HTTP
+  /// (at most three).
   /// </summary>
   public sealed class HttpNotificationSender : INotificationSender, IDisposable {
 
@@ -55,11 +56,13 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     private readonly HttpClient client;
+    private readonly TimeSpan deadline;
 
     public HttpNotificationSender() : this(null) { }
 
-    /// <summary>With a handler of the test's own (a fake server).</summary>
-    internal HttpNotificationSender(HttpMessageHandler? handler) {
+    /// <summary>With a handler of the test's own (a fake server) and, for the tests, a shorter deadline.</summary>
+    internal HttpNotificationSender(HttpMessageHandler? handler, TimeSpan? deadline = null) {
+      this.deadline = deadline ?? Timeout;
       handler ??= new SocketsHttpHandler {
         AllowAutoRedirect = false,
         UseCookies = false,
@@ -69,7 +72,7 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
         AutomaticDecompression = DecompressionMethods.None
       };
       client = new HttpClient(handler) {
-        Timeout = Timeout,
+        Timeout = this.deadline,
         MaxResponseContentBufferSize = MaxResponseBytes
       };
       Version? version = typeof(HttpNotificationSender).Assembly.GetName().Version;
@@ -82,6 +85,13 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
         return new SendResult(false, "The message is too large to send.");
       Uri uri = request.Uri;
       string host = NotificationUrlPolicy.Describe(uri);
+      // HttpClient.Timeout stops at the headers (ResponseHeadersRead) and
+      // restarts on every redirect; this bounds the whole send, reading the
+      // answer included, so a server that trickles its answer cannot hold
+      // the queue (later alerts wait behind this one).
+      using CancellationTokenSource bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+      bounded.CancelAfter(deadline);
+      CancellationToken token = bounded.Token;
       try {
         for (int hop = 0; hop <= MaxRedirects; hop++) {
           using (HttpRequestMessage message = new HttpRequestMessage(HttpMethod.Post, uri)) {
@@ -91,8 +101,14 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
             foreach (KeyValuePair<string, string> header in request.Headers)
               message.Headers.TryAddWithoutValidation(header.Key, header.Value);
             using (HttpResponseMessage response = await client.SendAsync(message,
-              HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false)) {
+              HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false)) {
               int status = (int)response.StatusCode;
+              if (status >= 300 && status < 400 && !IsRepeatableRedirect(status))
+                // 301, 302 and 303 tell a client to repeat a POST as a GET
+                // (or leave it undefined); re-posting the alert there could
+                // send it twice or to a page that was never meant to take it.
+                return new SendResult(false, host + " moved the address (" +
+                  status.ToString(CultureInfo.InvariantCulture) + "); not followed. Enter the new address.", status);
               if (status >= 300 && status < 400 && response.Headers.Location != null) {
                 Uri next = response.Headers.Location.IsAbsoluteUri ? response.Headers.Location
                   : new Uri(uri, response.Headers.Location);
@@ -102,7 +118,7 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
                 continue;
               }
               // Read a little of the answer, never more, for the error text.
-              string body = await ReadCapped(response, cancellation).ConfigureAwait(false);
+              string body = await ReadCapped(response, token).ConfigureAwait(false);
               if (response.IsSuccessStatusCode)
                 return new SendResult(true, "Delivered to " + host + ".", status);
               return new SendResult(false, DescribeStatus(host, status, body), status);
@@ -117,6 +133,14 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
       } catch (Exception ex) when (ex is IOException || ex is InvalidOperationException || ex is FormatException) {
         return new SendResult(false, "Could not send to " + host + ".");
       }
+    }
+
+    /// <summary>
+    /// Only 307 and 308 promise that the same POST may be sent again to the
+    /// new address; every other redirect is reported, not followed.
+    /// </summary>
+    internal static bool IsRepeatableRedirect(int status) {
+      return status == 307 || status == 308;
     }
 
     private static async Task<string> ReadCapped(HttpResponseMessage response, CancellationToken cancellation) {

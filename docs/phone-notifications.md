@@ -56,5 +56,7 @@ messages, and the sensor thread never waits for the network.
   field), and so is anything that is not http or https.
 - Requests time out after 10 seconds. At most 16 KB goes out and 1 KB of the
   answer is read. There are no cookies.
-- Redirects are followed by hand, at most three, only to the same host, and
-  never from HTTPS to HTTP.
+- Redirects are followed by hand, at most three, only when they keep the
+  POST (307 and 308), only to the same host, and never from HTTPS to HTTP.
+  A 301, 302 or 303 is reported ("moved the address") and the message is not
+  sent again; enter the new address.
