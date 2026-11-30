@@ -183,7 +183,7 @@ namespace OpenHardwareMonitor.GUI {
       if (splitContainer.Visible)
         treeView.Invalidate();
       try { systemTray.Redraw(); } catch (Exception ex) { NonFatalErrors.Report("Tray icons", ex); }
-      try { gadget?.Redraw(); } catch (Exception ex) { NonFatalErrors.Report("Desktop gadget", ex); }
+      try { widgets?.Update(); } catch (Exception ex) { NonFatalErrors.Report("Desktop widgets", ex); }
       try { if (fansPage != null && fansPage.Visible) fansPage.UpdateValues(); } catch (Exception ex) { NonFatalErrors.Report("Fans page", ex); }
       try { if (settingsPage != null && settingsPage.Visible) settingsPage.RefreshValues(); } catch (Exception ex) { NonFatalErrors.Report("Settings page", ex); }
       try { if (lightingPage != null && lightingPage.Visible) lightingPage.UpdateValues(); } catch (Exception ex) { NonFatalErrors.Report("Lighting page", ex); }

@@ -245,7 +245,7 @@ namespace OpenHardwareMonitor.GUI {
       this.resetMinMaxMenuItem.Click += new System.EventHandler(this.resetMinMaxMenuItem_Click);
       this.hiddenMenuItem.Text = "Show Hidden Sensors";
       this.plotMenuItem.Text = "Show Plot";
-      this.gadgetMenuItem.Text = "Show Gadget";
+      this.gadgetMenuItem.Text = "Show Desktop Widgets";
       this.columnsMenuItem.Text = "Columns";
       this.columnsMenuItem.DropDownItems.AddRange(new ToolStripItem[] {
         this.valueMenuItem,

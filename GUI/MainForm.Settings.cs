@@ -29,6 +29,7 @@ namespace OpenHardwareMonitor.GUI {
   internal static class SettingsCategories {
     public const string General = "general";
     public const string Appearance = "appearance";
+    public const string Widgets = "widgets";
     public const string Access = "access";
     public const string Fans = "fans";
     public const string Lighting = "lighting";
@@ -107,11 +108,19 @@ namespace OpenHardwareMonitor.GUI {
         "not changed.";
 
       SettingsCategory appearance = page.AddCategory(SettingsCategories.Appearance, "Appearance",
-        "Theme, motion, the sensor list and the desktop gadget.", SettingsGlyph.Appearance, BuildAppearanceSettings);
+        "Theme, motion and the sensor list.", SettingsGlyph.Appearance, BuildAppearanceSettings);
       appearance.Reset = ResetAppearanceSettings;
-      appearance.ResetSummary = "The theme follows Windows (after a restart), animations go on, the sensor list " +
-        "shows the Value and Max columns and the marks for estimates without hidden sensors, and the desktop gadget " +
-        "is closed. Sensor customizations are kept.";
+      appearance.ResetSummary = "The theme follows Windows (after a restart), animations go on, and the sensor " +
+        "list shows the Value and Max columns and the marks for estimates without hidden sensors. Sensor " +
+        "customizations are kept.";
+
+      SettingsCategory widgetsCategory = page.AddCategory(SettingsCategories.Widgets, "Desktop widgets",
+        "Live readings on the desktop: processor, graphics, memory, drives, network, power and cost, or any " +
+        "sensors you pick.", SettingsGlyph.Widgets, BuildWidgetSettings); // MainForm.Widgets.cs
+      widgetsCategory.Keywords = "gadget widget desktop";
+      widgetsCategory.Reset = ResetWidgetSettings; // MainForm.Widgets.cs
+      widgetsCategory.ResetSummary = "The widgets are switched off, click-through goes off, and snapping and " +
+        "hiding during full-screen games go on. Your widgets and their places are kept.";
 
       SettingsCategory access = page.AddCategory(SettingsCategories.Access, "Hardware access",
         "How deep OHM Bench can read, and which hardware it reads at all.", SettingsGlyph.Access,
@@ -321,15 +330,6 @@ namespace OpenHardwareMonitor.GUI {
       list.AddToggle("Show hidden sensors", "Include sensors hidden by default or by you.",
         () => showHiddenSensors.Value, value => showHiddenSensors.Value = value);
       BuildSensorCustomizationSettings(page);
-
-      if (gadget != null) {
-        SettingsSection desktop = page.AddSection("Desktop gadget");
-        desktop.AddToggle("Desktop gadget",
-          "A small window on the desktop with the sensors you choose (right-click a sensor and choose " +
-          "“Show in gadget”). Its size and opacity are in its own right-click menu.",
-          () => showGadget.Value, value => showGadget.Value = value);
-        desktop.KeywordsForLastRow("widget");
-      }
     }
 
     private void SetAnimations(bool value) {
@@ -346,7 +346,6 @@ namespace OpenHardwareMonitor.GUI {
       showAverage.Value = false;
       ShowMarks = true;
       showHiddenSensors.Value = false;
-      showGadget.Value = false;
       UpdateRestartNotice();
     }
 

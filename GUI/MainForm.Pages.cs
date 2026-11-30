@@ -191,8 +191,8 @@ namespace OpenHardwareMonitor.GUI {
         delegate { ShowPcs(); })); // MainForm.MultiPc.cs
       menu.Items.Add(new ToolStripMenuItem("Timeline", null,
         delegate { ShowTimelinePage(); })); // MainForm.LongHistory.cs
-      if (gadget != null)
-        menu.Items.Add(CheckItem("Show desktop gadget", showGadget.Value,
+      if (widgets != null)
+        menu.Items.Add(CheckItem("Show desktop widgets", showGadget.Value,
           value => showGadget.Value = value));
       menu.Items.Add(CheckItem("Show hidden sensors", showHiddenSensors.Value,
         value => showHiddenSensors.Value = value));

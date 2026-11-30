@@ -35,7 +35,6 @@ namespace OpenHardwareMonitor.GUI {
     private SystemTray systemTray;    
     private StartupManager startupManager = new StartupManager();
     private UpdateVisitor updateVisitor = new UpdateVisitor();
-    private SensorGadget gadget;
 
     private UserOption showHiddenSensors;
     private UserOption showValue;
@@ -150,9 +149,7 @@ namespace OpenHardwareMonitor.GUI {
           DpiHelper.LogicalToDeviceUnits(1),
           DpiHelper.LogicalToDeviceUnits(18)); 
 
-        gadget = new SensorGadget(computer, settings, unitManager);
-        gadget.HideShowCommand += hideShowClick;
-
+        InitializeWidgets(); // MainForm.Widgets.cs
       }
 
       logger = new Logger(computer);
@@ -266,8 +263,8 @@ namespace OpenHardwareMonitor.GUI {
       showGadget = new UserOption("gadgetMenuItem", false, gadgetMenuItem,
         settings);
       showGadget.Changed += delegate(object sender, EventArgs e) {
-        if (gadget != null) 
-          gadget.Visible = showGadget.Value;
+        if (widgets != null)
+          widgets.Visible = showGadget.Value;
       };
 
       celsiusMenuItem.Checked = 
@@ -676,18 +673,7 @@ namespace OpenHardwareMonitor.GUI {
             };
             treeContextMenu.Items.Add(item);
           }
-          if (gadget != null) {
-            ToolStripMenuItem item = new ToolStripMenuItem("Show in gadget");
-            item.Checked = gadget.Contains(node.Sensor);
-            item.Click += delegate(object obj, EventArgs args) {
-              if (item.Checked) {
-                gadget.Remove(node.Sensor);
-              } else {
-                gadget.Add(node.Sensor);
-              }
-            };
-            treeContextMenu.Items.Add(item);
-          }
+          AddWidgetMenuItems(treeContextMenu, node.Sensor); // MainForm.Widgets.cs
           AddIntegrationMenuItems(treeContextMenu, node.Sensor); // MainForm.Integrations.cs
           if (node.Sensor.Control != null) {
             treeContextMenu.Items.Add(new ToolStripSeparator());

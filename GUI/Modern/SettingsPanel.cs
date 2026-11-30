@@ -734,6 +734,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RefreshValues();
     }
 
+    /// <summary>Re-reads the title of the row added last on every refresh (rows that stand for list items).</summary>
+    public void TitleForLastRow(Func<string> title) {
+      LastRow.TitleProvider = title;
+      LastRow.RefreshValues();
+    }
+
     /// <summary>More words the row added last is found by, such as "fahrenheit" for the unit.</summary>
     public void KeywordsForLastRow(string keywords) {
       LastRow.Keywords = keywords;
@@ -938,7 +944,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
 
-    private readonly string title;
+    private string title;
     private string? description;
     private readonly ModernControl? editor;
     private readonly Action? refresh;
@@ -966,6 +972,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public bool Syncing { get; private set; }
 
     public Func<string>? DescriptionProvider { get; set; }
+
+    /// <summary>Re-reads the title on every refresh, for rows that stand for an item of a list.</summary>
+    public Func<string>? TitleProvider { get; set; }
 
     /// <summary>The labels of a choice, which the search also looks at.</summary>
     public string? Options { get; set; }
@@ -1040,6 +1049,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
       }
       refresh?.Invoke();
+      if (TitleProvider != null) {
+        string text = TitleProvider();
+        if (text != title) {
+          title = text;
+          AccessibleName = text;
+          Invalidate();
+        }
+      }
       if (DescriptionProvider != null) {
         string text = DescriptionProvider();
         if (text != description) {
