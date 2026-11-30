@@ -16,19 +16,27 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Xml;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Reports {
 
-  /// <summary>One line of the inventory: "BIOS version: F14".</summary>
+  /// <summary>
+  /// One line of the inventory: "BIOS version: F14". Label and value are
+  /// English (they are looked up, compared and exported); <see cref="Text"/>
+  /// is the value as shown, in the interface language.
+  /// </summary>
   public sealed class InventoryField {
-    public InventoryField(string label, string value, bool serialNumber = false) {
+    public InventoryField(string label, string value, bool serialNumber = false, string? text = null) {
       Label = label;
       Value = value;
       IsSerialNumber = serialNumber;
+      Text = text ?? value;
     }
 
     public string Label { get; }
     public string Value { get; }
+    /// <summary>The value in the interface language; the same as <see cref="Value"/> in English.</summary>
+    public string Text { get; }
     /// <summary>True for serial numbers and other identifiers of this one machine (only present when asked for).</summary>
     public bool IsSerialNumber { get; }
   }
@@ -45,6 +53,22 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public InventoryGroup Add(string label, string? value, bool serialNumber = false) {
       if (!string.IsNullOrWhiteSpace(value))
         Fields.Add(new InventoryField(label, value!.Trim(), serialNumber));
+      return this;
+    }
+
+    /// <summary>
+    /// Adds a value made with Tr: kept in English as the value, and in the
+    /// interface language as the text shown.
+    /// </summary>
+    public InventoryGroup AddText(string label, Func<string?> text, bool serialNumber = false) {
+      string? shown = text();
+      string? english = shown;
+      if (!Translations.Current.IsSource)
+        using (Translations.Scope(Catalog.English))
+          english = text();
+      if (!string.IsNullOrWhiteSpace(english))
+        Fields.Add(new InventoryField(label, english!.Trim(), serialNumber,
+          string.IsNullOrWhiteSpace(shown) ? null : shown!.Trim()));
       return this;
     }
   }
@@ -77,6 +101,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         foreach (InventoryField f in g.Fields)
           if (f.Label == label)
             return f.Value;
+      return null;
+    }
+
+    /// <summary>Like <see cref="Find"/>, the value as shown (in the interface language).</summary>
+    public string? FindText(string label) {
+      foreach (InventoryGroup g in Groups)
+        foreach (InventoryField f in g.Fields)
+          if (f.Label == label)
+            return f.Text;
       return null;
     }
   }
@@ -127,39 +160,148 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       return FileStem + localTime.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + extension;
     }
 
+    /// <summary>
+    /// A section title, group title or field label (English in the data, as
+    /// they are looked up and exported) in the interface language.
+    /// </summary>
+    public static string Text(string english) {
+      switch (english) {
+        // sections
+        case "System": return Tr("System");
+        case "Motherboard and BIOS": return Tr("Motherboard and BIOS");
+        case "Processor": return Tr("Processor");
+        case "Memory": return Tr("Memory");
+        case "Graphics": return Tr("Graphics");
+        case "Storage": return Tr("Storage");
+        case "Network": return Tr("Network");
+        case "Battery": return Tr("Battery");
+        case "Coolers, power supplies and controllers": return Tr("Coolers, power supplies and controllers");
+        case "Sensor access": return Tr("Sensor access");
+        // groups
+        case "Computer": return Tr("Computer");
+        case "Firmware": return Tr("Firmware");
+        case "Board": return Tr("Board");
+        case "Sensor chips": return Tr("Sensor chips");
+        case "Identification": return Tr("Identification");
+        case "Caches": return Tr("Caches");
+        case "Instruction sets": return Tr("Instruction sets");
+        case "Summary": return Tr("Summary");
+        case "Graphics card": return Tr("Graphics card");
+        case "Sensors": return Tr("Sensors");
+        case "Drive": return Tr("Drive");
+        case "Adapter": return Tr("Adapter");
+        case "Device": return Tr("Device");
+        case "Access": return Tr("Access");
+        case "PawnIO driver": return Tr("PawnIO driver");
+        case "SPD timings": return Tr("SPD timings");
+        case "Health (SMART)": return Tr("Health (SMART)");
+        case "Driver": return Tr("Driver");
+        // labels
+        case "Version": return Tr("Version");
+        case "Build": return Tr("Build");
+        case "Architecture": return Tr("Architecture");
+        case "Running for": return Tr("Running for");
+        case "Logical processors": return Tr("Logical processors");
+        case "Runtime": return Tr("Runtime");
+        case "Process": return Tr("Process");
+        case "Manufacturer": return Tr("Manufacturer");
+        case "Product": return Tr("Product");
+        case "Family": return Tr("Family");
+        case "Serial number": return Tr("Serial number");
+        case "BIOS version": return Tr("BIOS version");
+        case "BIOS date": return Tr("BIOS date");
+        case "Embedded controller": return Tr("Embedded controller");
+        case "Sensor chip": return Tr("Sensor chip");
+        case "Base clock": return Tr("Base clock");
+        case "Supported": return Tr("Supported");
+        case "Installed": return Tr("Installed");
+        case "Modules": return Tr("Modules");
+        case "Speed": return Tr("Speed");
+        case "Usable by Windows": return Tr("Usable by Windows");
+        case "Vendor": return Tr("Vendor");
+        case "Video memory": return Tr("Video memory");
+        case "Type": return Tr("Type");
+        case "Capacity": return Tr("Capacity");
+        case "Interface": return Tr("Interface");
+        case "Name": return Tr("Name");
+        case "Addresses": return Tr("Addresses");
+        case "Designed capacity": return Tr("Designed capacity");
+        case "Full charge capacity": return Tr("Full charge capacity");
+        case "Wear": return Tr("Wear");
+        case "Charge now": return Tr("Charge now");
+        case "Kind": return Tr("Kind");
+        case "Through": return Tr("Through");
+        case "Administrator": return Tr("Administrator");
+        case "Missing": return Tr("Missing");
+        case "Timings": return Tr("Timings");
+        case "Readings": return Tr("Readings");
+        case "Health": return Tr("Health");
+        case "Life remaining": return Tr("Life remaining");
+        case "Written": return Tr("Written");
+        case "Powered on": return Tr("Powered on");
+        case "Media errors": return Tr("Media errors");
+        case "Unsafe shutdowns": return Tr("Unsafe shutdowns");
+        case "Available spare": return Tr("Available spare");
+        case "Temperature now": return Tr("Temperature now");
+        case "Driver date": return Tr("Driver date");
+        case "Link supported": return Tr("Link supported");
+        case "Link now": return Tr("Link now");
+        case "Module": return Tr("Module");
+        // product names, and the groups and labels of a part's spec sheet (from the part's own file)
+        default: return Tr(english);
+      }
+    }
+
     // ---- text summary ------------------------------------------------------------------
 
-    /// <summary>A few lines for a forum post or a sales listing: the main parts and Windows.</summary>
-    public string ToSummary() {
+    /// <summary>
+    /// A few lines for a forum post or a sales listing: the main parts and
+    /// Windows. Always English: code reads it back ("Label: value" lines,
+    /// the last one starting "Report:"). <see cref="ToSummary(bool)"/> gives
+    /// it in the interface language.
+    /// </summary>
+    public string ToSummary() => ToSummary(false);
+
+    /// <summary>The summary, in the interface language when <paramref name="translated"/>, else in English.</summary>
+    public string ToSummary(bool translated) {
+      if (!translated && !Translations.Current.IsSource)
+        using (Translations.Scope(Catalog.English))
+          return Summary(false);
+      return Summary(translated);
+    }
+
+    private string Summary(bool translated) {
       StringBuilder sb = new StringBuilder();
       void Line(string label, string? value) {
         if (!string.IsNullOrWhiteSpace(value))
           sb.Append(label).Append(": ").Append(value).Append("\r\n");
       }
+      string? Get(InventoryDevice d, string label) => translated ? d.FindText(label) : d.Find(label);
       InventoryDevice? os = Find("system")?.Devices.Count > 0 ? Find("system")!.Devices[0] : null;
-      Line("Windows", os == null ? null : Join(os.Find("Windows"), os.Find("Version"), os.Find("Build") is string b ? "build " + b : null));
+      Line("Windows", os == null ? null : Join(Get(os, "Windows"), Get(os, "Version"),
+        Get(os, "Build") is string b ? TrF("build {0}", b) : null));
       foreach (InventoryDevice d in Find("cpu")?.Devices ?? new List<InventoryDevice>())
-        Line("Processor", Join(d.Name, d.Find("Cores") is string c ? c + " cores" : null, d.Find("Threads") is string t ? t + " threads" : null));
+        Line(Tr("Processor"), Join(d.Name, Get(d, "Cores") is string c ? TrF("{0} cores", c) : null,
+          Get(d, "Threads") is string t ? TrF("{0} threads", t) : null));
       InventoryDevice? board = Find("board")?.Devices.Count > 0 ? Find("board")!.Devices[0] : null;
       if (board != null) {
-        Line("Motherboard", board.Name);
-        Line("BIOS", Join(board.Find("BIOS version"), board.Find("BIOS date")));
+        Line(Tr("Motherboard"), board.Name);
+        Line("BIOS", Join(Get(board, "BIOS version"), Get(board, "BIOS date")));
       }
       InventorySection? memory = Find("memory");
       if (memory != null && memory.Devices.Count > 0) {
         InventoryDevice m = memory.Devices[0];
-        Line("Memory", Join(m.Find("Installed"), m.Find("Modules"), m.Find("Speed")));
+        Line(Tr("Memory"), Join(Get(m, "Installed"), Get(m, "Modules"), Get(m, "Speed")));
       }
       foreach (InventoryDevice d in Find("gpu")?.Devices ?? new List<InventoryDevice>())
-        Line("Graphics", Join(d.Name, d.Find("Video memory"), d.Find("Driver") is string v ? "driver " + v : null));
+        Line(Tr("Graphics"), Join(d.Name, Get(d, "Video memory"), Get(d, "Driver") is string v ? TrF("driver {0}", v) : null));
       foreach (InventoryDevice d in Find("storage")?.Devices ?? new List<InventoryDevice>())
-        Line("Drive", Join(d.Name, d.Find("Capacity"), d.Find("Interface"), d.Find("Health")));
+        Line(Tr("Drive"), Join(d.Name, Get(d, "Capacity"), Get(d, "Interface"), Get(d, "Health")));
       foreach (InventoryDevice d in Find("battery")?.Devices ?? new List<InventoryDevice>())
-        Line("Battery", Join(d.Name, d.Find("Wear")));
+        Line(Tr("Battery"), Join(d.Name, Get(d, "Wear")));
       InventoryDevice? access = Find("access")?.Devices.Count > 0 ? Find("access")!.Devices[0] : null;
-      Line("Sensor access", access?.Find("Access"));
-      sb.Append("Report: OHM Bench ").Append(AppVersion).Append(", ")
-        .Append(CreatedUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append("\r\n");
+      Line(Tr("Sensor access"), access == null ? null : Get(access, "Access"));
+      sb.Append(TrF("Report: OHM Bench {0}, {1}", AppVersion, CreatedUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).Append("\r\n");
       return sb.ToString();
     }
 
@@ -269,7 +411,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// <summary>A self-contained page in the Bench style that follows the reader's light or dark setting.</summary>
     public string ToHtml() {
       StringBuilder sb = new StringBuilder();
-      ReportHtml.Begin(sb, "Hardware report", "Hardware report",
+      ReportHtml.Begin(sb, Tr("Hardware report"), Tr("Hardware report"),
         "OHM Bench " + AppVersion + " · " + ReportHtml.Date(CreatedUtc));
 
       // A table of contents as chips, so a long report is easy to move through.
@@ -282,14 +424,14 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           sb.Append(' ');
         first = false;
         sb.Append("<a class=\"chip\" style=\"text-decoration:none\" href=\"#").Append(ReportHtml.E(s.Id)).Append("\">")
-          .Append(ReportHtml.E(s.Title)).Append("</a>");
+          .Append(ReportHtml.E(Text(s.Title))).Append("</a>");
       }
       sb.Append("</nav>\n");
 
       foreach (InventorySection s in Sections) {
         if (s.Devices.Count == 0)
           continue;
-        sb.Append("<section class=\"card\" id=\"").Append(ReportHtml.E(s.Id)).Append("\"><h2>").Append(ReportHtml.E(s.Title)).Append("</h2>\n");
+        sb.Append("<section class=\"card\" id=\"").Append(ReportHtml.E(s.Id)).Append("\"><h2>").Append(ReportHtml.E(Text(s.Title))).Append("</h2>\n");
         foreach (InventoryDevice d in s.Devices) {
           sb.Append("<h3><span class=\"chip\">").Append(ReportHtml.E(d.Kind)).Append("</span> ").Append(ReportHtml.E(d.Name)).Append("</h3>\n");
           sb.Append("<table>");
@@ -297,13 +439,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
             if (g.Fields.Count == 0)
               continue;
             if (d.Groups.Count > 1)
-              sb.Append("<tr><th colspan=\"2\">").Append(ReportHtml.E(g.Title)).Append("</th></tr>");
+              sb.Append("<tr><th colspan=\"2\">").Append(ReportHtml.E(Text(g.Title))).Append("</th></tr>");
             foreach (InventoryField f in g.Fields) {
-              sb.Append("<tr><td class=\"k\">").Append(ReportHtml.E(f.Label)).Append("</td><td>");
+              sb.Append("<tr><td class=\"k\">").Append(ReportHtml.E(Text(f.Label))).Append("</td><td>");
               if (f.IsSerialNumber)
-                sb.Append("<code>").Append(ReportHtml.E(f.Value)).Append("</code>");
+                sb.Append("<code>").Append(ReportHtml.E(f.Text)).Append("</code>");
               else
-                sb.Append(ReportHtml.E(f.Value));
+                sb.Append(ReportHtml.E(f.Text));
               sb.Append("</td></tr>");
             }
           }
@@ -312,10 +454,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         sb.Append("</section>\n");
       }
 
-      sb.Append("<footer><p>").Append(IncludesSerialNumbers
-        ? "Serial numbers are included because they were asked for. Share this file only with people who need them."
-        : "No user name, computer name or serial numbers are in this report.")
-        .Append(" Made on this PC by OHM Bench; nothing was sent anywhere.</p></footer>\n");
+      sb.Append("<footer><p>").Append(ReportHtml.T(IncludesSerialNumbers
+        ? Tr("Serial numbers are included because they were asked for. Share this file only with people who need them.")
+        : Tr("No user name, computer name or serial numbers are in this report.")))
+        .Append(' ').Append(ReportHtml.T(Tr("Made on this PC by OHM Bench; nothing was sent anywhere."))).Append("</p></footer>\n");
       ReportHtml.End(sb);
       return sb.ToString();
     }

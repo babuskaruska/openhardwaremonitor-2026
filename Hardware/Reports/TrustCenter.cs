@@ -90,134 +90,136 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     public static List<TrustLine> Access(TrustState s) {
       List<TrustLine> list = new List<TrustLine>();
-      list.Add(new TrustLine("Access now", s.Tier == AccessTier.Deep, s.Tier == AccessTier.Deep ? "Full" : "Basic",
+      list.Add(new TrustLine(Tr("Access now"), s.Tier == AccessTier.Deep, s.Tier == AccessTier.Deep ? Tr("Full") : Tr("Basic"),
         s.Tier == AccessTier.Deep
-          ? "Reads processor, motherboard and memory sensors through " + (s.Backend.Length > 0 ? s.Backend : "PawnIO") + ", plus everything in Basic."
-          : "Reads graphics cards, drives, batteries, USB devices and Windows counters. Processor, motherboard and memory " +
-            "sensors need the PawnIO driver and administrator rights."));
+          ? TrF("Reads processor, motherboard and memory sensors through {0}, plus everything in Basic.", s.Backend.Length > 0 ? s.Backend : "PawnIO")
+          : Tr("Reads graphics cards, drives, batteries, USB devices and Windows counters. Processor, motherboard and memory " +
+            "sensors need the PawnIO driver and administrator rights.")));
       PawnIoSetupStatus? p = s.PawnIo;
       if (p != null) {
         string signature = "";
         if (s.DriverSignature.HasValue) {
           (bool signed, bool valid, string? signer) = s.DriverSignature.Value;
-          signature = !signed ? " Its signature is checked by Windows through the driver store."
-            : valid ? " Signed by " + (signer ?? "its publisher") + "; Windows accepts the signature."
-            : " Signed by " + (signer ?? "its publisher") + ", but the signature could not be confirmed.";
+          signature = " " + (!signed ? Tr("Its signature is checked by Windows through the driver store.")
+            : valid ? TrF("Signed by {0}; Windows accepts the signature.", signer ?? Tr("its publisher"))
+            : TrF("Signed by {0}, but the signature could not be confirmed.", signer ?? Tr("its publisher")));
         }
-        list.Add(new TrustLine("PawnIO driver", p.DriverInstalled, p.DriverInstalled ? "Installed" : "Not installed",
+        list.Add(new TrustLine(Tr("PawnIO driver"), p.DriverInstalled, p.DriverInstalled ? Tr("Installed") : Tr("Not installed"),
           p.DriverInstalled
-            ? "Version " + (p.DriverVersion ?? "unknown") + ". An open-source driver by its own authors; OHM Bench " +
-              "ships no driver of its own and only runs PawnIO's signed modules." + signature
-            : "Not installed: no driver is used. Settings › Hardware access can set it up when you want full access."));
+            ? TrF("Version {0}. An open-source driver by its own authors; OHM Bench " +
+              "ships no driver of its own and only runs PawnIO's signed modules.", p.DriverVersion ?? Tr("unknown")) + signature
+            : Tr("Not installed: no driver is used. Settings › Hardware access can set it up when you want full access.")));
       }
-      list.Add(new TrustLine("Administrator rights", s.Elevated, s.Elevated ? "Yes" : "No",
-        s.Elevated ? "Running as administrator, which PawnIO and fan control need."
-          : "Running with normal rights. Nothing here can change system settings."));
-      list.Add(new TrustLine("Game lab", false, "Graphics events",
-        "While a full-screen program is in front, reads Windows' present events (which programs draw frames, and " +
+      list.Add(new TrustLine(Tr("Administrator rights"), s.Elevated, s.Elevated ? Tr("Yes") : Tr("No"),
+        s.Elevated ? Tr("Running as administrator, which PawnIO and fan control need.")
+          : Tr("Running with normal rights. Nothing here can change system settings.")));
+      list.Add(new TrustLine(Tr("Game lab"), false, Tr("Graphics events"),
+        Tr("While a full-screen program is in front, reads Windows' present events (which programs draw frames, and " +
         "when) to measure the frame rate, the method PresentMon uses; nothing is injected into games. Only the game's " +
-        "file name, its name and the figures are kept, in game-sessions.json. Off under Settings › Game lab."));
+        "file name, its name and the figures are kept, in game-sessions.json. Off under Settings › Game lab.")));
       return list;
     }
 
     public static List<TrustLine> HardwareWrites(TrustState s) {
       List<TrustLine> list = new List<TrustLine>();
-      list.Add(new TrustLine("Fan speeds", s.FanControlOn && s.FansControlled > 0, s.FanControlOn ? "Allowed" : "Off",
-        !s.FanControlOn ? "OHM Bench does not change any fan. Turn fan control on under Settings › Fans."
-          : s.FansControlled == 0 ? "Every fan is on automatic, as the board or graphics card set it."
-          : s.FansControlled.ToString(C) + (s.FansControlled == 1 ? " fan follows" : " fans follow") +
-            " your curve or fixed speed. The rest stay automatic; closing the program returns them to automatic."));
-      list.Add(new TrustLine("RGB lighting", s.LightingOn, s.LightingOn ? "On" : "Off",
-        s.LightingOn ? "Sets the colours you chose, through OpenRGB or Windows Dynamic Lighting."
-          : "No lighting is changed."));
-      list.Add(new TrustLine("Everything else", false, "Read only",
-        "Sensors, drives, memory and firmware are only read. No settings, clocks, voltages or BIOS values are written."));
+      list.Add(new TrustLine(Tr("Fan speeds"), s.FanControlOn && s.FansControlled > 0, s.FanControlOn ? Tr("Allowed") : Tr("Off"),
+        !s.FanControlOn ? Tr("OHM Bench does not change any fan. Turn fan control on under Settings › Fans.")
+          : s.FansControlled == 0 ? Tr("Every fan is on automatic, as the board or graphics card set it.")
+          : TrN(s.FansControlled,
+            "{0} fan follows your curve or fixed speed. The rest stay automatic; closing the program returns them to automatic.",
+            "{0} fans follow your curve or fixed speed. The rest stay automatic; closing the program returns them to automatic.")));
+      list.Add(new TrustLine(Tr("RGB lighting"), s.LightingOn, s.LightingOn ? Tr("On") : Tr("Off"),
+        s.LightingOn ? Tr("Sets the colours you chose, through OpenRGB or Windows Dynamic Lighting.")
+          : Tr("No lighting is changed.")));
+      list.Add(new TrustLine(Tr("Everything else"), false, Tr("Read only"),
+        Tr("Sensors, drives, memory and firmware are only read. No settings, clocks, voltages or BIOS values are written.")));
       return list;
     }
 
     public static List<TrustLine> Network(TrustState s) {
       List<TrustLine> list = new List<TrustLine>();
       string last = s.LastUpdateCheck.HasValue
-        ? " Last check " + s.LastUpdateCheck.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm", C) + "." : "";
-      list.Add(new TrustLine("Update check", s.UpdateChecksOn, s.UpdateChecksOn ? "On, daily" : "Off",
-        "Asks GitHub (api.github.com) for the newest release of " + UpdateChecker.Repository +
-        "; sends nothing but the version in the request." + (s.AutoInstallOn ? " Installs updates by itself." : "") + last));
-      list.Add(new TrustLine("Exchange electricity prices", s.SpotPricesOn, s.SpotPricesOn ? "On" : "Off",
-        s.SpotPricesOn ? "Downloads hourly prices for " + (s.SpotArea ?? "your area") + " from a public price service (Elering or Energy-Charts)."
-          : "Only when the electricity price is set to the exchange price."));
-      list.Add(new TrustLine("Web server", s.WebServerOn, !s.WebServerOn ? "Off" : s.WebServerRemote ? "On, network" : "On, this PC only",
-        !s.WebServerOn ? "A dashboard and API for browsers and tools, when you turn it on."
-          : (s.WebServerRemote ? "Other devices can read your sensors on port " : "Only this PC can read your sensors on port ") +
-            s.WebServerPort.ToString(C) + "." + (s.WebServerRemote ? " They need the link with the access token." : "")));
-      list.Add(new TrustLine("Prometheus", s.WebServerOn && s.PrometheusOn, s.WebServerOn && s.PrometheusOn ? "On" : "Off",
-        "Sensor values for Prometheus on the web server's /metrics address."));
-      list.Add(new TrustLine("MQTT and Home Assistant", s.MqttOn, s.MqttOn ? "On" : "Off",
-        s.MqttOn ? "Sends sensor values to the MQTT broker you set." : "Sends sensor values to an MQTT broker, when you turn it on."));
+        ? " " + TrF("Last check {0}.", s.LastUpdateCheck.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm", C)) : "";
+      list.Add(new TrustLine(Tr("Update check"), s.UpdateChecksOn, s.UpdateChecksOn ? Tr("On, daily") : Tr("Off"),
+        TrF("Asks GitHub (api.github.com) for the newest release of {0}; sends nothing but the version in the request.", UpdateChecker.Repository) +
+        (s.AutoInstallOn ? " " + Tr("Installs updates by itself.") : "") + last));
+      list.Add(new TrustLine(Tr("Exchange electricity prices"), s.SpotPricesOn, s.SpotPricesOn ? Tr("On") : Tr("Off"),
+        s.SpotPricesOn ? TrF("Downloads hourly prices for {0} from a public price service (Elering or Energy-Charts).", s.SpotArea ?? Tr("your area"))
+          : Tr("Only when the electricity price is set to the exchange price.")));
+      string port = s.WebServerPort.ToString(C);
+      list.Add(new TrustLine(Tr("Web server"), s.WebServerOn, !s.WebServerOn ? Tr("Off") : s.WebServerRemote ? Tr("On, network") : Tr("On, this PC only"),
+        !s.WebServerOn ? Tr("A dashboard and API for browsers and tools, when you turn it on.")
+          : s.WebServerRemote ? TrF("Other devices can read your sensors on port {0}. They need the link with the access token.", port)
+          : TrF("Only this PC can read your sensors on port {0}.", port)));
+      list.Add(new TrustLine("Prometheus", s.WebServerOn && s.PrometheusOn, s.WebServerOn && s.PrometheusOn ? Tr("On") : Tr("Off"),
+        Tr("Sensor values for Prometheus on the web server's /metrics address.")));
+      list.Add(new TrustLine(Tr("MQTT and Home Assistant"), s.MqttOn, s.MqttOn ? Tr("On") : Tr("Off"),
+        s.MqttOn ? Tr("Sends sensor values to the MQTT broker you set.") : Tr("Sends sensor values to an MQTT broker, when you turn it on.")));
       bool phone = s.PhoneNotifications.Length > 0;
-      list.Add(new TrustLine("Phone notifications", phone, phone ? "On" : "Off",
-        phone ? "Sends alerts you chose to " + s.PhoneNotifications + ". Messages name the alert and the reading, never " +
-          "your user name; the computer's name only if you allowed it." + (s.PhoneLastResult != null ? " " + s.PhoneLastResult : "")
-          : "Sends alerts to ntfy, Discord, Home Assistant or a webhook, when you set one up."));
-      list.Add(new TrustLine("Grid CO₂ intensity", s.Co2HourlyOn, s.Co2HourlyOn ? "On" : "Off",
-        s.Co2HourlyOn ? "Downloads the hourly carbon intensity of the grid for " + (string.IsNullOrEmpty(s.Co2Country) ? "your country" : s.Co2Country) +
-          " from Energy-Charts (api.energy-charts.info) about once an hour; only the country is sent."
-          : "The CO₂ estimate uses a built-in yearly average, with no network, unless you choose hourly values."));
-      list.Add(new TrustLine("OpenRGB", s.OpenRgbOn, s.OpenRgbOn ? "On, this PC" : "Off",
-        "Talks to the OpenRGB program on this PC (localhost) to set lighting."));
-      list.Add(new TrustLine("PawnIO module download", false, "Only when you ask",
-        "Setting up full access downloads PawnIO's signed modules from GitHub (namazso/PawnIO.Modules), only after you agree."));
-      list.Add(new TrustLine("Nothing else", false, "",
-        "No telemetry, no accounts, no analytics. Report a problem and Export for AI write files; they only leave the PC if you send them."));
+      list.Add(new TrustLine(Tr("Phone notifications"), phone, phone ? Tr("On") : Tr("Off"),
+        phone ? TrF("Sends alerts you chose to {0}. Messages name the alert and the reading, never " +
+          "your user name; the computer's name only if you allowed it.", s.PhoneNotifications) + (s.PhoneLastResult != null ? " " + s.PhoneLastResult : "")
+          : Tr("Sends alerts to ntfy, Discord, Home Assistant or a webhook, when you set one up.")));
+      list.Add(new TrustLine(Tr("Grid CO₂ intensity"), s.Co2HourlyOn, s.Co2HourlyOn ? Tr("On") : Tr("Off"),
+        s.Co2HourlyOn ? TrF("Downloads the hourly carbon intensity of the grid for {0} from Energy-Charts (api.energy-charts.info) " +
+          "about once an hour; only the country is sent.", string.IsNullOrEmpty(s.Co2Country) ? Tr("your country") : s.Co2Country)
+          : Tr("The CO₂ estimate uses a built-in yearly average, with no network, unless you choose hourly values.")));
+      list.Add(new TrustLine("OpenRGB", s.OpenRgbOn, s.OpenRgbOn ? Tr("On, this PC") : Tr("Off"),
+        Tr("Talks to the OpenRGB program on this PC (localhost) to set lighting.")));
+      list.Add(new TrustLine(Tr("PawnIO module download"), false, Tr("Only when you ask"),
+        Tr("Setting up full access downloads PawnIO's signed modules from GitHub (namazso/PawnIO.Modules), only after you agree.")));
+      list.Add(new TrustLine(Tr("Nothing else"), false, "",
+        Tr("No telemetry, no accounts, no analytics. Report a problem and Export for AI write files; they only leave the PC if you send them.")));
       return list;
     }
 
     public static string UpdateVerification() {
-      return "Updates are signed and checked against the OHM Bench key. They come only from the releases at " +
-        ReleasesSource + ". Before an update is installed, the signature of the release's SHA256SUMS.txt is checked " +
+      return TrF("Updates are signed and checked against the OHM Bench key. They come only from the releases at " +
+        "{0}. Before an update is installed, the signature of the release's SHA256SUMS.txt is checked " +
         "and the download's SHA-256 checksum is compared with it; an unsigned or mismatching update is refused, and " +
-        "the previous version comes back if the new one does not start.";
+        "the previous version comes back if the new one does not start.", ReleasesSource);
     }
 
     public static string CodeSigning((bool Signed, bool Valid, string? Signer) signature) {
       if (signature.Signed && signature.Valid)
-        return "This copy is signed by " + (signature.Signer ?? "its publisher") + ".";
+        return TrF("This copy is signed by {0}.", signature.Signer ?? Tr("its publisher"));
       if (signature.Signed)
-        return "This copy carries a signature by " + (signature.Signer ?? "an unknown publisher") + " that Windows does not accept.";
-      return "Not code-signed yet: Windows may warn when it starts. Signing is planned (see the roadmap). Until then, " +
-        "compare the SHA-256 below with SHA256SUMS.txt on the release page.";
+        return TrF("This copy carries a signature by {0} that Windows does not accept.", signature.Signer ?? Tr("an unknown publisher"));
+      return Tr("Not code-signed yet: Windows may warn when it starts. Signing is planned (see the roadmap). Until then, " +
+        "compare the SHA-256 below with SHA256SUMS.txt on the release page.");
     }
 
     /// <summary>What a file or folder of the data folder holds, in words.</summary>
     public static string Describe(string name) {
       string n = name.ToLowerInvariant();
       switch (n) {
-        case "openhardwaremonitor.config": return "Settings, fan curves, alert rules and lighting profiles";
-        case "cooling-history.json": return "Cooling health: what was learned about your temperatures";
-        case "energy-history.json": return "Energy use per hour, day and month";
-        case "energy-prices.json": return "Downloaded electricity prices";
-        case "drive-wear.json": return "Drive wear: daily writes and health counters";
-        case "network-usage.json": return "Network data used per day";
-        case "throttle-log.json": return "Throttling log";
-        case "game-sessions.json": return "Game sessions: frame rate, temperatures, power and cost";
-        case "benchmarks.json": return "Benchmark and storage speed results";
-        case "stress-history.json": return "Stability test history";
+        case "openhardwaremonitor.config": return Tr("Settings, fan curves, alert rules and lighting profiles");
+        case "cooling-history.json": return Tr("Cooling health: what was learned about your temperatures");
+        case "energy-history.json": return Tr("Energy use per hour, day and month");
+        case "energy-prices.json": return Tr("Downloaded electricity prices");
+        case "drive-wear.json": return Tr("Drive wear: daily writes and health counters");
+        case "network-usage.json": return Tr("Network data used per day");
+        case "throttle-log.json": return Tr("Throttling log");
+        case "game-sessions.json": return Tr("Game sessions: frame rate, temperatures, power and cost");
+        case "benchmarks.json": return Tr("Benchmark and storage speed results");
+        case "stress-history.json": return Tr("Stability test history");
         case "app.log":
-        case "app.1.log": return "Application log (start, errors, what changed)";
-        case "sensors.history": return "Sensor history of the last 24 hours";
-        case "timeline.json": return "Timeline: hardware changes, tests and problems over time";
-        case "history": return "Long sensor history: chosen sensors for up to a year";
-        case "certificates": return "Stability certificates";
-        case "reports": return "PC health reports";
-        case "backups": return "Safety copies made before a restore";
-        case "crashes": return "Crash reports";
-        case "logs": return "Application log and sensor logs (CSV)";
-        case "pawniomodules": return "PawnIO modules you downloaded";
-        case "restore-pending": return "A restore that runs at the next start";
+        case "app.1.log": return Tr("Application log (start, errors, what changed)");
+        case "sensors.history": return Tr("Sensor history of the last 24 hours");
+        case "timeline.json": return Tr("Timeline: hardware changes, tests and problems over time");
+        case "history": return Tr("Long sensor history: chosen sensors for up to a year");
+        case "certificates": return Tr("Stability certificates");
+        case "reports": return Tr("PC health reports");
+        case "backups": return Tr("Safety copies made before a restore");
+        case "crashes": return Tr("Crash reports");
+        case "logs": return Tr("Application log and sensor logs (CSV)");
+        case "pawniomodules": return Tr("PawnIO modules you downloaded");
+        case "restore-pending": return Tr("A restore that runs at the next start");
       }
       if (n.EndsWith(".bak", StringComparison.Ordinal))
-        return "Previous copy of " + Path.GetFileNameWithoutExtension(name);
+        return TrF("Previous copy of {0}", Path.GetFileNameWithoutExtension(name));
       if (n.EndsWith(".tmp", StringComparison.Ordinal) || n.EndsWith(".partial", StringComparison.Ordinal))
-        return "Unfinished write";
+        return Tr("Unfinished write");
       return "";
     }
 

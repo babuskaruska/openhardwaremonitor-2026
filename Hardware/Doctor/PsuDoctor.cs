@@ -189,7 +189,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     /// <summary>"40–50 %" or "200–250 W".</summary>
     public static string BandText(int band, bool rated) {
       CultureInfo c = CultureInfo.InvariantCulture;
-      return rated ? (band * 10).ToString(c) + "–" + (band * 10 + 10).ToString(c) + " % load"
+      return rated ? TrF("{0}–{1} % load", (band * 10).ToString(c), (band * 10 + 10).ToString(c))
         : (band * 50).ToString(c) + "–" + (band * 50 + 50).ToString(c) + " W";
     }
   }
@@ -292,8 +292,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         if (!double.IsNaN(drift) && Math.Abs(drift) >= PsuThresholds.RailDrift)
           anomalies.Add(new PsuAnomaly {
             Kind = "Rail drift", Change = drift, Confidence = HealthConfidence.Low,
-            Sentence = "The +12 V reading moved " + Signed(drift) + " % over " + Days(rail12) +
-              (approximate ? " (motherboard reading, approximate)." : ".")
+            Sentence = approximate ? TrF("The +12 V reading moved {0} % over {1} (motherboard reading, approximate).", Signed(drift), Days(rail12))
+              : TrF("The +12 V reading moved {0} % over {1}.", Signed(drift), Days(rail12))
           });
         IReadOnlyList<SignalSample> load = history.Read(t != null ? DoctorSignal.PsuOutputPower : DoctorSignal.CpuPower, from,
           input.NowUtc.AddSeconds(1));
@@ -301,8 +301,9 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         if (!double.IsNaN(droop) && droop >= PsuThresholds.RailDroop)
           anomalies.Add(new PsuAnomaly {
             Kind = "Rail droop", Change = droop, Confidence = HealthConfidence.Low,
-            Sentence = "The +12 V reading sags " + droop.ToString("0.0", C) + " % from light to heavy load" +
-              (approximate ? " (motherboard reading, approximate)." : ".")
+            Sentence = approximate
+              ? TrF("The +12 V reading sags {0} % from light to heavy load (motherboard reading, approximate).", droop.ToString("0.0", C))
+              : TrF("The +12 V reading sags {0} % from light to heavy load.", droop.ToString("0.0", C))
           });
       }
       HealthItem item = t != null ? TelemetryFinding(t, anomalies, history, span) : RailsFinding(rails, anomalies, history);
@@ -324,7 +325,13 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
 
     private static string Days(IReadOnlyList<SignalSample> samples) {
       double days = samples.Count > 1 ? (samples[samples.Count - 1].TimeUtc - samples[0].TimeUtc).TotalDays : 0;
-      return days >= 2 ? days.ToString("0", C) + " days" : (days * 24).ToString("0", C) + " hours";
+      return days >= 2 ? Count(days, "{0} days", "{0} days") : Count(days * 24, "{0} hours", "{0} hours");
+    }
+
+    /// <summary>A rounded amount with the plural form for it.</summary>
+    private static string Count(double value, string one, string other) {
+      long n = (long)Math.Round(value, MidpointRounding.AwayFromZero);
+      return string.Format(C, TrNFormat(n, one, other), value.ToString("0", C));
     }
 
     /// <summary>Efficiency at each output sample: reported where the supply gives it, else worked out from input and output.</summary>
@@ -361,8 +368,11 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       return new PsuAnomaly {
         Kind = "Efficiency", Change = change,
         Confidence = agreeing >= 2 ? HealthConfidence.Medium : HealthConfidence.Low,
-        Sentence = "Efficiency at " + PsuMath.BandText(band, rated.HasValue) + " dropped " + (-change).ToString("0.0", C) +
-          " points compared with earlier in the history" + (agreeing >= 2 ? ", and in " + agreeing.ToString(C) + " load bands." : ".")
+        Sentence = agreeing >= 2
+          ? TrF("Efficiency at {0} dropped {1} points compared with earlier in the history, and in {2} load bands.",
+            PsuMath.BandText(band, rated.HasValue), (-change).ToString("0.0", C), agreeing.ToString(C))
+          : TrF("Efficiency at {0} dropped {1} points compared with earlier in the history.",
+            PsuMath.BandText(band, rated.HasValue), (-change).ToString("0.0", C))
       };
     }
 
@@ -378,8 +388,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         return null;
       return new PsuAnomaly {
         Kind = "Temperature", Change = change, Confidence = HealthConfidence.Low,
-        Sentence = "At " + PsuMath.BandText(band, rated.HasValue) + " the power supply runs " + change.ToString("0", C) +
-          " °C warmer than earlier in the history; dust in its fan or a warmer room can do this."
+        Sentence = TrF("At {0} the power supply runs {1} °C warmer than earlier in the history; dust in its fan or a warmer room can do this.",
+          PsuMath.BandText(band, rated.HasValue), change.ToString("0", C))
       };
     }
 
@@ -470,27 +480,31 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     }
 
     private static HealthItem TelemetryFinding(PsuTelemetry t, List<PsuAnomaly> anomalies, ISensorHistorySource? history, TimeSpan span) {
-      HealthItem item = new HealthItem { Area = Area, Name = t.Name.Length > 0 ? t.Name : "Power supply" };
+      HealthItem item = new HealthItem { Area = Area }.Named(() => t.Name.Length > 0 ? t.Name : Tr("Power supply"));
       List<string> parts = new List<string>();
       if (t.OutputWatts.HasValue)
-        parts.Add(t.OutputWatts.Value.ToString("0", C) + " W out" + (t.RatedWatts.HasValue
-          ? " of " + t.RatedWatts.Value.ToString("0", C) + " W (" + t.LoadPercent!.Value.ToString("0", C) + " %)" : ""));
+        parts.Add(t.RatedWatts.HasValue
+          ? TrF("{0} W out of {1} W ({2} %)", t.OutputWatts.Value.ToString("0", C), t.RatedWatts.Value.ToString("0", C),
+            t.LoadPercent!.Value.ToString("0", C))
+          : TrF("{0} W out", t.OutputWatts.Value.ToString("0", C)));
       if (t.Efficiency.HasValue)
-        parts.Add(t.Efficiency.Value.ToString("0", C) + " % efficient");
+        parts.Add(TrF("{0} % efficient", t.Efficiency.Value.ToString("0", C)));
       if (t.Temperature.HasValue)
         parts.Add(t.Temperature.Value.ToString("0", C) + " °C");
-      item.Headline = (item.Name + ": " + (parts.Count > 0 ? string.Join(", ", parts) : "telemetry found, no readings yet")) + ".";
-      if (t.InputWatts.HasValue)
-        item.Evidence.Add("Input " + t.InputWatts.Value.ToString("0", C) + " W, output " +
-          (t.OutputWatts.HasValue ? t.OutputWatts.Value.ToString("0", C) + " W" : "not reported") +
-          (t.Efficiency.HasValue ? ", efficiency " + t.Efficiency.Value.ToString("0.0", C) + " %" +
-            (t.EfficiencyReported ? " (reported by the power supply)" : " (output over input)") : "") + ".");
+      item.Headline = TrF("{0}: {1}.", item.Name, parts.Count > 0 ? string.Join(", ", parts) : Tr("telemetry found, no readings yet"));
+      if (t.InputWatts.HasValue) {
+        string output = t.OutputWatts.HasValue ? t.OutputWatts.Value.ToString("0", C) + " W" : Tr("not reported");
+        string efficiency = !t.Efficiency.HasValue ? ""
+          : t.EfficiencyReported ? TrF(", efficiency {0} % (reported by the power supply)", t.Efficiency.Value.ToString("0.0", C))
+          : TrF(", efficiency {0} % (output over input)", t.Efficiency.Value.ToString("0.0", C));
+        item.Evidence.Add(TrF("Input {0} W, output {1}{2}.", t.InputWatts.Value.ToString("0", C), output, efficiency));
+      }
       foreach (PsuRail r in t.Rails)
         if (r.Volts.HasValue)
           item.Evidence.Add(r.Name + ": " + r.Volts.Value.ToString("0.00", C) + " V (" + Signed(r.DeviationPercent) + " %)" +
             (r.Amps.HasValue ? ", " + r.Amps.Value.ToString("0.0", C) + " A" : "") + (r.Watts.HasValue ? ", " + r.Watts.Value.ToString("0", C) + " W" : "") + ".");
       if (t.FanRpm.HasValue)
-        item.Evidence.Add("Fan: " + (t.FanRpm.Value < 1 ? "stopped (many supplies stop their fan at low load)" : t.FanRpm.Value.ToString("0", C) + " rpm") + ".");
+        item.Evidence.Add(TrF("Fan: {0}.", t.FanRpm.Value < 1 ? Tr("stopped (many supplies stop their fan at low load)") : t.FanRpm.Value.ToString("0", C) + " rpm"));
       foreach (PsuAnomaly a in anomalies)
         item.Evidence.Add(a.Sentence);
       bool railOut = t.Rails.Exists(r => !r.WithinTolerance);
@@ -500,7 +514,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         PsuRail r = t.Rails.Find(x => !x.WithinTolerance)!;
         item.Verdict = HealthVerdict.Watch;
         item.Confidence = HealthConfidence.Medium;
-        item.Headline = "The power supply reports " + r.Name + " at " + r.Volts!.Value.ToString("0.00", C) + " V, outside the ATX ±5 % range.";
+        item.Headline = TrF("The power supply reports {0} at {1} V, outside the ATX ±5 % range.", r.Name, r.Volts!.Value.ToString("0.00", C));
       } else if (main != null) {
         item.Verdict = HealthVerdict.Watch;
         item.Confidence = main.Confidence;
@@ -508,34 +522,34 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       } else if (nearLimit) {
         item.Verdict = HealthVerdict.Watch;
         item.Confidence = HealthConfidence.Low;
-        item.Headline = "The power supply is working near its rating (" + t.LoadPercent!.Value.ToString("0", C) + " % of " +
-          t.RatedWatts!.Value.ToString("0", C) + " W); there is little headroom for load peaks.";
+        item.Headline = TrF("The power supply is working near its rating ({0} % of {1} W); there is little headroom for load peaks.",
+          t.LoadPercent!.Value.ToString("0", C), t.RatedWatts!.Value.ToString("0", C));
       } else if (t.OutputWatts.HasValue || t.InputWatts.HasValue) {
         item.Verdict = HealthVerdict.Good;
         item.Confidence = span >= PsuThresholds.MinSpan ? HealthConfidence.Medium : HealthConfidence.Low;
         item.Evidence.Insert(0, item.Headline);
         item.Headline = span >= PsuThresholds.MinSpan
-          ? "Efficiency and temperature at the same load have not changed over the last " + span.TotalDays.ToString("0", C) + " days."
-          : "Working within its rating. Changes in efficiency or temperature at the same load show once there are " +
-            PsuThresholds.MinSpan.TotalDays.ToString("0", C) + " days of history.";
+          ? TrF("Efficiency and temperature at the same load have not changed over the last {0} days.", span.TotalDays.ToString("0", C))
+          : TrF("Working within its rating. Changes in efficiency or temperature at the same load show once there are {0} days of history.",
+            PsuThresholds.MinSpan.TotalDays.ToString("0", C));
         if (span < PsuThresholds.MinSpan)
-          item.Evidence.Add("Changes over time need at least " + PsuThresholds.MinSpan.TotalDays.ToString("0", C) +
-            " days of history; " + (history?.Name ?? "no history") + " has " + (span.TotalHours).ToString("0", C) + " hours.");
+          item.Evidence.Add(TrF("Changes over time need at least {0} days of history; {1} has {2} hours.",
+            PsuThresholds.MinSpan.TotalDays.ToString("0", C), history?.Name ?? Tr("no history"), (span.TotalHours).ToString("0", C)));
       } else {
         item.Verdict = HealthVerdict.NotEnoughData;
       }
-      item.Limits = "From the power supply's own telemetry, which is its own measurement, not a calibrated meter. " +
+      item.Limits = Tr("From the power supply's own telemetry, which is its own measurement, not a calibrated meter. " +
         "Efficiency changes with load and mains voltage, so only the same load band is compared. " +
-        "Telemetry cannot see ripple or how the supply reacts to fast load steps.";
+        "Telemetry cannot see ripple or how the supply reacts to fast load steps.");
       return item;
     }
 
     private static HealthItem RailsFinding(List<PsuRail> rails, List<PsuAnomaly> anomalies, ISensorHistorySource? history) {
-      HealthItem item = new HealthItem { Area = Area, Name = "Power supply" };
+      HealthItem item = new HealthItem { Area = Area }.Named(() => Tr("Power supply"));
       if (rails.Count == 0) {
         item.Verdict = HealthVerdict.NotEnoughData;
-        item.Headline = "This PC has no power supply telemetry, and the motherboard does not report its supply rails.";
-        item.Limits = "Power supplies with a USB connection (Corsair HXi, RMi, AXi; MSI Ai1300P) report their power, efficiency and temperature.";
+        item.Headline = Tr("This PC has no power supply telemetry, and the motherboard does not report its supply rails.");
+        item.Limits = Tr("Power supplies with a USB connection (Corsair HXi, RMi, AXi; MSI Ai1300P) report their power, efficiency and temperature.");
         return item;
       }
       List<string> readings = new List<string>();
@@ -544,27 +558,27 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       string source = rails[0].Source;
       PsuRail? outside = rails.Find(r => !r.WithinTolerance);
       foreach (PsuRail r in rails)
-        item.Evidence.Add(r.Name + ": " + r.Volts!.Value.ToString("0.00", C) + " V (" + Signed(r.DeviationPercent) + " % from nominal), from " +
-          r.Source + ", approximate.");
+        item.Evidence.Add(TrF("{0}: {1} V ({2} % from nominal), from {3}, approximate.", r.Name, r.Volts!.Value.ToString("0.00", C),
+          Signed(r.DeviationPercent), r.Source));
       foreach (PsuAnomaly a in anomalies)
         item.Evidence.Add(a.Sentence);
       if (outside != null) {
         // Rails alone never make a fault: the board's scaling can be off by more than the tolerance.
         item.Verdict = HealthVerdict.Watch;
         item.Confidence = HealthConfidence.Low;
-        item.Headline = "The motherboard reads " + outside.Name + " at " + outside.Volts!.Value.ToString("0.00", C) +
-          " V, outside the ATX ±5 % range. Board readings are often scaled wrong: compare with the BIOS or a multimeter before suspecting the power supply.";
+        item.Headline = TrF("The motherboard reads {0} at {1} V, outside the ATX ±5 % range. Board readings are often scaled wrong: " +
+          "compare with the BIOS or a multimeter before suspecting the power supply.", outside.Name, outside.Volts!.Value.ToString("0.00", C));
       } else if (anomalies.Count > 0) {
         item.Verdict = HealthVerdict.Watch;
         item.Confidence = HealthConfidence.Low;
         item.Headline = anomalies[0].Sentence;
       } else {
         item.Verdict = HealthVerdict.NotEnoughData;
-        item.Headline = "No power supply telemetry. The motherboard reads " + string.Join(", ", readings) +
-          " (approximate), within the ATX ±5 % range.";
+        item.Headline = TrF("No power supply telemetry. The motherboard reads {0} (approximate), within the ATX ±5 % range.",
+          string.Join(", ", readings));
       }
-      item.Limits = "Readings from " + source + ", scaled by the board's resistors, so they are approximate and say nothing " +
-        "about ripple or load steps. They are no verdict on the power supply either way.";
+      item.Limits = TrF("Readings from {0}, scaled by the board's resistors, so they are approximate and say nothing " +
+        "about ripple or load steps. They are no verdict on the power supply either way.", source);
       return item;
     }
   }

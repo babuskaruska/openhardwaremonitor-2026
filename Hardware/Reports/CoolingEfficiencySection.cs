@@ -53,7 +53,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           Name = s.ComponentName,
           Kind = KindCode(s.Kind),
           Score = s.Ready ? s.Score : null,
-          Rating = s.Ready ? s.Word : "Learning",
+          Rating = s.Ready ? s.Word : Tr("Learning"),
           Confidence = !s.Ready ? HealthConfidence.None
             : s.Confidence == EfficiencyConfidence.High ? HealthConfidence.High
             : s.Confidence == EfficiencyConfidence.Medium ? HealthConfidence.Medium
@@ -94,9 +94,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         return;
       CultureInfo c = CultureInfo.InvariantCulture;
       string E(string? s) => ReportHtml.E(s);
-      sb.Append("<section class=\"card\"><h2>Cooling efficiency</h2><p class=\"caption\" style=\"margin:0 0 8px\">")
-        .Append("How well each part is cooled for its class: how far it runs above room temperature per watt under ")
-        .Append("load, against rough typical ranges from cooler and graphics card reviews. A guide, not a lab measurement.</p>");
+      string T(string s) => ReportHtml.T(s);
+      sb.Append("<section class=\"card\"><h2>").Append(T(Tr("Cooling efficiency"))).Append("</h2><p class=\"caption\" style=\"margin:0 0 8px\">")
+        .Append(T(Tr("How well each part is cooled for its class: how far it runs above room temperature per watt under " +
+          "load, against rough typical ranges from cooler and graphics card reviews. A guide, not a lab measurement."))).Append("</p>");
       foreach (CoolingEfficiencyEntry e in entries) {
         sb.Append("<div class=\"").Append(RatingClass(e)).Append("\" style=\"padding:10px 0;border-top:1px solid var(--border)\">");
         sb.Append("<div><span class=\"lamp\"></span><span class=\"chip\">").Append(E(e.Kind)).Append("</span> <strong>")
@@ -105,8 +106,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           sb.Append("<strong>").Append(e.Score.Value.ToString(c)).Append("</strong> · ").Append(E(e.Rating))
             .Append(" <span class=\"chip\">").Append(E(HealthReport.ConfidenceText(e.Confidence))).Append("</span>");
         else
-          sb.Append("<span class=\"chip\">Learning")
-            .Append(e.ProgressPercent.HasValue ? " " + e.ProgressPercent.Value.ToString("0", c) + " %" : "").Append("</span>");
+          sb.Append("<span class=\"chip\">")
+            .Append(e.ProgressPercent.HasValue ? ReportHtml.F(Tr("Learning {0} %"), e.ProgressPercent.Value.ToString("0", c)) : T(Tr("Learning")))
+            .Append("</span>");
         sb.Append("</div><p style=\"margin:4px 0 0\">").Append(E(e.Headline)).Append("</p>");
         if (e.Evidence.Count > 0) {
           sb.Append("<ul class=\"small\">");
@@ -115,9 +117,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           sb.Append("</ul>");
         }
         if (e.Improvements.Count > 0 && e.Score.HasValue)
-          sb.Append("<p class=\"small\" style=\"margin:4px 0 0\">To improve: ").Append(E(string.Join(" ", e.Improvements))).Append("</p>");
+          sb.Append("<p class=\"small\" style=\"margin:4px 0 0\">").Append(ReportHtml.F(Tr("To improve: {0}"), string.Join(" ", e.Improvements))).Append("</p>");
         if (e.Basis.Length > 0)
-          sb.Append("<p class=\"caption\" style=\"margin:4px 0 0\">Basis: ").Append(E(e.Basis)).Append("</p>");
+          sb.Append("<p class=\"caption\" style=\"margin:4px 0 0\">").Append(ReportHtml.F(Tr("Basis: {0}"), e.Basis)).Append("</p>");
         sb.Append("</div>");
       }
       sb.Append("</section>\n");

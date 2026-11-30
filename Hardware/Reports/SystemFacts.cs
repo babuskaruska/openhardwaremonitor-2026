@@ -271,7 +271,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       string size = cache.SizeBytes >= 1024 * 1024
         ? (cache.SizeBytes / (1024.0 * 1024)).ToString("0.#", c) + " MB"
         : (cache.SizeBytes / 1024.0).ToString("0", c) + " KB";
-      return cache.Count > 1 ? size + " in " + cache.Count.ToString(c) + " caches" : size;
+      return cache.Count > 1 ? string.Format(c, TrNFormat(cache.Count, "{1} in {0} cache", "{1} in {0} caches"), cache.Count, size) : size;
     }
 
     // ---- files --------------------------------------------------------------------------

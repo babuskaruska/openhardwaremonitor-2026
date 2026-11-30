@@ -102,7 +102,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         .Add("Version", system.OsDisplayVersion)
         .Add("Build", system.OsBuild)
         .Add("Architecture", system.OsArchitecture)
-        .Add("Running for", Uptime(system.Uptime))
+        .AddText("Running for", () => Uptime(system.Uptime))
         .Add("Logical processors", system.LogicalProcessors.ToString(c));
       os.Group("OHM Bench")
         .Add("Version", report.AppVersion)
@@ -154,7 +154,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           d.Group("Identification").Add("Base clock", smbios.Processor.ExternalClock.ToString(c) + " MHz");
         IReadOnlyList<CacheFacts> caches = options.Caches ?? SystemFacts.Caches();
         foreach (CacheFacts cache in caches)
-          d.Group("Caches").Add("L" + cache.Level.ToString(c) + " " + cache.Type.ToLowerInvariant(), SystemFacts.Describe(cache));
+          d.Group("Caches").AddText("L" + cache.Level.ToString(c) + " " + cache.Type.ToLowerInvariant(), () => SystemFacts.Describe(cache));
         IReadOnlyList<string> sets = options.InstructionSets ?? SystemFacts.InstructionSets();
         if (sets.Count > 0)
           d.Group("Instruction sets").Add("Supported", string.Join(", ", sets));
@@ -189,9 +189,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (installedMb > 0)
           summary.Add("Installed", (installedMb / 1024.0).ToString("0.#", c) + " GB" + (type != null ? " " + type : ""));
         else if (used.HasValue && available.HasValue)
-          summary.Add("Installed", (used.Value + available.Value).ToString("0.#", c) + " GB usable");
+          summary.AddText("Installed", () => TrF("{0} GB usable", (used.Value + available.Value).ToString("0.#", c)));
         if (modules > 0)
-          summary.Add("Modules", modules.ToString(c) + (modules == 1 ? " module" : " modules"));
+          summary.AddText("Modules", () => TrN(modules, "{0} module", "{0} modules"));
         if (speed > 0)
           summary.Add("Speed", speed.ToString(c) + " MT/s");
         if (used.HasValue && available.HasValue)
@@ -242,9 +242,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         InventoryDevice d = new InventoryDevice(a.Name, "GPU");
         if (a.DedicatedMemoryBytes > 0)
           d.Group("Graphics card").Add("Video memory", Size(a.DedicatedMemoryBytes));
-        d.Group("Graphics card").Add("Type", a.Integrated ? "Integrated" : "Separate card");
+        d.Group("Graphics card").AddText("Type", () => a.Integrated ? Tr("Integrated") : Tr("Separate card"));
         AddAdapter(d, a);
-        d.Group("Sensors").Add("Sensors", "None read by OHM Bench");
+        d.Group("Sensors").AddText("Sensors", () => Tr("None read by OHM Bench"));
         gpu.Devices.Add(d);
       }
       report.Sections.Add(gpu);
@@ -271,7 +271,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (h.HardwareType != HardwareType.Network)
           continue;
         InventoryDevice d = new InventoryDevice(h.Name, "NET");
-        d.Group("Adapter").Add("Name", h.Name).Add("Addresses", "Not included (they identify this PC on a network)");
+        d.Group("Adapter").Add("Name", h.Name).AddText("Addresses", () => Tr("Not included (they identify this PC on a network)"));
         network.Devices.Add(d);
       }
       report.Sections.Add(network);
@@ -289,7 +289,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         d.Group("Battery")
           .Add("Designed capacity", designed.HasValue ? (designed.Value / 1000).ToString("0.#", c) + " Wh" : null)
           .Add("Full charge capacity", full.HasValue ? (full.Value / 1000).ToString("0.#", c) + " Wh" : null)
-          .Add("Wear", wear.HasValue ? wear.Value.ToString("0", c) + " % of the designed capacity lost" : null)
+          .AddText("Wear", () => wear.HasValue ? TrF("{0} % of the designed capacity lost", wear.Value.ToString("0", c)) : null)
           .Add("Charge now", charge.HasValue ? charge.Value.ToString("0", c) + " %" : null);
         battery.Devices.Add(d);
       }
@@ -297,18 +297,18 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
       // ---- USB and other devices ------------------------------------------------------------
       InventorySection devices = new InventorySection("devices", "Coolers, power supplies and controllers");
+      static string? Kind(HardwareType type) => type switch {
+        HardwareType.Cooler => Tr("Cooler"),
+        HardwareType.Psu => Tr("Power supply"),
+        HardwareType.TBalancer => Tr("Fan controller"),
+        HardwareType.Heatmaster => Tr("Fan controller"),
+        _ => null
+      };
       foreach (IHardware h in roots) {
-        string? kind = h.HardwareType switch {
-          HardwareType.Cooler => "Cooler",
-          HardwareType.Psu => "Power supply",
-          HardwareType.TBalancer => "Fan controller",
-          HardwareType.Heatmaster => "Fan controller",
-          _ => null
-        };
-        if (kind == null)
+        if (Kind(h.HardwareType) == null)
           continue;
         InventoryDevice d = new InventoryDevice(h.Name, "USB");
-        d.Group("Device").Add("Kind", kind);
+        d.Group("Device").AddText("Kind", () => Kind(h.HardwareType));
         AddSpecs(d, h);
         AddSensorCounts(d, h);
         devices.Devices.Add(d);
@@ -320,18 +320,19 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       InventorySection accessSection = new InventorySection("access", "Sensor access");
       InventoryDevice tier = new InventoryDevice("OHM Bench", "SYS");
       InventoryGroup now = tier.Group("Access");
-      now.Add("Access", access.Tier == AccessTier.Deep
-        ? "Full (processor, motherboard and memory sensors)" : "Basic (graphics cards, drives, USB devices and Windows counters)");
+      now.AddText("Access", () => access.Tier == AccessTier.Deep
+        ? Tr("Full (processor, motherboard and memory sensors)") : Tr("Basic (graphics cards, drives, USB devices and Windows counters)"));
       now.Add("Through", access.BackendName);
-      now.Add("Administrator", system.IsElevated == true ? "Yes" : system.IsElevated == false ? "No" : null);
+      now.AddText("Administrator", () => system.IsElevated == true ? Tr("Yes") : system.IsElevated == false ? Tr("No") : null);
       now.Add("Missing", access.UnavailableReason);
       PawnIoSetupStatus? pawn = options.PawnIo;
       if (pawn != null) {
         tier.Group("PawnIO driver")
-          .Add("Installed", pawn.DriverInstalled ? "Yes" + (pawn.DriverVersion != null ? ", version " + pawn.DriverVersion : "") : "No")
-          .Add("Modules", pawn.RequiredModules.Count == 0 ? null : pawn.ModulesInstalled
-            ? "All " + pawn.RequiredModules.Count.ToString(c) + " present"
-            : "Missing: " + string.Join(", ", pawn.MissingModules));
+          .AddText("Installed", () => !pawn.DriverInstalled ? Tr("No")
+            : pawn.DriverVersion != null ? TrF("Yes, version {0}", pawn.DriverVersion) : Tr("Yes"))
+          .AddText("Modules", () => pawn.RequiredModules.Count == 0 ? null : pawn.ModulesInstalled
+            ? TrF("All {0} present", pawn.RequiredModules.Count.ToString(c))
+            : TrF("Missing: {0}", string.Join(", ", pawn.MissingModules)));
       }
       accessSection.Devices.Add(tier);
       report.Sections.Add(accessSection);
@@ -357,7 +358,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
             InventoryGroup group = clean.Group(privacy.Scrub(g.Title));
             foreach (InventoryField f in g.Fields)
               group.Fields.Add(new InventoryField(privacy.Scrub(f.Label), f.IsSerialNumber ? f.Value : privacy.Scrub(f.Value),
-                f.IsSerialNumber));
+                f.IsSerialNumber, f.IsSerialNumber ? f.Text : privacy.Scrub(f.Text)));
           }
           section.Devices[i] = clean;
         }
@@ -388,23 +389,28 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     /// <summary>What kinds of readings a part gives, so the inventory shows its sensor coverage at a glance.</summary>
     private static void AddSensorCounts(InventoryDevice d, IHardware h) {
-      SortedDictionary<string, int> kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
-      void Count(IHardware hardware) {
-        foreach (ISensor s in Sensors(hardware))
-          if (s.Value.HasValue && !s.IsDefaultHidden) {
-            string name = SensorCoverage.KindName(s.SensorType);
-            kinds[name] = kinds.TryGetValue(name, out int n) ? n + 1 : 1;
-          }
-        foreach (IHardware sub in hardware.SubHardware ?? Array.Empty<IHardware>())
-          Count(sub);
+      string? Readings() {
+        SortedDictionary<string, int> kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        void Count(IHardware hardware) {
+          foreach (ISensor s in Sensors(hardware))
+            if (s.Value.HasValue && !s.IsDefaultHidden) {
+              string name = SensorCoverage.KindName(s.SensorType);
+              kinds[name] = kinds.TryGetValue(name, out int n) ? n + 1 : 1;
+            }
+          foreach (IHardware sub in hardware.SubHardware ?? Array.Empty<IHardware>())
+            Count(sub);
+        }
+        Count(h);
+        if (kinds.Count == 0)
+          return null;
+        List<string> parts = new List<string>();
+        foreach (var pair in kinds)
+          parts.Add(pair.Value.ToString(CultureInfo.InvariantCulture) + " " + pair.Key.ToLowerInvariant());
+        return string.Join(", ", parts);
       }
-      Count(h);
-      if (kinds.Count == 0)
+      if (Readings() == null)
         return;
-      List<string> parts = new List<string>();
-      foreach (var pair in kinds)
-        parts.Add(pair.Value.ToString(CultureInfo.InvariantCulture) + " " + pair.Key.ToLowerInvariant());
-      d.Group("Sensors").Add("Readings", string.Join(", ", parts));
+      d.Group("Sensors").AddText("Readings", () => Readings());
     }
 
     private static void AddDriveHealth(InventoryDevice d, IHardware h, DriveWearReport? wear) {
@@ -429,19 +435,19 @@ namespace OpenHardwareMonitor.Hardware.Reports {
             }
       }
       if (w != null) {
-        health.Add("Health", w.Verdict switch {
-          DriveWearVerdict.Good => "Good",
-          DriveWearVerdict.Watch => "Keep an eye on it",
-          DriveWearVerdict.Worse => "Worn or reporting errors",
-          _ => "Still learning the writing pace"
+        health.AddText("Health", () => w.Verdict switch {
+          DriveWearVerdict.Good => Tr("Good"),
+          DriveWearVerdict.Watch => Tr("Keep an eye on it"),
+          DriveWearVerdict.Worse => Tr("Worn or reporting errors"),
+          _ => Tr("Still learning the writing pace")
         });
         if (!double.IsNaN(w.LifeRemaining))
-          health.Add("Life remaining", w.LifeRemaining.ToString("0", c) + " % (the drive's own wear indicator)");
+          health.AddText("Life remaining", () => TrF("{0} % (the drive's own wear indicator)", w.LifeRemaining.ToString("0", c)));
         if (!double.IsNaN(w.WrittenGigabytes))
           health.Add("Written", w.WrittenGigabytes >= 1000
             ? (w.WrittenGigabytes / 1000).ToString("0.#", c) + " TB" : w.WrittenGigabytes.ToString("0", c) + " GB");
         if (!double.IsNaN(w.PowerOnHours))
-          health.Add("Powered on", w.PowerOnHours.ToString("N0", c) + " hours");
+          health.AddText("Powered on", () => TrF("{0} hours", w.PowerOnHours.ToString("N0", c)));
         if (!double.IsNaN(w.MediaErrors))
           health.Add("Media errors", w.MediaErrors.ToString("0", c));
         if (!double.IsNaN(w.UnsafeShutdowns))
@@ -454,7 +460,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (temperature.HasValue)
         health.Add("Temperature now", temperature.Value.ToString("0", c) + " °C");
       if (health.Fields.Count == 0)
-        health.Add("Health", "The drive does not report SMART health to Windows without administrator rights");
+        health.AddText("Health", () => Tr("The drive does not report SMART health to Windows without administrator rights"));
     }
 
     private static void AddAdapter(InventoryDevice d, GraphicsAdapterFacts facts) {
@@ -467,8 +473,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (max != null || now != null) {
         InventoryGroup link = d.Group("PCI Express");
         link.Add("Link supported", max);
-        link.Add("Link now", now == null ? null : now == max ? now
-          : now + " (cards slow the link down when idle to save power)");
+        link.AddText("Link now", () => now == null ? null : now == max ? now
+          : TrF("{0} (cards slow the link down when idle to save power)", now));
       }
     }
 
@@ -526,8 +532,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     private static string Uptime(TimeSpan span) {
       CultureInfo c = CultureInfo.InvariantCulture;
       if (span.TotalDays >= 1)
-        return ((int)span.TotalDays).ToString(c) + " d " + span.Hours.ToString(c) + " h";
-      return span.Hours.ToString(c) + " h " + span.Minutes.ToString(c) + " min";
+        return TrF("{0} d {1} h", ((int)span.TotalDays).ToString(c), span.Hours.ToString(c));
+      return TrF("{0} h {1} min", span.Hours.ToString(c), span.Minutes.ToString(c));
     }
 
     /// <summary>Placeholder strings boards ship with instead of a real value.</summary>
