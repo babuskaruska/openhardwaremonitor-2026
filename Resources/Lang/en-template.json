@@ -2263,6 +2263,7 @@
     "Virtual device": "Virtual device",
     "Device": "Device",
     "Folder": "Folder",
+    "short|Export for AI": "short|Export for AI",
     "Stop": "Stop",
     "Record": "Record",
     "More (F10)": "More (F10)",
@@ -2380,6 +2381,8 @@
       "other": "{0} alerts"
     },
     "Basic sensor access": "Basic sensor access",
+    "{0} of {1} MB": "{0} of {1} MB",
+    "{0} of {1} GB": "{0} of {1} GB",
     "  ·  estimated": "  ·  estimated",
     "  ·  calibrated": "  ·  calibrated",
     "{0} are not available on this hardware.": "{0} are not available on this hardware.",

@@ -5356,6 +5356,9 @@
     "load|Idle": "Leerlauf",
     "device|Light": "Leuchte",
     "decimal|about {0} years": "etwa {0} Jahre",
-    "decimal|about {0} more years": "etwa {0} weitere Jahre"
+    "decimal|about {0} more years": "etwa {0} weitere Jahre",
+    "{0} of {1} MB": "{0} von {1} MB",
+    "{0} of {1} GB": "{0} von {1} GB",
+    "short|Export for AI": "Für KI"
   }
 }

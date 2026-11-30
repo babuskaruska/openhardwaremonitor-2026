@@ -30,7 +30,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
     private const string AppName = "OHM Bench";
-    private static string ExportText => Tr("Export for AI");
+    private static string FullExportText => Tr("Export for AI");
+    // A longer language at a narrow width: the shorter word for the same button.
+    private string ExportText => compactExport ? TrC("short", "Export for AI") : FullExportText;
+    private bool compactExport;
     private const int ExportTarget = 100, MoreTarget = 101, RecordTarget = 102;
 
     private string[] tabs = Array.Empty<string>();
@@ -250,8 +253,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
         return layouts.Length;
       }
+      compactExport = false;
       int full = Choose(Width - RightClusterWidth(false) - S(16));
       int compact = Choose(Width - RightClusterWidth(true) - S(16));
+      if (compact == layouts.Length) {
+        // Nothing fits even with the short Record button (a long language
+        // at a narrow width): the export button takes its short word too.
+        compactExport = true;
+        full = Choose(Width - RightClusterWidth(false) - S(16));
+        compact = Choose(Width - RightClusterWidth(true) - S(16));
+      }
       // The word on the Record button goes before the version does, and
       // before the tabs would run under the buttons.
       compactRecord = full == layouts.Length ||
@@ -492,6 +503,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Cursor = tab >= 0 || overExport || overMore || overRecord ? Cursors.Hand : Cursors.Default;
       string? want = overMore ? Tr("More (F10)")
         : overRecord && compactRecord ? (recordingTime != null ? Tr("Stop recording (Ctrl+Shift+R)") : Tr("Record (Ctrl+Shift+R)"))
+        : overExport && compactExport ? FullExportText
         : null;
       if (want != tipText) {
         tipText = want;
@@ -602,7 +614,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             return bar.tabs[index];
           switch (Button) {
             case 0: return bar.recordingTime != null ? Tr("Stop recording") : Tr("Record");
-            case 1: return ExportText;
+            case 1: return FullExportText;
             default: return Tr("More");
           }
         }

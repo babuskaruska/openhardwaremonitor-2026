@@ -689,10 +689,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (!used.HasValue)
         return "–";
       if (total < 1024)
-        return used.Value.ToString("F0", CultureInfo.CurrentCulture) + " of " +
-          total.ToString("F0", CultureInfo.CurrentCulture) + " MB";
-      return (used.Value / 1024).ToString("F1", CultureInfo.CurrentCulture) + " of " +
-        (total / 1024).ToString("F1", CultureInfo.CurrentCulture) + " GB";
+        return TrF("{0} of {1} MB", used.Value.ToString("F0", CultureInfo.CurrentCulture),
+          total.ToString("F0", CultureInfo.CurrentCulture));
+      return TrF("{0} of {1} GB", (used.Value / 1024).ToString("F1", CultureInfo.CurrentCulture),
+        (total / 1024).ToString("F1", CultureInfo.CurrentCulture));
     }
 
     private static string Gigabytes(float? gigabytes) {

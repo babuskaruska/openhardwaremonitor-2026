@@ -5519,6 +5519,9 @@
     "load|Idle": "Bezczynność",
     "device|Light": "Lampa",
     "decimal|about {0} years": "ok. {0} roku",
-    "decimal|about {0} more years": "jeszcze ok. {0} roku"
+    "decimal|about {0} more years": "jeszcze ok. {0} roku",
+    "{0} of {1} MB": "{0} z {1} MB",
+    "{0} of {1} GB": "{0} z {1} GB",
+    "short|Export for AI": "Dla AI"
   }
 }
