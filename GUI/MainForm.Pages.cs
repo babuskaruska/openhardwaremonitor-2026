@@ -181,8 +181,8 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripSeparator());
       menu.Items.Add(new ToolStripMenuItem("Sensor history", null,
         delegate { ShowHistoryFromMenu(); }));
-      if (gadget != null)
-        menu.Items.Add(CheckItem("Show desktop gadget", showGadget.Value,
+      if (widgets != null)
+        menu.Items.Add(CheckItem("Show desktop widgets", showGadget.Value,
           value => showGadget.Value = value));
       menu.Items.Add(CheckItem("Show hidden sensors", showHiddenSensors.Value,
         value => showHiddenSensors.Value = value));

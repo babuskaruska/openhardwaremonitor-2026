@@ -34,7 +34,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     Data,
     About,
     Search,
-    Trust
+    Trust,
+    Widgets
   }
 
   public static partial class ModernIcons {
@@ -86,6 +87,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SettingsGlyph.About: return DrawInfo;
         case SettingsGlyph.Search: return DrawMagnifier;
         case SettingsGlyph.Trust: return DrawLock;
+        case SettingsGlyph.Widgets: return DrawWidgets;
         default: return DrawDevice;
       }
     }

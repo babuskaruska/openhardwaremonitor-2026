@@ -201,6 +201,15 @@ namespace OpenHardwareMonitor {
         settings[name] = value;
     }
 
+    /// <summary>A snapshot of every setting's name, for features that keep a family of keys (desktop widgets).</summary>
+    public string[] GetNames() {
+      lock (sync) {
+        string[] names = new string[settings.Count];
+        settings.Keys.CopyTo(names, 0);
+        return names;
+      }
+    }
+
     public string GetValue(string name, string value) {
       lock (sync) {
         string result;

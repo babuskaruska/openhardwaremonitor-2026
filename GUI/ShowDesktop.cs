@@ -30,13 +30,12 @@ namespace OpenHardwareMonitor.GUI {
       // create a reference window to detect show desktop
       referenceWindow = new NativeWindow();
       CreateParams cp = new CreateParams();
-      cp.ExStyle = GadgetWindow.WS_EX_TOOLWINDOW;
+      cp.ExStyle = WS_EX_TOOLWINDOW;
       cp.Caption = referenceWindowCaption;
       referenceWindow.CreateHandle(cp);
-      NativeMethods.SetWindowPos(referenceWindow.Handle, 
-        GadgetWindow.HWND_BOTTOM, 0, 0, 0, 0, GadgetWindow.SWP_NOMOVE | 
-        GadgetWindow.SWP_NOSIZE | GadgetWindow.SWP_NOACTIVATE | 
-        GadgetWindow.SWP_NOSENDCHANGING);
+      NativeMethods.SetWindowPos(referenceWindow.Handle,
+        HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+        SWP_NOSENDCHANGING);
 
       // start a repeated timer to detect "Show Desktop" events 
       timer = new System.Threading.Timer(OnTimer, null,
@@ -122,6 +121,13 @@ namespace OpenHardwareMonitor.GUI {
           StopTimer();
       }
     }
+
+    private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private static readonly IntPtr HWND_BOTTOM = (IntPtr)1;
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_NOSENDCHANGING = 0x0400;
 
     private static class NativeMethods {
       private const string USER = "user32.dll";
