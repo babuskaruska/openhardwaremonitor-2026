@@ -447,6 +447,20 @@ namespace OpenHardwareMonitor.Hardware.Health {
       return report;
     }
 
+    /// <summary>Episodes (stored or in progress) that started between the two moments; for Game lab sessions.</summary>
+    public int EpisodesBetween(DateTime startUtc, DateTime endUtc) {
+      int count = 0;
+      lock (sync) {
+        foreach (ThrottleEpisode e in log.Episodes)
+          if (e.StartUtc >= startUtc && e.StartUtc <= endUtc)
+            count++;
+        foreach (LimitBinding b in bindings)
+          if (b.Active && b.StartUtc >= startUtc && b.StartUtc <= endUtc && b.Seconds >= MinimumSeconds)
+            count++;
+      }
+      return count;
+    }
+
     /// <summary>The periodic job: prunes, evaluates, saves when due, raises <see cref="Changed"/>.</summary>
     public ThrottleReport Maintain() {
       DateTime now = clock();

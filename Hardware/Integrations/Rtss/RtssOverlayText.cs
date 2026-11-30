@@ -64,6 +64,22 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Rtss {
       return text.ToString();
     }
 
+    /// <summary>
+    /// Game lab's line, first in the overlay: "FPS 92  1% 61  10.9ms" (the
+    /// frame rate over the last second, the session's 1 % low and the mean
+    /// frame time). A missing figure is left out.
+    /// </summary>
+    public static string GameLine(double fps, double low1Fps, double frameTimeMs) {
+      CultureInfo c = CultureInfo.InvariantCulture;
+      StringBuilder text = new StringBuilder(32);
+      text.Append("FPS ").Append(double.IsFinite(fps) ? Math.Round(fps).ToString("0", c) : "-");
+      if (double.IsFinite(low1Fps))
+        text.Append("  1% ").Append(Math.Round(low1Fps).ToString("0", c));
+      if (double.IsFinite(frameTimeMs))
+        text.Append("  ").Append(frameTimeMs.ToString("0.0", c)).Append("ms");
+      return text.ToString();
+    }
+
     /// <summary>A short label for a device: CPU, GPU, RAM, or its name, cut short.</summary>
     public static string Label(HardwareType type, string name) {
       switch (type) {
