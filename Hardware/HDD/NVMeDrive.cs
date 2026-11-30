@@ -70,6 +70,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     private readonly Sensor thermalThrottleEvents;
     private readonly double? capacityGigabytes;
     private readonly Sensor? usedSpace;
+    private readonly DriveActivityMeter? activityMeter;
 
     private int updateCounter;
 
@@ -145,6 +146,9 @@ namespace OpenHardwareMonitor.Hardware.HDD {
       if (driveInfos.Length > 0)
         usedSpace = new Sensor("Used Space", 0, SensorType.Load, this,
           settings);
+
+      // Total Activity, Read Rate and Write Rate, every update.
+      activityMeter = DriveActivityMeter.Open(index, this, settings, ActivateSensor);
 
       Update();
     }
@@ -237,6 +241,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
 
     public override void Update() {
       UpdateUsedSpace();
+      activityMeter?.Update();
 
       if (updateCounter > 0) {
         updateCounter--;
@@ -353,6 +358,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     }
 
     public override void Close() {
+      activityMeter?.Dispose();
       device.Dispose();
       base.Close();
     }

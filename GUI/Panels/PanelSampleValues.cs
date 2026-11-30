@@ -40,7 +40,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
           if (element.Sensor?.Hardware == HardwareType.RAM)
             return 47 + wave;
           if (element.Sensor?.Hardware == HardwareType.HDD)
-            return 62;
+            return name == "Total Activity" ? 14 + 10 * wave : 62;
           return (name.StartsWith("GPU", StringComparison.Ordinal) ? 88 : 41) + 9 * wave;
         case SensorType.Power:
           return (name.StartsWith("GPU", StringComparison.Ordinal) ? 186 : 96) + 12 * wave;

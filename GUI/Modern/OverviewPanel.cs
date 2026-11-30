@@ -1000,6 +1000,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Severity Heat(float? value) => AtLeast(value, 60, 70);
       ISensor? hottest = null;
       IHardware? hottestDrive = null;
+      // Activity across the drives: the busiest drive's active time, and the total rates.
+      float? busiest = null, reading = null, writing = null;
 
       foreach (IHardware drive in drives) {
         List<ISensor> sensors = AllSensors(drive).ToList();
@@ -1008,6 +1010,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ISensor? used = Find(sensors, SensorType.Load, "Used Space");
         ISensor? life = Find(sensors, SensorType.Level, "Remaining Life");
         ISensor? spare = Find(sensors, SensorType.Level, "Available Spare");
+        ISensor? activity = Find(sensors, SensorType.Load, "Total Activity");
+        ISensor? read = Find(sensors, SensorType.Throughput, "Read Rate");
+        ISensor? write = Find(sensors, SensorType.Throughput, "Write Rate");
+        if (HasValue(activity))
+          busiest = Math.Max(busiest ?? 0, activity!.Value!.Value);
+        if (HasValue(read))
+          reading = (reading ?? 0) + read!.Value!.Value;
+        if (HasValue(write))
+          writing = (writing ?? 0) + write!.Value!.Value;
 
         if (temperature != null && (hottest == null || temperature.Value > hottest.Value)) {
           hottest = temperature;
@@ -1036,6 +1047,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
           used?.Value / 100, AtLeast(used?.Value, 85, 95)));
       }
 
+      if (busiest.HasValue) {
+        string text = Percent(busiest.Value);
+        if (reading.HasValue && writing.HasValue)
+          text += "  ·  read " + DriveRate(reading.Value) + "  ·  write " + DriveRate(writing.Value);
+        model.Rows.Add(new CardMetric(drives.Count == 1 ? "Activity" : "Busiest drive", text, Severity.Normal,
+          busiest.Value / 100));
+      }
+
       if (hottest != null) {
         SetHero(model, hottest.Value, "Hottest  ·  " + hottestDrive!.Name,
           Heat(hottest.Value), hottest);
@@ -1044,6 +1063,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
         model.HeroLabel = "Drives";
       }
       return model;
+    }
+
+    /// <summary>A drive's rate, MB/s (2^20 bytes) in: "410 KB/s", "12.5 MB/s", "1.8 GB/s".</summary>
+    internal static string DriveRate(float megabytesPerSecond) {
+      CultureInfo c = CultureInfo.CurrentCulture;
+      float v = Math.Max(0, megabytesPerSecond);
+      if (v < 1)
+        return (v * 1024).ToString("F0", c) + " KB/s";
+      if (v >= 1000)
+        return (v / 1024).ToString("F2", c) + " GB/s";
+      return v.ToString(v < 100 ? "F1" : "F0", c) + " MB/s";
     }
 
     private CardModel BuildGeneric(IHardware hardware) {

@@ -82,7 +82,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
       list.Items.Clear();
       IHardware? last = null;
       foreach (ISensor s in sensors) {
-        string text = s.Hardware?.Name + " " + s.Name + " " + s.DefaultName + " " + s.SensorType;
+        string text = s.Hardware?.Name + " " + s.Name + " " + s.DefaultName + " " + s.SensorType +
+          (s.Hardware?.HardwareType == HardwareType.HDD ? " drive disk storage" : "");
         if (query.Length > 0 && text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) < 0)
           continue;
         if (s.Hardware != last) {
