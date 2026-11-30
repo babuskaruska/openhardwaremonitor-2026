@@ -67,6 +67,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
     private bool showDesktopHooked;
     private readonly char[] classBuffer = new char[64];
     private const long WS_CAPTION = 0x00C00000;
+    private int shellAsk, shellState;
     private readonly List<Rectangle> scratch = new List<Rectangle>();
 
     public WidgetManager(IComputer computer, PersistentSettings settings, UnitManager units) {
@@ -537,11 +538,6 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       try {
         IntPtr foreground = NativeMethods.GetForegroundWindow();
         if (foreground != IntPtr.Zero) {
-          int state = 0;
-          try {
-            NativeMethods.SHQueryUserNotificationState(out state);
-          } catch (EntryPointNotFoundException) {
-          }
           Rectangle? bounds = NativeMethods.GetWindowRect(foreground, out NativeMethods.Rect r)
             ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom) : (Rectangle?)null;
           Rectangle monitor = Rectangle.Empty;
@@ -549,6 +545,16 @@ namespace OpenHardwareMonitor.GUI.Widgets {
           NativeMethods.MonitorInfo info = new NativeMethods.MonitorInfo { Size = Marshal.SizeOf<NativeMethods.MonitorInfo>() };
           if (handle != IntPtr.Zero && NativeMethods.GetMonitorInfo(handle, ref info))
             monitor = Rectangle.FromLTRB(info.Monitor.Left, info.Monitor.Top, info.Monitor.Right, info.Monitor.Bottom);
+          // Asking the shell takes about 0.1 ms; a covering window answers by itself, otherwise ask every few updates.
+          bool byRect = bounds.HasValue && !monitor.IsEmpty && bounds.Value.Contains(monitor);
+          if (!byRect && ++shellAsk % 4 == 1) {
+            try {
+              NativeMethods.SHQueryUserNotificationState(out shellState);
+            } catch (EntryPointNotFoundException) {
+              shellState = 0;
+            }
+          }
+          int state = byRect ? 0 : shellState;
           bool candidate = state == FullScreenRule.Busy || state == FullScreenRule.RunningD3DFullScreen ||
             state == FullScreenRule.PresentationMode || bounds.HasValue && bounds.Value.Contains(monitor);
           bool shell = candidate && IsShell(foreground);
