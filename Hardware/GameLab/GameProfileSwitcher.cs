@@ -97,6 +97,18 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
       return kind;
     }
 
+    /// <summary>
+    /// At exit: forgets the game profile without applying anything. The
+    /// application hands every fan back to the hardware as it closes, so a
+    /// profile applied now would write to fans after that hand-back (and
+    /// after the hardware closed), leaving a fixed speed with nothing to
+    /// watch it.
+    /// </summary>
+    public void Forget() {
+      inGameProfile = false;
+      applied = null;
+    }
+
     /// <summary>The switch was turned off: back to the desktop profile now, if the game profile is on because of it.</summary>
     public FanProfileKind? Release() {
       if (!inGameProfile)

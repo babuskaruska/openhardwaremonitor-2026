@@ -1029,6 +1029,22 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void ClosingDuringAGameAppliesNoProfile() {
+      // Close runs after the fans were handed back and the hardware closed:
+      // a profile applied then would leave a fan at a fixed speed after exit.
+      using Rig rig = new Rig();
+      GameProfileTests.FakeFans fans = new GameProfileTests.FakeFans();
+      rig.Service.AttachFanProfiles(fans);
+      rig.Service.ProfileSwitchEnabled = true;
+      rig.Probe.Window = new ForegroundWindow { ProcessId = 42, ExeName = "game.exe", CoversMonitor = true };
+      rig.Probe.Running.Add(42);
+      rig.Play(45, 42, 100);
+      Assert.Equal(new[] { FanProfileKind.Performance }, fans.Applied);
+      rig.Service.Close();
+      Assert.Equal(new[] { FanProfileKind.Performance }, fans.Applied);
+    }
+
+    [Fact]
     public void ADamagedFileIsSetAsideAndTheBackupRestored() {
       using Rig rig = new Rig();
       File.WriteAllText(rig.Service.FilePath, "{ damaged");
