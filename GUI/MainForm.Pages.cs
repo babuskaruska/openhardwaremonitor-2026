@@ -189,6 +189,8 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripMenuItem("Game lab", null, delegate { ShowGameLab(); })); // MainForm.GameLab.cs
       menu.Items.Add(new ToolStripMenuItem("PCs on your network", null,
         delegate { ShowPcs(); })); // MainForm.MultiPc.cs
+      menu.Items.Add(new ToolStripMenuItem("Timeline", null,
+        delegate { ShowTimelinePage(); })); // MainForm.LongHistory.cs
       if (gadget != null)
         menu.Items.Add(CheckItem("Show desktop gadget", showGadget.Value,
           value => showGadget.Value = value));

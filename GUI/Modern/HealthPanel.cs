@@ -370,6 +370,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         blocks.Add(throttleCard);
       }
       AppendDoctor(blocks);
+      RememberExtras(drives, throttling, fullAccess); // HealthPanel.Unusual.cs
+      blocks.AddRange(UnusualBlocks());
       SetExtras(blocks);
       for (int i = driveCards.Count - 1; i >= shownDrives.Count; i--) {
         driveCards[i].Dispose();

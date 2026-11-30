@@ -100,6 +100,12 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public const string ConfigurationName = "OpenHardwareMonitor.config";
     public const string CertificatesFolder = "Certificates";
 
+    /// <summary>
+    /// The long sensor history (history\ in the data folder). It can be tens
+    /// of megabytes, so a backup takes it only when asked to.
+    /// </summary>
+    public const string HistoryFolder = "history";
+
     /// <summary>A checked backup waiting for the next start.</summary>
     public const string PendingFolder = "restore-pending";
 
@@ -129,6 +135,11 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     private static readonly Regex CertificateName = new Regex(@"^[A-Za-z0-9 _.()-]+$",
       RegexOptions.CultureInvariant);
 
+    // The long history: its series list and data files ("min-20261130.ohh"),
+    // not the ".bak" of the list or files set aside.
+    private static readonly Regex HistoryFileName = new Regex(@"^(series\.json|(raw|min)-[0-9]{8}\.ohh|q15-[0-9]{6}\.ohh)$",
+      RegexOptions.CultureInvariant);
+
     /// <summary>True for a relative name (forward slashes) a backup may hold.</summary>
     public static bool IsIncluded(string name) {
       if (string.IsNullOrEmpty(name) || name.Length > 200 ||
@@ -138,6 +149,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         return true;
       if (DataFileName.IsMatch(name))
         return true;
+      const string history = HistoryFolder + "/";
+      if (name.StartsWith(history, StringComparison.OrdinalIgnoreCase))
+        return HistoryFileName.IsMatch(name.Substring(history.Length));
       const string prefix = CertificatesFolder + "/";
       if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
         string file = name.Substring(prefix.Length);
@@ -147,7 +161,47 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       return false;
     }
 
-    /// <summary>The files of <paramref name="dataDirectory"/> a backup takes, as relative names, sorted.</summary>
+    /// <summary>True for a file of the long sensor history.</summary>
+    public static bool IsHistory(string name) {
+      return name.StartsWith(HistoryFolder + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The files of <paramref name="dataDirectory"/> a backup takes, as
+    /// relative names, sorted; the long history only with
+    /// <paramref name="includeHistory"/>.
+    /// </summary>
+    public static List<string> CollectFiles(string dataDirectory, bool includeHistory) {
+      List<string> names = CollectFiles(dataDirectory);
+      if (!includeHistory)
+        return names;
+      string history = Path.Combine(dataDirectory, HistoryFolder);
+      if (Directory.Exists(history))
+        foreach (string path in Directory.GetFiles(history)) {
+          string name = HistoryFolder + "/" + Path.GetFileName(path);
+          if (IsIncluded(name))
+            names.Add(name);
+        }
+      names.Sort(StringComparer.OrdinalIgnoreCase);
+      return names;
+    }
+
+    /// <summary>The bytes the long history takes in <paramref name="dataDirectory"/>.</summary>
+    public static long HistorySize(string dataDirectory) {
+      long total = 0;
+      string history = Path.Combine(dataDirectory, HistoryFolder);
+      if (Directory.Exists(history))
+        foreach (string path in Directory.GetFiles(history))
+          if (IsIncluded(HistoryFolder + "/" + Path.GetFileName(path))) {
+            try {
+              total += new FileInfo(path).Length;
+            } catch (IOException) {
+            }
+          }
+      return total;
+    }
+
+    /// <summary>The files of <paramref name="dataDirectory"/> a backup takes (without the long history), as relative names, sorted.</summary>
     public static List<string> CollectFiles(string dataDirectory) {
       List<string> names = new List<string>();
       if (!Directory.Exists(dataDirectory))
@@ -178,7 +232,19 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// </summary>
     public static DataBackupManifest Create(string dataDirectory, string zipPath, string appVersion,
       DateTimeOffset now) {
-      List<string> names = CollectFiles(dataDirectory);
+      return Create(dataDirectory, zipPath, appVersion, now, false);
+    }
+
+    /// <summary>
+    /// As <see cref="Create(string, string, string, DateTimeOffset)"/>, with the
+    /// long sensor history when <paramref name="includeHistory"/> is set (as
+    /// much of it as fits the size a restore accepts, newest files first).
+    /// </summary>
+    public static DataBackupManifest Create(string dataDirectory, string zipPath, string appVersion,
+      DateTimeOffset now, bool includeHistory) {
+      List<string> names = CollectFiles(dataDirectory, includeHistory);
+      if (includeHistory)
+        names = FitHistory(dataDirectory, names);
       if (names.Count == 0)
         throw new DataBackupException("There is nothing to back up yet: the data folder has no settings or learned data.");
       string temporary = zipPath + ".tmp";
@@ -457,6 +523,19 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         "before-restore-" + now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
       bool safetyUsed = false;
       int restored = 0;
+      // A history in the backup comes with its own series list: the files
+      // there now would be read against the wrong list, so all of them move
+      // into the safety folder first.
+      if (names.Exists(n => string.Equals(n, HistoryFolder + "/series.json", StringComparison.OrdinalIgnoreCase))) {
+        string history = Path.Combine(dataDirectory, HistoryFolder);
+        if (Directory.Exists(history))
+          foreach (string existing in Directory.GetFiles(history)) {
+            string kept = Path.Combine(safety, Path.GetRelativePath(dataDirectory, existing));
+            Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+            File.Move(existing, kept, true);
+            safetyUsed = true;
+          }
+      }
       foreach (string name in names) {
         string relative = name.Replace('/', Path.DirectorySeparatorChar);
         string source = Path.Combine(pending, relative);
@@ -475,6 +554,39 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       }
       DeleteFolder(pending);
       return new DataRestoreResult(restored, safetyUsed ? safety : null);
+    }
+
+    /// <summary>Drops the oldest history files when everything would not fit <see cref="MaxTotalSize"/>.</summary>
+    private static List<string> FitHistory(string dataDirectory, List<string> names) {
+      long Size(string name) {
+        try {
+          return new FileInfo(Path.Combine(dataDirectory, name.Replace('/', Path.DirectorySeparatorChar))).Length;
+        } catch (IOException) {
+          return 0;
+        }
+      }
+      long total = 0;
+      List<string> history = new List<string>();
+      foreach (string name in names) {
+        if (IsHistory(name))
+          history.Add(name);
+        else
+          total += Size(name);
+      }
+      // The data files' names sort by date within a tier; the list goes first, then newest first.
+      history.Sort((a, b) => a.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? -1
+        : b.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? 1
+        : string.CompareOrdinal(b.Substring(b.Length - 12), a.Substring(a.Length - 12)));
+      HashSet<string> keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      long room = MaxTotalSize - 16L * 1024 * 1024 - total;
+      foreach (string name in history) {
+        long size = Size(name);
+        if (size > room || size > MaxFileSize)
+          continue;
+        room -= size;
+        keep.Add(name);
+      }
+      return names.FindAll(n => !IsHistory(n) || keep.Contains(n));
     }
 
     // ---- safety backups before an update ------------------------------------------

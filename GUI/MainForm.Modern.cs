@@ -152,6 +152,7 @@ namespace OpenHardwareMonitor.GUI {
       try { alerts.Update(); } catch (Exception ex) { NonFatalErrors.Report("Alerts", ex); }
       try { recorder?.Tick(); } catch (Exception ex) { NonFatalErrors.Report("Recording", ex); }
       try { coolingHealth?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Cooling health", ex); }
+      try { longHistory?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Sensor history", ex); }
       try { energy?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Energy", ex); }
       SampleExtras(); // MainForm.Extras.cs, guarded inside
       try { gameLab?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Game lab", ex); }

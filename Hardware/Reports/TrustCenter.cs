@@ -204,6 +204,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         case "app.log":
         case "app.1.log": return "Application log (start, errors, what changed)";
         case "sensors.history": return "Sensor history of the last 24 hours";
+        case "timeline.json": return "Timeline: hardware changes, tests and problems over time";
+        case "history": return "Long sensor history: chosen sensors for up to a year";
         case "certificates": return "Stability certificates";
         case "reports": return "PC health reports";
         case "backups": return "Safety copies made before a restore";
