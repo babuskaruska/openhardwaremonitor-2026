@@ -34,6 +34,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
   internal sealed class WidgetRenderer : IDisposable {
 
     private const int MeterSegments = 10;
+    private const float MeterShare = 0.27f;
 
     private static readonly StringFormat LeftFormat = MakeFormat(StringAlignment.Near, false);
     private static readonly StringFormat RightFormat = MakeFormat(StringAlignment.Far, false);
@@ -81,6 +82,9 @@ namespace OpenHardwareMonitor.GUI.Widgets {
         UnitAscent = Theme.Ascent(HeroUnit);
         CaptionAscent = Theme.Ascent(Caption);
         ValueAscent = Theme.Ascent(Value);
+        // Font.Height makes a screen Graphics on every read; ask once.
+        CaptionHeight = Caption.Height;
+        ValueHeight = Value.Height;
       }
 
       public int Dpi { get; }
@@ -94,6 +98,8 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       public float UnitAscent { get; }
       public float CaptionAscent { get; }
       public float ValueAscent { get; }
+      public int CaptionHeight { get; }
+      public int ValueHeight { get; }
 
       public void Dispose() {
         Caption.Dispose();
@@ -183,8 +189,8 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       string badge = feed.Badge;
       SizeF badgeText = g.MeasureString(badge, f.Caption, PointF.Empty, LeftFormat);
       float boxPad = 4 * s;
-      RectangleF box = new RectangleF(header.X, header.Y + (header.Height - f.Caption.Height - 2 * s) / 2,
-        badgeText.Width + 2 * boxPad, f.Caption.Height + 2 * s);
+      RectangleF box = new RectangleF(header.X, header.Y + (header.Height - f.CaptionHeight - 2 * s) / 2,
+        badgeText.Width + 2 * boxPad, f.CaptionHeight + 2 * s);
       using (GraphicsPath boxPath = Theme.RoundedRect(box, Theme.RadiusSmall * s))
         g.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, s)), boxPath);
       DrawText(g, badge, f.Caption, theme.TextSecondary, new RectangleF(box.X + boxPad, box.Y + s, badgeText.Width + 2, box.Height),
@@ -207,7 +213,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       if (feed.HasHero && !compact && feed.HeroLabel.Length > 0) {
         Rectangle hero = layout.Hero;
         DrawText(g, Theme.Caption(feed.HeroLabel), f.Caption, theme.TextTertiary,
-          new RectangleF(hero.X, hero.Y + 2 * s, hero.Width, f.Caption.Height + 2), RightFormat, theme, config.Transparent);
+          new RectangleF(hero.X, hero.Y + 2 * s, hero.Width, f.CaptionHeight + 2), RightFormat, theme, config.Transparent);
       }
 
       // Row captions and device headings.
@@ -219,9 +225,9 @@ namespace OpenHardwareMonitor.GUI.Widgets {
         if (!row.Shown)
           continue;
         if (row.Heading) {
-          float hy = y + layout.HeadingHeight - f.Caption.Height - 3 * s;
+          float hy = y + layout.HeadingHeight - f.CaptionHeight - 3 * s;
           DrawText(g, Theme.Caption(row.Label), f.Caption, theme.TextSecondary,
-            new RectangleF(layout.Padding, hy, contentWidth, f.Caption.Height + 2), TrimFormat, theme, config.Transparent);
+            new RectangleF(layout.Padding, hy, contentWidth, f.CaptionHeight + 2), TrimFormat, theme, config.Transparent);
           if (!config.Transparent)
             g.DrawLine(PaintCache.Pen(theme.Border, Math.Max(1f, s)), layout.Padding, y + layout.HeadingHeight - s,
               layout.Size.Width - layout.Padding, y + layout.HeadingHeight - s);
@@ -232,7 +238,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
           break;
         count++;
         RectangleF labelArea = new RectangleF(layout.Padding, RowTextTop(y, layout, f.Caption, f),
-          LabelWidth(row, layout, contentWidth), f.Caption.Height + 2);
+          LabelWidth(row, layout, contentWidth), f.CaptionHeight + 2);
         DrawText(g, Theme.Caption(row.Label), f.Caption, theme.TextTertiary, labelArea, TrimFormat, theme, config.Transparent);
         y += layout.RowHeight;
       }
@@ -241,7 +247,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
     private static float LabelWidth(WidgetRow row, WidgetLayout layout, float contentWidth) {
       // Leave the value column, and the meter when there is one.
       float valueColumn = contentWidth * (layout.Size.Width < 200 * layout.Scale ? 0.42f : 0.36f);
-      float meter = MeterVisible(row, layout) ? contentWidth * 0.24f + 8 * layout.Scale : 0;
+      float meter = MeterVisible(row, layout) ? contentWidth * MeterShare + 8 * layout.Scale : 0;
       return Math.Max(10, contentWidth - valueColumn - meter - 4 * layout.Scale);
     }
 
@@ -252,9 +258,9 @@ namespace OpenHardwareMonitor.GUI.Widgets {
     private static RectangleF MeterRect(WidgetLayout layout, float y) {
       float contentWidth = layout.Size.Width - 2 * layout.Padding;
       float valueColumn = contentWidth * 0.36f;
-      float width = contentWidth * 0.24f;
+      float width = contentWidth * MeterShare;
       float right = layout.Size.Width - layout.Padding - valueColumn - 4 * layout.Scale;
-      float height = Math.Max(3, 4 * layout.Scale);
+      float height = Math.Max(3, 5 * layout.Scale);
       return new RectangleF(right - width, y + (layout.RowHeight - height) / 2, width, height);
     }
 
@@ -302,7 +308,9 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       int count = 0;
       float right = layout.Size.Width - layout.Padding;
       float contentWidth = layout.Size.Width - 2 * layout.Padding;
-      foreach (WidgetRow row in feed.Rows) {
+      IReadOnlyList<WidgetRow> rows = feed.Rows;
+      for (int i = 0; i < rows.Count; i++) {
+        WidgetRow row = rows[i];
         if (!row.Shown)
           continue;
         if (row.Heading) {
@@ -315,7 +323,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
         Color ink = row.Tone == WidgetTone.Hot ? theme.Hot : row.Tone == WidgetTone.Warm ? theme.Warm : theme.Text;
         float top = RowTextTop(y, layout, f.Value, f);
         DrawText(g, row.Value.Text, f.Value, ink,
-          new RectangleF(right - contentWidth * 0.5f, top, contentWidth * 0.5f + 2 * s, f.Value.Height + 2), RightFormat,
+          new RectangleF(right - contentWidth * 0.5f, top, contentWidth * 0.5f + 2 * s, f.ValueHeight + 2), RightFormat,
           theme, transparent);
         if (MeterVisible(row, layout))
           DrawMeter(g, MeterRect(layout, y), row.Fraction, theme, s, row.Tone);

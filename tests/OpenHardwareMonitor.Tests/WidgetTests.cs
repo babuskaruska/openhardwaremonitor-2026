@@ -683,7 +683,7 @@ namespace OpenHardwareMonitor.Tests {
     public void MissingHardwareSaysSo() {
       WidgetFeed feed = new WidgetFeed(new WidgetConfig { Kind = WidgetKind.Gpu });
       feed.Bind(Array.Empty<IHardware>());
-      Assert.Equal("No graphics found.", feed.EmptyText);
+      Assert.Equal("No graphics card found.", feed.EmptyText);
     }
 
     [Fact]

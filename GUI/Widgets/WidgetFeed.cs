@@ -322,9 +322,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
               hardware = candidate;
         hardware ??= DefaultHardware(Config.Kind, roots);
         if (hardware == null) {
-          EmptyText = "No " + WidgetConfig.KindName(Config.Kind).ToLowerInvariant() + " found.";
-          if (Config.Kind == WidgetKind.Power)
-            EmptyText = "Energy tracking is off.";
+          EmptyText = Missing(Config.Kind);
         } else {
           Title = hardware.Name;
           List<ISensor> sensors = new List<ISensor>(AllSensors(hardware));
@@ -349,6 +347,18 @@ namespace OpenHardwareMonitor.GUI.Widgets {
         Seed(Spark2, spark2Sensor);
       }
       LayoutVersion++;
+    }
+
+    private static string Missing(WidgetKind kind) {
+      switch (kind) {
+        case WidgetKind.Cpu: return "No processor found.";
+        case WidgetKind.Gpu: return "No graphics card found.";
+        case WidgetKind.Memory: return "No memory readings.";
+        case WidgetKind.Disk: return "No drive found.";
+        case WidgetKind.Network: return "No network adapter found.";
+        case WidgetKind.Power: return "Energy tracking is off. Turn it on in Settings › Energy.";
+        default: return "Nothing to show.";
+      }
     }
 
     private static float SparkFloor(SensorType type) {

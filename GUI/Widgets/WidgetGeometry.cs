@@ -107,7 +107,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
           y += heroHeight + gap / 2;
           if (hasSpark) {
             spark = new Rectangle(padding, y, width - 2 * padding, sparkHeight);
-            y += sparkHeight + gap;
+            y += sparkHeight + gap / 2;
           }
         }
       }
