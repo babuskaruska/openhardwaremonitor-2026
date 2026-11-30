@@ -45,6 +45,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
 
     private DriveInfo[] driveInfos;
     private Sensor usageSensor;
+    private DriveActivityMeter activityMeter;
 
     protected AbstractHarddrive(ISmart smart, string name, 
       string firmwareRevision, int index, 
@@ -79,6 +80,8 @@ namespace OpenHardwareMonitor.Hardware.HDD {
       driveInfos = driveInfoList.ToArray();
 
       CreateSensors();
+      // Total Activity, Read Rate and Write Rate, every update.
+      activityMeter = DriveActivityMeter.Open(index, this, settings, ActivateSensor);
     }
 
     /// <summary>The size of the drive's volumes; SMART does not report the capacity.</summary>
@@ -250,6 +253,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     public virtual void UpdateAdditionalSensors(DriveAttributeValue[] values) {}
 
     public override void Update() {
+      activityMeter?.Update();
       if (count == 0) {
         if (handle != smart.InvalidHandle) {
           DriveAttributeValue[] values = smart.ReadSmartData(handle, index);
@@ -381,6 +385,7 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     }
 
     public override void Close() {
+      activityMeter?.Dispose();
       if (handle != smart.InvalidHandle)
         smart.CloseHandle(handle);
 

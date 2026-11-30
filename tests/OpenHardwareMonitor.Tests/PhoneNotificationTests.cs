@@ -621,6 +621,57 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void TheSummaryFollowsTheChosenHour() {
+      TimeZoneInfo zone = EnergyRig.Tallinn;
+      DateTime At(int day, int hour, int minute = 10) =>
+        TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 11, day, hour, minute, 0), zone);
+      // Morning summary at 07:00.
+      Assert.False(NotificationComposer.SummaryDue(SummarySchedule.Daily, 7, null, At(30, 6), zone));
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Daily, 7, null, At(30, 7), zone));
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Daily, 7, At(29, 7), At(30, 9), zone));
+      Assert.False(NotificationComposer.SummaryDue(SummarySchedule.Daily, 7, null, At(30, 11), zone));
+      // Midnight and 23:00: the three-hour window crosses into the next day.
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Daily, 0, At(29, 0), At(30, 0, 30), zone));
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Daily, 23, At(28, 23), At(30, 1), zone));
+      Assert.False(NotificationComposer.SummaryDue(SummarySchedule.Daily, 23, At(29, 23), At(30, 1), zone));
+      // Weekly at 23:00 on Sunday 29 November, still due early on Monday.
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Weekly, 23, null, At(30, 1), zone));
+      // Out-of-range hours are clamped rather than throwing.
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Daily, 99, null, At(30, 23), zone));
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Daily, -5, null, At(30, 0), zone));
+    }
+
+    [Fact]
+    public void MovingTheHourLaterDoesNotSendTwiceADay() {
+      TimeZoneInfo zone = EnergyRig.Tallinn;
+      DateTime At(int day, int hour) => TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 11, day, hour, 10, 0), zone);
+      // Sent at 19:10, then the user picks 21:00: nothing more today, again tomorrow.
+      Assert.False(NotificationComposer.SummaryDue(SummarySchedule.Daily, 21, At(30, 19), At(30, 21), zone));
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Daily, 21, At(30, 19), new DateTime(2026, 12, 1, 19, 10, 0, DateTimeKind.Utc), zone));
+      // Moving it earlier: the next day's earlier slot is due as usual.
+      Assert.True(NotificationComposer.SummaryDue(SummarySchedule.Daily, 8, At(29, 19), At(30, 8), zone));
+      // Weekly: a later hour on the same Sunday does not repeat it.
+      Assert.False(NotificationComposer.SummaryDue(SummarySchedule.Weekly, 22, At(29, 19), At(29, 22), zone));
+    }
+
+    [Fact]
+    public void TheSummaryHourIsStoredAndShown() {
+      MemorySettings store = new MemorySettings();
+      NotificationSettings s = Settings(store);
+      s.SummaryHour = 7;
+      Assert.Equal(7, Settings(store).SummaryHour);
+      s.SummaryHour = 30;
+      Assert.Equal(23, s.SummaryHour);
+      s.SummaryHour = -1;
+      Assert.Equal(0, s.SummaryHour);
+      store.SetValue(NotificationSettings.SummaryHourKey, "noon");
+      Assert.Equal(NotificationSettings.DefaultSummaryHour, s.SummaryHour);
+      Assert.Equal("07:00", NotificationComposer.SummaryTimeText(7));
+      Assert.Equal("00:00", NotificationComposer.SummaryTimeText(0));
+      Assert.Equal("23:00", NotificationComposer.SummaryTimeText(42));
+    }
+
+    [Fact]
     public void MessagesCarryNoUserOrComputerNameUnlessAllowed() {
       MemorySettings store = new MemorySettings();
       NotificationSettings s = Settings(store);

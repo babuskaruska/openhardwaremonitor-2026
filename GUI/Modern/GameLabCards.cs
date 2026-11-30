@@ -95,14 +95,32 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     /// <summary>Hairline grid lines with captions at the left, for a value range.</summary>
-    protected void DrawGrid(Graphics g, Rectangle plot, double top, double step, Func<double, string> label) {
+    protected void DrawGrid(Graphics g, Rectangle plot, double top, double step) {
       SmoothingMode mode = g.SmoothingMode;
       g.SmoothingMode = SmoothingMode.None;
       for (double v = 0; v <= top + step / 2; v += step) {
         int y = plot.Bottom - (int)Math.Round(v / top * plot.Height);
         g.DrawLine(PaintCache.Pen(Theme.Border, Math.Max(1f, SF(1))), plot.Left, y, plot.Right, y);
-        if (v > 0)
-          Write(g, label(v), AxisFont, new Point(plot.Left + S(2), y + S(2)), Theme.TextTertiary);
+      }
+      g.SmoothingMode = mode;
+    }
+
+    /// <summary>
+    /// The grid's captions, drawn after the series on a small chip of the card
+    /// colour so a line passing under "100 FPS" never cuts through it.
+    /// </summary>
+    protected void DrawGridLabels(Graphics g, Rectangle plot, double top, double step, Func<double, string> label) {
+      SmoothingMode mode = g.SmoothingMode;
+      g.SmoothingMode = SmoothingMode.AntiAlias;
+      Color chip = Color.FromArgb(225, Theme.Surface);
+      for (double v = step; v <= top + step / 2; v += step) {
+        int y = plot.Bottom - (int)Math.Round(v / top * plot.Height);
+        string text = label(v);
+        Size size = Measure(text, AxisFont);
+        RectangleF back = new RectangleF(plot.Left + S(1), y + S(1), size.Width + S(6), size.Height + S(1));
+        using (GraphicsPath path = Theme.RoundedRect(back, SF(3)))
+          g.FillPath(PaintCache.Brush(chip), path);
+        Write(g, text, AxisFont, new Point(plot.Left + S(4), y + S(1)), Theme.TextTertiary);
       }
       g.SmoothingMode = mode;
     }
@@ -261,9 +279,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         max = Math.Max(max, f);
       // Never less than 33 ms, so a steady 60 FPS reads flat rather than as drama.
       (double top, double step) = EnergyText.Axis(Math.Max(33.4, Math.Min(250, max * 1.1)), 3);
-      DrawGrid(g, plot, top, step, v => v.ToString("0", CultureInfo.CurrentCulture) + " ms");
+      DrawGrid(g, plot, top, step);
       g.SmoothingMode = SmoothingMode.AntiAlias;
       DrawSeries(g, frames, plot, 0, top, Theme.Signal, 1.25f, 0, frames.Length, GameLabService.GraphFrames);
+      DrawGridLabels(g, plot, top, step, v => v.ToString("0", CultureInfo.CurrentCulture) + " ms");
       if (frames.Length > 0) {
         float last = frames[frames.Length - 1];
         float y = plot.Bottom - (float)(Math.Min(last, top) / top) * plot.Height;
@@ -628,7 +647,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (!float.IsNaN(f))
           max = Math.Max(max, f);
       (double top, double step) = EnergyText.Axis(Math.Max(30, max), 3);
-      DrawGrid(g, chart, top, step, v => v.ToString("0", CultureInfo.CurrentCulture) + " FPS");
+      DrawGrid(g, chart, top, step);
       g.SmoothingMode = SmoothingMode.AntiAlias;
       // Temperature and power on their own scales (their ranges in the legend), behind the frame rate.
       // Wide minimum ranges, so ordinary wobble stays a gentle line under the frame rate.
@@ -639,6 +658,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       DrawSeries(g, t.WallWatts, chart, wLow, wHigh, power, 1f);
       DrawSeries(g, t.GpuTemperature, chart, tLow, tHigh, temperature, 1f);
       DrawSeries(g, t.Fps, chart, 0, top, Theme.Signal, 1.5f);
+      DrawGridLabels(g, chart, top, step, v => v.ToString("0", CultureInfo.CurrentCulture) + " FPS");
 
       // Legend: a short line in each series colour, then what it is and its range.
       int x = legend.X;

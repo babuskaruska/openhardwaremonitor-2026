@@ -255,5 +255,122 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Same(DisplayProfiles.Gaming, DisplayProfiles.Find("gaming"));
       Assert.Null(DisplayProfiles.Find(DisplayProfiles.CustomId));
     }
+    // ---- masonry ------------------------------------------------------------------
+
+    /// <summary>
+    /// The overview's layout pass (OverviewPanel.LayoutCards) over the model:
+    /// in order, a wide module first lets later one-column modules fill the
+    /// hole it would leave. Returns each key's column and top, in placing order.
+    /// </summary>
+    private static List<(string Key, int Column, int Top)> Lay(int columns, bool backfill,
+      params (string Key, int Height, bool Wide)[] modules) {
+      const int gap = 16, minimumHole = 64;
+      MasonryColumns m = new MasonryColumns();
+      m.Reset(columns);
+      bool[] early = new bool[modules.Length];
+      List<(string, int, int)> placed = new List<(string, int, int)>();
+      void Place(int i) {
+        int top = modules[i].Wide && columns >= 2
+          ? m.PlaceWide(modules[i].Height, gap, out int c)
+          : m.PlaceNormal(modules[i].Height, gap, out c);
+        placed.Add((modules[i].Key, c, top));
+      }
+      for (int i = 0; i < modules.Length; i++) {
+        if (early[i])
+          continue;
+        if (backfill && columns >= 2 && modules[i].Wide)
+          for (int j = i + 1; j < modules.Length && !early[j]; j++) {
+            if (modules[j].Wide || !m.ShouldFillBeforeWide(modules[j].Height, gap, minimumHole))
+              break;
+            Place(j);
+            early[j] = true;
+          }
+        Place(i);
+      }
+      return placed;
+    }
+
+    private static readonly (string, int, bool)[] GamingRack = {
+      ("gpu", 300, true), ("cpu", 250, false), ("gamelab", 260, true), ("memory", 180, false),
+      ("storage", 200, false), ("network", 150, false)
+    };
+
+    [Fact]
+    public void AWideModuleNoLongerLeavesTheTopRightSlotEmpty() {
+      // Gaming at 1600 px: four columns. Before, the Game lab module took
+      // columns 3 and 4 under the processor and column 4 stayed empty at the top.
+      List<(string Key, int Column, int Top)> before = Lay(4, false, GamingRack);
+      Assert.DoesNotContain(before, p => p.Column == 3 && p.Top == 0);
+      Assert.Contains(before, p => p.Key == "gamelab" && p.Column == 2);
+
+      List<(string Key, int Column, int Top)> after = Lay(4, true, GamingRack);
+      // Memory moves up into the slot, ahead of the Game lab module…
+      Assert.Contains(after, p => p.Key == "memory" && p.Column == 3 && p.Top == 0);
+      Assert.Equal(new[] { "gpu", "cpu", "memory", "gamelab", "storage", "network" }, after.Select(p => p.Key));
+      // …and every column starts at the top.
+      for (int c = 0; c < 4; c++)
+        Assert.Contains(after, p => p.Top == 0 && (p.Column == c || (p.Key == "gpu" && c == 1)));
+      // The Game lab module itself does not move down.
+      Assert.Equal(before.Single(p => p.Key == "gamelab").Top, after.Single(p => p.Key == "gamelab").Top);
+    }
+
+    [Fact]
+    public void BackfillKeepsTheOrderWhenThereIsNoHole() {
+      (string, int, bool)[] rack = {
+        ("gpu", 300, true), ("cpu", 250, false), ("memory", 180, false), ("storage", 200, false)
+      };
+      Assert.Equal(Lay(4, false, rack), Lay(4, true, rack));
+      // A small hole (under the minimum) stays: no reorder for a few pixels.
+      (string, int, bool)[] near = {
+        ("a", 300, false), ("b", 280, false), ("w", 200, true), ("c", 100, false)
+      };
+      Assert.Equal(Lay(2, false, near).Select(p => p.Key), Lay(2, true, near).Select(p => p.Key));
+    }
+
+    [Fact]
+    public void BackfillMovesOnlyModulesThatFitAndNeverPastAWideOne() {
+      // The next module is far taller than the hole: it does not jump the queue.
+      (string, int, bool)[] tall = {
+        ("a", 300, false), ("w", 200, true), ("t", 900, false)
+      };
+      Assert.Equal(new[] { "a", "w", "t" }, Lay(2, true, tall).Select(p => p.Key));
+      // A wide module never moves ahead of another wide one, and one fills
+      // the hole but the next does not overtake once it is gone.
+      (string, int, bool)[] rack = {
+        ("a", 300, false), ("w1", 200, true), ("w2", 200, true), ("b", 280, false)
+      };
+      Assert.Equal(new[] { "a", "w1", "w2", "b" }, Lay(2, true, rack).Select(p => p.Key));
+      (string, int, bool)[] two = {
+        ("a", 400, false), ("w", 200, true), ("b", 180, false), ("c", 180, false), ("d", 100, false)
+      };
+      List<(string Key, int Column, int Top)> laid = Lay(2, true, two);
+      Assert.Equal(new[] { "a", "b", "c", "w", "d" }, laid.Select(p => p.Key));
+      Assert.Equal(0, laid.Single(p => p.Key == "b").Top);
+    }
+
+    [Fact]
+    public void MasonryColumnsPlaceLikeBefore() {
+      MasonryColumns m = new MasonryColumns();
+      m.Reset(3);
+      Assert.Equal(0, m.PlaceNormal(100, 10, out int c1));
+      Assert.Equal(0, c1);
+      Assert.Equal(0, m.PlaceNormal(50, 10, out int c2));
+      Assert.Equal(1, c2);
+      Assert.Equal(60, m.PlaceWide(80, 10, out int c3));
+      Assert.Equal(1, c3);
+      Assert.Equal(150, m.Tallest);
+      Assert.Equal(110, m.Shortest(out int s));
+      Assert.Equal(0, s);
+      // One column: a wide module is a normal one.
+      m.Reset(1);
+      Assert.Equal(0, m.PlaceWide(80, 10, out int only));
+      Assert.Equal(0, only);
+      Assert.False(m.ShouldFillBeforeWide(10, 10, 1));
+      // Reset clears a longer array from a wider pass.
+      m.Reset(4);
+      m.PlaceNormal(100, 0, out _);
+      m.Reset(2);
+      Assert.Equal(0, m.Tallest);
+    }
   }
 }

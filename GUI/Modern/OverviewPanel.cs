@@ -59,6 +59,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       /// <summary>The hardware whose facts and sensors fill the spec sheet.</summary>
       public Func<IEnumerable<IHardware>> SpecSources { get; }
       public bool Placed { get; set; }
+      /// <summary>Laid before a wide module that came first, to fill the hole it would leave (this pass only).</summary>
+      public bool PlacedEarly { get; set; }
       /// <summary>Connections, power and cooling: folded to a strip when the rack is crowded.</summary>
       public bool Secondary { get; set; }
       /// <summary>The module's name in layouts ("gpu", "gpu#2"; OverviewLayout.cs).</summary>
@@ -464,10 +466,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       lastColumns = columns;
       int width = (available - (columns - 1) * gap) / columns;
 
-      if (columnHeights.Length != columns)
-        columnHeights = new int[columns];
-      else
-        Array.Clear(columnHeights, 0, columns);
+      masonry.Reset(columns);
+      foreach (CardSlot each in slots)
+        each.PlacedEarly = false;
+      // Outside editing, a later one-column module may fill the hole a wide
+      // module would leave; while the layout is edited, the order is exact.
+      bool backfill = !editing && columns >= 2;
       Point scroll = host.AutoScrollPosition;
       CardSlot? dragged = dragging ? dragSlot : null;
       otherTargets.Clear();
@@ -487,35 +491,58 @@ namespace OpenHardwareMonitor.GUI.Modern {
           slot.Placed = false;
           continue;
         }
-        if (slot == dragged)
+        if (slot == dragged || slot.PlacedEarly)
           continue;
-        SensorCard card = slot.Card;
-        Rectangle target = Place(slot, width, gap, columns, margin, scroll);
-        if (dragged != null)
-          otherTargets.Add(target);
+        if (backfill && slot.Wide)
+          Backfill(index, width, gap, columns, margin, scroll, animate);
+        Settle(slot, Place(slot, width, gap, columns, margin, scroll), animate, dragged != null);
         laid++;
-
-        bool canGlide = animate && slot.Placed && Animator.Enabled &&
-          Animator.IsOnScreen(this) && card.Width == target.Width;
-        if (canGlide && card.Bounds != target)
-          MoveTo(card, target);
-        else if (!moves.ContainsKey(card) && card.Bounds != target)
-          card.Bounds = target;
-        slot.Placed = true;
       }
       // The page margin under the last module only matters once the rack
       // scrolls; when the modules fit, it must not add a scroll bar of its own.
-      int tallest = 0;
-      for (int i = 0; i < columns; i++)
-        tallest = Math.Max(tallest, columnHeights[i]);
+      int tallest = masonry.Tallest;
       int bottom = S(4) + tallest - gap;
       host.AutoScrollMargin = new Size(0, bottom > host.ClientSize.Height ? margin : 0);
       host.ResumeLayout(true);
     }
 
     // Reused by every layout pass, so a steady update allocates nothing here.
-    private int[] columnHeights = new int[1];
+    private readonly MasonryColumns masonry = new MasonryColumns();
     private int lastColumns = 1;
+
+    /// <summary>Moves a card to its place, gliding when it was on screen at the same width.</summary>
+    private void Settle(CardSlot slot, Rectangle target, bool animate, bool collect) {
+      SensorCard card = slot.Card;
+      if (collect)
+        otherTargets.Add(target);
+      bool canGlide = animate && slot.Placed && Animator.Enabled &&
+        Animator.IsOnScreen(this) && card.Width == target.Width;
+      if (canGlide && card.Bounds != target)
+        MoveTo(card, target);
+      else if (!moves.ContainsKey(card) && card.Bounds != target)
+        card.Bounds = target;
+      slot.Placed = true;
+    }
+
+    /// <summary>
+    /// Before the wide module at <paramref name="wideIndex"/>: while it would
+    /// leave a hole above itself, the next one-column module in the order
+    /// goes first and fills it (MasonryColumns.ShouldFillBeforeWide).
+    /// </summary>
+    private void Backfill(int wideIndex, int width, int gap, int columns, int margin, Point scroll, bool animate) {
+      int minimumHole = S(64);
+      for (int j = wideIndex + 1; j < slots.Count; j++) {
+        CardSlot next = slots[j];
+        if (!Laid(next) || next.PlacedEarly)
+          continue;
+        if (next.Wide)
+          return; // only one-column modules move up, and never past another wide one
+        if (!masonry.ShouldFillBeforeWide(next.Card.GetPreferredHeight(width), gap, minimumHole))
+          return;
+        Settle(next, Place(next, width, gap, columns, margin, scroll), animate, false);
+        next.PlacedEarly = true;
+      }
+    }
 
     /// <summary>The place of the next module in the masonry, advancing the column heights.</summary>
     private Rectangle Place(CardSlot slot, int width, int gap, int columns, int margin, Point scroll) {
@@ -524,24 +551,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool wide = slot.Wide && columns >= 2;
       int cardWidth = wide ? 2 * width + gap : width;
       int height = card.GetPreferredHeight(cardWidth);
-      int column = 0, top;
-      if (wide) {
-        top = int.MaxValue;
-        for (int i = 0; i + 1 < columns; i++) {
-          int start = Math.Max(columnHeights[i], columnHeights[i + 1]);
-          if (start < top) {
-            top = start;
-            column = i;
-          }
-        }
-        columnHeights[column] = columnHeights[column + 1] = top + height + gap;
-      } else {
-        for (int i = 1; i < columns; i++)
-          if (columnHeights[i] < columnHeights[column])
-            column = i;
-        top = columnHeights[column];
-        columnHeights[column] += height + gap;
-      }
+      int column;
+      int top = wide ? masonry.PlaceWide(height, gap, out column) : masonry.PlaceNormal(height, gap, out column);
       return new Rectangle(
         margin + column * (width + gap) + scroll.X - shadow.Left,
         S(4) + top + scroll.Y - shadow.Top,
@@ -989,6 +1000,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Severity Heat(float? value) => AtLeast(value, 60, 70);
       ISensor? hottest = null;
       IHardware? hottestDrive = null;
+      // Activity across the drives: the busiest drive's active time, and the total rates.
+      float? busiest = null, reading = null, writing = null;
 
       foreach (IHardware drive in drives) {
         List<ISensor> sensors = AllSensors(drive).ToList();
@@ -997,6 +1010,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ISensor? used = Find(sensors, SensorType.Load, "Used Space");
         ISensor? life = Find(sensors, SensorType.Level, "Remaining Life");
         ISensor? spare = Find(sensors, SensorType.Level, "Available Spare");
+        ISensor? activity = Find(sensors, SensorType.Load, "Total Activity");
+        ISensor? read = Find(sensors, SensorType.Throughput, "Read Rate");
+        ISensor? write = Find(sensors, SensorType.Throughput, "Write Rate");
+        if (HasValue(activity))
+          busiest = Math.Max(busiest ?? 0, activity!.Value!.Value);
+        if (HasValue(read))
+          reading = (reading ?? 0) + read!.Value!.Value;
+        if (HasValue(write))
+          writing = (writing ?? 0) + write!.Value!.Value;
 
         if (temperature != null && (hottest == null || temperature.Value > hottest.Value)) {
           hottest = temperature;
@@ -1025,6 +1047,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
           used?.Value / 100, AtLeast(used?.Value, 85, 95)));
       }
 
+      if (busiest.HasValue) {
+        string text = Percent(busiest.Value);
+        if (reading.HasValue && writing.HasValue)
+          text += "  ·  read " + DriveRate(reading.Value) + "  ·  write " + DriveRate(writing.Value);
+        model.Rows.Add(new CardMetric(drives.Count == 1 ? "Activity" : "Busiest drive", text, Severity.Normal,
+          busiest.Value / 100));
+      }
+
       if (hottest != null) {
         SetHero(model, hottest.Value, "Hottest  ·  " + hottestDrive!.Name,
           Heat(hottest.Value), hottest);
@@ -1033,6 +1063,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
         model.HeroLabel = "Drives";
       }
       return model;
+    }
+
+    /// <summary>A drive's rate, MB/s (2^20 bytes) in: "410 KB/s", "12.5 MB/s", "1.8 GB/s".</summary>
+    internal static string DriveRate(float megabytesPerSecond) {
+      CultureInfo c = CultureInfo.CurrentCulture;
+      float v = Math.Max(0, megabytesPerSecond);
+      if (v < 1)
+        return (v * 1024).ToString("F0", c) + " KB/s";
+      if (v >= 1000)
+        return (v / 1024).ToString("F2", c) + " GB/s";
+      return v.ToString(v < 100 ? "F1" : "F0", c) + " MB/s";
     }
 
     private CardModel BuildGeneric(IHardware hardware) {

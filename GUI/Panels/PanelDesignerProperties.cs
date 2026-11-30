@@ -222,9 +222,9 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private ComboBox ComboRow(string caption, string value, IEnumerable<string> items, Action<string> live,
       bool editable = true) {
       Caption(caption);
-      ComboBox combo = new ComboBox {
+      // Themed frame, arrow and list (dark mode included); typing and the list stay native.
+      ComboBox combo = new BenchComboBox(Theme) {
         DropDownStyle = editable ? ComboBoxStyle.DropDown : ComboBoxStyle.DropDownList,
-        FlatStyle = FlatStyle.Flat, BackColor = Theme.SurfaceSunken, ForeColor = Theme.Text,
         Font = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi), AccessibleName = caption,
         IntegralHeight = false, MaxDropDownItems = 14
       };
