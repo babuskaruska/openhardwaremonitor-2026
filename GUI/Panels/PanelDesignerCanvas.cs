@@ -48,7 +48,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
         ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
       TabStop = true;
       AllowDrop = true;
-      AccessibleName = "Panel canvas";
+      AccessibleName = Tr("Panel canvas");
       AccessibleRole = AccessibleRole.Graphic;
     }
 

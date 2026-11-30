@@ -335,7 +335,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
             case WidgetKind.Power: BindPower(sensors); break;
           }
           if (heroSensor == null && heroFallback == null && rows.Count == 0)
-            EmptyText = "No readings yet.";
+            EmptyText = Tr("No readings yet.");
         }
       }
       if (sparkSensor != null) {
@@ -351,13 +351,13 @@ namespace OpenHardwareMonitor.GUI.Widgets {
 
     private static string Missing(WidgetKind kind) {
       switch (kind) {
-        case WidgetKind.Cpu: return "No processor found.";
-        case WidgetKind.Gpu: return "No graphics card found.";
-        case WidgetKind.Memory: return "No memory readings.";
-        case WidgetKind.Disk: return "No drive found.";
-        case WidgetKind.Network: return "No network adapter found.";
-        case WidgetKind.Power: return "Energy tracking is off. Turn it on in Settings › Energy.";
-        default: return "Nothing to show.";
+        case WidgetKind.Cpu: return Tr("No processor found.");
+        case WidgetKind.Gpu: return Tr("No graphics card found.");
+        case WidgetKind.Memory: return Tr("No memory readings.");
+        case WidgetKind.Disk: return Tr("No drive found.");
+        case WidgetKind.Network: return Tr("No network adapter found.");
+        case WidgetKind.Power: return Tr("Energy tracking is off. Turn it on in Settings › Energy.");
+        default: return Tr("Nothing to show.");
       }
     }
 
@@ -403,19 +403,19 @@ namespace OpenHardwareMonitor.GUI.Widgets {
           sensor.DefaultName.IndexOf('#') >= 0)
           coreTemperatures.Add(sensor);
       }
-      SetHero("Package", temperature, WidgetUnit.Temperature, 80, 90);
-      SetHeroFallback("Total load", load, WidgetUnit.Percent);
+      SetHero(Tr("Package"), temperature, WidgetUnit.Temperature, 80, 90);
+      SetHeroFallback(Tr("Total load"), load, WidgetUnit.Percent);
       if (load != null)
-        AddRow("Load", load, WidgetUnit.Percent, meter: true);
+        AddRow(Tr("Load"), load, WidgetUnit.Percent, meter: true);
       if (clocks.Count > 0)
         rows.Add(new WidgetRow {
-          Label = "Clock", From = WidgetRow.Source.MaxOf, Sensors = clocks.ToArray(), Unit = WidgetUnit.ClockGHz
+          Label = Tr("Clock"), From = WidgetRow.Source.MaxOf, Sensors = clocks.ToArray(), Unit = WidgetUnit.ClockGHz
         });
       if (power != null)
-        AddRow("Power", power, WidgetUnit.Watts);
+        AddRow(Tr("Power"), power, WidgetUnit.Watts);
       if (coreTemperatures.Count > 0)
         rows.Add(new WidgetRow {
-          Label = "Hottest core", From = WidgetRow.Source.MaxOf, Sensors = coreTemperatures.ToArray(),
+          Label = Tr("Hottest core"), From = WidgetRow.Source.MaxOf, Sensors = coreTemperatures.ToArray(),
           Unit = WidgetUnit.Temperature, Warm = 80, Hot = 90
         });
       sparkSensor = load;
@@ -431,35 +431,35 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       ISensor? memoryUsed = Pick(sensors, SensorType.SmallData, "GPU Memory Used", "D3D Dedicated Memory Used");
       ISensor? memoryTotal = Pick(sensors, SensorType.SmallData, "GPU Memory Total", "D3D Dedicated Memory Total");
       ISensor? fan = First(sensors, SensorType.Fan);
-      SetHero("Core", temperature, WidgetUnit.Temperature, 75, 83);
-      SetHeroFallback("Core load", load, WidgetUnit.Percent);
+      SetHero(Tr("Core"), temperature, WidgetUnit.Temperature, 75, 83);
+      SetHeroFallback(Tr("Core load"), load, WidgetUnit.Percent);
       if (hotSpot != null)
-        AddRow("Hot spot", hotSpot, WidgetUnit.Temperature, warm: 90, hot: 100);
+        AddRow(Tr("Hot spot"), hotSpot, WidgetUnit.Temperature, warm: 90, hot: 100);
       if (load != null && temperature != null)
-        AddRow("Load", load, WidgetUnit.Percent, meter: true);
+        AddRow(Tr("Load"), load, WidgetUnit.Percent, meter: true);
       if (power != null)
-        AddRow("Power", power, WidgetUnit.Watts);
+        AddRow(Tr("Power"), power, WidgetUnit.Watts);
       if (memoryUsed != null) {
-        WidgetRow vram = AddRow("Video memory", memoryUsed, WidgetUnit.Megabytes, meter: memoryTotal != null);
+        WidgetRow vram = AddRow(Tr("Video memory"), memoryUsed, WidgetUnit.Megabytes, meter: memoryTotal != null);
         vram.Sensors = memoryTotal != null ? new[] { memoryTotal } : null;
       }
       if (fan != null)
-        AddRow("Fan", fan, WidgetUnit.Sensor);
+        AddRow(Tr("Fan"), fan, WidgetUnit.Sensor);
       sparkSensor = load;
     }
 
     private void BindMemory(List<ISensor> sensors) {
       ISensor? load = Pick(sensors, SensorType.Load, "Memory");
-      SetHero("In use", load, WidgetUnit.Percent, 80, 90);
+      SetHero(Tr("In use"), load, WidgetUnit.Percent, 80, 90);
       ISensor? used = Pick(sensors, SensorType.Data, "Used Memory");
       ISensor? available = Pick(sensors, SensorType.Data, "Available Memory");
       ISensor? virtualLoad = Pick(sensors, SensorType.Load, "Virtual Memory");
       if (used != null)
-        AddRow("Used", used, WidgetUnit.Gigabytes);
+        AddRow(Tr("Used"), used, WidgetUnit.Gigabytes);
       if (available != null)
-        AddRow("Available", available, WidgetUnit.Gigabytes);
+        AddRow(Tr("Available"), available, WidgetUnit.Gigabytes);
       if (virtualLoad != null)
-        AddRow("Virtual memory", virtualLoad, WidgetUnit.Percent, meter: true, warm: 80, hot: 90);
+        AddRow(Tr("Virtual memory"), virtualLoad, WidgetUnit.Percent, meter: true, warm: 80, hot: 90);
       foreach (ISensor sensor in sensors)
         if (sensor.SensorType == SensorType.Temperature && rows.Count < 6)
           AddRow(sensor.Name, sensor, WidgetUnit.Temperature);
@@ -474,24 +474,24 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       ISensor? write = Pick(sensors, SensorType.Throughput, "Write Rate", "Write Speed");
       ISensor? life = Pick(sensors, SensorType.Level, "Remaining Life");
       if (temperature != null)
-        SetHero("Temperature", temperature, WidgetUnit.Temperature, 60, 70);
+        SetHero(Tr("Temperature"), temperature, WidgetUnit.Temperature, 60, 70);
       else if (activity != null)
-        SetHero("Activity", activity, WidgetUnit.Percent);
+        SetHero(Tr("Activity"), activity, WidgetUnit.Percent);
       if (used != null)
-        SetHeroFallback("Used space", used, WidgetUnit.Percent);
+        SetHeroFallback(Tr("Used space"), used, WidgetUnit.Percent);
       if (activity != null && temperature != null)
-        AddRow("Activity", activity, WidgetUnit.Percent, meter: true);
+        AddRow(Tr("Activity"), activity, WidgetUnit.Percent, meter: true);
       if (used != null)
         rows.Add(new WidgetRow {
-          Label = "Free space", From = WidgetRow.Source.FreePercent, Sensor = used, Unit = WidgetUnit.Percent,
+          Label = Tr("Free space"), From = WidgetRow.Source.FreePercent, Sensor = used, Unit = WidgetUnit.Percent,
           HasMeter = true
         });
       if (read != null)
-        AddRow("Read", read, WidgetUnit.Throughput);
+        AddRow(Tr("Read"), read, WidgetUnit.Throughput);
       if (write != null)
-        AddRow("Write", write, WidgetUnit.Throughput);
+        AddRow(Tr("Write"), write, WidgetUnit.Throughput);
       if (life != null)
-        AddRow("Remaining life", life, WidgetUnit.Percent);
+        AddRow(Tr("Remaining life"), life, WidgetUnit.Percent);
       // Without an activity reading the trend follows the temperature.
       sparkSensor = activity ?? temperature;
     }
@@ -502,27 +502,27 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       ISensor? downloaded = Pick(sensors, SensorType.Data, "Data Downloaded");
       ISensor? uploaded = Pick(sensors, SensorType.Data, "Data Uploaded");
       ISensor? utilization = Pick(sensors, SensorType.Load, "Network Utilization");
-      SetHero("Download", down, WidgetUnit.Throughput);
+      SetHero(Tr("Download"), down, WidgetUnit.Throughput);
       if (up != null)
-        AddRow("Upload", up, WidgetUnit.Throughput);
+        AddRow(Tr("Upload"), up, WidgetUnit.Throughput);
       if (utilization != null)
-        AddRow("Utilization", utilization, WidgetUnit.Percent, meter: true);
+        AddRow(Tr("Utilization"), utilization, WidgetUnit.Percent, meter: true);
       if (downloaded != null)
-        AddRow("Downloaded", downloaded, WidgetUnit.Gigabytes);
+        AddRow(Tr("Downloaded"), downloaded, WidgetUnit.Gigabytes);
       if (uploaded != null)
-        AddRow("Uploaded", uploaded, WidgetUnit.Gigabytes);
+        AddRow(Tr("Uploaded"), uploaded, WidgetUnit.Gigabytes);
       sparkSensor = down;
       spark2Sensor = up;
     }
 
     private void BindPower(List<ISensor> sensors) {
       ISensor? wall = Pick(sensors, SensorType.Power, "PC power (wall)");
-      SetHero("From the wall", wall, WidgetUnit.Watts);
-      rows.Add(new WidgetRow { Label = "Cost now", From = WidgetRow.Source.CostPerHour, Unit = WidgetUnit.MoneyPerHour, Optional = true });
+      SetHero(Tr("From the wall"), wall, WidgetUnit.Watts);
+      rows.Add(new WidgetRow { Label = Tr("Cost now"), From = WidgetRow.Source.CostPerHour, Unit = WidgetUnit.MoneyPerHour, Optional = true });
       ISensor? today = Pick(sensors, SensorType.Energy, "Today");
       if (today != null)
-        AddRow("Today", today, WidgetUnit.KilowattHours);
-      rows.Add(new WidgetRow { Label = "Cost today", From = WidgetRow.Source.CostToday, Unit = WidgetUnit.Money, Optional = true });
+        AddRow(Tr("Today"), today, WidgetUnit.KilowattHours);
+      rows.Add(new WidgetRow { Label = Tr("Cost today"), From = WidgetRow.Source.CostToday, Unit = WidgetUnit.Money, Optional = true });
       ISensor? cpu = Pick(sensors, SensorType.Power, "CPU");
       ISensor? gpu = Pick(sensors, SensorType.Power, "GPU");
       ISensor? rest = Pick(sensors, SensorType.Power, "Rest");
@@ -531,12 +531,12 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       if (gpu != null)
         AddRow("GPU", gpu, WidgetUnit.Watts);
       if (rest != null)
-        AddRow("Rest of the PC", rest, WidgetUnit.Watts);
+        AddRow(Tr("Rest of the PC"), rest, WidgetUnit.Watts);
       sparkSensor = wall;
     }
 
     private void BindCustom(IReadOnlyList<IHardware> roots) {
-      Title = "Sensors";
+      Title = Tr("Sensors");
       Dictionary<string, (ISensor Sensor, IHardware Root)> byId = new Dictionary<string, (ISensor, IHardware)>(StringComparer.Ordinal);
       foreach (IHardware root in roots)
         foreach (ISensor sensor in AllSensors(root))
@@ -566,8 +566,8 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       }
       if (rows.Count == 0)
         EmptyText = Config.Sensors.Count == 0
-          ? "Right-click a sensor on the Sensors page and choose “Show in widget”."
-          : "The sensors of this widget are not available now.";
+          ? Tr("Right-click a sensor on the Sensors page and choose “Show in widget”.")
+          : Tr("The sensors of this widget are not available now.");
     }
 
     // ---- update -------------------------------------------------------------------
@@ -658,7 +658,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
         }
 
         if (row.Sensor != null && row.Sensor.SensorType == SensorType.Limit && row.Unit == WidgetUnit.Sensor) {
-          changed |= row.Value.SetText(!value.HasValue ? CachedReading.Dash : value.Value >= 0.5f ? "Active" : "No");
+          changed |= row.Value.SetText(!value.HasValue ? CachedReading.Dash : value.Value >= 0.5f ? Tr("Active") : Tr("No"));
         } else {
           changed |= row.Value.Set(value, row.Unit, fahrenheit, row.Sensor?.SensorType ?? SensorType.Factor, currency);
         }
