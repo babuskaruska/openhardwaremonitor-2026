@@ -20,6 +20,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Recording {
 
@@ -87,8 +88,11 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       public double[] HottestCore { get; internal set; } = Array.Empty<double>();
       public List<string> Observations { get; } = new List<string>();
 
-      /// <summary>A few plain sentences for the top of the report.</summary>
+      /// <summary>A few plain sentences for the top of the report, in the language of the interface.</summary>
       public List<string> Summary { get; } = new List<string>();
+
+      /// <summary>The same sentences in English, for the report files (they are for an AI assistant).</summary>
+      internal List<string> ReportSummary { get; set; } = new List<string>();
 
       /// <summary>
       /// Sensors that repeat another sensor of the same hardware sample for
@@ -132,7 +136,13 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       Observe(a);
       if (cooling != null)
         a.Observations.AddRange(Health.CoolingRecordingComparison.Describe(recording, a.CpuLoad, a.GpuLoad, cooling));
-      Summarize(a);
+      Summarize(a, a.Summary);
+      if (Translations.Current.IsSource) {
+        a.ReportSummary = a.Summary;
+      } else {
+        using (Translations.Scope(Catalog.English))
+          Summarize(a, a.ReportSummary);
+      }
       return a;
     }
 
@@ -527,24 +537,25 @@ namespace OpenHardwareMonitor.Hardware.Recording {
     // ---- summary ------------------------------------------------------------------
 
     /// <summary>A few sentences a person reads first: how long, what was loaded, what held it back.</summary>
-    private static void Summarize(Analysis a) {
+    private static void Summarize(Analysis a, List<string> summary) {
       SensorRecording r = a.Recording;
       int n = Math.Max(1, r.Times.Count);
       TimeSpan cpuTime = TimeSpan.FromSeconds(r.Duration.TotalSeconds * a.CpuLoad.Count(x => x) / n);
       TimeSpan gpuTime = TimeSpan.FromSeconds(r.Duration.TotalSeconds * a.GpuLoad.Count(x => x) / n);
-      a.Summary.Add("Recorded " + FormatDuration(r.Duration) + ": the CPU was under load for " +
-        FormatDuration(cpuTime) + (a.GpuLoad.Any(x => x) ? " and the graphics card busy for " +
-          FormatDuration(gpuTime) : "") + ".");
+      summary.Add(a.GpuLoad.Any(x => x)
+        ? TrF("Recorded {0}: the CPU was under load for {1} and the graphics card busy for {2}.",
+          FormatDuration(r.Duration), FormatDuration(cpuTime), FormatDuration(gpuTime))
+        : TrF("Recorded {0}: the CPU was under load for {1}.", FormatDuration(r.Duration), FormatDuration(cpuTime)));
 
       string? cpu = SummarizeCpu(a);
       if (cpu != null)
-        a.Summary.Add(cpu);
+        summary.Add(cpu);
       foreach (string gpu in SummarizeGpus(a))
-        a.Summary.Add(gpu);
+        summary.Add(gpu);
       foreach (RecordedSensor errors in r.Sensors.Where(s => s.HardwareType == HardwareType.HDD &&
         s.DefaultName == "Media Errors" && a.Stats[s].Max > 0))
-        a.Summary.Add("Drive: " + errors.HardwareName + " reports " + Number(a.Stats[errors].Max, 0) +
-          " media errors; keep a backup.");
+        summary.Add(TrF("Drive: {0} reports {1}; keep a backup.", errors.HardwareName,
+          TrN((long)Math.Round(a.Stats[errors].Max, MidpointRounding.AwayFromZero), "{0} media errors", "{0} media errors")));
     }
 
     private static string? SummarizeCpu(Analysis a) {
@@ -556,28 +567,29 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       double limit = tjMax.HasValue ? tjMax.Value - (r.PowerLimits?.TccOffset ?? 0) : double.NaN;
       double peak = package != null && a.Stats[package].Count > 0 ? a.Stats[package].Max : double.NaN;
       if (!double.IsNaN(peak) && !double.IsNaN(limit) && limit - peak <= 1)
-        return "CPU: reached its temperature limit (" + Temp(peak) + "), so cooling decided its clocks at the peak.";
+        return TrF("CPU: reached its temperature limit ({0}), so cooling decided its clocks at the peak.", Temp(peak));
 
       foreach (RecordedSensor flag in r.Sensors.Where(s => s.HardwareType == HardwareType.CPU &&
         s.SensorType == SensorType.Limit)) {
         RecordedStats s = a.Stats[flag];
         if (s.LoadCount > 0 && s.LoadAverage >= 0.1)
-          return "CPU: held back by \"" + flag.Name + "\" " + Percent(s.LoadAverage) + " of the load time" +
-            (double.IsNaN(peak) ? "." : ", peaking at " + Temp(peak) + ".");
+          return double.IsNaN(peak)
+            ? TrF("CPU: held back by \"{0}\" {1} of the load time.", flag.Name, Percent(s.LoadAverage))
+            : TrF("CPU: held back by \"{0}\" {1} of the load time, peaking at {2}.", flag.Name, Percent(s.LoadAverage), Temp(peak));
       }
 
       if (a.CpuUnderpowered) {
         RecordedSensor power = Find(r, HardwareType.CPU, SensorType.Power, "CPU Package")!;
-        return "CPU: fully loaded but drew only " + Watts(a.Stats[power].LoadAverage) + " of the " +
-          Watts(r.PowerLimits!.Pl1Watts!.Value) + " it may use (PL1), cool and without throttling: " +
+        return TrF("CPU: fully loaded but drew only {0} of the {1} it may use (PL1), cool and without throttling: " +
           "something outside the processor kept its clocks low, most often the Windows power mode or a " +
-          "workload in Efficiency mode. See Observations.";
+          "workload in Efficiency mode. See Observations.", Watts(a.Stats[power].LoadAverage), Watts(r.PowerLimits!.Pl1Watts!.Value));
       }
 
       if (double.IsNaN(peak))
         return null;
-      return "CPU: peaked at " + Temp(peak) + (double.IsNaN(limit) ? "" :
-        ", " + Number(limit - peak, 0) + " °C below its limit") + ", with no throttling.";
+      return double.IsNaN(limit)
+        ? TrF("CPU: peaked at {0}, with no throttling.", Temp(peak))
+        : TrF("CPU: peaked at {0}, {1} °C below its limit, with no throttling.", Temp(peak), Number(limit - peak, 0));
     }
 
     private static IEnumerable<string> SummarizeGpus(Analysis a) {
@@ -597,17 +609,20 @@ namespace OpenHardwareMonitor.Hardware.Recording {
         List<string> parts = new List<string>();
         if (thermalShare >= 0.25) {
           (double low, double high) = RangeWhileActive(temperature, thermal!, a.GpuLoad);
-          parts.Add("sat at its temperature target" + (double.IsNaN(low) ? "" : " (" + TempRange(low, high) + ")") +
-            " " + Percent(thermalShare) + " of the busy time, so cooling limited its clocks");
+          parts.Add(double.IsNaN(low)
+            ? TrF("sat at its temperature target {0} of the busy time, so cooling limited its clocks", Percent(thermalShare))
+            : TrF("sat at its temperature target ({0}) {1} of the busy time, so cooling limited its clocks",
+              TempRange(low, high), Percent(thermalShare)));
         }
         if (powerShare >= 0.25)
-          parts.Add((parts.Count > 0 ? "it was also" : "was") + " at its power limit " +
-            Percent(powerShare) + " of the busy time");
+          parts.Add(parts.Count > 0
+            ? TrF("it was also at its power limit {0} of the busy time", Percent(powerShare))
+            : TrF("was at its power limit {0} of the busy time", Percent(powerShare)));
         if (parts.Count == 0) {
           double peak = temperature != null && a.Stats[temperature].Count > 0 ? a.Stats[temperature].Max : double.NaN;
-          parts.Add("no limit held it back" + (double.IsNaN(peak) ? "" : "; it peaked at " + Temp(peak)));
+          parts.Add(double.IsNaN(peak) ? Tr("no limit held it back") : TrF("no limit held it back; it peaked at {0}", Temp(peak)));
         }
-        yield return "Graphics card (" + card + "): " + string.Join("; ", parts) + ".";
+        yield return TrF("Graphics card ({0}): {1}.", card, string.Join("; ", parts));
       }
     }
 
@@ -626,10 +641,10 @@ namespace OpenHardwareMonitor.Hardware.Recording {
         "counts as busy at " + Number(GpuLoadThreshold, 0) + " % load or " +
         Number(GpuBusyPowerShare * 100, 0) + " % of its power limit.");
       md.AppendLine();
-      if (a.Summary.Count > 0) {
+      if (a.ReportSummary.Count > 0) {
         md.AppendLine("## Summary");
         md.AppendLine();
-        foreach (string line in a.Summary)
+        foreach (string line in a.ReportSummary)
           md.AppendLine("- " + Escape(line));
         md.AppendLine();
       }
@@ -832,7 +847,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
         }
 
         json.WriteStartArray("summary");
-        foreach (string line in a.Summary)
+        foreach (string line in a.ReportSummary)
           json.WriteStringValue(line);
         json.WriteEndArray();
         json.WriteStartArray("observations");

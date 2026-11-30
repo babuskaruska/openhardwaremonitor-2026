@@ -66,22 +66,22 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     public static string KindText(MaintenanceKind kind) {
       switch (kind) {
-        case MaintenanceKind.Clean: return "cleaning";
-        case MaintenanceKind.Repaste: return "new thermal paste";
-        case MaintenanceKind.Fan: return "fan change";
-        default: return "maintenance";
+        case MaintenanceKind.Clean: return Tr("cleaning");
+        case MaintenanceKind.Repaste: return Tr("new thermal paste");
+        case MaintenanceKind.Fan: return Tr("fan change");
+        default: return Tr("maintenance");
       }
     }
 
     /// <summary>"Cleaned", the note stored with the cooling baseline.</summary>
     public static string BaselineNote(MaintenanceKind kind, string? note) {
       string text = kind switch {
-        MaintenanceKind.Clean => "Cleaned",
-        MaintenanceKind.Repaste => "New thermal paste",
-        MaintenanceKind.Fan => "Changed a fan",
-        _ => "Maintenance"
+        MaintenanceKind.Clean => Tr("Cleaned"),
+        MaintenanceKind.Repaste => Tr("New thermal paste"),
+        MaintenanceKind.Fan => Tr("Changed a fan"),
+        _ => Tr("Maintenance")
       };
-      return string.IsNullOrWhiteSpace(note) ? text : text + ": " + note!.Trim();
+      return string.IsNullOrWhiteSpace(note) ? text : TrF("{0}: {1}", text, note!.Trim());
     }
 
     /// <summary>
@@ -266,10 +266,20 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     public static string BandText(LoadBand band) {
       switch (band) {
-        case LoadBand.Idle: return "Idle";
-        case LoadBand.Light: return "Light load";
-        case LoadBand.Medium: return "Medium load";
-        default: return "Heavy load";
+        case LoadBand.Idle: return Tr("Idle");
+        case LoadBand.Light: return Tr("Light load");
+        case LoadBand.Medium: return Tr("Medium load");
+        default: return Tr("Heavy load");
+      }
+    }
+
+    /// <summary>"idle", "light load" and so on, inside a sentence.</summary>
+    private static string BandLower(LoadBand band) {
+      switch (band) {
+        case LoadBand.Idle: return Tr("idle");
+        case LoadBand.Light: return Tr("light load");
+        case LoadBand.Medium: return Tr("medium load");
+        default: return Tr("heavy load");
       }
     }
 
@@ -338,10 +348,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (Rows.Count == 0) {
         State = MaintenanceState.NoBefore;
         Progress = 0;
-        Headline = "There were no steady temperatures from before to compare with.";
+        Headline = Tr("There were no steady temperatures from before to compare with.");
         ProgressText = "";
-        Limits = "Cooling health needs some days of readings before the work. The new baseline still starts, so a later " +
-          "change will show on the Health page.";
+        Limits = Tr("Cooling health needs some days of readings before the work. The new baseline still starts, so a later " +
+          "change will show on the Health page.");
         return;
       }
       int bestDays = 0;
@@ -355,10 +365,11 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (ready.Count == 0) {
         State = MaintenanceState.Learning;
         Progress = Math.Min(1, bestDays / (double)RequiredDays);
-        ProgressText = bestDays.ToString(C) + " of " + RequiredDays.ToString(C) + " days" +
-          (bestDays > 0 ? " at " + BandText(bestBand).ToLowerInvariant() : "");
-        Headline = "Learning the new normal. The comparison appears once a load has " + RequiredDays.ToString(C) +
-          " days of steady readings since the work.";
+        ProgressText = bestDays > 0
+          ? TrF("{0} of {1} days at {2}", bestDays.ToString(C), RequiredDays.ToString(C), BandLower(bestBand))
+          : TrF("{0} of {1} days", bestDays.ToString(C), RequiredDays.ToString(C));
+        Headline = TrF("Learning the new normal. The comparison appears once a load has {0} days of steady readings since the work.",
+          RequiredDays.ToString(C));
       } else {
         State = MaintenanceState.Ready;
         Progress = 1;
@@ -368,10 +379,12 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
       bool aboveRoom = Rows.TrueForAll(r => r.AboveRoom);
       Limits = (aboveRoom
-        ? "Compared above room temperature" + (Record.AmbientSensor != null ? " (from " + Record.AmbientSensor + ")" : "") +
-          ", at the same load, so a warmer day does not count as worse cooling."
-        : "Room temperature is not measured on this board, so a warmer or cooler day shows as a change too.") +
-        " A difference under " + Threshold.ToString("0", C) + " °C is normal day-to-day spread.";
+        ? Record.AmbientSensor != null
+          ? TrF("Compared above room temperature (from {0}), at the same load, so a warmer day does not count as worse cooling.",
+            Record.AmbientSensor)
+          : Tr("Compared above room temperature, at the same load, so a warmer day does not count as worse cooling.")
+        : Tr("Room temperature is not measured on this board, so a warmer or cooler day shows as a change too.")) +
+        " " + TrF("A difference under {0} °C is normal day-to-day spread.", Threshold.ToString("0", C));
     }
 
     /// <summary>The headline from the loads ready to compare, the main part first.</summary>
@@ -379,13 +392,30 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       List<MaintenanceRow> better = ready.FindAll(r => r.Change <= -Threshold);
       List<MaintenanceRow> worse = ready.FindAll(r => r.Change >= Threshold);
       if (lead == null || Math.Abs(lead.Change) < Threshold)
-        return "No measurable change yet at the same loads: within " + Threshold.ToString("0", C) + " °C of before.";
-      string where = lead.ComponentName + " " + (lead.Band == LoadBand.Idle ? "idles" : "runs") + " " + Delta(lead.Change) +
-        (lead.Change < 0 ? " cooler" : " warmer") + (lead.AboveRoom ? " above room temperature" : "") +
-        (lead.Band == LoadBand.Idle ? "" : " at " + BandText(lead.Band).ToLowerInvariant()) + " than before.";
+        return TrF("No measurable change yet at the same loads: within {0} °C of before.", Threshold.ToString("0", C));
+      string where = Where(lead);
       if (better.Count > 0 && worse.Count > 0)
-        return where + " Some readings are warmer, so check the details.";
+        return where + " " + Tr("Some readings are warmer, so check the details.");
       return where;
+    }
+
+    /// <summary>"CPU idles 5 °C cooler above room temperature than before." and its variants.</summary>
+    private static string Where(MaintenanceRow lead) {
+      string name = lead.ComponentName, delta = Delta(lead.Change);
+      bool cooler = lead.Change < 0;
+      if (lead.Band == LoadBand.Idle) {
+        if (lead.AboveRoom)
+          return cooler ? TrF("{0} idles {1} cooler above room temperature than before.", name, delta)
+            : TrF("{0} idles {1} warmer above room temperature than before.", name, delta);
+        return cooler ? TrF("{0} idles {1} cooler than before.", name, delta)
+          : TrF("{0} idles {1} warmer than before.", name, delta);
+      }
+      string band = BandLower(lead.Band);
+      if (lead.AboveRoom)
+        return cooler ? TrF("{0} runs {1} cooler above room temperature at {2} than before.", name, delta, band)
+          : TrF("{0} runs {1} warmer above room temperature at {2} than before.", name, delta, band);
+      return cooler ? TrF("{0} runs {1} cooler at {2} than before.", name, delta, band)
+        : TrF("{0} runs {1} warmer at {2} than before.", name, delta, band);
     }
 
     /// <summary>

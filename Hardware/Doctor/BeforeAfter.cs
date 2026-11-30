@@ -97,7 +97,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     /// <summary>The load band of a load in %.</summary>
     public static int Band(double load) => load < 10 ? 0 : load < 40 ? 1 : load < 80 ? 2 : 3;
 
-    public static string BandName(int band) => band == 0 ? "idle" : band == 1 ? "light load" : band == 2 ? "medium load" : "heavy load";
+    public static string BandName(int band) => band == 0 ? Tr("idle") : band == 1 ? Tr("light load") : band == 2 ? Tr("medium load") : Tr("heavy load");
 
     private static readonly (DoctorSignal Value, DoctorSignal Load)[] Pairs = {
       (DoctorSignal.CpuTemperature, DoctorSignal.CpuLoad), (DoctorSignal.CpuPower, DoctorSignal.CpuLoad),
@@ -207,10 +207,10 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
           ? BandStats(history, change.DetectedUtc - history.Retention, change.LastSeenOldUtc ?? change.DetectedUtc) : new List<LoadBandStat>();
         List<LoadBandStat> after = history != null ? BandStats(history, change.DetectedUtc, input.NowUtc.AddSeconds(1)) : new List<LoadBandStat>();
         foreach ((DoctorSignal signal, string name, string shortName, string unit, bool power) in bios
-          ? new[] { (DoctorSignal.CpuTemperature, "CPU temperature at the same load", "CPU", "°C", false),
-                    (DoctorSignal.CpuPower, "CPU power at the same load", "CPU", "W", true) }
-          : new[] { (DoctorSignal.GpuTemperature, "GPU temperature at the same load", "GPU", "°C", false),
-                    (DoctorSignal.GpuPower, "GPU power at the same load", "GPU", "W", true) }) {
+          ? new[] { (DoctorSignal.CpuTemperature, Tr("CPU temperature at the same load"), "CPU", "°C", false),
+                    (DoctorSignal.CpuPower, Tr("CPU power at the same load"), "CPU", "W", true) }
+          : new[] { (DoctorSignal.GpuTemperature, Tr("GPU temperature at the same load"), "GPU", "°C", false),
+                    (DoctorSignal.GpuPower, Tr("GPU power at the same load"), "GPU", "W", true) }) {
           (double delta, int bands, double mb, double ma, double vb, double va) = CompareBands(before, after, signal);
           if (double.IsNaN(delta))
             continue;
@@ -259,12 +259,12 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
           });
         }
         if (bios) {
-          Score("Single-thread score", "single-thread score", "", r => r.CpuSingleThreadScore);
-          Score("All-core score", "all-core score", "", r => r.CpuMultiThreadScore);
-          Score("Memory read", "memory read", "GB/s", r => r.MemoryReadGBps);
-          Score("Memory latency", "memory latency", "ns", r => r.MemoryLatencyNanoseconds, false);
+          Score(Tr("Single-thread score"), Tr("single-thread score"), "", r => r.CpuSingleThreadScore);
+          Score(Tr("All-core score"), Tr("all-core score"), "", r => r.CpuMultiThreadScore);
+          Score(Tr("Memory read"), Tr("memory read"), "GB/s", r => r.MemoryReadGBps);
+          Score(Tr("Memory latency"), Tr("memory latency"), "ns", r => r.MemoryLatencyNanoseconds, false);
         } else {
-          Score("GPU compute", "GPU compute", "GFLOPS", r => r.GpuGflops);
+          Score(Tr("GPU compute"), Tr("GPU compute"), "GFLOPS", r => r.GpuGflops);
         }
       }
 
@@ -292,8 +292,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
           if (a.Count > BeforeAfterThresholds.MaxRuns) a.RemoveRange(BeforeAfterThresholds.MaxRuns, a.Count - BeforeAfterThresholds.MaxRuns);
           double mb = Median(b), ma = Median(a);
           metrics.Add(new BeforeAfterMetric {
-            Name = (bios ? "CPU" : "GPU") + " peak in the same stability test (" + bestKey.Replace('/', ' ').ToLowerInvariant() + ")",
-            Short = "stability test peak", Unit = "°C", Before = mb, After = ma, AmountBefore = b.Count, AmountAfter = a.Count,
+            Name = TrF("{0} peak in the same stability test ({1})", bios ? "CPU" : "GPU", bestKey.Replace('/', ' ').ToLowerInvariant()),
+            Short = Tr("stability test peak"), Unit = "°C", Before = mb, After = ma, AmountBefore = b.Count, AmountAfter = a.Count,
             AmountUnit = "runs", Significant = Math.Abs(ma - mb) >= BeforeAfterThresholds.Temperature, HigherIsBetter = false,
             Confidence = b.Count >= 2 && a.Count >= 2 ? HealthConfidence.Medium : HealthConfidence.Low
           });
@@ -303,9 +303,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       string headline = Headline(change, metrics);
       HealthItem item = new HealthItem {
         Area = Area,
-        Name = (bios ? "BIOS " : "Graphics driver ") + change.From + " → " + change.To,
         Headline = headline
-      };
+      }.Named(() => bios ? TrF("BIOS {0} → {1}", change.From, change.To) : TrF("Graphics driver {0} → {1}", change.From, change.To));
       if (metrics.Count == 0) {
         item.Verdict = HealthVerdict.NotEnoughData;
       } else {
@@ -314,14 +313,16 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         item.Verdict = watch ? HealthVerdict.Watch : HealthVerdict.Good;
         item.Confidence = metrics.Exists(m => m.Confidence == HealthConfidence.Medium) ? HealthConfidence.Medium : HealthConfidence.Low;
       }
-      item.Evidence.Add(Capital(change.KindText) + " found " + change.DetectedUtc.ToString("yyyy-MM-dd", C) +
-        (change.LastSeenOldUtc.HasValue ? ", after the old version was last seen " + change.LastSeenOldUtc.Value.ToString("yyyy-MM-dd", C) : "") +
-        " (" + change.Source + ").");
+      item.Evidence.Add(change.LastSeenOldUtc.HasValue
+        ? TrF("{0} found {1}, after the old version was last seen {2} ({3}).", Capital(change.KindLabel),
+          change.DetectedUtc.ToString("yyyy-MM-dd", C), change.LastSeenOldUtc.Value.ToString("yyyy-MM-dd", C), change.SourceText)
+        : TrF("{0} found {1} ({2}).", Capital(change.KindLabel), change.DetectedUtc.ToString("yyyy-MM-dd", C), change.SourceText));
       foreach (BeforeAfterMetric m in metrics)
         item.Evidence.Add(MetricLine(m));
-      item.Limits = "Before and after are compared at the same load band, but other things change too: the room temperature, " +
-        "dust, Windows updates, background programs. " + (history != null ? "Readings come from " + history.Name + "; " : "") +
-        "the date is when OHM Bench first saw the new version, not when it was installed.";
+      item.Limits = Tr("Before and after are compared at the same load band, but other things change too: the room temperature, " +
+        "dust, Windows updates, background programs.") + " " + (history != null
+        ? TrF("Readings come from {0}; the date is when OHM Bench first saw the new version, not when it was installed.", history.Name)
+        : Tr("the date is when OHM Bench first saw the new version, not when it was installed."));
       return new BeforeAfterResult { Change = change, Metrics = metrics, Headline = headline, Item = item };
     }
 
@@ -332,24 +333,25 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       string format = m.Unit == "ns" || m.Unit == "GB/s" ? "0.0" : m.Relative ? "#,0" : "0.0";
       string unit = m.Unit.Length > 0 ? " " + m.Unit : "";
       string change = m.Relative ? Signed(m.DeltaPercent, "0.0") + " %" : Signed(m.Delta, "0.0") + unit;
-      return m.Name + ": " + m.Before.ToString(format, C) + " → " + m.After.ToString(format, C) + unit + " (" + change +
-        (m.Significant ? "" : ", within the noise") + "), " + Amount(m.AmountBefore, m.AmountUnit) + " before and " +
-        Amount(m.AmountAfter, m.AmountUnit) + " after.";
+      return TrF(m.Significant ? "{0}: {1} → {2}{3} ({4}), {5} before and {6} after." : "{0}: {1} → {2}{3} ({4}, within the noise), {5} before and {6} after.",
+        m.Name, m.Before.ToString(format, C), m.After.ToString(format, C), unit, change,
+        Amount(m.AmountBefore, m.AmountUnit), Amount(m.AmountAfter, m.AmountUnit));
     }
 
     private static string Amount(double v, string unit) {
       if (unit == "runs")
-        return v.ToString("0", C) + (v == 1 ? " run" : " runs");
-      return v >= 120 ? (v / 60).ToString("0.#", C) + " hours" : v.ToString("0", C) + " minutes";
+        return string.Format(C, TrNFormat((long)Math.Round(v), "{0} run", "{0} runs"), v.ToString("0", C));
+      return v >= 120 ? TrF("{0} hours", (v / 60).ToString("0.#", C))
+        : string.Format(C, TrNFormat((long)Math.Round(v), "{0} minutes", "{0} minutes"), v.ToString("0", C));
     }
 
     private static string Signed(double v, string format) => (v >= 0 ? "+" : "−") + Math.Abs(v).ToString(format, C);
 
     /// <summary>"Since the BIOS update on 3 Mar: CPU 4 °C warmer at the same load, all-core score +2 %."</summary>
     public static string Headline(VersionChange change, IReadOnlyList<BeforeAfterMetric> metrics) {
-      string lead = "Since the " + change.KindText + " on " + change.DetectedUtc.ToString("d MMM", C);
+      string date = change.DetectedUtc.ToString("d MMM", C);
       if (metrics.Count == 0)
-        return lead + ": not enough readings or benchmark runs on both sides yet to compare.";
+        return TrF("Since the {0} on {1}: not enough readings or benchmark runs on both sides yet to compare.", change.KindLabel, date);
       List<string> parts = new List<string>();
       foreach (BeforeAfterMetric m in metrics) {
         if (!m.Significant || parts.Count >= 3)
@@ -357,15 +359,19 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         if (m.Relative) {
           parts.Add(m.Short + " " + Signed(m.DeltaPercent, "0") + " %");
         } else if (m.Unit == "°C") {
-          parts.Add(m.Short + " " + Math.Abs(m.Delta).ToString("0", C) + " °C " + (m.Delta > 0 ? "warmer" : "cooler") +
-            (m.Short == "stability test peak" ? "" : " at the same load"));
+          string degrees = Math.Abs(m.Delta).ToString("0", C);
+          parts.Add(m.Short == Tr("stability test peak")
+            ? (m.Delta > 0 ? TrF("{0} {1} °C warmer", m.Short, degrees) : TrF("{0} {1} °C cooler", m.Short, degrees))
+            : m.Delta > 0 ? TrF("{0} {1} °C warmer at the same load", m.Short, degrees)
+            : TrF("{0} {1} °C cooler at the same load", m.Short, degrees));
         } else {
-          parts.Add(m.Short + " " + Math.Abs(m.Delta).ToString("0", C) + " W " + (m.Delta > 0 ? "more" : "less") + " at the same load");
+          string watts = Math.Abs(m.Delta).ToString("0", C);
+          parts.Add(m.Delta > 0 ? TrF("{0} {1} W more at the same load", m.Short, watts) : TrF("{0} {1} W less at the same load", m.Short, watts));
         }
       }
       if (parts.Count == 0)
-        return lead + ": no clear change in temperature, power or scores.";
-      return lead + ": " + string.Join(", ", parts) + ".";
+        return TrF("Since the {0} on {1}: no clear change in temperature, power or scores.", change.KindLabel, date);
+      return TrF("Since the {0} on {1}: {2}.", change.KindLabel, date, string.Join(", ", parts));
     }
   }
 }

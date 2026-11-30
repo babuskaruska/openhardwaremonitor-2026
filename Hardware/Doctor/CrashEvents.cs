@@ -64,13 +64,13 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public string KindText {
       get {
         switch (Kind) {
-          case CrashEventKind.UnexpectedRestart: return "Unexpected restart";
-          case CrashEventKind.StopError: return "Stop error (blue screen)";
-          case CrashEventKind.HardwareError: return Corrected ? "Corrected hardware error" : "Hardware error";
-          case CrashEventKind.DisplayDriverReset: return "Display driver reset";
-          case CrashEventKind.DiskError: return "Disk error";
-          case CrashEventKind.FileSystemError: return "File system error";
-          default: return "OHM Bench crash";
+          case CrashEventKind.UnexpectedRestart: return Tr("Unexpected restart");
+          case CrashEventKind.StopError: return Tr("Stop error (blue screen)");
+          case CrashEventKind.HardwareError: return Corrected ? Tr("Corrected hardware error") : Tr("Hardware error");
+          case CrashEventKind.DisplayDriverReset: return Tr("Display driver reset");
+          case CrashEventKind.DiskError: return Tr("Disk error");
+          case CrashEventKind.FileSystemError: return Tr("File system error");
+          default: return Tr("OHM Bench crash");
         }
       }
     }
@@ -243,7 +243,12 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public string Name { get; init; } = "";
     /// <summary>Hardware, Memory, Storage, Graphics, Power, Driver or System.</summary>
     public string Category { get; init; } = "";
-    public string Hint { get; init; } = "";
+
+    private readonly string hint = "";
+    /// <summary>What usually lies behind the code, in the current language.</summary>
+    public string Hint { get => HintSource?.Invoke() ?? hint; init => hint = value; }
+    /// <summary>The hint made with Tr when it is read, so it follows the language in use.</summary>
+    internal Func<string>? HintSource { get; init; }
 
     /// <summary>"0x0000009F DRIVER_POWER_STATE_FAILURE".</summary>
     public string Title => StopCodes.Hex(Code) + (Name.Length > 0 ? " " + Name : "");
@@ -256,45 +261,60 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
 
     private static Dictionary<long, StopCodeInfo> Build() {
       Dictionary<long, StopCodeInfo> t = new Dictionary<long, StopCodeInfo>();
-      void Add(long code, string name, string category, string hint) =>
-        t[code] = new StopCodeInfo { Code = code, Name = name, Category = category, Hint = hint };
-      const string driver = "Usually a driver bug; a recently installed or updated driver is the first suspect.";
-      const string memory = "Often unstable or faulty memory, or memory settings (XMP/EXPO) too fast for this system; drivers can cause it too.";
-      Add(0x0A, "IRQL_NOT_LESS_OR_EQUAL", "Driver", driver + " Unstable memory can also cause it.");
-      Add(0x19, "BAD_POOL_HEADER", "Memory", memory);
-      Add(0x1A, "MEMORY_MANAGEMENT", "Memory", memory);
-      Add(0x1E, "KMODE_EXCEPTION_NOT_HANDLED", "Driver", driver);
-      Add(0x24, "NTFS_FILE_SYSTEM", "Storage", "A problem in the file system or the drive under it; check the drive's health.");
-      Add(0x3B, "SYSTEM_SERVICE_EXCEPTION", "Driver", driver + " Graphics drivers are common culprits.");
-      Add(0x4E, "PFN_LIST_CORRUPT", "Memory", memory);
-      Add(0x50, "PAGE_FAULT_IN_NONPAGED_AREA", "Memory", memory);
-      Add(0x77, "KERNEL_STACK_INPAGE_ERROR", "Storage", "Windows could not read memory back from the page file: a failing drive, cable or controller, or memory.");
-      Add(0x7A, "KERNEL_DATA_INPAGE_ERROR", "Storage", "Windows could not read memory back from the page file: a failing drive, cable or controller, or memory.");
-      Add(0x7B, "INACCESSIBLE_BOOT_DEVICE", "Storage", "Windows could not reach the system drive: a storage driver, BIOS storage mode change or a drive problem.");
-      Add(0x7E, "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED", "Driver", driver);
-      Add(0x7F, "UNEXPECTED_KERNEL_MODE_TRAP", "Hardware", "Often hardware: unstable overclock, memory or overheating; drivers can cause it too.");
-      Add(0x9F, "DRIVER_POWER_STATE_FAILURE", "Power", "A driver did not handle sleep, wake or a power state change; often a driver or firmware update fixes it.");
-      Add(0xA0, "INTERNAL_POWER_ERROR", "Power", "A fatal error in Windows power management, often during sleep or hibernation.");
-      Add(0xC2, "BAD_POOL_CALLER", "Driver", driver);
-      Add(0xC5, "DRIVER_CORRUPTED_EXPOOL", "Driver", driver);
-      Add(0xD1, "DRIVER_IRQL_NOT_LESS_OR_EQUAL", "Driver", driver + " Network and graphics drivers are common culprits.");
-      Add(0xEF, "CRITICAL_PROCESS_DIED", "System", "A process Windows needs ended: damaged system files, a drive problem or malware.");
-      Add(0xED, "UNMOUNTABLE_BOOT_VOLUME", "Storage", "The system volume could not be mounted: a drive, cable or file system problem.");
-      Add(0xF4, "CRITICAL_OBJECT_TERMINATION", "Storage", "A process Windows needs ended, often because the system drive stopped responding.");
-      Add(0xFC, "ATTEMPTED_EXECUTE_OF_NOEXECUTE_MEMORY", "Driver", driver);
-      Add(0x101, "CLOCK_WATCHDOG_TIMEOUT", "Hardware", "A processor core stopped responding: often an unstable overclock or undervolt, or too little voltage.");
-      Add(0x109, "CRITICAL_STRUCTURE_CORRUPTION", "Memory", "Kernel data was changed: a driver, or faulty memory.");
-      Add(0x116, "VIDEO_TDR_FAILURE", "Graphics", "The graphics driver did not recover from a reset: a driver problem, an unstable or overheating graphics card, or its power.");
-      Add(0x117, "VIDEO_TDR_TIMEOUT_DETECTED", "Graphics", "The graphics card stopped responding: driver, graphics card stability or power.");
-      Add(0x119, "VIDEO_SCHEDULER_INTERNAL_ERROR", "Graphics", "The graphics scheduler failed: usually the graphics driver.");
-      Add(0x124, "WHEA_UNCORRECTABLE_ERROR", "Hardware", "The hardware reported an error it could not correct: unstable overclock or undervolt, overheating, memory, or power delivery.");
-      Add(0x133, "DPC_WATCHDOG_VIOLATION", "Driver", "A driver took too long: often storage (SSD firmware) or older drivers.");
-      Add(0x139, "KERNEL_SECURITY_CHECK_FAILURE", "Driver", driver + " Memory errors can also cause it.");
-      Add(0x13A, "KERNEL_MODE_HEAP_CORRUPTION", "Driver", driver);
-      Add(0x144, "BUGCODE_USB3_DRIVER", "Driver", "A USB 3 driver or device problem.");
-      Add(0x154, "UNEXPECTED_STORE_EXCEPTION", "Storage", "A memory compression store error: often the drive, sometimes memory.");
-      Add(0x1E0, "ILLEGAL_ATS_INITIALIZATION", "Driver", driver);
+      // The hints are made with Tr when read (the table itself is built once).
+      void Add(long code, string name, string category, Func<string> hint) =>
+        t[code] = new StopCodeInfo { Code = code, Name = name, Category = category, HintSource = hint };
+      static string Driver() => Tr("Usually a driver bug; a recently installed or updated driver is the first suspect.");
+      static string Memory() => Tr("Often unstable or faulty memory, or memory settings (XMP/EXPO) too fast for this system; drivers can cause it too.");
+      Add(0x0A, "IRQL_NOT_LESS_OR_EQUAL", "Driver", () => Driver() + " " + Tr("Unstable memory can also cause it."));
+      Add(0x19, "BAD_POOL_HEADER", "Memory", Memory);
+      Add(0x1A, "MEMORY_MANAGEMENT", "Memory", Memory);
+      Add(0x1E, "KMODE_EXCEPTION_NOT_HANDLED", "Driver", Driver);
+      Add(0x24, "NTFS_FILE_SYSTEM", "Storage", () => Tr("A problem in the file system or the drive under it; check the drive's health."));
+      Add(0x3B, "SYSTEM_SERVICE_EXCEPTION", "Driver", () => Driver() + " " + Tr("Graphics drivers are common culprits."));
+      Add(0x4E, "PFN_LIST_CORRUPT", "Memory", Memory);
+      Add(0x50, "PAGE_FAULT_IN_NONPAGED_AREA", "Memory", Memory);
+      Add(0x77, "KERNEL_STACK_INPAGE_ERROR", "Storage", () => Tr("Windows could not read memory back from the page file: a failing drive, cable or controller, or memory."));
+      Add(0x7A, "KERNEL_DATA_INPAGE_ERROR", "Storage", () => Tr("Windows could not read memory back from the page file: a failing drive, cable or controller, or memory."));
+      Add(0x7B, "INACCESSIBLE_BOOT_DEVICE", "Storage", () => Tr("Windows could not reach the system drive: a storage driver, BIOS storage mode change or a drive problem."));
+      Add(0x7E, "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED", "Driver", Driver);
+      Add(0x7F, "UNEXPECTED_KERNEL_MODE_TRAP", "Hardware", () => Tr("Often hardware: unstable overclock, memory or overheating; drivers can cause it too."));
+      Add(0x9F, "DRIVER_POWER_STATE_FAILURE", "Power", () => Tr("A driver did not handle sleep, wake or a power state change; often a driver or firmware update fixes it."));
+      Add(0xA0, "INTERNAL_POWER_ERROR", "Power", () => Tr("A fatal error in Windows power management, often during sleep or hibernation."));
+      Add(0xC2, "BAD_POOL_CALLER", "Driver", Driver);
+      Add(0xC5, "DRIVER_CORRUPTED_EXPOOL", "Driver", Driver);
+      Add(0xD1, "DRIVER_IRQL_NOT_LESS_OR_EQUAL", "Driver", () => Driver() + " " + Tr("Network and graphics drivers are common culprits."));
+      Add(0xEF, "CRITICAL_PROCESS_DIED", "System", () => Tr("A process Windows needs ended: damaged system files, a drive problem or malware."));
+      Add(0xED, "UNMOUNTABLE_BOOT_VOLUME", "Storage", () => Tr("The system volume could not be mounted: a drive, cable or file system problem."));
+      Add(0xF4, "CRITICAL_OBJECT_TERMINATION", "Storage", () => Tr("A process Windows needs ended, often because the system drive stopped responding."));
+      Add(0xFC, "ATTEMPTED_EXECUTE_OF_NOEXECUTE_MEMORY", "Driver", Driver);
+      Add(0x101, "CLOCK_WATCHDOG_TIMEOUT", "Hardware", () => Tr("A processor core stopped responding: often an unstable overclock or undervolt, or too little voltage."));
+      Add(0x109, "CRITICAL_STRUCTURE_CORRUPTION", "Memory", () => Tr("Kernel data was changed: a driver, or faulty memory."));
+      Add(0x116, "VIDEO_TDR_FAILURE", "Graphics", () => Tr("The graphics driver did not recover from a reset: a driver problem, an unstable or overheating graphics card, or its power."));
+      Add(0x117, "VIDEO_TDR_TIMEOUT_DETECTED", "Graphics", () => Tr("The graphics card stopped responding: driver, graphics card stability or power."));
+      Add(0x119, "VIDEO_SCHEDULER_INTERNAL_ERROR", "Graphics", () => Tr("The graphics scheduler failed: usually the graphics driver."));
+      Add(0x124, "WHEA_UNCORRECTABLE_ERROR", "Hardware", () => Tr("The hardware reported an error it could not correct: unstable overclock or undervolt, overheating, memory, or power delivery."));
+      Add(0x133, "DPC_WATCHDOG_VIOLATION", "Driver", () => Tr("A driver took too long: often storage (SSD firmware) or older drivers."));
+      Add(0x139, "KERNEL_SECURITY_CHECK_FAILURE", "Driver", () => Driver() + " " + Tr("Memory errors can also cause it."));
+      Add(0x13A, "KERNEL_MODE_HEAP_CORRUPTION", "Driver", Driver);
+      Add(0x144, "BUGCODE_USB3_DRIVER", "Driver", () => Tr("A USB 3 driver or device problem."));
+      Add(0x154, "UNEXPECTED_STORE_EXCEPTION", "Storage", () => Tr("A memory compression store error: often the drive, sometimes memory."));
+      Add(0x1E0, "ILLEGAL_ATS_INITIALIZATION", "Driver", Driver);
       return t;
+    }
+
+    /// <summary>A category (kept in English, as tests and the documentation name it) in lower case, in the current language.</summary>
+    public static string CategoryText(string category) {
+      switch (category) {
+        case "Hardware": return Tr("hardware");
+        case "Memory": return Tr("memory");
+        case "Storage": return Tr("storage");
+        case "Graphics": return Tr("graphics");
+        case "Power": return Tr("power");
+        case "Driver": return Tr("driver");
+        case "System": return Tr("system");
+        default: return category.ToLowerInvariant();
+      }
     }
 
     /// <summary>"0x0000009F".</summary>
@@ -310,7 +330,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         return info;
       return new StopCodeInfo {
         Code = plain, Name = "", Category = "System",
-        Hint = "A less common stop code; search for it with the word \"bug check\" on Microsoft's site."
+        HintSource = () => Tr("A less common stop code; search for it with the word \"bug check\" on Microsoft's site.")
       };
     }
 
@@ -411,7 +431,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
           // only a log that cannot be opened is.
           if (ex is Win32Exception w && (w.NativeErrorCode == 15007 || w.NativeErrorCode == 2))
             continue;
-          problem ??= "The Windows " + q.Channel + " log could not be read: " + ex.Message;
+          problem ??= TrF("The Windows {0} log could not be read: {1}", q.Channel, ex.Message);
         }
       }
       events.AddRange(ReadCrashReports(crashFolder, sinceUtc));

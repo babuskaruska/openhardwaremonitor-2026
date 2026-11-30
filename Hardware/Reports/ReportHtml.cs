@@ -65,7 +65,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       "<polyline points=\"7,26 13,26 16,15 21,31 25,11 28,26 33,26\" fill=\"none\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
 
     public static void Begin(StringBuilder sb, string title, string heading, string subtitle) {
-      sb.Append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
+      sb.Append("<!DOCTYPE html>\n<html lang=\"").Append(E(global::OpenHardwareMonitor.Localization.Translations.Current.Id)).Append("\">\n<head>\n<meta charset=\"utf-8\">\n");
       sb.Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
       sb.Append("<meta name=\"color-scheme\" content=\"light dark\">\n");
       sb.Append("<title>").Append(E(title)).Append("</title>\n<style>\n").Append(Style).Append("</style>\n</head>\n<body>\n<div class=\"page\">\n");
@@ -93,6 +93,33 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         }
       }
       return sb.ToString();
+    }
+
+    /// <summary>
+    /// A fixed (translated) text for the page: only &amp;, &lt; and &gt; are
+    /// escaped, so an English text without them comes out exactly as written.
+    /// </summary>
+    public static string T(string text) {
+      if (text.IndexOfAny(Special) < 0)
+        return text;
+      return text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+    }
+
+    private static readonly char[] Special = { '&', '<', '>' };
+
+    /// <summary>
+    /// A translated format with values: the format as <see cref="T"/>, the
+    /// values escaped fully with <see cref="E"/>.
+    /// </summary>
+    public static string F(string format, params string?[] values) {
+      object[] escaped = new object[values.Length];
+      for (int i = 0; i < values.Length; i++)
+        escaped[i] = E(values[i]);
+      try {
+        return string.Format(CultureInfo.InvariantCulture, T(format), escaped);
+      } catch (FormatException) {
+        return T(format);
+      }
     }
 
     public static string Date(DateTime utc) {

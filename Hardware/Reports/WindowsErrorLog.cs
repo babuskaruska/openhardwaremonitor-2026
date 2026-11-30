@@ -97,7 +97,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           }
         } catch (Exception ex) when (ex is Win32Exception || ex is DllNotFoundException ||
           ex is EntryPointNotFoundException || ex is UnauthorizedAccessException) {
-          problem = "The Windows System log could not be read: " + ex.Message;
+          problem = TrF("The Windows System log could not be read: {0}", ex.Message);
         }
       }
       Collect(WheaWatcher.Provider, null, WindowsErrorKind.HardwareError);

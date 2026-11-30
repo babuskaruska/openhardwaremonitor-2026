@@ -56,20 +56,20 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     public static string ConfidenceWord(HealthConfidence confidence) {
       switch (confidence) {
-        case HealthConfidence.High: return "High confidence";
-        case HealthConfidence.Medium: return "Medium confidence";
-        case HealthConfidence.Low: return "Low confidence";
-        default: return "No verdict";
+        case HealthConfidence.High: return Tr("High confidence");
+        case HealthConfidence.Medium: return Tr("Medium confidence");
+        case HealthConfidence.Low: return Tr("Low confidence");
+        default: return Tr("No verdict");
       }
     }
 
     public static string LinkText(PcCheckLink link) {
       switch (link) {
         case PcCheckLink.Health:
-        case PcCheckLink.HealthDrives: return "Health page";
-        case PcCheckLink.Test: return "Test page";
-        case PcCheckLink.Energy: return "Energy page";
-        case PcCheckLink.Access: return "Hardware access";
+        case PcCheckLink.HealthDrives: return Tr("Health page");
+        case PcCheckLink.Test: return Tr("Test page");
+        case PcCheckLink.Energy: return Tr("Energy page");
+        case PcCheckLink.Access: return Tr("Hardware access");
         default: return "";
       }
     }
@@ -307,9 +307,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           result.Items.Add(FromHealth(item, input));
       else
         result.Items.Add(new PcCheckItem {
-          Group = PcCheckGroup.NotMeasured, Title = "PC health report",
-          Text = "The health report could not be made, so the parts' history was not checked.",
-          Confidence = HealthConfidence.None, Evidence = "Only the live checks below."
+          Group = PcCheckGroup.NotMeasured, Title = Tr("PC health report"),
+          Text = Tr("The health report could not be made, so the parts' history was not checked."),
+          Confidence = HealthConfidence.None, Evidence = Tr("Only the live checks below.")
         });
       AddTemperatures(result, input);
       AddThrottlingNow(result, input);
@@ -331,7 +331,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         case HealthVerdict.NotEnoughData:
           return new PcCheckItem {
             Group = PcCheckGroup.NotMeasured, Title = item.Name, Text = item.Headline, Confidence = HealthConfidence.None,
-            Evidence = basis.Length > 0 ? basis : "Not enough data yet.", Limits = item.Limits, Link = link, LinkTarget = target
+            Evidence = basis.Length > 0 ? basis : Tr("Not enough data yet."), Limits = item.Limits, Link = link, LinkTarget = target
           };
         case HealthVerdict.Good:
           return new PcCheckItem {
@@ -345,7 +345,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           bool serious = item.Verdict == HealthVerdict.Problem && item.Confidence >= HealthConfidence.Medium;
           string text = item.Headline;
           if (tentative)
-            text = "An early sign, on little data: " + LowerFirst(text) + " Worth a look, not a fault.";
+            text = TrF("An early sign, on little data: {0} Worth a look, not a fault.", LowerFirst(text));
           return new PcCheckItem {
             Group = PcCheckGroup.NeedsAttention, Title = item.Name, Text = text, Confidence = item.Confidence,
             Evidence = evidence, Limits = item.Limits, Serious = serious, Tentative = tentative, Link = link, LinkTarget = target
@@ -359,10 +359,6 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       return char.ToLowerInvariant(text[0]) + text.Substring(1);
     }
 
-    private static string Days(int days, string what) {
-      return "Based on " + days.ToString(C) + (days == 1 ? " day of " : " days of ") + what + ".";
-    }
-
     /// <summary>What a verdict rests on, in a few words, and where its details are.</summary>
     internal static (string Basis, PcCheckLink Link, string? Target) Basis(HealthItem item, PcCheckInput input) {
       switch (item.Area) {
@@ -371,38 +367,41 @@ namespace OpenHardwareMonitor.Hardware.Reports {
             foreach (ComponentHealth c in input.Cooling.Components) {
               if (!c.IsPresent)
                 continue;
-              string name = HealthReportBuilder.KindName(c.Kind) +
+              // The item's English name, as reports in any language keep it.
+              string name = HealthReport.English(() => HealthReportBuilder.KindName(c.Kind)) +
                 (c.Kind == CoolingComponentKind.Drive || c.Kind == CoolingComponentKind.Memory ? " (" + c.Name + ")" : "");
-              if (name == item.Name)
-                return (c.DaysRecorded > 0 ? Days(c.DaysRecorded, "readings") : "", PcCheckLink.Health, c.Id);
+              if (name == item.Id)
+                return (c.DaysRecorded > 0 ? TrN(c.DaysRecorded, "Based on {0} day of readings.", "Based on {0} days of readings.") : "",
+                  PcCheckLink.Health, c.Id);
             }
           return ("", PcCheckLink.Health, null);
         }
         case "Drives": {
           if (input.DriveWear != null)
             foreach (DriveWear d in input.DriveWear.Drives)
-              if (d.Name == item.Name)
-                return (d.DaysRecorded > 1 ? Days(d.DaysRecorded, "the drive's own counters (SMART)")
-                  : "From the drive's own counters (SMART).", PcCheckLink.HealthDrives, null);
+              if (d.Name == item.Id)
+                return (d.DaysRecorded > 1
+                  ? TrN(d.DaysRecorded, "Based on {0} day of the drive's own counters (SMART).", "Based on {0} days of the drive's own counters (SMART).")
+                  : Tr("From the drive's own counters (SMART)."), PcCheckLink.HealthDrives, null);
           return ("", PcCheckLink.HealthDrives, null);
         }
         case "Throttling": {
           DateTime? first = input.Throttling?.FirstDate;
           int days = first.HasValue ? (int)Math.Max(0, (input.NowUtc.Date - first.Value.Date).TotalDays) + 1 : 0;
-          return (days > 0 ? Days(days, "watching") : "", PcCheckLink.Health, null);
+          return (days > 0 ? TrN(days, "Based on {0} day of watching.", "Based on {0} days of watching.") : "", PcCheckLink.Health, null);
         }
         case "Stability": {
           int runs = input.Report?.Tests.Count ?? 0;
-          return (runs > 0 ? "Based on " + runs.ToString(C) + (runs == 1 ? " test run." : " test runs.") : "", PcCheckLink.Test, null);
+          return (runs > 0 ? TrN(runs, "Based on {0} test run.", "Based on {0} test runs.") : "", PcCheckLink.Test, null);
         }
         case "Performance": {
           int runs = input.Report?.Benchmarks.Count > 0 ? 1 : 0;
-          return (runs > 0 ? "Based on the latest benchmark against earlier runs." : "", PcCheckLink.Test, null);
+          return (runs > 0 ? Tr("Based on the latest benchmark against earlier runs.") : "", PcCheckLink.Test, null);
         }
         case "Windows errors":
-          return ("Based on the Windows System log of the last 30 days.", PcCheckLink.None, null);
+          return (Tr("Based on the Windows System log of the last 30 days."), PcCheckLink.None, null);
         case "Battery":
-          return ("From the battery's own fuel gauge.", PcCheckLink.Energy, null);
+          return (Tr("From the battery's own fuel gauge."), PcCheckLink.Energy, null);
         default:
           return ("", PcCheckLink.None, null);
       }
@@ -412,9 +411,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     private static string KindTitle(string kind) {
       switch (kind) {
-        case "CPU": return "Processor temperature now";
-        case "GPU": return "Graphics card temperature now";
-        default: return "Drive temperatures now";
+        case "CPU": return Tr("Processor temperature now");
+        case "GPU": return Tr("Graphics card temperature now");
+        default: return Tr("Drive temperatures now");
       }
     }
 
@@ -430,9 +429,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           if (kind == "CPU" && live.HasCpu)
             result.Items.Add(new PcCheckItem {
               Group = PcCheckGroup.NotMeasured, Title = KindTitle(kind),
-              Text = "The processor's temperature cannot be read with the current access.",
-              Confidence = HealthConfidence.None, Evidence = "No processor temperature sensor answered.",
-              Limits = "Windows only lets the application read it through the PawnIO driver, as administrator.",
+              Text = Tr("The processor's temperature cannot be read with the current access."),
+              Confidence = HealthConfidence.None, Evidence = Tr("No processor temperature sensor answered."),
+              Limits = Tr("Windows only lets the application read it through the PawnIO driver, as administrator."),
               Link = PcCheckLink.Access
             });
           continue;
@@ -443,33 +442,36 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           if (t.Limit - t.Celsius < worst.Limit - worst.Celsius)
             worst = t;
         double margin = worst.Limit - worst.Celsius;
-        string limit = worst.LimitFromPart ? "its limit of " + Deg(worst.Limit) : "a typical limit of " + Deg(worst.Limit);
-        string load = double.IsNaN(worst.Load) ? "" : " at " + worst.Load.ToString("0", C) + " % load";
-        string evidence = "One reading now" + load + ": " + worst.Sensor + " " + Deg(worst.Celsius) + " (" + worst.Part + ").";
-        string limits = "A single moment. Under a heavy game or test, running near the limit is normal for many parts; " +
-          "cooling health compares the same loads over weeks.";
+        string limit = worst.LimitFromPart ? TrF("its limit of {0}", Deg(worst.Limit)) : TrF("a typical limit of {0}", Deg(worst.Limit));
+        string evidence = double.IsNaN(worst.Load)
+          ? TrF("One reading now: {0} {1} ({2}).", worst.Sensor, Deg(worst.Celsius), worst.Part)
+          : TrF("One reading now at {0} % load: {1} {2} ({3}).", worst.Load.ToString("0", C), worst.Sensor, Deg(worst.Celsius), worst.Part);
+        string limits = Tr("A single moment. Under a heavy game or test, running near the limit is normal for many parts; " +
+          "cooling health compares the same loads over weeks.");
         if (margin <= AtLimitMargin) {
           result.Items.Add(new PcCheckItem {
             Group = PcCheckGroup.NeedsAttention, Title = KindTitle(kind),
-            Text = (kind == "SSD" ? worst.Part + " is at " : "It is at ") + Deg(worst.Celsius) + ", at " + limit +
-              ". Parts slow themselves down there to stay safe.",
+            Text = kind == "SSD"
+              ? TrF("{0} is at {1}, at {2}. Parts slow themselves down there to stay safe.", worst.Part, Deg(worst.Celsius), limit)
+              : TrF("It is at {0}, at {1}. Parts slow themselves down there to stay safe.", Deg(worst.Celsius), limit),
             Confidence = worst.LimitFromPart ? HealthConfidence.Medium : HealthConfidence.Low,
             Tentative = !worst.LimitFromPart, Evidence = evidence, Limits = limits, Link = PcCheckLink.Health
           });
         } else if (margin <= WarmMargin && !double.IsNaN(worst.Load) && worst.Load < LightLoad) {
           result.Items.Add(new PcCheckItem {
             Group = PcCheckGroup.NeedsAttention, Title = KindTitle(kind),
-            Text = "An early sign: " + Deg(worst.Celsius) + " is warm for such a light load, " + Deg(margin) +
-              " below " + limit + ". Worth a look, not a fault.",
+            Text = TrF("An early sign: {0} is warm for such a light load, {1} below {2}. Worth a look, not a fault.",
+              Deg(worst.Celsius), Deg(margin), limit),
             Confidence = HealthConfidence.Low, Tentative = true, Evidence = evidence, Limits = limits, Link = PcCheckLink.Health
           });
         } else {
           result.Items.Add(new PcCheckItem {
             Group = PcCheckGroup.Fine, Title = KindTitle(kind),
-            Text = (list.Count > 1 && kind == "SSD" ? "The warmest drive is at " : "At ") + Deg(worst.Celsius) + ", " +
-              Deg(margin) + " below " + limit + ".",
+            Text = list.Count > 1 && kind == "SSD"
+              ? TrF("The warmest drive is at {0}, {1} below {2}.", Deg(worst.Celsius), Deg(margin), limit)
+              : TrF("At {0}, {1} below {2}.", Deg(worst.Celsius), Deg(margin), limit),
             Confidence = worst.LimitFromPart ? HealthConfidence.High : HealthConfidence.Medium,
-            Evidence = evidence, Limits = "A single moment; the history is under cooling health.", Link = PcCheckLink.Health
+            Evidence = evidence, Limits = Tr("A single moment; the history is under cooling health."), Link = PcCheckLink.Health
           });
         }
       }
@@ -481,10 +483,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         return;
       if (!live.HasLimitSensors) {
         result.Items.Add(new PcCheckItem {
-          Group = PcCheckGroup.NotMeasured, Title = "Throttling now",
-          Text = "No part here reports whether it is being held back.",
-          Confidence = HealthConfidence.None, Evidence = "No throttle flags found.",
-          Limits = input.Tier == AccessTier.Deep ? "" : "The processor's flags need the PawnIO driver, as administrator.",
+          Group = PcCheckGroup.NotMeasured, Title = Tr("Throttling now"),
+          Text = Tr("No part here reports whether it is being held back."),
+          Confidence = HealthConfidence.None, Evidence = Tr("No throttle flags found."),
+          Limits = input.Tier == AccessTier.Deep ? "" : Tr("The processor's flags need the PawnIO driver, as administrator."),
           Link = input.Tier == AccessTier.Deep ? PcCheckLink.None : PcCheckLink.Access
         });
         return;
@@ -495,20 +497,20 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         foreach (LiveLimit l in concern)
           names.Add(l.Name + " (" + l.Part + ")");
         result.Items.Add(new PcCheckItem {
-          Group = PcCheckGroup.NeedsAttention, Title = "Throttling now",
-          Text = "Heat is holding " + (concern.Count == 1 ? "a part" : "parts") + " back right now.",
-          Confidence = HealthConfidence.Medium, Evidence = "The hardware's own flag, read now: " + string.Join(", ", names) + ".",
-          Limits = "A single moment. The throttling log on the Health page shows how often it happens.", Link = PcCheckLink.Health
+          Group = PcCheckGroup.NeedsAttention, Title = Tr("Throttling now"),
+          Text = concern.Count == 1 ? Tr("Heat is holding a part back right now.") : Tr("Heat is holding parts back right now."),
+          Confidence = HealthConfidence.Medium, Evidence = TrF("The hardware's own flag, read now: {0}.", string.Join(", ", names)),
+          Limits = Tr("A single moment. The throttling log on the Health page shows how often it happens."), Link = PcCheckLink.Health
         });
         return;
       }
       int power = live.ActiveLimits.Count;
       result.Items.Add(new PcCheckItem {
-        Group = PcCheckGroup.Fine, Title = "Throttling now",
-        Text = power > 0 ? "Not held back by heat. A power limit is active, which is by design."
-          : "Nothing is held back by heat or a limit right now.",
-        Confidence = HealthConfidence.High, Evidence = "The hardware's own throttle flags, read now.",
-        Limits = "A single moment; the throttling log keeps the history.", Link = PcCheckLink.Health
+        Group = PcCheckGroup.Fine, Title = Tr("Throttling now"),
+        Text = power > 0 ? Tr("Not held back by heat. A power limit is active, which is by design.")
+          : Tr("Nothing is held back by heat or a limit right now."),
+        Confidence = HealthConfidence.High, Evidence = Tr("The hardware's own throttle flags, read now."),
+        Limits = Tr("A single moment; the throttling log keeps the history."), Link = PcCheckLink.Health
       });
     }
 
@@ -516,13 +518,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (!input.BootUtc.HasValue)
         return;
       DateTime boot = input.BootUtc.Value;
-      string since = "since Windows started" + (input.NowUtc - boot < TimeSpan.FromDays(1) ? "" :
-        " " + Math.Floor((input.NowUtc - boot).TotalDays).ToString("0", C) + " days ago");
+      double bootDays = Math.Floor((input.NowUtc - boot).TotalDays);
+      string since = input.NowUtc - boot < TimeSpan.FromDays(1) ? Tr("since Windows started")
+        : string.Format(C, TrNFormat((long)bootDays, "since Windows started {0} days ago", "since Windows started {0} days ago"),
+          bootDays.ToString("0", C));
       if (input.WindowsErrors == null) {
         result.Items.Add(new PcCheckItem {
-          Group = PcCheckGroup.NotMeasured, Title = "Hardware errors since start-up",
-          Text = "The Windows System log could not be read.", Confidence = HealthConfidence.None,
-          Evidence = input.WindowsErrorsProblem ?? "The log did not answer."
+          Group = PcCheckGroup.NotMeasured, Title = Tr("Hardware errors since start-up"),
+          Text = Tr("The Windows System log could not be read."), Confidence = HealthConfidence.None,
+          Evidence = input.WindowsErrorsProblem ?? Tr("The log did not answer.")
         });
         return;
       }
@@ -534,29 +538,32 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         else if (r.Level == 3) corrected++;
         else other++;
       }
-      string evidence = "Based on the Windows System log " + since + " (WHEA records).";
+      string evidence = TrF("Based on the Windows System log {0} (WHEA records).", since);
       if (fatal + other > 0) {
         result.Items.Add(new PcCheckItem {
-          Group = PcCheckGroup.NeedsAttention, Title = "Hardware errors since start-up",
-          Text = "Windows logged " + (fatal + other).ToString(C) + " hardware " + (fatal + other == 1 ? "error" : "errors") +
-            " it could not correct " + since + ".",
+          Group = PcCheckGroup.NeedsAttention, Title = Tr("Hardware errors since start-up"),
+          Text = string.Format(C, TrNFormat(fatal + other, "Windows logged {0} hardware error it could not correct {1}.",
+            "Windows logged {0} hardware errors it could not correct {1}."), (fatal + other).ToString(C), since),
           Confidence = fatal + other >= 2 ? HealthConfidence.High : HealthConfidence.Medium, Serious = fatal + other >= 2,
-          Evidence = evidence, Limits = "The record names the part (processor, memory, PCIe); a stability test helps find the cause.",
+          Evidence = evidence, Limits = Tr("The record names the part (processor, memory, PCIe); a stability test helps find the cause."),
           Link = PcCheckLink.Test
         });
       } else if (corrected > 0) {
         result.Items.Add(new PcCheckItem {
-          Group = PcCheckGroup.NeedsAttention, Title = "Hardware errors since start-up",
-          Text = "The hardware corrected " + corrected.ToString(C) + (corrected == 1 ? " error" : " errors") + " itself " + since +
-            (corrected < 3 ? ". One or two can be harmless; worth a look, not a fault." : "; often a sign of an unstable overclock or undervolt."),
+          Group = PcCheckGroup.NeedsAttention, Title = Tr("Hardware errors since start-up"),
+          Text = corrected < 3
+            ? string.Format(C, TrNFormat(corrected, "The hardware corrected {0} error itself {1}. One or two can be harmless; worth a look, not a fault.",
+              "The hardware corrected {0} errors itself {1}. One or two can be harmless; worth a look, not a fault."), corrected.ToString(C), since)
+            : string.Format(C, TrNFormat(corrected, "The hardware corrected {0} error itself {1}; often a sign of an unstable overclock or undervolt.",
+              "The hardware corrected {0} errors itself {1}; often a sign of an unstable overclock or undervolt."), corrected.ToString(C), since),
           Confidence = corrected >= 3 ? HealthConfidence.Medium : HealthConfidence.Low, Tentative = corrected < 3,
-          Evidence = evidence, Limits = "Corrected errors did no harm by themselves.", Link = PcCheckLink.Test
+          Evidence = evidence, Limits = Tr("Corrected errors did no harm by themselves."), Link = PcCheckLink.Test
         });
       } else {
         result.Items.Add(new PcCheckItem {
-          Group = PcCheckGroup.Fine, Title = "Hardware errors since start-up",
-          Text = "None " + since + ".", Confidence = HealthConfidence.High, Evidence = evidence,
-          Limits = "Only what Windows logged."
+          Group = PcCheckGroup.Fine, Title = Tr("Hardware errors since start-up"),
+          Text = TrF("None {0}.", since), Confidence = HealthConfidence.High, Evidence = evidence,
+          Limits = Tr("Only what Windows logged.")
         });
       }
     }
@@ -564,20 +571,22 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     private static void AddAccess(PcCheckResult result, PcCheckInput input) {
       if (input.Tier == AccessTier.Deep) {
         result.Items.Add(new PcCheckItem {
-          Group = PcCheckGroup.Fine, Title = "Sensor access",
-          Text = "Full: processor and motherboard sensors are read.", Confidence = HealthConfidence.High,
-          Evidence = "PawnIO " + (input.PawnIoVersion ?? "") + (input.Elevated ? ", as administrator." : "."), Link = PcCheckLink.Access
+          Group = PcCheckGroup.Fine, Title = Tr("Sensor access"),
+          Text = Tr("Full: processor and motherboard sensors are read."), Confidence = HealthConfidence.High,
+          Evidence = input.Elevated ? TrF("PawnIO {0}, as administrator.", input.PawnIoVersion ?? "") : "PawnIO " + (input.PawnIoVersion ?? "") + ".",
+          Link = PcCheckLink.Access
         });
         return;
       }
       result.Items.Add(new PcCheckItem {
-        Group = PcCheckGroup.NotMeasured, Title = "Processor and motherboard sensors",
-        Text = "Processor temperatures, motherboard fans and voltages need full sensor access.",
+        Group = PcCheckGroup.NotMeasured, Title = Tr("Processor and motherboard sensors"),
+        Text = Tr("Processor temperatures, motherboard fans and voltages need full sensor access."),
         Confidence = HealthConfidence.None,
         Evidence = input.PawnIoInstalled
-          ? "PawnIO " + (input.PawnIoVersion ?? "") + " is installed" + (input.Elevated ? ", but its modules are not loaded." : ", but the application does not run as administrator.")
-          : "PawnIO is not installed.",
-        Limits = "Graphics cards, drives and memory use are read without it.", Link = PcCheckLink.Access
+          ? input.Elevated ? TrF("PawnIO {0} is installed, but its modules are not loaded.", input.PawnIoVersion ?? "")
+            : TrF("PawnIO {0} is installed, but the application does not run as administrator.", input.PawnIoVersion ?? "")
+          : Tr("PawnIO is not installed."),
+        Limits = Tr("Graphics cards, drives and memory use are read without it."), Link = PcCheckLink.Access
       });
     }
 
@@ -612,31 +621,29 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         list[i] = indexed[i].Item;
     }
 
-    private static string Count(int n, string one, string many) => n.ToString(C) + " " + (n == 1 ? one : many);
-
     private static void Summarize(PcCheckResult result) {
       int attention = result.Count(PcCheckGroup.NeedsAttention), fine = result.Count(PcCheckGroup.Fine),
         none = result.Count(PcCheckGroup.NotMeasured);
       bool serious = result.AnySerious;
       bool early = attention > 0 && result.Group(PcCheckGroup.NeedsAttention).TrueForAll(i => i.Tentative);
       if (attention > 0)
-        result.Headline = early ? Count(attention, "early sign", "early signs") + " worth a look"
-          : Count(attention, "thing needs", "things need") + " attention";
+        result.Headline = early ? TrN(attention, "{0} early sign worth a look", "{0} early signs worth a look")
+          : TrN(attention, "{0} thing needs attention", "{0} things need attention");
       else if (fine > 0 && none > fine)
-        result.Headline = "Nothing wrong found so far";
+        result.Headline = Tr("Nothing wrong found so far");
       else if (fine > 0)
-        result.Headline = "Everything measured looks fine";
+        result.Headline = Tr("Everything measured looks fine");
       else
-        result.Headline = "Not enough data yet";
+        result.Headline = Tr("Not enough data yet");
       List<string> parts = new List<string>();
       if (fine > 0)
-        parts.Add(Count(fine, "check is", "checks are") + " fine");
+        parts.Add(TrN(fine, "{0} check is fine", "{0} checks are fine"));
       if (none > 0)
-        parts.Add(Count(none, "thing", "things") + " could not be measured yet");
+        parts.Add(TrN(none, "{0} thing could not be measured yet", "{0} things could not be measured yet"));
       result.Subline = (parts.Count > 0 ? string.Join(", ", parts) + ". " : "") +
-        (serious ? "Each item says what it rests on and how sure it is."
-          : attention > 0 ? "Nothing here is called a fault on little data; each item says how sure it is."
-          : "Each item says what it rests on and how sure it is.");
+        (serious ? Tr("Each item says what it rests on and how sure it is.")
+          : attention > 0 ? Tr("Nothing here is called a fault on little data; each item says how sure it is.")
+          : Tr("Each item says what it rests on and how sure it is."));
     }
   }
 }

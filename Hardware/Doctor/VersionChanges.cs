@@ -85,7 +85,18 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     /// <summary>Temperatures and power per load band from before the change, kept when it was found (the history then still held them).</summary>
     public List<LoadBandStat> Before { get; init; } = new List<LoadBandStat>();
 
+    /// <summary>"BIOS update" or "graphics driver update", in English (logs).</summary>
     public string KindText => Kind == VersionKind.Bios ? "BIOS update" : "graphics driver update";
+
+    /// <summary><see cref="KindText"/> in the interface language.</summary>
+    public string KindLabel => Kind == VersionKind.Bios ? Tr("BIOS update") : Tr("graphics driver update");
+
+    /// <summary><see cref="Source"/> (stored in English) in the interface language.</summary>
+    public string SourceText => Source switch {
+      "seen at start" => Tr("seen at start"),
+      "from the stability test history" => Tr("from the stability test history"),
+      _ => Source
+    };
   }
 
   /// <summary>
