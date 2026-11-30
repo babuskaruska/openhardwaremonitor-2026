@@ -106,6 +106,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       list.Add(new TrustLine("Administrator rights", s.Elevated, s.Elevated ? "Yes" : "No",
         s.Elevated ? "Running as administrator, which PawnIO and fan control need."
           : "Running with normal rights. Nothing here can change system settings."));
+      list.Add(new TrustLine("Game lab", false, "Graphics events",
+        "While a full-screen program is in front, reads Windows' present events (which programs draw frames, and " +
+        "when) to measure the frame rate, the method PresentMon uses; nothing is injected into games. Only the game's " +
+        "file name, its name and the figures are kept, in game-sessions.json. Off under Settings › Game lab."));
       return list;
     }
 
@@ -178,6 +182,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         case "drive-wear.json": return "Drive wear: daily writes and health counters";
         case "network-usage.json": return "Network data used per day";
         case "throttle-log.json": return "Throttling log";
+        case "game-sessions.json": return "Game sessions: frame rate, temperatures, power and cost";
         case "benchmarks.json": return "Benchmark and storage speed results";
         case "stress-history.json": return "Stability test history";
         case "app.log":

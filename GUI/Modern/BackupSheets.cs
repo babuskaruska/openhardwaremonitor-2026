@@ -31,6 +31,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "drive-wear.json": return "Drive wear";
         case "network-usage.json": return "Network data usage";
         case "throttle-log.json": return "Throttling log";
+        case "game-sessions.json": return "Game sessions";
         case "benchmarks.json": return "Benchmark results";
         case "stress-history.json": return "Stability test history";
       }
@@ -47,6 +48,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "Drive wear": return "Daily writes and health counters of each SSD.";
         case "Network data usage": return "Downloads and uploads per day.";
         case "Throttling log": return "When the processor or graphics card was held back.";
+        case "Game sessions": return "Frame rate, temperatures, power and cost of each game session.";
         case "Benchmark results": return "Your quick benchmark scores.";
         case "Stability test history": return "Every stability test run, with its result and any hardware errors.";
         case "Test certificates": return "Certificates of passed stability tests.";

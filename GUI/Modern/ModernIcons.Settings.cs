@@ -34,7 +34,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     Data,
     About,
     Search,
-    Trust
+    Trust,
+    Games
   }
 
   public static partial class ModernIcons {
@@ -86,8 +87,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case SettingsGlyph.About: return DrawInfo;
         case SettingsGlyph.Search: return DrawMagnifier;
         case SettingsGlyph.Trust: return DrawLock;
+        case SettingsGlyph.Games: return DrawGamepad;
         default: return DrawDevice;
       }
+    }
+
+    /// <summary>A gamepad outline with a cross and two buttons.</summary>
+    private static void DrawGamepad(Graphics g, float s, Pen pen, Brush brush) {
+      Rounded(g, pen, 2.2f, 4.6f, 11.6f, 7.2f, 3.2f, s);
+      g.DrawLine(pen, P(5.2f, 6.9f, s), P(5.2f, 9.5f, s));
+      g.DrawLine(pen, P(3.9f, 8.2f, s), P(6.5f, 8.2f, s));
+      g.FillEllipse(brush, R(9.6f, 6.6f, 1.5f, 1.5f, s));
+      g.FillEllipse(brush, R(11, 8.3f, 1.5f, 1.5f, s));
     }
 
     private static void DrawContrast(Graphics g, float s, Pen pen, Brush brush) {

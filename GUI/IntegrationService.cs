@@ -331,6 +331,9 @@ namespace OpenHardwareMonitor.GUI {
         list.Add(id);
     }
 
+    /// <summary>Game lab's overlay line ("FPS 92  1% 61  10.9ms"), or null; read on the sensor thread.</summary>
+    public Func<string?>? GameLine { get; set; }
+
     // ---- sensor thread ------------------------------------------------------------
 
     /// <summary>Runs on the sensor thread after each update, under the hardware lock.</summary>
@@ -366,7 +369,12 @@ namespace OpenHardwareMonitor.GUI {
         SensorSample[] samples = new SensorSample[overlaySensors.Length];
         for (int i = 0; i < samples.Length; i++)
           samples[i] = SensorSample.From(overlaySensors[i]);
-        RtssResult result = osd.Update(RtssOverlayText.Build(samples, rtssSingleLine, fahrenheit()));
+        string text = RtssOverlayText.Build(samples, rtssSingleLine, fahrenheit());
+        // Game lab's frame rate first, while a game runs and its option is on.
+        string? game = GameLine?.Invoke();
+        if (game != null)
+          text = text.Length == 0 ? game : game + (rtssSingleLine ? "   " : "\n") + text;
+        RtssResult result = osd.Update(text);
         // While RTSS is not running, look for it every few seconds only.
         nextOverlayTicks = result == RtssResult.NotRunning || result == RtssResult.Unsupported
           ? now + 3000 : 0;
