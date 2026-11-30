@@ -553,7 +553,8 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Empty(steady.Anomalies);
       Assert.Equal(HealthVerdict.Good, steady.Finding.Verdict);
       Assert.Equal(HealthConfidence.Medium, steady.Finding.Confidence);
-      Assert.StartsWith("Corsair HX1000i: 450 W out of 1000 W (45 %), 92 % efficient, 40 °C.", steady.Finding.Headline);
+      Assert.Equal("Efficiency and temperature at the same load have not changed over the last 6 days.", steady.Finding.Headline);
+      Assert.Equal("Corsair HX1000i: 450 W out of 1000 W (45 %), 92 % efficient, 40 °C.", steady.Finding.Evidence[0]);
 
       // One day is too short to call a change over time.
       PsuAnalysis shortHistory = PsuAnalyzer.Analyze(new PsuAnalysisInput {

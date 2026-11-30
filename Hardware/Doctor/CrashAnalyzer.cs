@@ -358,9 +358,11 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       if (series.Count == 0) {
         bool covered = timeUtc >= nowUtc - history.Retention;
         return new IncidentContext {
-          Missing = covered
+          Missing = !covered ? "No readings: this is older than " + history.Name + " reaches."
+            : maxGapMinutes >= CrashThresholds.MaxGapRestart
             ? "No readings from just before: OHM Bench was not recording, or the readings were not saved before the PC went down."
-            : "No readings: this is older than " + history.Name + " reaches.",
+            : "No readings from just before: OHM Bench was not recording then."
+            ,
           App = app, Throttling = held
         };
       }
@@ -632,8 +634,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       } else {
         item.Verdict = HealthVerdict.Good;
         item.Confidence = HealthConfidence.Low;
-        item.Headline = Times(corrected).Substring(0, 1).ToUpperInvariant() + Times(corrected).Substring(1) +
-          " the hardware corrected an error itself " + Period(days) + "; a few are harmless.";
+        item.Headline = "The hardware corrected " + (corrected == 1 ? "an error" : corrected.ToString(C) + " errors") + " itself " +
+          Period(days) + "; a few are harmless.";
       }
       Dictionary<string, int> components = new Dictionary<string, int>();
       foreach (CrashEvent e in errors) {

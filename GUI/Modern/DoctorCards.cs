@@ -55,7 +55,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       y += Lamped(g, item.Headline, LampColor(item.Verdict), x, y, width,
         item.Verdict >= HealthVerdict.Watch ? T.Text : T.TextSecondary);
       string confidence = ConfidenceText(item.Confidence);
-      if (confidence.Length > 0) {
+      // A headline that names its confidence ("… (medium confidence).") needs no caption repeating it.
+      if (confidence.Length > 0 && item.Headline.IndexOf(confidence + ")", StringComparison.Ordinal) < 0) {
         y += S(3);
         if (g != null)
           Write(g, Theme.Caption(confidence), CaptionFont!, new Rectangle(x + S(16), y, width - S(16), CaptionFont!.Height),
@@ -178,8 +179,6 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string detail = incident.Context.Summary;
       if (incident.Context.App != null)
         detail += " · " + incident.Context.App + " in front";
-      if (incident.Stop != null && incident.Stop.Hint.Length > 0 && restart)
-        detail += " · " + incident.Stop.Category;
       y += Paragraph(g, detail, BodyFont!, x + timeWidth + S(14), y, width - timeWidth - S(14), T.TextTertiary);
       return y - top + S(7);
     }
@@ -262,7 +261,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (a.Rails.Count > 0) {
         fy += Section(g, t != null && a.Rails == t.Rails ? "Rails, reported by the power supply"
-          : "Rails, from " + a.Rails[0].Source + " (approximate)", fx, fy, fw);
+          : "Rails from " + a.Rails[0].Source + ", approximate", fx, fy, fw);
         bool first = true;
         foreach (PsuRail r in a.Rails) {
           if (!r.Volts.HasValue)

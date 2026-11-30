@@ -513,6 +513,11 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       } else if (t.OutputWatts.HasValue || t.InputWatts.HasValue) {
         item.Verdict = HealthVerdict.Good;
         item.Confidence = span >= PsuThresholds.MinSpan ? HealthConfidence.Medium : HealthConfidence.Low;
+        item.Evidence.Insert(0, item.Headline);
+        item.Headline = span >= PsuThresholds.MinSpan
+          ? "Efficiency and temperature at the same load have not changed over the last " + span.TotalDays.ToString("0", C) + " days."
+          : "Working within its rating. Changes in efficiency or temperature at the same load show once there are " +
+            PsuThresholds.MinSpan.TotalDays.ToString("0", C) + " days of history.";
         if (span < PsuThresholds.MinSpan)
           item.Evidence.Add("Changes over time need at least " + PsuThresholds.MinSpan.TotalDays.ToString("0", C) +
             " days of history; " + (history?.Name ?? "no history") + " has " + (span.TotalHours).ToString("0", C) + " hours.");
