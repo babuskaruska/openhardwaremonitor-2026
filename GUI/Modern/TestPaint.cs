@@ -247,7 +247,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, number, numberFont, new Rectangle(box.Left, numberTop, cell, numberFont.Height), text,
           Flags | TextFormatFlags.HorizontalCenter);
         if (kind.Length > 0)
-          TextRenderer.DrawText(g, kind + "-CORE", kindFont,
+          TextRenderer.DrawText(g, TrF("{0}-CORE", kind), kindFont,
             new Rectangle(box.Left, numberTop + numberFont.Height - (int)Math.Round(scale), cell, kindFont.Height),
             states[i] == 3 ? t.OnAccent : states[i] == 0 ? t.TextTertiary : Theme.Blend(text, fill, 0.25f),
             Flags | TextFormatFlags.HorizontalCenter);
@@ -335,7 +335,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SmoothingMode mode = g.SmoothingMode;
       Color guide = Theme.Blend(t.Surface, t.Border, t.IsDark ? 0.9f : 0.8f);
       if (min > max) {
-        TextRenderer.DrawText(g, "Waiting for readings", legendFont, plot, t.TextTertiary,
+        TextRenderer.DrawText(g, Tr("Waiting for readings"), legendFont, plot, t.TextTertiary,
           Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         return;
       }
@@ -408,7 +408,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           DashStyle = DashStyle.Dash
         })
           g.DrawLine(pen, plot.Left, ly2, plot.Right, ly2);
-        string text = "LIMIT " + TestText.Reading(lim, "°C", fahrenheit);
+        string text = TrF("LIMIT {0}", TestText.Reading(lim, "°C", fahrenheit));
         Size size = TextRenderer.MeasureText(text, axisFont, Size.Empty, Flags);
         TextRenderer.DrawText(g, text, axisFont, new Point(plot.Right - size.Width - (int)Math.Round(2 * scale),
           (int)ly2 - size.Height - (int)Math.Round(2 * scale)), ToneText(t, TestTone.Hot), Flags);

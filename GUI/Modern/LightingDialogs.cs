@@ -68,7 +68,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetContent(content);
 
       AddButton(okText, ButtonKind.Primary, Accept);
-      AddButton("Cancel", ButtonKind.Secondary, () => {
+      AddButton(Tr("Cancel"), ButtonKind.Secondary, () => {
         DialogResult = DialogResult.Cancel;
         Close();
       });

@@ -28,10 +28,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected (string Lamp, Color Tint, bool Neutral) LampFor(HealthVerdict verdict, string good) {
       switch (verdict) {
-        case HealthVerdict.Problem: return ("Problem", T.Hot, false);
-        case HealthVerdict.Watch: return ("Watch", T.Warm, false);
+        case HealthVerdict.Problem: return (Tr("Problem"), T.Hot, false);
+        case HealthVerdict.Watch: return (Tr("Watch"), T.Warm, false);
         case HealthVerdict.Good: return (good, T.Signal, false);
-        default: return ("No verdict", T.TextTertiary, true);
+        default: return (Tr("No verdict"), T.TextTertiary, true);
       }
     }
 
@@ -42,9 +42,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected static string ConfidenceText(HealthConfidence c) {
       switch (c) {
-        case HealthConfidence.High: return "high confidence";
-        case HealthConfidence.Medium: return "medium confidence";
-        case HealthConfidence.Low: return "low confidence";
+        case HealthConfidence.High: return Tr("high confidence");
+        case HealthConfidence.Medium: return Tr("medium confidence");
+        case HealthConfidence.Low: return Tr("low confidence");
         default: return "";
       }
     }
@@ -97,7 +97,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void Bind(CrashAnalysis value) {
       analysis = value;
-      AccessibleName = "Crashes and restarts";
+      AccessibleName = Tr("Crashes and restarts");
       AccessibleDescription = value.Headline;
       StringBuilder b = new StringBuilder(Signature(value.Findings));
       foreach (CrashIncident i in value.Incidents)
@@ -118,21 +118,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Frame(g);
       int pad = S(Theme.ModulePadding);
       int inner = Math.Max(S(200), width - 2 * pad);
-      (string lamp, Color tint, bool neutral) = LampFor(a.Verdict, "None");
-      int y = Header(g, width, "CRS", "Crashes and restarts",
-        "Last " + a.Days.ToString(Ui) + " days, from the Windows logs", lamp, tint, neutral) + S(16);
+      (string lamp, Color tint, bool neutral) = LampFor(a.Verdict, Tr("None"));
+      int y = Header(g, width, "CRS", Tr("Crashes and restarts"),
+        TrN(a.Days, "Last {0} days, from the Windows logs", "Last {0} days, from the Windows logs"), lamp, tint, neutral) + S(16);
 
       bool twoColumns = inner >= S(760);
       int left = twoColumns ? Math.Max(S(300), Math.Min(S(420), (int)(inner * 0.38))) : inner;
       int gap = S(32);
       int top = y;
       int leftBottom = y;
-      leftBottom += Hero(g, pad, leftBottom, left, a.Restarts.ToString(Ui), "", a.Restarts == 1 ? "unexpected restart" : "unexpected restarts",
+      leftBottom += Hero(g, pad, leftBottom, left, a.Restarts.ToString(Ui), "", TrN(a.Restarts, "unexpected restart", "unexpected restarts"),
         a.Restarts > 0 ? T.Text : T.TextSecondary) + S(10);
       List<string> counts = new List<string>();
-      if (a.StopErrors > 0) counts.Add(a.StopErrors.ToString(Ui) + (a.StopErrors == 1 ? " blue screen" : " blue screens"));
-      if (a.DisplayResets > 0) counts.Add(a.DisplayResets.ToString(Ui) + (a.DisplayResets == 1 ? " display driver reset" : " display driver resets"));
-      if (a.DiskErrors > 0) counts.Add(a.DiskErrors.ToString(Ui) + (a.DiskErrors == 1 ? " disk error" : " disk errors"));
+      if (a.StopErrors > 0) counts.Add(TrN(a.StopErrors, "{0} blue screen", "{0} blue screens"));
+      if (a.DisplayResets > 0) counts.Add(TrN(a.DisplayResets, "{0} display driver reset", "{0} display driver resets"));
+      if (a.DiskErrors > 0) counts.Add(TrN(a.DiskErrors, "{0} disk error", "{0} disk errors"));
       if (counts.Count > 0)
         leftBottom += Paragraph(g, string.Join(" · ", counts), BodyFont!, pad, leftBottom, left, T.TextSecondary) + S(12);
       foreach (HealthItem item in a.Findings) {
@@ -144,16 +144,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int listX = twoColumns ? pad + left + gap : pad;
       int listWidth = twoColumns ? inner - left - gap : inner;
       int listY = twoColumns ? top : leftBottom + S(8);
-      listY += Section(g, a.Incidents.Count > 0 ? "Events, newest first" : "Events", listX, listY, listWidth);
+      listY += Section(g, a.Incidents.Count > 0 ? Tr("Events, newest first") : Tr("Events"), listX, listY, listWidth);
       if (a.Incidents.Count == 0) {
-        listY += Paragraph(g, a.Problem ?? "Nothing in the Windows logs for this period.", BodyFont!, listX, listY, listWidth,
+        listY += Paragraph(g, a.Problem ?? Tr("Nothing in the Windows logs for this period."), BodyFont!, listX, listY, listWidth,
           T.TextSecondary) + S(6);
       }
       for (int i = 0; i < a.Incidents.Count && i < MaxRows; i++)
         listY += Row(g, a.Incidents[i], listX, listY, listWidth);
       if (a.Incidents.Count > MaxRows) {
         listY += S(6);
-        listY += Paragraph(g, "and " + (a.Incidents.Count - MaxRows).ToString(Ui) + " older", BodyFont!, listX, listY, listWidth,
+        listY += Paragraph(g, TrN(a.Incidents.Count - MaxRows, "and {0} older", "and {0} older"), BodyFont!, listX, listY, listWidth,
           T.TextTertiary);
       }
       y = Math.Max(leftBottom, listY) + S(12);
@@ -178,7 +178,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       y += RowFont!.Height + S(2);
       string detail = incident.Context.Summary;
       if (incident.Context.App != null)
-        detail += " · " + incident.Context.App + " in front";
+        detail += " · " + TrF("{0} in front", incident.Context.App);
       y += Paragraph(g, detail, BodyFont!, x + timeWidth + S(14), y, width - timeWidth - S(14), T.TextTertiary);
       return y - top + S(7);
     }
@@ -192,7 +192,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void Bind(PsuAnalysis value) {
       analysis = value;
-      AccessibleName = "Power supply";
+      AccessibleName = Tr("Power supply");
       AccessibleDescription = value.Finding.Headline;
       StringBuilder b = new StringBuilder(Signature(value.Findings));
       PsuTelemetry? t = value.Telemetry;
@@ -219,10 +219,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       HealthItem finding = a.Finding;
       PsuTelemetry? t = a.Telemetry;
       (string lamp, Color tint, bool neutral) = t == null && finding.Verdict == HealthVerdict.NotEnoughData
-        ? (a.Rails.Count > 0 ? "Approximate" : "No telemetry", T.TextTertiary, true) : LampFor(finding.Verdict, "Normal");
-      string subtitle = t != null ? t.Name + (t.RatedWatts.HasValue ? ", rated " + t.RatedWatts.Value.ToString("0", Ui) + " W" : "")
-        : a.Rails.Count > 0 ? "No telemetry: motherboard rails, approximate" : "No telemetry";
-      int y = Header(g, width, "PSU", "Power supply", subtitle, lamp, tint, neutral) + S(16);
+        ? (a.Rails.Count > 0 ? Tr("Approximate") : Tr("No telemetry"), T.TextTertiary, true) : LampFor(finding.Verdict, Tr("Normal"));
+      string subtitle = t != null ? (t.RatedWatts.HasValue ? TrF("{0}, rated {1} W", t.Name, t.RatedWatts.Value.ToString("0", Ui)) : t.Name)
+        : a.Rails.Count > 0 ? Tr("No telemetry: motherboard rails, approximate") : Tr("No telemetry");
+      int y = Header(g, width, "PSU", Tr("Power supply"), subtitle, lamp, tint, neutral) + S(16);
 
       bool twoColumns = inner >= S(700);
       int left = twoColumns ? Math.Max(S(280), Math.Min(S(400), (int)(inner * 0.4))) : inner;
@@ -230,12 +230,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int top = y;
       int leftBottom = y;
       if (t != null && t.OutputWatts.HasValue) {
-        string caption = "output" + (t.LoadPercent.HasValue ? " · " + t.LoadPercent.Value.ToString("0", Ui) + " % of rating" : "");
+        string caption = Tr("output") + (t.LoadPercent.HasValue ? " · " + TrF("{0} % of rating", t.LoadPercent.Value.ToString("0", Ui)) : "");
         leftBottom += Hero(g, pad, leftBottom, left, t.OutputWatts.Value.ToString("0", Ui), "W", caption, T.Text) + S(12);
       } else if (a.Rails.Count > 0 && a.Rails[0].Volts.HasValue) {
         PsuRail r = a.Rails.Find(x => x.Name == "+12V") ?? a.Rails[0];
         leftBottom += Hero(g, pad, leftBottom, left, r.Volts!.Value.ToString("0.00", Ui), "V",
-          r.Name + " rail" + (r.Approximate ? " · approximate" : ""), r.WithinTolerance ? T.Text : T.Warm) + S(12);
+          TrF("{0} rail", r.Name) + (r.Approximate ? " · " + Tr("approximate") : ""), r.WithinTolerance ? T.Text : T.Warm) + S(12);
       }
       leftBottom += Finding(g, finding, pad, leftBottom, left) + S(10);
 
@@ -243,25 +243,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int fw = twoColumns ? inner - left - gap : inner;
       int fy = twoColumns ? top : leftBottom + S(6);
       if (t != null) {
-        fy += Section(g, "Telemetry", fx, fy, fw);
+        fy += Section(g, Tr("Telemetry"), fx, fy, fw);
         if (t.InputWatts.HasValue)
-          fy += Fact(g, fx, fy, fw, "Input", t.InputWatts.Value.ToString("0", Ui) + " W", T.Text, rule: false);
+          fy += Fact(g, fx, fy, fw, Tr("Input"), t.InputWatts.Value.ToString("0", Ui) + " W", T.Text, rule: false);
         if (t.Efficiency.HasValue)
-          fy += Fact(g, fx, fy, fw, "Efficiency" + (t.EfficiencyReported ? "" : " (output ÷ input)"),
+          fy += Fact(g, fx, fy, fw, Tr("Efficiency") + (t.EfficiencyReported ? "" : " " + Tr("(output ÷ input)")),
             t.Efficiency.Value.ToString("0.0", Ui) + " %", T.Text, (t.Efficiency.Value - 50) / 50, T.Signal);
         if (t.LoadPercent.HasValue)
-          fy += Fact(g, fx, fy, fw, "Load of rating", t.LoadPercent.Value.ToString("0", Ui) + " %", T.Text, t.LoadPercent.Value / 100,
+          fy += Fact(g, fx, fy, fw, Tr("Load of rating"), t.LoadPercent.Value.ToString("0", Ui) + " %", T.Text, t.LoadPercent.Value / 100,
             t.LoadPercent.Value >= PsuThresholds.HighLoadPercent ? T.Warm : T.Signal);
         if (t.Temperature.HasValue)
-          fy += Fact(g, fx, fy, fw, "Temperature" + (t.TemperatureName != null ? " (" + t.TemperatureName + ")" : ""),
+          fy += Fact(g, fx, fy, fw, Tr("Temperature") + (t.TemperatureName != null ? " (" + t.TemperatureName + ")" : ""),
             t.Temperature.Value.ToString("0", Ui) + " °C", T.Text);
         if (t.FanRpm.HasValue)
-          fy += Fact(g, fx, fy, fw, "Fan", t.FanRpm.Value < 1 ? "stopped" : t.FanRpm.Value.ToString("#,0", Ui) + " rpm", T.Text);
+          fy += Fact(g, fx, fy, fw, Tr("Fan"), t.FanRpm.Value < 1 ? Tr("stopped") : t.FanRpm.Value.ToString("#,0", Ui) + " rpm", T.Text);
         fy += S(10);
       }
       if (a.Rails.Count > 0) {
-        fy += Section(g, t != null && a.Rails == t.Rails ? "Rails, reported by the power supply"
-          : "Rails from " + a.Rails[0].Source + ", approximate", fx, fy, fw);
+        fy += Section(g, t != null && a.Rails == t.Rails ? Tr("Rails, reported by the power supply")
+          : TrF("Rails from {0}, approximate", a.Rails[0].Source), fx, fy, fw);
         bool first = true;
         foreach (PsuRail r in a.Rails) {
           if (!r.Volts.HasValue)
@@ -294,8 +294,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void Bind(IReadOnlyList<BeforeAfterResult> value) {
       results = value;
-      AccessibleName = "BIOS and drivers";
-      AccessibleDescription = value.Count > 0 ? value[0].Headline : "No change seen yet.";
+      AccessibleName = Tr("BIOS and drivers");
+      AccessibleDescription = value.Count > 0 ? value[0].Headline : Tr("No change seen yet.");
       List<HealthItem> items = new List<HealthItem>();
       foreach (BeforeAfterResult r in value)
         items.Add(r.Item);
@@ -316,11 +316,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (BeforeAfterResult r in results)
         if (r.Item.Verdict > worst)
           worst = r.Item.Verdict;
-      (string lamp, Color tint, bool neutral) = results.Count == 0 ? ("No change", T.TextTertiary, true) : LampFor(worst, "No regression");
-      int y = Header(g, width, "UPD", "BIOS and drivers", "Before and after an update, at the same load", lamp, tint, neutral) + S(16);
+      (string lamp, Color tint, bool neutral) = results.Count == 0 ? (Tr("No change"), T.TextTertiary, true) : LampFor(worst, Tr("No regression"));
+      int y = Header(g, width, "UPD", Tr("BIOS and drivers"), Tr("Before and after an update, at the same load"), lamp, tint, neutral) + S(16);
       if (results.Count == 0) {
-        y += Paragraph(g, "No BIOS or graphics driver change seen yet. OHM Bench notes the versions at every start; after an update, " +
-          "it compares temperatures and power at the same load, and benchmark scores, with before.", BodyFont!, pad, y, inner, T.TextSecondary);
+        y += Paragraph(g, Tr("No BIOS or graphics driver change seen yet. OHM Bench notes the versions at every start; after an update, " +
+          "it compares temperatures and power at the same load, and benchmark scores, with before."), BodyFont!, pad, y, inner, T.TextSecondary);
         return y + pad;
       }
       for (int i = 0; i < results.Count; i++) {
@@ -331,7 +331,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
             Rule(g, y, pad, pad + inner);
           y += S(14);
         }
-        string title = (r.Change.Kind == VersionKind.Bios ? "BIOS " : r.Change.Component + " driver ") + r.Change.From + " → " + r.Change.To;
+        string title = r.Change.Kind == VersionKind.Bios ? TrF("BIOS {0} → {1}", r.Change.From, r.Change.To)
+          : TrF("{0} driver {1} → {2}", r.Change.Component, r.Change.From, r.Change.To);
         if (g != null)
           Write(g, title, TitleFont!, new Rectangle(pad, y, inner, TitleFont!.Height), T.Text);
         y += TitleFont!.Height + S(6);
@@ -343,7 +344,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           string change = m.Relative ? Signed(m.DeltaPercent) + " %" : Signed(m.Delta) + unit;
           string value = m.Before.ToString(format, Ui) + " → " + m.After.ToString(format, Ui) + unit + "   " + change;
           Color color = !m.Significant ? T.TextTertiary : m.Worse ? T.Warm : T.Signal;
-          y += Fact(g, pad, y, inner, m.Name + (m.Significant ? "" : " (within the noise)"), value, color, rule: !firstRow);
+          y += Fact(g, pad, y, inner, m.Name + (m.Significant ? "" : " " + Tr("(within the noise)")), value, color, rule: !firstRow);
           firstRow = false;
         }
         y += S(4);

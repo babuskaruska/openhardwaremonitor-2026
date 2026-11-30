@@ -97,7 +97,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public TunerChart() {
       AccessibleRole = AccessibleRole.Chart;
-      AccessibleName = "Temperature and fan duty during the run";
+      AccessibleName = Tr("Temperature and fan duty during the run");
     }
 
     public void SetProgress(FanTunerProgress? value, float targetTemperature) {
@@ -105,7 +105,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       target = targetTemperature;
       if (value != null && value.SeriesCount > 0) {
         FanTunerPoint last = value.SeriesAt(value.SeriesCount - 1);
-        AccessibleDescription = string.Format(CultureInfo.CurrentCulture, "{0:0.0} °C at {1:0} %, after {2:0} s",
+        AccessibleDescription = TrF("{0:0.0} °C at {1:0} %, after {2:0} s",
           last.Temperature, last.Duty, last.Seconds);
       }
       Invalidate();
@@ -157,9 +157,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
           new Rectangle((int)(x - S(30)), (int)(plot.Bottom + S(6)), (int)S(60), CaptionFont.Height),
           Theme.TextTertiary, TextFormatFlags.HorizontalCenter);
       }
-      Label(g, Theme.Caption("Temperature"), CaptionFont, new Rectangle((int)plot.Left, 0, (int)S(160), (int)S(16)),
+      Label(g, Theme.Caption(Tr("Temperature")), CaptionFont, new Rectangle((int)plot.Left, 0, (int)S(160), (int)S(16)),
         Theme.TextTertiary);
-      Label(g, Theme.Caption("Fan duty"), CaptionFont, new Rectangle((int)(plot.Right - S(160)), 0, (int)S(160) + (int)S(40),
+      Label(g, Theme.Caption(Tr("Fan duty")), CaptionFont, new Rectangle((int)(plot.Right - S(160)), 0, (int)S(160) + (int)S(40),
         (int)S(16)), Theme.TextTertiary, TextFormatFlags.Right);
 
       GraphicsState state = g.Save();
@@ -204,7 +204,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float y = YOfT(target);
         using (Pen pen = new Pen(Theme.TextSecondary, Math.Max(1f, S(1))) { DashStyle = DashStyle.Dash })
           g.DrawLine(pen, plot.Left, y, plot.Right, y);
-        Label(g, Theme.Caption("Target ") + Number(target, "0") + " °C", CaptionFont,
+        Label(g, Theme.Caption(Tr("Target") + " ") + Number(target, "0") + " °C", CaptionFont,
           new Rectangle((int)(plot.Left + S(6)), (int)(y - CaptionFont.Height - S(3)), (int)S(160), CaptionFont.Height),
           Theme.TextSecondary);
       }
@@ -247,7 +247,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Graphics g = e.Graphics;
       g.Clear(Theme.Surface);
       float[] columns = { 0, 0.26f, 0.44f, 0.66f, 1f };
-      string[] heads = { "Step", "Duty", "Speed", "Temperature" };
+      string[] heads = { Tr("Step"), Tr("Duty"), Tr("Speed"), Tr("Temperature") };
       int w = Width;
       for (int i = 0; i < heads.Length; i++) {
         Rectangle r = new Rectangle((int)(columns[i] * w), 0, (int)((columns[i + 1] - columns[i]) * w), (int)S(18));
@@ -257,8 +257,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float y = S(22);
       int step = 0;
       foreach (ThermalObservation o in rows) {
-        string name = o.IsBaseline ? "Your setting" : "Step " + (++step).ToString(CultureInfo.CurrentCulture);
-        string duty = float.IsFinite(o.Duty) ? Number(o.Duty, "0") + " %" : "automatic";
+        string name = o.IsBaseline ? Tr("Your setting") : TrF("Step {0}", (++step).ToString(CultureInfo.CurrentCulture));
+        string duty = float.IsFinite(o.Duty) ? Number(o.Duty, "0") + " %" : Tr("automatic");
         string rpm = o.Rpm.HasValue ? Number(o.Rpm.Value, "N0") + " RPM" : "–";
         string temp = (o.Settled ? "" : "≈ ") + Number(o.SteadyTemperature, "0.0") + " °C";
         string[] cells = { name, duty, rpm, temp };
@@ -288,7 +288,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public TunerComparison() {
       AccessibleRole = AccessibleRole.Grouping;
-      AccessibleName = "Before and after";
+      AccessibleName = Tr("Before and after");
     }
 
     public void SetResult(FanTunerResult? value, FanCurve? current) {
@@ -310,10 +310,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float columnWidth = (Width - graphWidth - S(24)) / 2;
 
       FanTunerPrediction? before = r.Before;
-      Column(g, new RectangleF(0, 0, columnWidth - S(8), Height), "Before", before?.Label ?? "Your setting",
-        before?.Measured == true ? "measured" : "", before, null, r.NoiseBeforeDb);
-      Column(g, new RectangleF(columnWidth + S(8), 0, columnWidth - S(8), Height), "After", "Proposed curve",
-        "predicted", plan.After, before, r.NoiseAfterDb);
+      Column(g, new RectangleF(0, 0, columnWidth - S(8), Height), Tr("Before"), before?.Label ?? Tr("Your setting"),
+        before?.Measured == true ? Tr("measured") : "", before, null, r.NoiseBeforeDb);
+      Column(g, new RectangleF(columnWidth + S(8), 0, columnWidth - S(8), Height), Tr("After"), Tr("Proposed curve"),
+        Tr("predicted"), plan.After, before, r.NoiseAfterDb);
       g.DrawLine(PaintCache.Pen(Theme.Border, Math.Max(1f, S(1))), columnWidth, S(4), columnWidth, Height - S(4));
 
       MiniGraph(g, new RectangleF(Width - graphWidth, 0, graphWidth, Height), plan);
@@ -330,7 +330,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Label(g, label, BodyFont, new Rectangle(x, (int)y, w, BodyFont.Height), Theme.TextSecondary);
       y += BodyFont.Height + S(6);
       if (p == null || !float.IsFinite(p.Temperature)) {
-        Label(g, "Not measured", FigureFont, new Rectangle(x, (int)y, w, FigureFont.Height), Theme.TextTertiary);
+        Label(g, Tr("Not measured"), FigureFont, new Rectangle(x, (int)y, w, FigureFont.Height), Theme.TextTertiary);
         return;
       }
       Label(g, Number(p.Temperature, "0.0"), DisplayFont, new Rectangle(x, (int)y, w, DisplayFont.Height), Theme.Text);
@@ -338,15 +338,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Label(g, "°C", BodyFont, new Rectangle(x + big.Width + (int)S(3), (int)(y + DisplayFont.Height - BodyFont.Height - S(4)),
         (int)S(30), BodyFont.Height), Theme.TextTertiary);
       y += DisplayFont.Height + S(6);
-      Row(g, x, ref y, w, "Duty", float.IsFinite(p.Duty) ? Number(p.Duty, "0") + " %" : "automatic");
-      Row(g, x, ref y, w, "Speed", p.Rpm.HasValue ? Number(p.Rpm.Value, "N0") + " RPM" : "no speed reading");
+      Row(g, x, ref y, w, Tr("Duty"), float.IsFinite(p.Duty) ? Number(p.Duty, "0") + " %" : Tr("automatic"));
+      Row(g, x, ref y, w, Tr("Speed"), p.Rpm.HasValue ? Number(p.Rpm.Value, "N0") + " RPM" : Tr("no speed reading"));
       if (noiseDb.HasValue)
-        Row(g, x, ref y, w, "Meter", Number(noiseDb.Value, "0.0") + " dB(A)");
+        Row(g, x, ref y, w, Tr("Meter"), Number(noiseDb.Value, "0.0") + " dB(A)");
       if (compare?.Rpm != null && p.Rpm.HasValue && compare.Rpm.Value > 0) {
         float delta = p.Rpm.Value - compare.Rpm.Value;
         float share = delta / compare.Rpm.Value * 100;
-        string text = (delta <= 0 ? "Quieter: " : "Louder: ") + Number(Math.Abs(delta), "N0") + " RPM (" +
-          Number(share, "+0;−0") + " %)";
+        string text = delta <= 0
+          ? TrF("Quieter: {0} RPM ({1} %)", Number(Math.Abs(delta), "N0"), Number(share, "+0;−0"))
+          : TrF("Louder: {0} RPM ({1} %)", Number(Math.Abs(delta), "N0"), Number(share, "+0;−0"));
         Color color = delta <= 0 ? Theme.Signal : Theme.Warm;
         y += S(4);
         Size size = TextRenderer.MeasureText(g, text, StrongFont, Size.Empty, Flags);
@@ -372,9 +373,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Color ground = Theme.Blend(Theme.Surface, Theme.SurfaceSunken, Theme.IsDark ? 0.45f : 0.55f);
       using (GraphicsPath path = Theme.RoundedRect(RectangleF.Inflate(plot, S(2), S(2)), S(Theme.RadiusSmall)))
         g.FillPath(PaintCache.Brush(ground), path);
-      Label(g, Theme.Caption("Curves"), CaptionFont, new Rectangle((int)plot.X, (int)bounds.Y, (int)plot.Width, CaptionFont.Height),
+      Label(g, Theme.Caption(Tr("Curves")), CaptionFont, new Rectangle((int)plot.X, (int)bounds.Y, (int)plot.Width, CaptionFont.Height),
         Theme.TextTertiary);
-      Label(g, "— proposed   ··· current   ¦ target", CaptionFont,
+      Label(g, Tr("— proposed   ··· current   ¦ target"), CaptionFont,
         new Rectangle((int)plot.X, (int)bounds.Y, (int)plot.Width, CaptionFont.Height), Theme.TextTertiary, TextFormatFlags.Right);
       const float low = 20, high = 100;
       float XOf(float t) => plot.Left + (Math.Clamp(t, low, high) - low) / (high - low) * plot.Width;

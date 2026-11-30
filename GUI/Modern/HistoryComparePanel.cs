@@ -32,7 +32,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
       TextFormatFlags.SingleLine;
 
-    private static readonly string[] Columns = { "Now", "A week ago", "A month ago", "A year ago" };
+    private static string[]? columns;
+    private static string[] Columns => columns ??= new[] { Tr("Now"), Tr("A week ago"), Tr("A month ago"), Tr("A year ago") };
 
     private readonly ModernButton recordButton;
     private Theme theme = Theme.Current;
@@ -49,8 +50,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       SetStyle(ControlStyles.Selectable, false);
       AccessibleRole = AccessibleRole.Table;
-      AccessibleName = "Compared with the past";
-      recordButton = new ModernButton { Text = "Record long-term", Kind = ButtonKind.Secondary };
+      AccessibleName = Tr("Compared with the past");
+      recordButton = new ModernButton { Text = Tr("Record long-term"), Kind = ButtonKind.Secondary };
       recordButton.Click += delegate { RecordToggled?.Invoke(this, !recorded); };
       Controls.Add(recordButton);
     }
@@ -77,17 +78,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       recorded = isRecorded;
       available = hasSensor;
       fahrenheit = useFahrenheit;
-      recordButton.Text = recorded ? "Stop recording long-term" : "Record long-term";
+      recordButton.Text = recorded ? Tr("Stop recording long-term") : Tr("Record long-term");
       recordButton.Visible = hasSensor;
       message = null;
       if (!hasSensor)
-        message = "Choose a sensor to compare it with the past.";
+        message = Tr("Choose a sensor to compare it with the past.");
       else if (!recorded && (value == null || !Any(value)))
-        message = "This sensor is not in the long history. Record it to compare it with a week, a month and a year ago.";
+        message = Tr("This sensor is not in the long history. Record it to compare it with a week, a month and a year ago.");
       else if (value == null)
-        message = "Reading the long history…";
+        message = Tr("Reading the long history…");
       else if (!Any(value))
-        message = "Comparisons appear once there are readings at the same load from a week ago. Until then this shows nothing rather than a guess.";
+        message = Tr("Comparisons appear once there are readings at the same load from a week ago. Until then this shows nothing rather than a guess.");
       AccessibleDescription = Describe();
       PerformLayout();
       Invalidate();
@@ -175,7 +176,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       int pad = S(Theme.ModulePadding);
       int right = recordButton.Visible ? recordButton.Left - S(12) : Width - pad;
-      TextRenderer.DrawText(g, Theme.Caption("Same load, compared with the past"), captionFont,
+      TextRenderer.DrawText(g, Theme.Caption(Tr("Same load, compared with the past")), captionFont,
         new Rectangle(pad, pad, Math.Max(1, right - pad), captionFont!.Height), theme.TextTertiary,
         Flags | TextFormatFlags.EndEllipsis);
       int y = pad + captionFont.Height + S(12);
@@ -212,7 +213,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           string value = HistoryText.Value(b.Past!.Median, type, fahrenheit);
           TextRenderer.DrawText(g, value, valueFont, new Point(x, ty), theme.TextSecondary, Flags);
           Size size = TextRenderer.MeasureText(value, valueFont, Size.Empty, Flags);
-          string change = HistoryText.Change(b.Change, type, fahrenheit) + " now";
+          string change = TrF("{0} now", HistoryText.Change(b.Change, type, fahrenheit));
           Size changeSize = TextRenderer.MeasureText(change, changeFont!, Size.Empty, Flags);
           if (size.Width + S(8) + changeSize.Width <= columnWidth - S(6))
             TextRenderer.DrawText(g, change, changeFont, new Point(x + size.Width + S(8),
@@ -221,7 +222,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y += row;
       }
       if (Rows().Count == 0) {
-        TextRenderer.DrawText(g, "No steady readings in the last two days yet.", bodyFont, new Point(pad, y + S(6)),
+        TextRenderer.DrawText(g, Tr("No steady readings in the last two days yet."), bodyFont, new Point(pad, y + S(6)),
           theme.TextSecondary, Flags);
         y += S(28);
       }
@@ -232,7 +233,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (limit.Length == 0 || (l.StartsWith("Room", StringComparison.Ordinal) && !limit.StartsWith("Room", StringComparison.Ordinal)))
             limit = l;
       if (limit.Length > 0)
-        TextRenderer.DrawText(g, "Last two days against two days around then, steady minutes only. " + limit, bodyFont,
+        TextRenderer.DrawText(g, TrF("Last two days against two days around then, steady minutes only. {0}", limit), bodyFont,
           new Rectangle(pad, y + S(8), Width - 2 * pad, bodyFont!.Height), theme.TextTertiary, Flags | TextFormatFlags.EndEllipsis);
     }
 

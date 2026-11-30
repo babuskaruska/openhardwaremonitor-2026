@@ -55,7 +55,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           return;
         selected = value;
         selection.Set(value ? 1 : 0);
-        AccessibleDescription = value ? "Selected" : null;
+        AccessibleDescription = value ? Tr("Selected") : null;
         Invalidate();
       }
     }
@@ -157,7 +157,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public HueSaturationPad() {
       Cursor = Cursors.Cross;
-      AccessibleName = "Colour";
+      AccessibleName = Tr("Colour");
       AccessibleRole = AccessibleRole.Graphic;
     }
 
@@ -315,7 +315,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int hover = -1;
 
     public ColorSwatches() {
-      AccessibleName = "Colour presets";
+      AccessibleName = Tr("Colour presets");
       Cursor = Cursors.Hand;
     }
 
