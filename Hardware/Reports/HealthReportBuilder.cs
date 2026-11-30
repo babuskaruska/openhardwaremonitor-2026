@@ -420,7 +420,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (!double.IsNaN(d.LifeRemaining))
           item.Evidence.Add(TrF("The drive's own wear indicator: {0} % of its rated life left.", d.LifeRemaining.ToString("0", C)));
         if (!double.IsNaN(d.WrittenGigabytes))
-          item.Evidence.Add(TrF("{0} TB written in total.", (d.WrittenGigabytes / 1000).ToString("0.0", C)));
+          // The drive sensors count in GiB; dividing by 1000 gave 7 % too
+          // few TB, and another figure than the forecast above it.
+          item.Evidence.Add(TrF("{0} TB written in total.",
+            (d.WrittenGigabytes / DriveWearEvaluator.GigabytesPerTerabyte).ToString("0.0", C)));
         if (!double.IsNaN(d.MediaErrors)) {
           counters = true;
           item.Evidence.Add(!double.IsNaN(d.MediaErrorsRecent) && d.MediaErrorsRecent > 0
@@ -446,7 +449,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           Name = d.Name,
           Verdict = item.Verdict,
           LifeRemainingPercent = double.IsNaN(d.LifeRemaining) ? null : Math.Round(d.LifeRemaining, 1),
-          WrittenTerabytes = double.IsNaN(d.WrittenGigabytes) ? null : Math.Round(d.WrittenGigabytes / 1000, 2),
+          WrittenTerabytes = double.IsNaN(d.WrittenGigabytes) ? null
+            : Math.Round(d.WrittenGigabytes / DriveWearEvaluator.GigabytesPerTerabyte, 2),
           PowerOnHours = double.IsNaN(d.PowerOnHours) ? null : Math.Round(d.PowerOnHours),
           MediaErrors = double.IsNaN(d.MediaErrors) ? null : d.MediaErrors
         });

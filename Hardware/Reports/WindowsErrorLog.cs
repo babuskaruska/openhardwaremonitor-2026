@@ -75,7 +75,11 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// the log could not be read (null when it could).
     /// </summary>
     public static (List<WindowsErrorRecord> Records, string? Problem) Read(DateTime sinceUtc, PrivacyFilter? privacy = null) {
-      return Read(sinceUtc, privacy ?? PrivacyFilter.Current, (q, p) => WheaWatcher.ReadLog(q, p, MaxRecords));
+      // Newest first: when a part logs errors by the hundred, the limit must
+      // drop the oldest. Read oldest first, the newest were cut off, and
+      // "none since Windows started" was said in the middle of a storm.
+      return Read(sinceUtc, privacy ?? PrivacyFilter.Current,
+        (q, p) => WheaWatcher.ReadLog(q, p, MaxRecords, "System", true, false));
     }
 
     internal static (List<WindowsErrorRecord> Records, string? Problem) Read(DateTime sinceUtc, PrivacyFilter privacy,

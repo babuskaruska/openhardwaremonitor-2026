@@ -44,26 +44,32 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         if (h.HardwareType == HardwareType.GpuIntel && gpu == null)
           gpu = h;
       }
+      // By the names the hardware gives (DefaultName): a sensor the user
+      // renamed must still be found.
       if (cpu != null)
         foreach (ISensor s in All(cpu)) {
           switch (s.SensorType) {
             case SensorType.Temperature:
-              if (CpuTemperatureRank(s.Name) > CpuTemperatureRank(cpuTemperature?.Name))
+              if (CpuTemperatureRank(s.DefaultName) > CpuTemperatureRank(cpuTemperature?.DefaultName))
                 cpuTemperature = s;
               break;
             case SensorType.Power:
-              if (s.Name == "CPU Package" || s.Name == "Package" || (cpuPower == null && s.Name.StartsWith("CPU", StringComparison.Ordinal) &&
-                s.Name.IndexOf("Limit", StringComparison.OrdinalIgnoreCase) < 0))
+              if (s.DefaultName == "CPU Package" || s.DefaultName == "Package" || (cpuPower == null && s.DefaultName.StartsWith("CPU", StringComparison.Ordinal) &&
+                s.DefaultName.IndexOf("Limit", StringComparison.OrdinalIgnoreCase) < 0))
                 cpuPower = s;
               break;
             case SensorType.Load:
-              if (s.Name == "CPU Total")
+              if (s.DefaultName == "CPU Total")
                 cpuLoad = s;
-              else if (s.Name.StartsWith("CPU Core", StringComparison.Ordinal))
+              else if (s.DefaultName.IndexOf("Total", StringComparison.OrdinalIgnoreCase) < 0)
+                // Every core: "CPU Core #1", and "P-Core #1" or "E-Core #1" on
+                // a hybrid processor. Asking for "CPU Core" alone found none
+                // there, so a game held back by the processor was never
+                // recognised on those.
                 cores.Add(s);
               break;
             case SensorType.Limit:
-              limits.Add((s, Flag(ThrottleDevice.Cpu, s.Name)));
+              limits.Add((s, Flag(ThrottleDevice.Cpu, s.DefaultName)));
               break;
           }
         }
@@ -71,27 +77,27 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         foreach (ISensor s in All(gpu)) {
           switch (s.SensorType) {
             case SensorType.Temperature:
-              if (s.Name == "GPU Core" || gpuTemperature == null)
+              if (s.DefaultName == "GPU Core" || gpuTemperature == null)
                 gpuTemperature = s;
               break;
             case SensorType.Power:
-              if (s.Name.IndexOf("Limit", StringComparison.OrdinalIgnoreCase) >= 0)
+              if (s.DefaultName.IndexOf("Limit", StringComparison.OrdinalIgnoreCase) >= 0)
                 break;
-              if (s.Name == "GPU Power" || s.Name == "GPU Package" || gpuPower == null)
+              if (s.DefaultName == "GPU Power" || s.DefaultName == "GPU Package" || gpuPower == null)
                 gpuPower = s;
               break;
             case SensorType.Load:
-              if (s.Name == "GPU Core" || (gpuLoad == null && s.Name == "D3D 3D"))
+              if (s.DefaultName == "GPU Core" || (gpuLoad == null && s.DefaultName == "D3D 3D"))
                 gpuLoad = s;
               break;
             case SensorType.SmallData:
-              if (s.Name == "GPU Memory Used" || (vramUsed == null && s.Name == "D3D Dedicated Memory Used"))
+              if (s.DefaultName == "GPU Memory Used" || (vramUsed == null && s.DefaultName == "D3D Dedicated Memory Used"))
                 vramUsed = s;
-              if (s.Name == "GPU Memory Total" || (vramTotal == null && s.Name == "D3D Dedicated Memory Total"))
+              if (s.DefaultName == "GPU Memory Total" || (vramTotal == null && s.DefaultName == "D3D Dedicated Memory Total"))
                 vramTotal = s;
               break;
             case SensorType.Limit:
-              limits.Add((s, Flag(ThrottleDevice.Gpu, s.Name)));
+              limits.Add((s, Flag(ThrottleDevice.Gpu, s.DefaultName)));
               break;
           }
         }

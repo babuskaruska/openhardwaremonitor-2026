@@ -139,7 +139,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         switch (h.HardwareType) {
           case HardwareType.CPU: {
             snap.HasCpu = true;
-            ISensor? t = Hottest(all, "CPU Package", "Core Max", "Core (Tctl/Tdie)", "CPU Cores", "Core (Tctl)", "Core (Tdie)");
+            // The names cooling health knows (CoolingDetector), so a
+            // processor without a package sensor is not reported as unread.
+            ISensor? t = Hottest(all, "CPU Package", "CPU Core Max", "Core Max", "Core (Tctl/Tdie)", "CPU Tctl", "Tctl",
+              "CPU Cores", "CPU CCD Max", "Core (Tctl)", "Core (Tdie)");
             if (t == null)
               break;
             snap.HasCpuTemperature = true;

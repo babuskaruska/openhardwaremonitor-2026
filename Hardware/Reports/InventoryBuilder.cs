@@ -443,9 +443,12 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         });
         if (!double.IsNaN(w.LifeRemaining))
           health.AddText("Life remaining", () => TrF("{0} % (the drive's own wear indicator)", w.LifeRemaining.ToString("0", c)));
-        if (!double.IsNaN(w.WrittenGigabytes))
-          health.Add("Written", w.WrittenGigabytes >= 1000
-            ? (w.WrittenGigabytes / 1000).ToString("0.#", c) + " TB" : w.WrittenGigabytes.ToString("0", c) + " GB");
+        if (!double.IsNaN(w.WrittenGigabytes)) {
+          // The drive sensors count in GiB: 931 of them are a TB.
+          double terabytes = w.WrittenGigabytes / DriveWearEvaluator.GigabytesPerTerabyte;
+          health.Add("Written", terabytes >= 1
+            ? terabytes.ToString("0.#", c) + " TB" : w.WrittenGigabytes.ToString("0", c) + " GB");
+        }
         if (!double.IsNaN(w.PowerOnHours))
           health.AddText("Powered on", () => TrF("{0} hours", w.PowerOnHours.ToString("N0", c)));
         if (!double.IsNaN(w.MediaErrors))

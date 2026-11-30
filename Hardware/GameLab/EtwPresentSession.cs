@@ -56,7 +56,13 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
   /// </summary>
   internal sealed unsafe class EtwPresentSession : IPresentCapture {
 
-    public const string SessionName = "OHM Bench Game lab";
+    /// <summary>
+    /// The name of the event session, one for each data folder. A second
+    /// copy with its own data folder (a portable copy, a test copy) used to
+    /// share the name, and on starting it stopped the first copy's session
+    /// as "left behind by an earlier run".
+    /// </summary>
+    public static readonly string SessionName = "OHM Bench Game lab" + Maintenance.AppDataPaths.InstanceSuffix;
 
     // DXGI and D3D9 are small providers: every keyword, and the event ID filter
     // keeps only the present events. The graphics kernel has costly keywords
@@ -198,9 +204,14 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
           if (status == EtwNative.ErrorAlreadyExists) {
             // Left behind by a crash: real-time sessions outlive their process.
             EtwNative.WriteProperties(new Span<byte>((void*)properties, EtwNative.PropertiesBytes), SessionName, true);
-            EtwNative.ControlTrace(0, SessionName, properties, EtwNative.EventTraceControlStop);
+            int stopped = EtwNative.ControlTrace(0, SessionName, properties, EtwNative.EventTraceControlStop);
             EtwNative.WriteProperties(new Span<byte>((void*)properties, EtwNative.PropertiesBytes), SessionName, false);
             status = EtwNative.StartTrace(out handle, SessionName, properties);
+            // Without administrator rights the session of an elevated copy
+            // can be neither stopped nor replaced: say what is missing, not
+            // "error 183".
+            if (status == EtwNative.ErrorAlreadyExists && stopped == EtwNative.ErrorAccessDenied)
+              status = EtwNative.ErrorAccessDenied;
           }
           if (status == EtwNative.ErrorAccessDenied) {
             Fail(CaptureState.NeedsAdministrator, Tr("Frame rate capture needs OHM Bench to run as administrator " +

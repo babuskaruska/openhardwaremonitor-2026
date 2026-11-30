@@ -217,8 +217,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int count = days.Count;
       Bars(g, area, Tr("Written per day") + "  ·  " + TrN(count, "last {0} day", "last {0} days"), days,
         Theme.Blend(T.Surface, T.Text, T.IsDark ? 0.42f : 0.36f), T.Text,
-        v => v >= 1000 ? (v / 1000).ToString("0.#", CultureInfo.CurrentCulture) + " TB"
-          : v.ToString("0", CultureInfo.CurrentCulture) + " GB", d.Pace);
+        v => DriveWearText.PerDay(v), d.Pace);
     }
   }
 
