@@ -223,6 +223,17 @@ computer is called GAMING-PC); they are not measurements of a real PC.
   for an AI assistant of your choice. It covers peaks, time spent
   at each power limit and throttling, and asks about undervolting,
   overclocking and cooling.
+- **Reliability score** (0 to 100): how the PC has done over time (cooling,
+  drives, stability, power, throttling, changes after updates), always with the
+  data it rests on and what was not measured.
+- **Fan wear**: each fan's speed at the same setting over weeks.
+- **Drive activity**: how busy each drive is and its read and write speed,
+  without administrator rights.
+- **Languages**: English, Estonian (eesti), Polish (polski) and German
+  (Deutsch); adding one is a single file (see
+  [docs/translation.md](docs/translation.md)).
+- **What is supported on this PC**: every part, verified or recognised, what it
+  reads and what needs PawnIO.
 - **Check my PC**: one plain answer (fine, needs attention, not measured),
   each with how sure it is and what it rests on.
 - **Before and after maintenance**: shows whether cleaning or new thermal

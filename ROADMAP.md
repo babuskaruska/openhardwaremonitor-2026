@@ -160,20 +160,30 @@ it has not yet run on real hardware (see the README's verification status).
 - ✅ Opt-in notifications through ntfy, Discord, Home Assistant or a webhook.
 - ✅ The CO₂ footprint of the electricity used.
 
+## ✅ Also in 1.1.0
+
+- **Long-term reliability score** (0 to 100) in Check my PC, on the Health
+  page and in the PC health report, always with the data it rests on and what
+  was not measured; no score on too little data.
+- **Fan wear:** each fan's speed at the same setting over weeks.
+- **The PC doctor on the long history**, so readings before older crashes and
+  restarts are found too; **Check my PC** uses every source, one item per issue.
+- **The curve tuner for NVIDIA graphics card fans.**
+- **Drive activity** (busy %, read and write speed) without administrator rights.
+- **What is supported on this PC:** every part, verified or recognised, what it
+  reads and what needs PawnIO.
+- The hour of the daily phone summary is a setting.
+- **Translations:** English (default), Estonian, Polish and German, with a
+  simple way to add more languages (docs/translation.md).
+
 ## 📋 Next
 
 - **Real-hardware verification of 1.1.0:** Game lab against PresentMon in
   real games, the curve tuner and multi-sensor curves on real fans, widgets
   and the sensor panel on real screens, two PCs and a phone, real ntfy,
   Discord and Home Assistant.
-- **Long-term reliability score:** one summary of the PC's health, always
-  shown with the data it rests on and what was not measured.
-- **Fan wear:** the same setting giving a falling speed over months.
-- **The PC doctor on the long history**, so readings before older crashes and
-  restarts are found too (today it uses the 24-hour history).
-- **The curve tuner for graphics card fans**, and planning by power as well as
-  temperature.
-- A setting for the hour of the daily phone summary (fixed at 19:00 today).
+- Smoothness and bug fixes from testing.
+- More languages from the community.
 
 ## Throughout
 
@@ -181,11 +191,11 @@ it has not yet run on real hardware (see the README's verification status).
   programme for open-source projects) and build provenance attestations.
 - **Community hardware lab:** an anonymous sensor report and an issue template,
   so AMD, Radeon, Intel Arc and more boards get verified on real hardware.
-- A per-device view of what is supported.
+- A per-device view of what is supported (✅ 1.1.0).
 - **Hardware support matrix:** a public list that separates hardware verified
   on a real PC from hardware that is only recognised, kept up to date from
   community reports.
-- Translations, starting with Estonian.
+- Translations (✅ 1.1.0: Estonian, Polish, German; more welcome).
 
 ## Not planned, and why
 
