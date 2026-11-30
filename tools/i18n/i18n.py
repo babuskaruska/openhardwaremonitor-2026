@@ -46,7 +46,7 @@ UI_LIB = [
     'Hardware/FanTuner/', 'Hardware/FanSafety/', 'Hardware/Notifications/NotificationSummary.cs',
     'Hardware/Lighting/', 'Hardware/Maintenance/Introduction.cs',
 ]
-SKIP = ['/obj/', '/bin/', 'External/', 'tests/', 'tools/', 'Designer.cs']
+SKIP = ['/obj/', '/bin/', 'External/', 'tests/', 'tools/', '.Designer.cs']
 
 TR_CALLS = {'Tr': [0], 'TrF': [0], 'TrC': [1], 'TrN': [1, 2], 'TrNFormat': [1, 2]}
 SINK_CALLS = {
@@ -356,7 +356,7 @@ def collect():
     candidates = []
     per_file = OrderedDict()
     for path, rel in sorted(walk_cs(), key=lambda x: x[1]):
-        if not in_scope(rel) and 'Tr(' not in read_source(path):
+        if not in_scope(rel) and not re.search(r'Tr(?:F|C|N|NFormat)?\(', read_source(path)):
             continue
         texts = scan_cs(path, rel)
         stats = per_file.setdefault(rel, [0, 0])
@@ -388,7 +388,21 @@ def collect():
         if f not in entry['files']:
             entry['files'].append(f)
         per_file.setdefault(f, [0, 0])[0] += 1
+    # Texts kept English where they are written (they are also ids or saved
+    # data) and translated with Tr(value) where they are shown.
+    if os.path.exists(DISPLAY_KEYS_FILE):
+        for line in open(DISPLAY_KEYS_FILE, encoding='utf-8'):
+            line = line.rstrip('\r\n')
+            if not line or line.startswith('#'):
+                continue
+            f, k = line.split('\t', 1) if '\t' in line else ('tools/i18n/display-keys.txt', line)
+            entry = keys.setdefault(k, {'files': [], 'one': None})
+            if f not in entry['files']:
+                entry['files'].append(f)
     return keys, candidates, per_file
+
+
+DISPLAY_KEYS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'display-keys.txt')
 
 
 # ---- catalogs ------------------------------------------------------------------------------

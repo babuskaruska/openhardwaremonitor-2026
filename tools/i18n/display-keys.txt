@@ -1,0 +1,48 @@
+# Keys whose English literal must stay English where it is written (it is
+# also an id, a lookup key or saved data) and which are translated with
+# Tr(value) where they are shown. One per line: file<TAB>English text.
+GUI/MainForm.Energy.cs	Electricity price
+GUI/MainForm.Health.cs	Cleaned or repasted
+GUI/MainForm.Health.cs	Cleaned
+Hardware/Panels/PanelPresets.cs	Minimal
+Hardware/Panels/PanelPresets.cs	Gaming
+Hardware/Panels/PanelPresets.cs	Technical
+Hardware/Panels/PanelPresets.cs	Wide
+GUI/Modern/OverviewLayout.cs	Standard
+GUI/Modern/OverviewLayout.cs	Every module in the usual order.
+GUI/Modern/OverviewLayout.cs	Gaming
+GUI/Modern/OverviewLayout.cs	Graphics and processor first, the frame rate when a game runs; true black.
+GUI/Modern/OverviewLayout.cs	Troubleshooting
+GUI/Modern/OverviewLayout.cs	Temperatures, limits and every module open, densely set.
+GUI/Modern/OverviewLayout.cs	Everyday
+GUI/Modern/OverviewLayout.cs	Temperatures, load, power and storage, and nothing else.
+GUI/Modern/OverviewLayout.cs	Small screen
+GUI/Modern/OverviewLayout.cs	Compact strips with big figures, for a small window or a second screen.
+GUI/Modern/BackupSheets.cs	Settings
+GUI/Modern/BackupSheets.cs	Cooling health
+GUI/Modern/BackupSheets.cs	Energy history
+GUI/Modern/BackupSheets.cs	Electricity prices
+GUI/Modern/BackupSheets.cs	Drive wear
+GUI/Modern/BackupSheets.cs	Network data usage
+GUI/Modern/BackupSheets.cs	Throttling log
+GUI/Modern/BackupSheets.cs	Game sessions
+GUI/Modern/BackupSheets.cs	Benchmark results
+GUI/Modern/BackupSheets.cs	Stability test history
+GUI/Modern/BackupSheets.cs	Timeline
+GUI/Modern/BackupSheets.cs	Sensor history
+GUI/Modern/BackupSheets.cs	Sensor panels
+GUI/Modern/BackupSheets.cs	Test certificates
+GUI/Modern/ReportSheets.cs	Key readings
+GUI/Modern/ReportSheets.cs	Logged sensors
+GUI/Modern/ReportSheets.cs	All sensors
+GUI/Modern/AlertRulesDialog.cs	None
+GUI/Modern/AlertRulesDialog.cs	Chime
+GUI/Modern/AlertRulesDialog.cs	Warning
+GUI/Modern/AlertRulesDialog.cs	Critical
+GUI/Modern/AlertRulesDialog.cs	Nothing
+GUI/Modern/AlertRulesDialog.cs	Sleep
+GUI/Modern/AlertRulesDialog.cs	Shut down
+Hardware/Health/DriveWearReport.cs	Good
+Hardware/Health/DriveWearReport.cs	Watch
+Hardware/Health/DriveWearReport.cs	Worse
+Hardware/Health/DriveWearReport.cs	Learning
