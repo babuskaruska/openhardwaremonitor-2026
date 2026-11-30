@@ -57,7 +57,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public bool HasDuty { get; init; }
     public IReadOnlyList<FanPoint> Points { get; init; } = Array.Empty<FanPoint>();
     /// <summary>"the long sensor history", for evidence sentences.</summary>
-    public string Source { get; init; } = "the long sensor history";
+    public string Source { get; init; } = Tr("the long sensor history");
   }
 
   public enum FanWearKind {
@@ -137,13 +137,14 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     /// <summary>The finding in the health report's model (area "Fans").</summary>
     public HealthItem ToHealthItem() {
+      string fan = Fan;
       return new HealthItem {
-        Area = FanWearAnalyzer.Area, Name = Fan + " wear",
+        Area = FanWearAnalyzer.Area,
         Verdict = Kind == FanWearKind.NotEnoughData ? HealthVerdict.NotEnoughData
           : Kind == FanWearKind.Steady ? HealthVerdict.Good : HealthVerdict.Watch,
         Headline = Sentence, Evidence = new List<string>(Evidence),
         Confidence = Kind == FanWearKind.NotEnoughData ? HealthConfidence.None : Confidence, Limits = Limits
-      };
+      }.Named(() => TrF("{0} wear", fan));
     }
   }
 
@@ -175,21 +176,21 @@ namespace OpenHardwareMonitor.Hardware.Health {
         List<string> names = new List<string>(), noDuty = new List<string>();
         foreach (FanWearFinding f in learning) {
           names.Add(f.Fan);
-          if (f.Evidence.Count > 0 && f.Evidence[0].StartsWith(FanWearAnalyzer.NoDutyEvidence, StringComparison.Ordinal))
+          if (f.Evidence.Count > 0 && f.Evidence[0].Equals(FanWearAnalyzer.NoDutyEvidence, StringComparison.Ordinal))
             noDuty.Add(f.Fan);
           else
             best = Math.Max(best, f.DaysSoFar);
         }
         HealthItem item = new HealthItem {
-          Area = FanWearAnalyzer.Area, Name = "Fan wear", Verdict = HealthVerdict.NotEnoughData,
+          Area = FanWearAnalyzer.Area, Verdict = HealthVerdict.NotEnoughData,
           Headline = noDuty.Count == learning.Count
-            ? "The fans' settings are not recorded, so their speed cannot be compared at the same setting."
-            : "Needs three weeks of fan readings at steady settings: " + FanWearAnalyzer.DaysText(best) + " so far.",
-          Limits = "Compares each fan's speed at the same setting over weeks; dust, a clogged filter or a changed fan mode also move it."
-        };
-        item.Evidence.Add("Fans: " + string.Join(", ", names) + ".");
+            ? Tr("The fans' settings are not recorded, so their speed cannot be compared at the same setting.")
+            : TrF("Needs three weeks of fan readings at steady settings: {0} so far.", FanWearAnalyzer.DaysText(best)),
+          Limits = Tr("Compares each fan's speed at the same setting over weeks; dust, a clogged filter or a changed fan mode also move it.")
+        }.Named(() => Tr("Fan wear"));
+        item.Evidence.Add(TrF("Fans: {0}.", string.Join(", ", names)));
         if (noDuty.Count > 0 && noDuty.Count < learning.Count)
-          item.Evidence.Add("No setting recorded for " + string.Join(", ", noDuty) + ".");
+          item.Evidence.Add(TrF("No setting recorded for {0}.", string.Join(", ", noDuty)));
         list.Add(item);
       }
       return list;
@@ -206,7 +207,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
   public static class FanWearAnalyzer {
 
     public const string Area = "Fans";
-    internal const string NoDutyEvidence = "The fan's setting is not recorded";
+    internal static string NoDutyEvidence => Tr("The fan's setting is not recorded beside its speed.");
 
     private static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
@@ -216,7 +217,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
         report.Fans.Add(Analyze(fan, nowUtc));
       report.Fans.Sort((a, b) => Rank(a).CompareTo(Rank(b)));
       if (fans.Count == 0)
-        report.Limits.Add("No fan speeds are recorded in the long sensor history.");
+        report.Limits.Add(Tr("No fan speeds are recorded in the long sensor history."));
       return report;
     }
 
@@ -244,7 +245,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     internal static string DaysText(double days) {
       int d = (int)Math.Floor(days);
-      return d.ToString(C) + (d == 1 ? " day" : " days");
+      return TrN(d, "{0} day", "{0} days");
     }
 
     /// <summary>"in October", "in October 2025", or "on 3 Nov" when it was this month.</summary>
@@ -252,8 +253,8 @@ namespace OpenHardwareMonitor.Hardware.Health {
       DateTime mid = fromUtc + TimeSpan.FromTicks((toUtc - fromUtc).Ticks / 2);
       DateTime local = mid.ToLocalTime();
       if ((nowUtc - mid).TotalDays < 30)
-        return "on " + local.ToString("d MMM", C);
-      return "in " + local.ToString(local.Year == nowUtc.ToLocalTime().Year ? "MMMM" : "MMMM yyyy", C);
+        return TrF("on {0}", local.ToString("d MMM", C));
+      return TrF("in {0}", local.ToString(local.Year == nowUtc.ToLocalTime().Year ? "MMMM" : "MMMM yyyy", C));
     }
 
     private static bool Steady(FanPoint p) {
@@ -295,9 +296,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
       if (!fan.HasDuty) {
         return new FanWearFinding {
           FanId = fan.Id, Fan = fan.Name, HardwareName = fan.HardwareName, Kind = FanWearKind.NotEnoughData, Source = source,
-          Sentence = fan.Name + ": its setting is not recorded, so its speed cannot be compared at the same setting.",
-          Evidence = { NoDutyEvidence + " beside its speed." },
-          Limits = "Without the setting, a slower fan cannot be told apart from a calmer fan curve."
+          Sentence = TrF("{0}: its setting is not recorded, so its speed cannot be compared at the same setting.", fan.Name),
+          Evidence = { NoDutyEvidence },
+          Limits = Tr("Without the setting, a slower fan cannot be told apart from a calmer fan curve.")
         };
       }
       List<FanPoint> steady = new List<FanPoint>();
@@ -309,14 +310,14 @@ namespace OpenHardwareMonitor.Hardware.Health {
       FanWearFinding Learning(string sentence) => new FanWearFinding {
         FanId = fan.Id, Fan = fan.Name, HardwareName = fan.HardwareName, Kind = FanWearKind.NotEnoughData, Source = source,
         DaysSoFar = Math.Max(0, span), Sentence = sentence,
-        Evidence = { "Steady readings from " + source + ": " + DaysText(Math.Max(0, span)) + "." },
-        Limits = "Compares the speed at the same setting over weeks; needs readings at a steady setting early on and in the last week."
+        Evidence = { TrF("Steady readings from {0}: {1}.", source, DaysText(Math.Max(0, span))) },
+        Limits = Tr("Compares the speed at the same setting over weeks; needs readings at a steady setting early on and in the last week.")
       };
 
       // Speed at the same setting: the first two weeks against the last week.
       FanWearFinding? speed = null;
       if (span < FanWearThresholds.MinSpanDays) {
-        speed = Learning(fan.Name + ": needs three weeks of readings at steady settings, " + DaysText(Math.Max(0, span)) + " so far.");
+        speed = Learning(TrF("{0}: needs three weeks of readings at steady settings, {1} so far.", fan.Name, DaysText(Math.Max(0, span))));
       } else {
         DateTime first = steady[0].TimeUtc;
         DateTime beforeEnd = first.AddDays(FanWearThresholds.BeforeDays);
@@ -338,7 +339,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
           if (b.Value.Before.Enough && b.Value.Now.Enough)
             qualified.Add((b.Key, b.Value.Before, b.Value.Now));
         if (qualified.Count == 0) {
-          speed = Learning(fan.Name + ": no setting was held long enough both early on and in the last week to compare.");
+          speed = Learning(TrF("{0}: no setting was held long enough both early on and in the last week to compare.", fan.Name));
         } else {
           // Each setting compared on its own; the one shown is the
           // significant change with the most minutes, else the setting with
@@ -369,15 +370,15 @@ namespace OpenHardwareMonitor.Hardware.Health {
           double before = Median(new List<double>(pb.Rpm)), now = Median(new List<double>(pn.Rpm));
           DateTime bFrom = first, bTo = beforeEnd;
           string when = When(bFrom, bTo, nowUtc);
-          string sentence = fan.Name + ": " + Rpm(before) + " at " + pDuty.ToString("0", C) + " % " + when + ", " + Rpm(now) +
-            " now (" + (primarySignificant ? Percent(primaryChange) : "no clear change") + ").";
+          string sentence = TrF("{0}: {1} at {2} % {3}, {4} now ({5}).", fan.Name, Rpm(before), pDuty.ToString("0", C), when, Rpm(now),
+            primarySignificant ? Percent(primaryChange) : Tr("no clear change"));
           List<string> evidence = new List<string> {
-            Rpm(before) + " at about " + pDuty.ToString("0", C) + " % " + when + " (median of " +
-              Duration(pb.Minutes) + " on " + DaysText(pb.Days.Count) + ").",
-            Rpm(now) + " at the same setting in the last week (median of " + Duration(pn.Minutes) + " on " +
-              DaysText(pn.Days.Count) + ").",
-            "Day-to-day spread early on: ±" + (primaryNoise * 100).ToString("0.0", C) + " %; " +
-              (qualified.Count == 1 ? "one setting compared." : qualified.Count.ToString(C) + " settings compared.")
+            TrF("{0} at about {1} % {2} (median of {3} on {4}).", Rpm(before), pDuty.ToString("0", C), when,
+              Duration(pb.Minutes), DaysText(pb.Days.Count)),
+            TrF("{0} at the same setting in the last week (median of {1} on {2}).", Rpm(now), Duration(pn.Minutes),
+              DaysText(pn.Days.Count)),
+            TrF("Day-to-day spread early on: ±{0} %; {1}", (primaryNoise * 100).ToString("0.0", C),
+              TrN(qualified.Count, "one setting compared.", "{0} settings compared."))
           };
           if (primarySignificant) {
             bool slower = primaryChange < 0;
@@ -389,10 +390,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
               NowRpm = now, Change = primaryChange, BeforeFromUtc = bFrom, BeforeToUtc = bTo, Source = source,
               Sentence = sentence, Evidence = evidence,
               Limits = slower
-                ? "Dust on the blades or a clogged filter also lowers the speed, as does a fan header switched between DC and PWM. " +
-                  "Only the speed is measured, not noise or vibration."
-                : "Less resistance to the air (a filter or panel taken off) also raises the speed; a looser bearing can too, and " +
-                  "would usually be heard, but only the speed is measured."
+                ? Tr("Dust on the blades or a clogged filter also lowers the speed, as does a fan header switched between DC and PWM. " +
+                  "Only the speed is measured, not noise or vibration.")
+                : Tr("Less resistance to the air (a filter or panel taken off) also raises the speed; a looser bearing can too, and " +
+                  "would usually be heard, but only the speed is measured.")
             };
           } else {
             speed = new FanWearFinding {
@@ -400,7 +401,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
               Confidence = pb.Minutes >= 240 && pn.Minutes >= 240 ? HealthConfidence.Medium : HealthConfidence.Low,
               Duty = pDuty, BeforeRpm = before, NowRpm = now, Change = primaryChange, BeforeFromUtc = bFrom, BeforeToUtc = bTo,
               Source = source, Sentence = sentence, Evidence = evidence,
-              Limits = "Only the speed is measured, not noise or vibration; a fan can wear without turning slower."
+              Limits = Tr("Only the speed is measured, not noise or vibration; a fan can wear without turning slower.")
             };
           }
         }
@@ -409,12 +410,12 @@ namespace OpenHardwareMonitor.Hardware.Health {
       // Stops while the setting asked it to turn.
       if (stallsJudged && episodes >= 2) {
         bool medium = episodes >= 3 && stallDays >= 2;
-        string stall = fan.Name + " stopped " + episodes.ToString(C) + " times on " + DaysText(stallDays) + " in the last " +
-          FanWearThresholds.StallDays.ToString("0", C) + " days while its setting asked it to turn.";
+        string stall = TrF("{0} stopped {1} times on {2} in the last {3} days while its setting asked it to turn.", fan.Name,
+          episodes.ToString(C), DaysText(stallDays), FanWearThresholds.StallDays.ToString("0", C));
         List<string> evidence = new List<string> {
-          "Below " + FanWearThresholds.StallRpm.ToString("0", C) + " RPM with the setting at " +
-            FanWearThresholds.StallDuty.ToString("0", C) + " % or more; at such settings it otherwise turns at least " +
-            (FanWearThresholds.UsuallyTurns * 100).ToString("0", C) + " % of the time."
+          TrF("Below {0} RPM with the setting at {1} % or more; at such settings it otherwise turns at least {2} % of the time.",
+            FanWearThresholds.StallRpm.ToString("0", C), FanWearThresholds.StallDuty.ToString("0", C),
+            (FanWearThresholds.UsuallyTurns * 100).ToString("0", C))
         };
         if (speed != null && speed.IsConcern) {
           evidence.Insert(0, speed.Sentence);
@@ -426,7 +427,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
           StallEpisodes = episodes, StallDays = stallDays, Duty = speed?.Duty ?? double.NaN, BeforeRpm = speed?.BeforeRpm ?? double.NaN,
           NowRpm = speed?.NowRpm ?? double.NaN, Change = speed?.Change ?? double.NaN, Source = source, Sentence = stall,
           Evidence = evidence,
-          Limits = "A reading of 0 RPM can also be a loose fan cable or a header that changed mode; check that the fan turns."
+          Limits = Tr("A reading of 0 RPM can also be a loose fan cable or a header that changed mode; check that the fan turns.")
         };
       }
       return speed!;
@@ -481,9 +482,9 @@ namespace OpenHardwareMonitor.Hardware.Health {
             FanId = c.Id + "/fan", Fan = c.FanName, HardwareName = c.HardwareName,
             Kind = f.Change < 0 ? FanWearKind.Slower : FanWearKind.Faster,
             Confidence = HealthConfidence.Low, BeforeRpm = f.BaselineValue, NowRpm = f.RecentValue, Change = f.Change,
-            Source = "cooling health", Sentence = f.Message,
-            Evidence = { "From cooling health's daily fan readings for " + c.Name + " (" + DaysText(f.DaysCompared) + " compared)." },
-            Limits = "Dust on the blades or a clogged filter also lowers the speed. Only the speed is measured, not noise."
+            Source = Tr("cooling health"), Sentence = f.Message,
+            Evidence = { TrF("From cooling health's daily fan readings for {0} ({1} compared).", c.Name, DaysText(f.DaysCompared)) },
+            Limits = Tr("Dust on the blades or a clogged filter also lowers the speed. Only the speed is measured, not noise.")
           };
           if (index >= 0)
             report.Fans[index] = finding;

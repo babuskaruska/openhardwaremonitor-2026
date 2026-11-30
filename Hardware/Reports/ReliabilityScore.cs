@@ -67,8 +67,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     internal void AppendHtml(StringBuilder sb) {
       CultureInfo c = CultureInfo.InvariantCulture;
       string E(string? s) => ReportHtml.E(s);
+      string T(string s) => ReportHtml.T(s);
       string cls = !Score.HasValue ? "none" : Score >= 75 ? "good" : Score >= 55 ? "watch" : "bad";
-      sb.Append("<section class=\"card ").Append(cls).Append("\" style=\"margin-top:12px\"><h2>Reliability score</h2>");
+      sb.Append("<section class=\"card ").Append(cls).Append("\" style=\"margin-top:12px\"><h2>").Append(T(Tr("Reliability score"))).Append("</h2>");
       sb.Append("<div class=\"verdict\"><span class=\"lamp\"></span>");
       if (Score.HasValue)
         sb.Append(Score.Value.ToString(c)).Append(" / 100 · ").Append(E(Label)).Append(" <span class=\"chip\">")
@@ -76,14 +77,16 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       else
         sb.Append(E(Label)).Append(ProgressPercent.HasValue ? " <span class=\"chip\">" + ProgressPercent.Value.ToString(c) + " %</span>" : "");
       sb.Append("</div><p class=\"muted\" style=\"margin:6px 0 0\">").Append(E(Summary)).Append("</p>");
-      sb.Append("<table style=\"margin-top:8px\"><tr><th>Part</th><th class=\"n\">Weight</th><th class=\"n\">Score</th><th>Why</th></tr>");
+      sb.Append("<table style=\"margin-top:8px\"><tr><th>").Append(T(Tr("Part"))).Append("</th><th class=\"n\">").Append(T(Tr("Weight")))
+        .Append("</th><th class=\"n\">").Append(T(Tr("Score"))).Append("</th><th>").Append(T(Tr("Why"))).Append("</th></tr>");
       foreach (ReliabilityPart p in Parts)
         sb.Append("<tr><td>").Append(E(p.Name)).Append("</td><td class=\"n\">").Append(p.Weight.ToString(c)).Append("</td><td class=\"n\">")
           .Append(p.Score.HasValue ? p.Score.Value.ToString(c) : "–").Append("</td><td class=\"small\">").Append(E(p.Explanation))
           .Append("</td></tr>");
       sb.Append("</table>");
       if (NotMeasured.Count > 0)
-        sb.Append("<p class=\"small\" style=\"margin:8px 0 0\">Not measured: ").Append(E(string.Join(" ", NotMeasured))).Append("</p>");
+        sb.Append("<p class=\"small\" style=\"margin:8px 0 0\">").Append(ReportHtml.F(Tr("Not measured: {0}"), string.Join(" ", NotMeasured)))
+          .Append("</p>");
       foreach (string limit in Limits)
         sb.Append("<p class=\"caption\" style=\"margin:4px 0 0\">").Append(E(limit)).Append("</p>");
       sb.Append("</section>\n");
@@ -118,26 +121,26 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     private static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
     /// <summary>The parts, their names, weights and what is said when one has no data.</summary>
-    public static readonly (string Key, string Name, int Weight, string Missing)[] PartList = {
-      ("cooling", "Cooling", 25, "Cooling health has not learned enough yet."),
-      ("stability", "Stability", 25, "No stability test, and the Windows log was not read."),
-      ("storage", "Storage", 20, "No drive reports its health here."),
-      ("power", "Power", 10, "No power supply or battery readings on this PC."),
-      ("throttling", "Throttling", 10, "The throttling log has not watched long enough."),
-      ("changes", "Changes over time", 10, "The long sensor history is off or too young.")
+    public static (string Key, string Name, int Weight, string Missing)[] PartList => new[] {
+      ("cooling", Tr("Cooling"), 25, Tr("Cooling health has not learned enough yet.")),
+      ("stability", Tr("Stability"), 25, Tr("No stability test, and the Windows log was not read.")),
+      ("storage", Tr("Storage"), 20, Tr("No drive reports its health here.")),
+      ("power", Tr("Power"), 10, Tr("No power supply or battery readings on this PC.")),
+      ("throttling", Tr("Throttling"), 10, Tr("The throttling log has not watched long enough.")),
+      ("changes", Tr("Changes over time"), 10, Tr("The long sensor history is off or too young."))
     };
 
     /// <summary>The part an item counts in, or null when it does not count (live readings, the app's own crashes).</summary>
     public static string? PartOf(HealthItem item) {
       switch (item.Area) {
         case "Cooling":
-          return (item.Name ?? "").StartsWith(CheckSources.UnusualPrefix, StringComparison.Ordinal) ? "changes" : "cooling";
+          return item.Id.StartsWith(CheckSources.UnusualPrefix, StringComparison.Ordinal) ? "changes" : "cooling";
         case "Fans":
           return "cooling";
         case "Drives":
           return "storage";
         case "Crashes":
-          return (item.Name ?? "").StartsWith("Disk errors", StringComparison.Ordinal) ? "storage" : "stability";
+          return item.Id.StartsWith("Disk errors", StringComparison.Ordinal) ? "storage" : "stability";
         case "Stability":
         case "Windows errors":
           return "stability";
@@ -185,22 +188,20 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     /// <summary>"In good shape" (90+), "Mostly good" (75+), "A few things to look at" (60+), else "Several things need attention".</summary>
     public static string LabelFor(int score) {
-      if (score >= 90) return "In good shape";
-      if (score >= 75) return "Mostly good";
-      if (score >= 60) return "A few things to look at";
-      return "Several things need attention";
+      if (score >= 90) return Tr("In good shape");
+      if (score >= 75) return Tr("Mostly good");
+      if (score >= 60) return Tr("A few things to look at");
+      return Tr("Several things need attention");
     }
 
     private static string VerdictWord(HealthVerdict v) {
       switch (v) {
-        case HealthVerdict.Good: return "fine";
-        case HealthVerdict.Watch: return "to keep an eye on";
-        case HealthVerdict.Problem: return "a problem";
-        default: return "not enough data";
+        case HealthVerdict.Good: return Tr("fine");
+        case HealthVerdict.Watch: return Tr("to keep an eye on");
+        case HealthVerdict.Problem: return Tr("a problem");
+        default: return Tr("not enough data");
       }
     }
-
-    private static string Count(int n, string one, string many) => n.ToString(C) + " " + (n == 1 ? one : many);
 
     /// <summary>
     /// The score from the checks (already one per issue), the cooling
@@ -231,7 +232,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           part.Basis.Add(item.Name + ": " + VerdictWord(item.Verdict));
         double score = PartScore(points);
         if (double.IsNaN(score)) {
-          part.Explanation = "Not measured: " + (firstMissing ?? missing);
+          part.Explanation = TrF("Not measured: {0}", firstMissing ?? missing);
           section.NotMeasured.Add(name + ": " + LowerFirst(firstMissing ?? missing));
           section.Parts.Add(part);
           continue;
@@ -250,7 +251,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           }
           if (n > 0) {
             score = 0.75 * score + 0.25 * (sum / n);
-            explanation += " Cooling efficiency " + string.Join(", ", names) + " counts for a quarter.";
+            explanation += " " + TrF("Cooling efficiency {0} counts for a quarter.", string.Join(", ", names));
           }
         }
         part.Score = (int)Math.Round(score);
@@ -261,25 +262,25 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         weighted += weight * score;
       }
 
-      section.Limits.Add("The score sums up what was measured on this PC over time; it does not predict when a part will fail, " +
-        "and never calls a part faulty.");
-      section.Limits.Add("Parts without data count neither up nor down. Weights: cooling 25, stability 25, storage 20, power 10, " +
-        "throttling 10, changes over time 10.");
+      section.Limits.Add(Tr("The score sums up what was measured on this PC over time; it does not predict when a part will fail, " +
+        "and never calls a part faulty."));
+      section.Limits.Add(Tr("Parts without data count neither up nor down. Weights: cooling 25, stability 25, storage 20, power 10, " +
+        "throttling 10, changes over time 10."));
 
       if (section.DataDays < MinDays || measuredParts < MinParts || measuredWeight < MinMeasuredWeight) {
         section.Score = null;
-        section.Label = "Not enough data yet";
+        section.Label = Tr("Not enough data yet");
         section.Confidence = HealthConfidence.None;
         double progress = 0.5 * Math.Min(1.0, section.DataDays / (double)MinDays) +
           0.5 * Math.Min(1.0, Math.Min(measuredParts / (double)MinParts, measuredWeight / (double)MinMeasuredWeight));
         section.ProgressPercent = Math.Min(99, (int)Math.Floor(progress * 100));
         List<string> needs = new List<string>();
         if (section.DataDays < MinDays)
-          needs.Add(section.DataDays.ToString(C) + " of " + MinDays.ToString(C) + " days of readings");
+          needs.Add(TrF("{0} of {1} days of readings", section.DataDays.ToString(C), MinDays.ToString(C)));
         if (measuredParts < MinParts || measuredWeight < MinMeasuredWeight)
-          needs.Add(Count(measuredParts, "part", "parts") + " of " + MinParts.ToString(C) + " measured");
-        section.Summary = "A score needs a week of readings and at least three measured parts: " + string.Join(", ", needs) +
-          " so far. Keep OHM Bench running; a stability test adds the stability part.";
+          needs.Add(TrF("{0} of {1} measured", TrN(measuredParts, "{0} part", "{0} parts"), MinParts.ToString(C)));
+        section.Summary = TrF("A score needs a week of readings and at least three measured parts: {0} so far. " +
+          "Keep OHM Bench running; a stability test adds the stability part.", string.Join(", ", needs));
         return section;
       }
       int final = (int)Math.Round(weighted / measuredWeight);
@@ -290,8 +291,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       List<string> measured = new List<string>(), open = new List<string>();
       foreach (ReliabilityPart p in section.Parts)
         (p.Score.HasValue ? measured : open).Add(p.Name.ToLowerInvariant());
-      section.Summary = "From " + section.DataDays.ToString(C) + " days of readings of " + JoinAnd(measured) +
-        (open.Count > 0 ? "; " + JoinAnd(open) + " not measured." : ". Every part was measured.");
+      section.Summary = open.Count > 0
+        ? TrF("From {0} days of readings of {1}; {2} not measured.", section.DataDays.ToString(C), JoinAnd(measured), JoinAnd(open))
+        : TrF("From {0} days of readings of {1}. Every part was measured.", section.DataDays.ToString(C), JoinAnd(measured));
       return section;
     }
 
@@ -304,21 +306,21 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         else if (i.Verdict == HealthVerdict.Problem) { problem++; concerns.Add(i.Name); }
       }
       if (watch == 0 && problem == 0)
-        return good == 1 ? "1 check fine." : "All " + good.ToString(C) + " checks fine.";
+        return TrN(good, "1 check fine.", "All {0} checks fine.");
       List<string> parts = new List<string>();
       if (good > 0)
-        parts.Add(good.ToString(C) + " fine");
+        parts.Add(TrF("{0} fine", good.ToString(C)));
       if (watch > 0)
-        parts.Add(watch.ToString(C) + " to keep an eye on");
+        parts.Add(TrF("{0} to keep an eye on", watch.ToString(C)));
       if (problem > 0)
-        parts.Add(Count(problem, "problem", "problems"));
-      return string.Join(", ", parts) + " (" + string.Join(", ", concerns) + ").";
+        parts.Add(TrN(problem, "{0} problem", "{0} problems"));
+      return TrF("{0} ({1}).", string.Join(", ", parts), string.Join(", ", concerns));
     }
 
     private static string JoinAnd(List<string> words) {
       if (words.Count <= 1)
         return string.Join("", words);
-      return string.Join(", ", words.GetRange(0, words.Count - 1)) + " and " + words[words.Count - 1];
+      return string.Join(", ", words.GetRange(0, words.Count - 1)) + Tr(" and ") + words[words.Count - 1];
     }
 
     private static string LowerFirst(string text) {

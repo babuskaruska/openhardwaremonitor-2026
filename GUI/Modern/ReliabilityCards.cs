@@ -36,8 +36,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public void Bind(ReliabilitySection? value) {
       section = value;
       waiting = value == null;
-      AccessibleName = "Reliability score";
-      AccessibleDescription = value == null ? "Working it out" : value.ShortText + ". " + value.Summary;
+      AccessibleName = Tr("Reliability score");
+      AccessibleDescription = value == null ? Tr("Working it out") : value.ShortText + ". " + value.Summary;
       StringBuilder b = new StringBuilder();
       if (value != null) {
         b.Append(value.Score).Append('|').Append(value.Label).Append('|').Append(value.Summary).Append('|').Append(value.ProgressPercent);
@@ -61,14 +61,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int inner = Math.Max(S(200), width - 2 * pad);
       ReliabilitySection? s = section;
       (string lamp, Color tint, bool neutral) = s == null || !s.Score.HasValue
-        ? (s == null ? "Working" : "Learning", T.TextTertiary, true)
+        ? (s == null ? Tr("Working") : Tr("Learning"), T.TextTertiary, true)
         : (s.Label, ScoreColor(s.Score.Value), false);
       string subtitle = s != null && s.DataDays > 0
-        ? "Long term · " + s.DataDays.ToString(Ui) + (s.DataDays == 1 ? " day" : " days") + " of readings"
-        : "Long term · from what this PC measured";
-      int y = Header(g, width, "PC", "Reliability score", subtitle, lamp, tint, neutral) + S(16);
+        ? TrN(s.DataDays, "Long term · {0} day of readings", "Long term · {0} days of readings")
+        : Tr("Long term · from what this PC measured");
+      int y = Header(g, width, "PC", Tr("Reliability score"), subtitle, lamp, tint, neutral) + S(16);
       if (s == null) {
-        y += Paragraph(g, waiting ? "Working out the score from cooling, drives, stability, power and throttling…" : "",
+        y += Paragraph(g, waiting ? Tr("Working out the score from cooling, drives, stability, power and throttling…") : "",
           BodyFont!, pad, y, inner, T.TextSecondary);
         return y + pad;
       }
@@ -85,13 +85,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Meter(g, new Rectangle(pad, ly, Math.Min(left, S(220)), S(10)), s.Score.Value / 100.0, 20, ScoreColor(s.Score.Value));
         ly += S(10) + S(12);
       } else {
-        ly += Hero(g, pad, ly, left, "—", "", "Not enough data yet", T.TextTertiary) + S(10);
+        ly += Hero(g, pad, ly, left, "—", "", Tr("Not enough data yet"), T.TextTertiary) + S(10);
         double progress = (s.ProgressPercent ?? 0) / 100.0;
         if (g != null)
           Meter(g, new Rectangle(pad, ly, Math.Min(left, S(220)), S(10)), progress, 20, T.Accent);
         ly += S(10) + S(6);
         if (g != null)
-          Write(g, Theme.Caption((s.ProgressPercent ?? 0).ToString(Ui) + " % of the way"), CaptionFont!,
+          Write(g, Theme.Caption(TrF("{0} % of the way", (s.ProgressPercent ?? 0).ToString(Ui))), CaptionFont!,
             new Rectangle(pad, ly, left, CaptionFont!.Height), T.TextTertiary);
         ly += CaptionFont!.Height + S(10);
       }
@@ -100,7 +100,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int fx = twoColumns ? pad + left + gap : pad;
       int fw = twoColumns ? inner - left - gap : inner;
       int fy = twoColumns ? top : ly + S(6);
-      fy += Section(g, "Parts · weight · score", fx, fy, fw);
+      fy += Section(g, Tr("Parts · weight · score"), fx, fy, fw);
       bool first = true;
       foreach (ReliabilityPart p in s.Parts) {
         string label = p.Name + "  ·  " + p.Weight.ToString(Ui);
@@ -131,9 +131,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void Bind(FanWearReport value) {
       report = value;
-      AccessibleName = "Fan wear";
+      AccessibleName = Tr("Fan wear");
       List<HealthItem> items = value.Items();
-      AccessibleDescription = items.Count > 0 ? items[0].Headline : "No fans recorded.";
+      AccessibleDescription = items.Count > 0 ? items[0].Headline : Tr("No fans recorded.");
       string next = Signature(items);
       if (next == signature)
         return;
@@ -153,14 +153,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<HealthItem> items = r.Items();
       int concerns = items.FindAll(i => i.Verdict >= HealthVerdict.Watch).Count;
       int judged = items.FindAll(i => i.Verdict != HealthVerdict.NotEnoughData).Count;
-      (string lamp, Color tint, bool neutral) = concerns > 0 ? (concerns == 1 ? "1 to watch" : concerns.ToString(Ui) + " to watch", T.Warm, false)
-        : judged > 0 ? ("Steady", T.Signal, false) : ("Learning", T.TextTertiary, true);
+      (string lamp, Color tint, bool neutral) = concerns > 0 ? (TrN(concerns, "{0} to watch", "{0} to watch"), T.Warm, false)
+        : judged > 0 ? (Tr("Steady"), T.Signal, false) : (Tr("Learning"), T.TextTertiary, true);
       int fans = r.Fans.Count;
-      string subtitle = fans == 0 ? "No fan speeds recorded"
-        : "Speed at the same setting, over weeks · " + fans.ToString(Ui) + (fans == 1 ? " fan" : " fans");
-      int y = Header(g, width, "FAN", "Fan wear", subtitle, lamp, tint, neutral) + S(16);
+      string subtitle = fans == 0 ? Tr("No fan speeds recorded")
+        : TrN(fans, "Speed at the same setting, over weeks · {0} fan", "Speed at the same setting, over weeks · {0} fans");
+      int y = Header(g, width, "FAN", Tr("Fan wear"), subtitle, lamp, tint, neutral) + S(16);
       if (items.Count == 0) {
-        string text = r.Limits.Count > 0 ? r.Limits[0] : "No fan speeds are recorded in the long sensor history.";
+        string text = r.Limits.Count > 0 ? r.Limits[0] : Tr("No fan speeds are recorded in the long sensor history.");
         y += Paragraph(g, text, BodyFont!, pad, y, inner, T.TextSecondary);
         return y + pad;
       }
@@ -195,7 +195,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           break;
         }
       if (limits.Length == 0)
-        limits = "Only the speed is measured, not noise or vibration. Dust on the blades or a clogged filter also lowers the speed.";
+        limits = Tr("Only the speed is measured, not noise or vibration. Dust on the blades or a clogged filter also lowers the speed.");
       y += Limits(g, limits, pad, y, inner);
       return y + pad;
     }

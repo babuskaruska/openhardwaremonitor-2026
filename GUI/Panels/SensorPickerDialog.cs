@@ -82,8 +82,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
       list.Items.Clear();
       IHardware? last = null;
       foreach (ISensor s in sensors) {
-        string text = s.Hardware?.Name + " " + s.Name + " " + s.DefaultName + " " + s.SensorType +
-          (s.Hardware?.HardwareType == HardwareType.HDD ? " drive disk storage" : "");
+        string text = s.Hardware?.Name + " " + s.Name + " " + s.DefaultName + " " + s.SensorType + " " +
+          SensorTypeInfo.Title(s.SensorType, false) + (s.Hardware?.HardwareType == HardwareType.HDD ? " " + Tr("drive disk storage") : "");
         if (query.Length > 0 && text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) < 0)
           continue;
         if (s.Hardware != last) {
@@ -110,7 +110,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
         Size vs = TextRenderer.MeasureText(value, rowFont);
         TextRenderer.DrawText(e.Graphics, s.Name + (s.Name != s.DefaultName ? "  (" + s.DefaultName + ")" : ""), rowFont,
           new Rectangle(b.X + Px(12), b.Y, b.Width - vs.Width - Px(110), b.Height), UiTheme.Text, flags);
-        TextRenderer.DrawText(e.Graphics, Theme.Caption(s.SensorType.ToString()), captionFont,
+        TextRenderer.DrawText(e.Graphics, Theme.Caption(SensorTypeInfo.Title(s.SensorType, false)), captionFont,
           new Rectangle(b.Right - vs.Width - Px(100), b.Y, Px(90), b.Height), UiTheme.TextTertiary, flags);
         TextRenderer.DrawText(e.Graphics, value, rowFont, new Rectangle(b.Right - vs.Width, b.Y, vs.Width, b.Height),
           UiTheme.TextSecondary, flags | TextFormatFlags.Right);

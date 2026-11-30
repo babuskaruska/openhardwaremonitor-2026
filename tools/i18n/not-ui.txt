@@ -653,3 +653,66 @@ Hardware/History/ProblemFinder.cs	drive wear history
 Hardware/Lighting/OpenRgb/OpenRgbClient.cs	OHM Bench
 Hardware/Stress/Benchmarks.cs	benchmark history
 Hardware/Stress/StressService.cs	Certificates
+# Group F1: area ids of health items (shown through HealthReport.AreaText), names matched on HealthItem.Id in KeyOf, verified model names.
+Hardware/Health/FanWear.cs	Fans
+Hardware/Reports/CheckSources.cs	Changes over time
+Hardware/Reports/CheckSources.cs	Updates
+Hardware/Reports/CheckSources.cs	Drives
+Hardware/Reports/CheckSources.cs	Windows errors
+Hardware/Reports/CheckSources.cs	Crashes
+Hardware/Reports/CheckSources.cs	Cooling
+Hardware/Reports/CheckSources.cs	Unusual lately: 
+Hardware/Reports/CheckSources.cs	Processor cooling
+Hardware/Reports/CheckSources.cs	Graphics card cooling
+Hardware/Reports/CheckSources.cs	Unexpected restarts
+Hardware/Reports/CheckSources.cs	Crashes and restarts
+Hardware/Reports/CheckSources.cs	Hardware errors (WHEA)
+Hardware/Reports/CheckSources.cs	After the BIOS update
+Hardware/Reports/CheckSources.cs	After the driver update
+Hardware/Reports/HardwareSupport.cs	RTX 3070
+Hardware/Reports/HardwareSupport.cs	B760M GAMING PLUS WIFI DDR4
+Hardware/Reports/HardwareSupport.cs	990 PRO
+# Backup file kinds and layout presets: ids, translated where shown (display-keys.txt).
+GUI/Modern/BackupSheets.cs	Settings
+GUI/Modern/BackupSheets.cs	Cooling health
+GUI/Modern/BackupSheets.cs	Energy history
+GUI/Modern/BackupSheets.cs	Electricity prices
+GUI/Modern/BackupSheets.cs	Drive wear
+GUI/Modern/BackupSheets.cs	Network data usage
+GUI/Modern/BackupSheets.cs	Throttling log
+GUI/Modern/BackupSheets.cs	Game sessions
+GUI/Modern/BackupSheets.cs	Benchmark results
+GUI/Modern/BackupSheets.cs	Stability test history
+GUI/Modern/BackupSheets.cs	Timeline
+GUI/Modern/BackupSheets.cs	Sensor history
+GUI/Modern/BackupSheets.cs	Sensor panels
+GUI/Modern/BackupSheets.cs	Test certificates
+GUI/Modern/OverviewLayout.cs	Standard
+GUI/Modern/OverviewLayout.cs	Every module in the usual order.
+GUI/Modern/OverviewLayout.cs	Gaming
+GUI/Modern/OverviewLayout.cs	Graphics and processor first, the frame rate when a game runs; true black.
+GUI/Modern/OverviewLayout.cs	Troubleshooting
+GUI/Modern/OverviewLayout.cs	Temperatures, limits and every module open, densely set.
+GUI/Modern/OverviewLayout.cs	Everyday
+GUI/Modern/OverviewLayout.cs	Temperatures, load, power and storage, and nothing else.
+GUI/Modern/OverviewLayout.cs	Small screen
+GUI/Modern/OverviewLayout.cs	Compact strips with big figures, for a small window or a second screen.
+# Panel designer undo step names (Commit ignores its text), a threshold syntax; sensor names from the hardware; a theme name; a separator between translated texts.
+GUI/Panels/PanelDesigner.cs	Add 
+GUI/Panels/PanelDesigner.cs	Add image
+GUI/Panels/PanelDesigner.cs	Choose image
+GUI/Panels/PanelDesigner.cs	Background image
+GUI/Panels/PanelDesigner.cs	80 @warm; 90 @hot
+GUI/Panels/PanelDesigner.cs	Choose sensor
+GUI/Panels/PanelDesigner.cs	Align
+GUI/Panels/PanelDesigner.cs	Distribute
+GUI/Panels/PanelDesigner.cs	Same size
+GUI/Panels/PanelDesigner.cs	Centre
+GUI/Panels/PanelDesigner.cs	Arrange
+GUI/Panels/PanelDesigner.cs	Delete
+GUI/Panels/PanelDesigner.cs	Paste
+GUI/Modern/OverviewPanel.cs	Total Activity
+GUI/Modern/OverviewPanel.cs	Read Rate
+GUI/Modern/OverviewPanel.cs	Write Rate
+GUI/Panels/PanelSampleValues.cs	Total Activity
+GUI/Modern/BenchComboBox.cs	Explorer

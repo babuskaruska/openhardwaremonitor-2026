@@ -429,19 +429,19 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (entries == null)
         return;
       foreach (CoolingEfficiencyEntry e in entries) {
-        string title = "Cooling efficiency: " + e.Name;
+        string title = TrF("Cooling efficiency: {0}", e.Name);
         string evidence = e.Basis.Length > 0 ? e.Basis : e.Evidence.Count > 0 ? e.Evidence[0] : "";
-        const string limits = "Compared with rough typical ranges for its class, not a lab measurement; the room and the case matter too.";
+        string limits = Tr("Compared with rough typical ranges for its class, not a lab measurement; the room and the case matter too.");
         if (!e.Score.HasValue || e.Confidence == HealthConfidence.None) {
           result.Items.Add(new PcCheckItem {
             Group = PcCheckGroup.NotMeasured, Title = title, Text = e.Headline, Confidence = HealthConfidence.None,
-            Evidence = evidence.Length > 0 ? evidence : "Needs an hour of heavy load over two days.", Limits = limits,
+            Evidence = evidence.Length > 0 ? evidence : Tr("Needs an hour of heavy load over two days."), Limits = limits,
             Link = PcCheckLink.Health
           });
         } else if (e.Score.Value < 45) {
           result.Items.Add(new PcCheckItem {
             Group = PcCheckGroup.NeedsAttention, Title = title,
-            Text = "An early sign: " + e.Score.Value.ToString(C) + " (" + e.Rating + "). " + e.Headline + " Worth a look, not a fault.",
+            Text = TrF("An early sign: {0} ({1}). {2} Worth a look, not a fault.", e.Score.Value.ToString(C), e.Rating, e.Headline),
             Confidence = e.Confidence > HealthConfidence.Medium ? HealthConfidence.Medium : e.Confidence, Tentative = true,
             Evidence = evidence, Limits = limits, Link = PcCheckLink.Health
           });

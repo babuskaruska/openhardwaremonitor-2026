@@ -192,7 +192,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (CustomAlertRule rule in rules) {
         CustomAlertRule current = rule;
         // Rebuilding disposes the button, so it must not happen inside its own click.
-        list.AddButton(Title(rule), Detail(rule) + "  ·  " + rule.Actions.Describe(), "Edit…",
+        list.AddButton(Title(rule), TrF("{0}  ·  {1}", Detail(rule), rule.Actions.Describe()), "Edit…",
           () => BeginInvoke((Action)(() => EditRule(current))));
       }
       scroller.Controls.Add(list);

@@ -70,7 +70,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public HealthPanel() {
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
-      header = new HealthHeader { Dock = DockStyle.Top, LampLabel = "Long-term cooling" };
+      header = new HealthHeader { Dock = DockStyle.Top, LampLabel = Tr("Long-term cooling") };
       scroller = new HealthScroller { Dock = DockStyle.Fill, AutoScroll = true };
       scroller.Resize += delegate { LayoutContent(); };
 

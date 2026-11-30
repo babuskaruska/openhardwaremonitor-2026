@@ -1048,8 +1048,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (busiest.HasValue) {
         string text = Percent(busiest.Value);
         if (reading.HasValue && writing.HasValue)
-          text += "  ·  read " + DriveRate(reading.Value) + "  ·  write " + DriveRate(writing.Value);
-        model.Rows.Add(new CardMetric(drives.Count == 1 ? "Activity" : "Busiest drive", text, Severity.Normal,
+          text = TrF("{0}  ·  read {1}  ·  write {2}", text, DriveRate(reading.Value), DriveRate(writing.Value));
+        model.Rows.Add(new CardMetric(drives.Count == 1 ? Tr("Activity") : Tr("Busiest drive"), text, Severity.Normal,
           busiest.Value / 100));
       }
 

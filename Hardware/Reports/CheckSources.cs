@@ -51,11 +51,11 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     private static string ChangeTitle(TimelineEventKind? kind) {
       switch (kind) {
-        case TimelineEventKind.BiosUpdated: return "After the BIOS update";
-        case TimelineEventKind.MicrocodeChanged: return "After the microcode change";
-        case TimelineEventKind.DriverUpdated: return "After the driver update";
-        case TimelineEventKind.MemoryChanged: return "After the memory change";
-        default: return "After a change";
+        case TimelineEventKind.BiosUpdated: return Tr("After the BIOS update");
+        case TimelineEventKind.MicrocodeChanged: return Tr("After the microcode change");
+        case TimelineEventKind.DriverUpdated: return Tr("After the driver update");
+        case TimelineEventKind.MemoryChanged: return Tr("After the memory change");
+        default: return Tr("After a change");
       }
     }
 
@@ -69,10 +69,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       List<HealthItem> list = new List<HealthItem>();
       if (insights == null) {
         list.Add(new HealthItem {
-          Area = HistoryArea, Name = HistoryArea, Verdict = HealthVerdict.NotEnoughData,
-          Headline = "The long sensor history was not available, so changes over weeks were not looked for.",
-          Limits = "Turn on Settings › Logging and recording › Long sensor history."
-        });
+          Area = HistoryArea, Verdict = HealthVerdict.NotEnoughData,
+          Headline = Tr("The long sensor history was not available, so changes over weeks were not looked for."),
+          Limits = Tr("Turn on Settings › Logging and recording › Long sensor history.")
+        }.Named(HistoryTitle));
         return list;
       }
       int concerns = 0;
@@ -85,25 +85,27 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           Headline = f.Sentence, Confidence = Map(f.Confidence), Evidence = new List<string>(f.Evidence),
           Limits = string.Join(" ", f.Limits)
         };
-        item.Evidence.Add("From the problem timeline (long sensor history and Windows log).");
+        item.Evidence.Add(Tr("From the problem timeline (long sensor history and Windows log)."));
         switch (f.Kind) {
           case ProblemKind.TemperatureAfterChange:
           case ProblemKind.PowerAfterChange:
           case ProblemKind.BenchmarkAfterChange:
             item.Area = "Updates";
-            item.Name = ChangeTitle(f.CauseKind);
+            TimelineEventKind? cause = f.CauseKind;
+            item.Named(() => ChangeTitle(cause));
             break;
           case ProblemKind.DriveErrorsRising:
             item.Area = "Drives";
-            item.Name = string.IsNullOrEmpty(f.Component) ? "Drive errors" : f.Component!;
+            string? component = f.Component;
+            item.Named(() => string.IsNullOrEmpty(component) ? Tr("Drive errors") : component!);
             break;
           case ProblemKind.HardwareErrorsStarted:
             item.Area = "Windows errors";
-            item.Name = "Windows hardware errors";
+            item.Named(() => Tr("Windows hardware errors"));
             break;
           default:
             item.Area = "Crashes";
-            item.Name = "Unexpected restarts";
+            item.Named(() => Tr("Unexpected restarts"));
             break;
         }
         if (f.IsConcern)
@@ -114,46 +116,54 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (a.Confidence == HistoryConfidence.NotEnoughData)
           continue;
         concerns++;
+        TemperatureAnomaly anomaly = a;
         list.Add(new HealthItem {
-          Area = "Cooling", Name = UnusualPrefix + HistoryText.PartName(a.Part, a.HardwareName.Length > 0 ? a.HardwareName : a.Name, true),
+          Area = "Cooling",
           Verdict = HealthVerdict.Watch, Confidence = Map(a.Confidence) > HealthConfidence.Medium ? HealthConfidence.Medium : Map(a.Confidence),
           Headline = HistoryText.Anomaly(a, fahrenheit),
-          Evidence = { a.Name + " at " + HistoryText.BandName(a.Band) + ", the last day against the 30 days before." },
-          Limits = "A note, not an alarm: a warm room, a dusty filter or a new background program also does this."
-        });
+          Evidence = { TrF("{0} at {1}, the last day against the 30 days before.", a.Name, HistoryText.BandName(a.Band)) },
+          Limits = Tr("A note, not an alarm: a warm room, a dusty filter or a new background program also does this.")
+        }.Named(() => TrF("Unusual lately: {0}",
+          HistoryText.PartName(anomaly.Part, anomaly.HardwareName.Length > 0 ? anomaly.HardwareName : anomaly.Name, true))));
       }
       // What the history rests on, as its own line.
       DateTime? since = insights.HistorySinceUtc;
       int days = since.HasValue ? Math.Max(0, (int)(nowUtc - since.Value).TotalDays) : 0;
       if (!insights.HistoryEnabled || since == null || days < 7) {
         list.Add(new HealthItem {
-          Area = HistoryArea, Name = HistoryArea, Verdict = HealthVerdict.NotEnoughData,
+          Area = HistoryArea, Verdict = HealthVerdict.NotEnoughData,
           Headline = insights.Limits.Count > 0 ? insights.Limits[0]
-            : "The long sensor history is less than a week old; comparisons over time need more days.",
-          Evidence = { since.HasValue ? "The long sensor history holds " + days.ToString(C) + (days == 1 ? " day." : " days.") : "No long sensor history yet." },
+            : Tr("The long sensor history is less than a week old; comparisons over time need more days."),
+          Evidence = { since.HasValue
+            ? TrN(days, "The long sensor history holds {0} day.", "The long sensor history holds {0} days.")
+            : Tr("No long sensor history yet.") },
           Limits = string.Join(" ", insights.Limits)
-        });
+        }.Named(HistoryTitle));
       } else if (concerns == 0) {
         list.Add(new HealthItem {
-          Area = HistoryArea, Name = HistoryArea, Verdict = HealthVerdict.Good,
-          Headline = "Nothing changed for the worse after updates, and no part ran unusually warm lately.",
+          Area = HistoryArea, Verdict = HealthVerdict.Good,
+          Headline = Tr("Nothing changed for the worse after updates, and no part ran unusually warm lately."),
           Confidence = days >= 30 ? HealthConfidence.Medium : HealthConfidence.Low,
-          Evidence = { "Based on " + days.ToString(C) + " days of the long sensor history and the timeline." },
-          Limits = "Only what the history records (temperatures, power, loads, fans) and what Windows logged."
-        });
+          Evidence = { TrF("Based on {0} days of the long sensor history and the timeline.", days.ToString(C)) },
+          Limits = Tr("Only what the history records (temperatures, power, loads, fans) and what Windows logged.")
+        }.Named(HistoryTitle));
       }
       return list;
     }
 
     // ---- one item per issue ------------------------------------------------------------------
 
+    /// <summary>The name of the long history's summary item.</summary>
+    private static string HistoryTitle() => Tr("Changes over time");
+
+    /// <summary>The start of an unusual temperature's name, in English (it is matched on the item's <see cref="HealthItem.Id"/>).</summary>
     internal const string UnusualPrefix = "Unusual lately: ";
 
     private static string Lower(string s) => s.Trim().ToLowerInvariant();
 
     /// <summary>The issue an item is about, so two sources about the same issue become one item.</summary>
     public static string KeyOf(HealthItem item) {
-      string name = item.Name ?? "";
+      string name = item.Id;
       switch (item.Area) {
         case "Cooling":
           if (name.StartsWith(UnusualPrefix, StringComparison.Ordinal))
@@ -185,7 +195,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     private static bool IsConcern(HealthItem item) => item.Verdict == HealthVerdict.Watch || item.Verdict == HealthVerdict.Problem;
 
     private static HealthItem Copy(HealthItem item) => new HealthItem {
-      Area = item.Area, Name = item.Name, Verdict = item.Verdict, Headline = item.Headline,
+      Area = item.Area, Name = item.Name, Key = item.Key, Verdict = item.Verdict, Headline = item.Headline,
       Evidence = new List<string>(item.Evidence), Confidence = item.Confidence, Limits = item.Limits
     };
 
@@ -204,7 +214,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (!IsConcern(loser) || loser.Headline == winner.Headline)
         return winner;
       HealthItem merged = Copy(winner);
-      merged.Evidence.Add("Also (" + HealthReport.ConfidenceText(loser.Confidence).ToLowerInvariant() + "): " + loser.Headline);
+      merged.Evidence.Add(TrF("Also ({0}): {1}", HealthReport.ConfidenceText(loser.Confidence).ToLowerInvariant(), loser.Headline));
       return merged;
     }
 
@@ -227,7 +237,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           int c = items.FindIndex(i => KeyOf(i) == cooling);
           if (c >= 0 && IsConcern(items[c])) {
             HealthItem merged = Copy(items[c]);
-            merged.Evidence.Add("Also lately: " + extra.Headline);
+            merged.Evidence.Add(TrF("Also lately: {0}", extra.Headline));
             items[c] = merged;
             continue;
           }

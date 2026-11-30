@@ -96,9 +96,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     /// <summary>Graphics families and how they are read (docs/HARDWARE.md, "Graphics cards").</summary>
     public static string? GraphicsPath(HardwareType type) {
       switch (type) {
-        case HardwareType.GpuNvidia: return "NVIDIA graphics through NVAPI and NVML";
-        case HardwareType.GpuAti: return "AMD Radeon graphics through ADL";
-        case HardwareType.GpuIntel: return "Intel graphics through the Windows graphics kernel";
+        case HardwareType.GpuNvidia: return Tr("NVIDIA graphics through NVAPI and NVML");
+        case HardwareType.GpuAti: return Tr("AMD Radeon graphics through ADL");
+        case HardwareType.GpuIntel: return Tr("Intel graphics through the Windows graphics kernel");
         default: return null;
       }
     }
@@ -284,49 +284,49 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
     private static (SupportLevel, string) Judge(SupportInput part, List<SupportChip> chips) {
       if (HardwareSupportList.VerifiedModel(part.Type, part.Name) != null)
-        return (SupportLevel.Verified, "Verified on a real PC.");
+        return (SupportLevel.Verified, Tr("Verified on a real PC."));
       string name = HardwareSupportList.Normalize(part.Name);
       switch (part.Type) {
         case HardwareType.CPU:
           if (name.Contains("INTEL") || name.Contains("CORE") || name.Contains("XEON") || name.Contains("PENTIUM") ||
             name.Contains("CELERON") || name.Contains("ATOM"))
-            return (SupportLevel.Recognised, "Recognised: Intel processors.");
+            return (SupportLevel.Recognised, Tr("Recognised: Intel processors."));
           if (name.Contains("AMD") || name.Contains("RYZEN") || name.Contains("ATHLON") || name.Contains("EPYC") ||
             name.Contains("THREADRIPPER") || name.Contains("PHENOM"))
-            return (SupportLevel.Recognised, "Recognised: AMD processors.");
-          return (SupportLevel.Unlisted, "Not on the list; read through the general processor path.");
+            return (SupportLevel.Recognised, Tr("Recognised: AMD processors."));
+          return (SupportLevel.Unlisted, Tr("Not on the list; read through the general processor path."));
         case HardwareType.GpuNvidia:
         case HardwareType.GpuAti:
         case HardwareType.GpuIntel:
-          return (SupportLevel.Recognised, "Recognised: " + HardwareSupportList.GraphicsPath(part.Type) + ".");
+          return (SupportLevel.Recognised, TrF("Recognised: {0}.", HardwareSupportList.GraphicsPath(part.Type)));
         case HardwareType.Mainboard: {
           SupportChip? best = null;
           foreach (SupportChip chip in chips)
             if (best == null || chip.Level < best.Level)
               best = chip;
           if (best == null)
-            return (SupportLevel.Unlisted, "No sensor chip was found (it may need PawnIO and administrator rights).");
+            return (SupportLevel.Unlisted, Tr("No sensor chip was found (it may need PawnIO and administrator rights)."));
           if (best.Level == SupportLevel.Verified)
-            return (SupportLevel.Recognised, "Its sensor chip is verified; this board's labels are not.");
+            return (SupportLevel.Recognised, Tr("Its sensor chip is verified; this board's labels are not."));
           return best.Level == SupportLevel.Recognised
-            ? (SupportLevel.Recognised, "Recognised through its sensor chip.")
-            : (SupportLevel.Unlisted, "Its sensor chip is not on the list.");
+            ? (SupportLevel.Recognised, Tr("Recognised through its sensor chip."))
+            : (SupportLevel.Unlisted, Tr("Its sensor chip is not on the list."));
         }
         case HardwareType.HDD:
           return part.Identifier.StartsWith("/nvme", StringComparison.Ordinal)
-            ? (SupportLevel.Recognised, "Recognised: NVMe drives through the Windows NVMe interface.")
-            : (SupportLevel.Recognised, "Recognised: SATA drives through SMART.");
+            ? (SupportLevel.Recognised, Tr("Recognised: NVMe drives through the Windows NVMe interface."))
+            : (SupportLevel.Recognised, Tr("Recognised: SATA drives through SMART."));
         case HardwareType.RAM:
-          return (SupportLevel.Recognised, "Recognised: module details from SMBIOS; SPD over SMBus with PawnIO.");
+          return (SupportLevel.Recognised, Tr("Recognised: module details from SMBIOS; SPD over SMBus with PawnIO."));
         case HardwareType.Battery:
-          return (SupportLevel.Recognised, "Recognised: batteries through Windows.");
+          return (SupportLevel.Recognised, Tr("Recognised: batteries through Windows."));
         case HardwareType.Cooler:
         case HardwareType.Psu:
         case HardwareType.TBalancer:
         case HardwareType.Heatmaster:
-          return (SupportLevel.Recognised, "Recognised: a USB or serial device in the list.");
+          return (SupportLevel.Recognised, Tr("Recognised: a USB or serial device in the list."));
         default:
-          return (SupportLevel.Unlisted, "Not on the list.");
+          return (SupportLevel.Unlisted, Tr("Not on the list."));
       }
     }
 
@@ -335,30 +335,30 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       bool on = tier == AccessTier.Deep;
       switch (type) {
         case HardwareType.CPU:
-          return (on ? "Load and clocks need nothing; temperatures, power and voltages use PawnIO, which is on."
-            : "Load and clocks need nothing; temperatures, power and voltages need PawnIO and administrator rights.", true);
+          return (on ? Tr("Load and clocks need nothing; temperatures, power and voltages use PawnIO, which is on.")
+            : Tr("Load and clocks need nothing; temperatures, power and voltages need PawnIO and administrator rights."), true);
         case HardwareType.Mainboard:
         case HardwareType.SuperIO:
         case HardwareType.EmbeddedController:
-          return (on ? "Uses PawnIO, which is on." : "Needs PawnIO and administrator rights.", true);
+          return (on ? Tr("Uses PawnIO, which is on.") : Tr("Needs PawnIO and administrator rights."), true);
         case HardwareType.RAM:
-          return (on ? "Use and module details need nothing; module temperatures use PawnIO, which is on."
-            : "Use and module details need nothing; module temperatures need PawnIO and administrator rights.", true);
+          return (on ? Tr("Use and module details need nothing; module temperatures use PawnIO, which is on.")
+            : Tr("Use and module details need nothing; module temperatures need PawnIO and administrator rights."), true);
         case HardwareType.GpuNvidia:
-          return ("Needs no driver of ours; fan control needs administrator rights.", false);
+          return (Tr("Needs no driver of ours; fan control needs administrator rights."), false);
         case HardwareType.HDD:
-          return ("Needs no driver or administrator rights.", false);
+          return (Tr("Needs no driver or administrator rights."), false);
         default:
-          return ("Needs no driver of ours.", false);
+          return (Tr("Needs no driver of ours."), false);
       }
     }
 
     /// <summary>"Verified", "Recognised", "Not on the list".</summary>
     public static string LevelName(SupportLevel level) {
       switch (level) {
-        case SupportLevel.Verified: return "Verified";
-        case SupportLevel.Recognised: return "Recognised";
-        default: return "Not on the list";
+        case SupportLevel.Verified: return Tr("Verified");
+        case SupportLevel.Recognised: return Tr("Recognised");
+        default: return Tr("Not on the list");
       }
     }
   }
