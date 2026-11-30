@@ -384,6 +384,7 @@ namespace OpenHardwareMonitor.GUI {
 
       InitializePages();
       InitializeHistory();
+      InitializeSensorPanel(); // MainForm.SensorPanel.cs
 
       // Create a handle, otherwise calling Close() does not fire FormClosed     
       IntPtr handle = Handle;
