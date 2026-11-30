@@ -88,9 +88,10 @@ namespace OpenHardwareMonitor.GUI {
         doctorVersionsUtc = DateTime.UtcNow;
       IReadOnlyList<ThrottleEvent>? throttling = throttleLog?.LatestReport?.Recent;
       StressService? tests = stress;
+      ReportSources? reliabilitySources = analyse ? CaptureReportSources() : null;
       doctorWork = Task.Run(() => {
         try {
-          DoctorSnapshot snapshot = poller.RunLocked(() => DoctorSnapshot.Capture(computer));
+          DoctorSnapshot snapshot = CaptureDoctorSnapshot();
           IReadOnlyList<StressRunRecord>? runs = tests?.RunHistory;
           if (versions) {
             List<VersionChange> found = service.ObserveVersions(VersionSnapshot.Read(), snapshot.History, runs);
@@ -100,6 +101,7 @@ namespace OpenHardwareMonitor.GUI {
           if (analyse) {
             service.Analyze(snapshot, throttling, tests?.BenchmarkHistory, runs);
             OnDoctorChanged();
+            UpdateReliability(reliabilitySources); // MainForm.Reliability.cs: the score and fan wear
           }
         } catch (Exception ex) {
           NonFatalErrors.Report("PC doctor", ex);
@@ -132,7 +134,7 @@ namespace OpenHardwareMonitor.GUI {
       try {
         DoctorReport? report = service.LatestReport;
         if (report == null || (DateTime.UtcNow - report.GeneratedUtc).Duration() > DoctorService.EventCacheTime) {
-          DoctorSnapshot snapshot = poller.RunLocked(() => DoctorSnapshot.Capture(computer));
+          DoctorSnapshot snapshot = CaptureDoctorSnapshot();
           report = service.Analyze(snapshot, throttleLog?.LatestReport?.Recent, stress?.BenchmarkHistory, stress?.RunHistory);
         }
         return report.ReportItems;

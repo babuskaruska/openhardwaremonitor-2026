@@ -410,7 +410,7 @@ namespace OpenHardwareMonitor.GUI {
     private void RefreshCommunityBlocks() {
       if (healthPage == null || healthActions == null || maintenanceCard == null)
         return;
-      List<HealthBlock> blocks = new List<HealthBlock> { healthActions };
+      List<HealthBlock> blocks = new List<HealthBlock> { EnsureReliabilityBlock(), healthActions };
       MaintenanceRecord? record = CurrentMaintenance();
       if (record != null) {
         try {

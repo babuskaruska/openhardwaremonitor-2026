@@ -134,7 +134,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         DateTime biosUntil = bootUtc.HasValue && bootUtc.Value < nowUtc ? bootUtc.Value : nowUtc;
         DateTime driverUntil = data.SeenUtc.HasValue && data.SeenUtc.Value < nowUtc ? data.SeenUtc.Value : nowUtc;
         List<LoadBandStat> Before(DateTime until) => history != null
-          ? BeforeAfterAnalyzer.BandStats(history, nowUtc - history.Retention, until) : new List<LoadBandStat>();
+          ? BeforeAfterAnalyzer.BandStats(history, BeforeAfterAnalyzer.BeforeFrom(history, until), until) : new List<LoadBandStat>();
         if (now.BiosVersion != null) {
           if (data.Bios != null && !string.Equals(data.Bios, now.BiosVersion, StringComparison.Ordinal))
             found.Add(new VersionChange {

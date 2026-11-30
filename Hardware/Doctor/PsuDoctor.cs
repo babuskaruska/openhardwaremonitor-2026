@@ -217,6 +217,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public const int MinSamples = 20;
     /// <summary>A change over time needs history spanning at least this long.</summary>
     public static readonly TimeSpan MinSpan = TimeSpan.FromDays(2);
+    /// <summary>Efficiency and temperature are compared over this long at most (seasons move them).</summary>
+    public static readonly TimeSpan SeasonWindow = TimeSpan.FromDays(90);
     /// <summary>A power supply above this share of its rating for long is working near its limit, %.</summary>
     public const double HighLoadPercent = 90;
   }
@@ -268,12 +270,15 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       double drift = double.NaN;
       List<SignalSample> recent = new List<SignalSample>();
       DateTime from = input.NowUtc - (history?.Retention ?? TimeSpan.Zero);
+      // Efficiency and temperature follow the room: with a long history they
+      // are compared over the last few months only, not summer against winter.
+      DateTime seasonFrom = input.NowUtc - PsuThresholds.SeasonWindow > from ? input.NowUtc - PsuThresholds.SeasonWindow : from;
       if (history != null) {
         if (t != null) {
-          IReadOnlyList<SignalSample> output = history.Read(DoctorSignal.PsuOutputPower, from, input.NowUtc.AddSeconds(1));
-          IReadOnlyList<SignalSample> inputPower = history.Read(DoctorSignal.PsuInputPower, from, input.NowUtc.AddSeconds(1));
-          IReadOnlyList<SignalSample> reported = history.Read(DoctorSignal.PsuEfficiency, from, input.NowUtc.AddSeconds(1));
-          IReadOnlyList<SignalSample> temperature = history.Read(DoctorSignal.PsuTemperature, from, input.NowUtc.AddSeconds(1));
+          IReadOnlyList<SignalSample> output = history.Read(DoctorSignal.PsuOutputPower, seasonFrom, input.NowUtc.AddSeconds(1));
+          IReadOnlyList<SignalSample> inputPower = history.Read(DoctorSignal.PsuInputPower, seasonFrom, input.NowUtc.AddSeconds(1));
+          IReadOnlyList<SignalSample> reported = history.Read(DoctorSignal.PsuEfficiency, seasonFrom, input.NowUtc.AddSeconds(1));
+          IReadOnlyList<SignalSample> temperature = history.Read(DoctorSignal.PsuTemperature, seasonFrom, input.NowUtc.AddSeconds(1));
           if (output.Count > 1)
             span = output[output.Count - 1].TimeUtc - output[0].TimeUtc;
           recent.AddRange(Tail(output, input.NowUtc.AddHours(-24)));
