@@ -248,6 +248,15 @@ namespace OpenHardwareMonitor.Hardware.Reports {
             if (!reads.Contains(c))
               reads.Add(c);
         }
+        IReadOnlyList<string> missing = row?.Unsupported ?? Array.Empty<string>();
+        // A memory module (SPD) has temperatures and timings, never a load of its own.
+        if (part.Type == HardwareType.RAM && part.Identifier.Contains("/dimm/")) {
+          List<string> kept = new List<string>();
+          foreach (string m in missing)
+            if (m != SensorCoverage.KindName(SensorType.Load))
+              kept.Add(m);
+          missing = kept;
+        }
         result.Add(new PartSupport {
           Part = part.Name,
           Kind = SensorCoverage.Code(part.Type),
@@ -256,9 +265,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           Chips = chips,
           Reads = reads,
           Estimated = row?.Estimated ?? Array.Empty<string>(),
-          Missing = row?.Unsupported ?? Array.Empty<string>(),
+          Missing = missing,
           Access = access,
-          NeedsDeepAccess = deepPart && tier != AccessTier.Deep
+          // Only flagged when something is actually missing for want of it.
+          NeedsDeepAccess = deepPart && tier != AccessTier.Deep && missing.Count > 0
         });
       }
       return result;

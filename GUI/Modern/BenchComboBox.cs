@@ -64,9 +64,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     protected override void OnHandleCreated(EventArgs e) {
+      // The selected-item part of an owner-drawn list combo is as tall as an
+      // item. An editable combo keeps its own height: changing it selects its text.
+      if (DropDownStyle == ComboBoxStyle.DropDownList)
+        ItemHeight = Math.Max(ItemHeight, Font.Height + Px(4));
       base.OnHandleCreated(e);
-      // The edit part of an owner-drawn combo is as tall as an item.
-      ItemHeight = Math.Max(ItemHeight, Font.Height + Px(4));
     }
 
     protected override void OnDropDown(EventArgs e) {

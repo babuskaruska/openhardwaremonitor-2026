@@ -93,12 +93,15 @@ namespace OpenHardwareMonitor.Tests {
         Part(HardwareType.HDD, "Samsung SSD 990 PRO 2TB", "/nvme/0"),
         Part(HardwareType.HDD, "WDC WD40EFRX", "/hdd/1"),
         Part(HardwareType.Psu, "Corsair RM850i", "/psu/corsair/0"),
+        Part(HardwareType.RAM, "Corsair CMK32GX4M2E3200C16 (DIMM #1)", "/ram/dimm/0"),
       };
       List<CoverageRow> coverage = new List<CoverageRow> {
         new CoverageRow { Part = "Intel Core i7-14700KF", Kind = "CPU", Measured = new[] { "Clocks", "Loads" },
           Unsupported = new[] { "Temperatures", "Power" } },
         new CoverageRow { Part = "Samsung SSD 990 PRO 2TB", Kind = "SSD", Measured = new[] { "Levels", "Temperatures" },
-          Calibrated = new[] { "Throughput" } }
+          Calibrated = new[] { "Throughput" } },
+        new CoverageRow { Part = "Corsair CMK32GX4M2E3200C16 (DIMM #1)", Kind = "RAM", Measured = new[] { "Temperatures", "Timings" },
+          Unsupported = new[] { "Loads" } }
       };
       List<PartSupport> s = HardwareSupport.Build(parts, coverage, AccessTier.Base);
       Assert.Equal(parts.Count, s.Count);
@@ -130,6 +133,11 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Contains("no driver or administrator", s[7].Access);
       Assert.Contains("SMART", s[8].Basis);
       Assert.Equal(SupportLevel.Recognised, s[9].Level);
+      // A memory module: no "load" missing, and nothing flagged when its temperatures are read.
+      Assert.Empty(s[10].Missing);
+      Assert.False(s[10].NeedsDeepAccess);
+      // A board without PawnIO shows what it needs, but is only flagged when readings are missing.
+      Assert.False(s[4].NeedsDeepAccess);
 
       // With PawnIO on, nothing is flagged as needing it.
       List<PartSupport> deep = HardwareSupport.Build(parts, coverage, AccessTier.Deep);
