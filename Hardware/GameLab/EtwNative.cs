@@ -35,6 +35,8 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
     public const uint EventTraceRealTimeMode = 0x00000100;
     public const uint ProcessTraceModeRealTime = 0x00000100;
     public const uint ProcessTraceModeEventRecord = 0x10000000;
+    /// <summary>Keeps the session's own clock (QueryPerformanceCounter) instead of converting to system time.</summary>
+    public const uint ProcessTraceModeRawTimestamp = 0x00001000;
     public const uint EventTraceControlStop = 1;
     public const uint EventControlCodeEnableProvider = 1;
     public const uint EventControlCodeDisableProvider = 0;

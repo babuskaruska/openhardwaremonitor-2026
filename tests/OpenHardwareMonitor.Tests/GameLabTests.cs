@@ -312,8 +312,9 @@ namespace OpenHardwareMonitor.Tests {
       int n = t.CopyRecent(10, now, recent);
       Assert.Equal(100, n);
       Assert.All(recent.Take(n), ms => Assert.Equal(10, ms, 3));
-      // Silent for more than two seconds: no longer presenting.
-      Assert.Equal(0, t.PresentRate(10, Ms(3500)));
+      // Events arrive up to a second late: still presenting 1.5 s on, no longer after 3 s.
+      Assert.InRange(t.PresentRate(10, Ms(2500)), 99, 101);
+      Assert.Equal(0, t.PresentRate(10, Ms(4500)));
       Assert.Equal(0, t.PresentRate(99, now));
     }
 

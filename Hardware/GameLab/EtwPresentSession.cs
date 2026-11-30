@@ -58,8 +58,12 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
 
     public const string SessionName = "OHM Bench Game lab";
 
-    // Keywords: everything; the event ID filter keeps only the present events.
+    // DXGI and D3D9 are small providers: every keyword, and the event ID filter
+    // keeps only the present events. The graphics kernel has costly keywords
+    // (profiler, references, memory), so only Base and the channel keywords,
+    // as PresentMon enables it.
     private const ulong AllKeywords = ulong.MaxValue;
+    private const ulong KernelKeywords = 0x1 | 0xFF00000000000000;
 
     private static EtwPresentSession? active;
 
@@ -184,7 +188,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         // DXGI and D3D9 carry the frames; the kernel adds Vulkan and OpenGL and the present mode.
         bool dxgi = Enable(PresentEvents.DxgiProvider, PresentEvents.DxgiEvents);
         bool d3d9 = Enable(PresentEvents.D3d9Provider, PresentEvents.D3d9Events);
-        bool kernel = Enable(PresentEvents.DxgKrnlProvider, PresentEvents.KernelEvents);
+        bool kernel = Enable(PresentEvents.DxgKrnlProvider, PresentEvents.KernelEvents, KernelKeywords);
         if (!dxgi && !d3d9 && !kernel) {
           Fail(CaptureState.Unavailable, "Windows did not enable the graphics events.");
           return false;
@@ -194,7 +198,9 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         IntPtr name = Marshal.StringToHGlobalUni(SessionName);
         try {
           logfile.LoggerName = name;
-          logfile.ProcessTraceMode = EtwNative.ProcessTraceModeRealTime | EtwNative.ProcessTraceModeEventRecord;
+          // Raw timestamps: QueryPerformanceCounter ticks, the clock of Stopwatch that the tracker compares with.
+          logfile.ProcessTraceMode = EtwNative.ProcessTraceModeRealTime | EtwNative.ProcessTraceModeEventRecord |
+            EtwNative.ProcessTraceModeRawTimestamp;
           logfile.EventRecordCallback = (IntPtr)(delegate* unmanaged<EtwNative.EventRecord*, void>)&OnRecord;
           Volatile.Write(ref active, this);
           long trace = EtwNative.OpenTrace(&logfile);
@@ -218,7 +224,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
       }
     }
 
-    private bool Enable(Guid provider, ushort[] ids) {
+    private bool Enable(Guid provider, ushort[] ids, ulong keywords = AllKeywords) {
       // EVENT_FILTER_EVENT_ID: FilterIn, Reserved, Count, then the IDs.
       int size = 4 + 2 * ids.Length;
       byte* filter = stackalloc byte[size];
@@ -238,14 +244,14 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         FilterDescCount = 1
       };
       int status = EtwNative.EnableTraceEx2(sessionHandle, provider, EtwNative.EventControlCodeEnableProvider,
-        EtwNative.TraceLevelVerbose, AllKeywords, 0, 0, &parameters);
+        EtwNative.TraceLevelVerbose, keywords, 0, 0, &parameters);
       if (status == EtwNative.ErrorSuccess)
         return true;
       // Windows before 8.1 has no event ID filter: every event of the provider then, filtered here.
       parameters.EnableFilterDesc = IntPtr.Zero;
       parameters.FilterDescCount = 0;
       status = EtwNative.EnableTraceEx2(sessionHandle, provider, EtwNative.EventControlCodeEnableProvider,
-        EtwNative.TraceLevelVerbose, AllKeywords, 0, 0, &parameters);
+        EtwNative.TraceLevelVerbose, keywords, 0, 0, &parameters);
       return status == EtwNative.ErrorSuccess;
     }
 

@@ -54,8 +54,14 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
     public const int RingSize = 8192;
     /// <summary>A longer time between two presents is a pause, not a frame, ms.</summary>
     public const double PauseMs = 1000;
-    /// <summary>Presents within this window count as current, s.</summary>
+    /// <summary>The rate is measured over this window of frames, s.</summary>
     public const double RecentSeconds = 2;
+    /// <summary>
+    /// A swap chain silent for longer no longer presents, s. Longer than the
+    /// window, because a real-time session delivers its events up to a
+    /// second or so late (its buffers flush once a second).
+    /// </summary>
+    public const double StaleSeconds = 3;
     private const double RecycleSeconds = 10;
     private const int MaxThreads = 64;
 
@@ -260,12 +266,12 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
       return best;
     }
 
-    /// <summary>Frames per second over the last two seconds; 0 when it has not presented lately.</summary>
+    /// <summary>Frames per second over its last two seconds of frames; 0 when silent for three seconds.</summary>
     private double Rate(Stream s, long now) {
       if (!s.HasLast || s.Written == 0)
         return 0;
       double since = (now - s.LastTimestamp) / frequency;
-      if (since > RecentSeconds)
+      if (since > StaleSeconds)
         return 0;
       double windowMs = RecentSeconds * 1000;
       double total = 0;
@@ -278,7 +284,6 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
         total += ms;
         frames++;
       }
-      total += Math.Max(0, since * 1000);
       return total <= 0 ? 0 : frames * 1000.0 / total;
     }
 
@@ -361,7 +366,7 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
             info.AllowTearing = (chosen.Flags & 0x200) != 0;
           }
         }
-        long recent = now - (long)(RecentSeconds * frequency);
+        long recent = now - (long)(StaleSeconds * frequency);
         foreach (Stream? s in streams) {
           if (s == null || !s.InUse || s.ProcessId != pid || s.Api || s.LastTimestamp < recent)
             continue;
