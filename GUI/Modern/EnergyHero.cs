@@ -122,7 +122,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       barSignature = bar;
       tileSignature = tileText;
-      AccessibleName = "From the wall now: " + (double.IsNaN(liveWatts) ? "no reading" : EnergyText.Watts(liveWatts));
+      AccessibleName = TrF("From the wall now: {0}", double.IsNaN(liveWatts) ? Tr("no reading") : EnergyText.Watts(liveWatts));
     }
 
     /// <summary>The smoothed live reading and the last five minutes, every sensor update.</summary>
@@ -176,18 +176,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (min > max)
         return "";
-      string span = trendCount >= TrendLength - 5 ? "Last 5 min" : "Since start";
+      string span = trendCount >= TrendLength - 5 ? Tr("Last 5 min") : Tr("Since start");
       return span + "  ·  " + EnergyText.WattsNumber(min) + EnergyText.Dash + EnergyText.Watts(max);
     }
 
     private void UpdateDetail() {
       if (report == null || (report.Now == null && double.IsNaN(liveWatts))) {
-        detail = "Waiting for the first power reading.";
+        detail = Tr("Waiting for the first power reading.");
         return;
       }
       if (HasPrice) {
-        detail = "≈ " + EnergyText.Money(LiveCostPerHour(), Symbol, Code) + " an hour at " +
-          EnergyText.Price(report.Now!.PricePerKWh!.Value, Symbol, Code);
+        detail = TrF("≈ {0} an hour at {1}", EnergyText.Money(LiveCostPerHour(), Symbol, Code),
+          EnergyText.Price(report.Now!.PricePerKWh!.Value, Symbol, Code));
       } else {
         detail = report.Now != null ? SourceSentence(report.Now.Source) : "";
       }
@@ -195,9 +195,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private static string SourceSentence(PowerSource source) {
       switch (source) {
-        case PowerSource.MeasuredPsu: return "Measured by the power supply.";
-        case PowerSource.Calibrated: return "Estimated from the sensors, scaled to your wall meter.";
-        default: return "Estimated from the sensors and the power supply's efficiency.";
+        case PowerSource.MeasuredPsu: return Tr("Measured by the power supply.");
+        case PowerSource.Calibrated: return Tr("Estimated from the sensors, scaled to your wall meter.");
+        default: return Tr("Estimated from the sensors and the power supply's efficiency.");
       }
     }
 
@@ -212,73 +212,73 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return new MoneyParts("", EnergyText.Dash, "");
       }
       string Hours(double hours) {
-        return hours * 60 < 0.5 ? "under a minute on"
-          : hours < 1 ? Math.Round(hours * 60).ToString("0", c) + " min on"
-          : hours.ToString(hours < 10 ? "0.0" : "0", c) + " h on";
+        return hours * 60 < 0.5 ? Tr("under a minute on")
+          : hours < 1 ? TrF("{0} min on", Math.Round(hours * 60).ToString("0", c))
+          : TrF("{0} h on", hours.ToString(hours < 10 ? "0.0" : "0", c));
       }
 
       if (HasPrice) {
         tiles[0] = new Tile {
-          Caption = "Now",
+          Caption = Tr("Now"),
           Figure = EnergyText.MoneyParts(LiveCostPerHour(), symbol, code),
-          Detail = "an hour at " + EnergyText.Price(r.Now!.PricePerKWh!.Value, symbol, code)
+          Detail = TrF("an hour at {0}", EnergyText.Price(r.Now!.PricePerKWh!.Value, symbol, code))
         };
         tiles[1] = r.Today != null
           ? new Tile {
-            Caption = "Today",
+            Caption = Tr("Today"),
             Figure = r.Today.Cost is double todayCost ? EnergyText.MoneyParts(todayCost, symbol, code) : None(),
             Detail = EnergyText.Energy(r.Today.KWh) + "  ·  " + Hours(r.Today.CoveredHours)
           }
-          : new Tile { Caption = "Today", Figure = None(), Detail = "nothing recorded yet" };
+          : new Tile { Caption = Tr("Today"), Figure = None(), Detail = Tr("nothing recorded yet") };
         tiles[2] = r.ThisMonth != null
           ? new Tile {
-            Caption = "This month",
+            Caption = Tr("This month"),
             Figure = r.ThisMonth.Cost is double monthCost ? EnergyText.MoneyParts(monthCost, symbol, code) : None(),
             Detail = EnergyText.Energy(r.ThisMonth.KWh) + (r.MonthProjectionCost is double projection
-              ? "  ·  on pace for " + EnergyText.Money(projection, symbol, code) : "")
+              ? "  ·  " + TrF("on pace for {0}", EnergyText.Money(projection, symbol, code)) : "")
           }
-          : new Tile { Caption = "This month", Figure = None(), Detail = "nothing recorded yet" };
+          : new Tile { Caption = Tr("This month"), Figure = None(), Detail = Tr("nothing recorded yet") };
         tiles[3] = r.AllTime != null
           ? new Tile {
-            Caption = "All time",
+            Caption = Tr("All time"),
             Figure = r.AllTime.Cost is double allCost ? EnergyText.MoneyParts(allCost, symbol, code) : None(),
             Detail = EnergyText.Energy(r.AllTime.KWh) + Since(r)
           }
-          : new Tile { Caption = "All time", Figure = None(), Detail = "nothing recorded yet" };
+          : new Tile { Caption = Tr("All time"), Figure = None(), Detail = Tr("nothing recorded yet") };
       } else {
         tiles[0] = r.Today != null
           ? new Tile {
-            Caption = "Today",
+            Caption = Tr("Today"),
             Figure = Energy(r.Today.KWh),
             Detail = Hours(r.Today.CoveredHours) + (r.Today.CoveredHours > 0.05
-              ? "  ·  average " + EnergyText.Watts(r.Today.AverageWatts) : "")
+              ? "  ·  " + TrF("average {0}", EnergyText.Watts(r.Today.AverageWatts)) : "")
           }
-          : new Tile { Caption = "Today", Figure = None(), Detail = "nothing recorded yet" };
+          : new Tile { Caption = Tr("Today"), Figure = None(), Detail = Tr("nothing recorded yet") };
         tiles[1] = r.Yesterday != null && r.Yesterday.CoveredHours > 0
           ? new Tile {
-            Caption = "Yesterday",
+            Caption = Tr("Yesterday"),
             Figure = Energy(r.Yesterday.KWh),
-            Detail = "average " + EnergyText.Watts(r.Yesterday.AverageWatts) + "  ·  peak " +
-              EnergyText.Watts(r.Yesterday.PeakWatts)
+            Detail = TrF("average {0}  ·  peak {1}", EnergyText.Watts(r.Yesterday.AverageWatts),
+              EnergyText.Watts(r.Yesterday.PeakWatts))
           }
-          : new Tile { Caption = "Yesterday", Figure = None(), Detail = "not recorded" };
+          : new Tile { Caption = Tr("Yesterday"), Figure = None(), Detail = Tr("not recorded") };
         tiles[2] = r.ThisMonth != null
           ? new Tile {
-            Caption = "This month",
+            Caption = Tr("This month"),
             Figure = Energy(r.ThisMonth.KWh),
             Detail = r.MonthProjectionKWh is double projection
-              ? "on pace for " + EnergyText.Energy(projection) : Hours(r.ThisMonth.CoveredHours)
+              ? TrF("on pace for {0}", EnergyText.Energy(projection)) : Hours(r.ThisMonth.CoveredHours)
           }
-          : new Tile { Caption = "This month", Figure = None(), Detail = "nothing recorded yet" };
+          : new Tile { Caption = Tr("This month"), Figure = None(), Detail = Tr("nothing recorded yet") };
         tiles[3] = r.AllTime != null
-          ? new Tile { Caption = "All time", Figure = Energy(r.AllTime.KWh), Detail = Since(r).TrimStart() }
-          : new Tile { Caption = "All time", Figure = None(), Detail = "nothing recorded yet" };
+          ? new Tile { Caption = Tr("All time"), Figure = Energy(r.AllTime.KWh), Detail = Since(r).TrimStart() }
+          : new Tile { Caption = Tr("All time"), Figure = None(), Detail = Tr("nothing recorded yet") };
       }
     }
 
     private static string Since(EnergyReport r) {
       return r.TrackingSinceUtc is DateTime since
-        ? "  since " + since.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture) : "";
+        ? "  " + TrF("since {0}", since.ToLocalTime().ToString("d MMM yyyy", EnergyText.DateCulture)) : "";
     }
 
     // ---- layout ---------------------------------------------------------------------
@@ -340,7 +340,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void PaintContent(Graphics g, Rectangle clip) {
       Theme t = Theme;
       string caption = report?.Now != null
-        ? "From the wall now  ·  " + EnergyText.Source(report.Now.Source) : "From the wall now";
+        ? Tr("From the wall now") + "  ·  " + EnergyText.Source(report.Now.Source) : Tr("From the wall now");
       Write(g, Theme.Caption(caption), CaptionFont, captionBounds, t.TextTertiary);
 
       if (clip.IntersectsWith(Rectangle.Inflate(figureBounds, S(4), S(4))))
@@ -357,7 +357,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         int box = S(10);
         EnergyPaint.Fill(g, new RectangleF(noteBounds.Left, noteBounds.Top + (CaptionFont.Height - box) / 2f, box, box),
           t.TextTertiary, true, t.Surface, SF(1));
-        Write(g, "HATCHED: ESTIMATED, NOT MEASURED", CaptionFont,
+        Write(g, Tr("HATCHED: ESTIMATED, NOT MEASURED"), CaptionFont,
           new Rectangle(noteBounds.Left + box + S(8), noteBounds.Top, noteBounds.Width - box - S(8), noteBounds.Height),
           t.TextTertiary);
       }

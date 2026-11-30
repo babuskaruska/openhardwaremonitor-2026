@@ -29,7 +29,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private readonly Font rowFont, captionFont;
 
     public SensorPickerDialog(Theme theme, List<ISensor> sensors, ISensor? current)
-      : base(theme, "Choose a sensor", "The panel remembers the sensor itself, so renaming it later changes nothing.") {
+      : base(theme, Tr("Choose a sensor"), Tr("The panel remembers the sensor itself, so renaming it later changes nothing.")) {
       this.sensors = sensors;
       rowFont = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi);
       captionFont = Theme.CaptionFont(DeviceDpi);
@@ -38,11 +38,11 @@ namespace OpenHardwareMonitor.GUI.Panels {
 
       Panel content = new Panel { BackColor = theme.Background, Padding = new Padding(Px(24), Px(4), Px(24), Px(8)) };
       search = new ModernTextField { Theme = theme, Dock = DockStyle.Top, TextAlign = HorizontalAlignment.Left,
-        Placeholder = "Search sensors", AccessibleName = "Search sensors", Height = Px(32) };
+        Placeholder = Tr("Search sensors"), AccessibleName = Tr("Search sensors"), Height = Px(32) };
       search.TextChanged += delegate { Fill(); };
       list = new ListBox {
         Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = theme.Surface, ForeColor = theme.Text,
-        DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(30), IntegralHeight = false, AccessibleName = "Sensors"
+        DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(30), IntegralHeight = false, AccessibleName = Tr("Sensors")
       };
       list.DrawItem += DrawItem;
       list.DoubleClick += delegate {
@@ -56,13 +56,13 @@ namespace OpenHardwareMonitor.GUI.Panels {
       content.Controls.Add(gap);
       content.Controls.Add(search);
       SetContent(content);
-      AddButton("Choose", ButtonKind.Primary, () => {
+      AddButton(Tr("Choose"), ButtonKind.Primary, () => {
         if (list.SelectedItem is ISensor) {
           DialogResult = DialogResult.OK;
           Close();
         }
       });
-      AddButton("Cancel", ButtonKind.Secondary, () => {
+      AddButton(Tr("Cancel"), ButtonKind.Secondary, () => {
         DialogResult = DialogResult.Cancel;
         Close();
       });

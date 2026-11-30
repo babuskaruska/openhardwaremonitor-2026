@@ -32,10 +32,10 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private static readonly string[] Aligns = { "left", "center", "right" };
     private static readonly string[] Units = { "auto", "none", "%", "°C", "W", "MHz", "RPM", "fps" };
     private static readonly string[] Decimals = { "auto", "0", "1", "2", "3" };
-    private static readonly (string Name, int W, int H)[] Sizes = {
+    private static (string Name, int W, int H)[] Sizes => new (string, int, int)[] {
       ("800 × 480 (5\")", 800, 480), ("1024 × 600 (7\")", 1024, 600), ("1280 × 800 (7–10\")", 1280, 800),
-      ("1920 × 480 (bar)", 1920, 480), ("1920 × 1080", 1920, 1080), ("480 × 1920 (portrait bar)", 480, 1920),
-      ("320 × 480 (3.5\" portrait)", 320, 480)
+      (Tr("1920 × 480 (bar)"), 1920, 480), ("1920 × 1080", 1920, 1080), (Tr("480 × 1920 (portrait bar)"), 480, 1920),
+      (Tr("320 × 480 (3.5\" portrait)"), 320, 480)
     };
 
     private readonly PanelDesigner designer;
@@ -193,7 +193,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
     }
 
     private void FourNumbers(PanelElement e) {
-      Caption("Position and size (x, y, width, height)");
+      Caption(Tr("Position and size (x, y, width, height)"));
       int w = (RowWidth - Px(18)) / 4;
       ModernTextField Make(float value, Action<float> set, string name, int index, float min) {
         ModernTextField f = new ModernTextField { Theme = Theme, SurfaceColor = Theme.Surface, Text = Format(value),
@@ -213,8 +213,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
       }
       xField = Make(e.X, v => e.X = v, "x", 0, -PanelDocument.MaxCanvas);
       yField = Make(e.Y, v => e.Y = v, "y", 1, -PanelDocument.MaxCanvas);
-      wField = Make(e.W, v => e.W = v, "width", 2, 1);
-      hField = Make(e.H, v => e.H = v, "height", 3, 1);
+      wField = Make(e.W, v => e.W = v, Tr("width"), 2, 1);
+      hField = Make(e.H, v => e.H = v, Tr("height"), 3, 1);
       y += Px(32);
       Gap();
     }
@@ -347,7 +347,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
       Label value = new Label { Text = text, ForeColor = Theme.Text, AutoSize = false, BackColor = Color.Transparent,
         AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft,
         Font = Theme.CreateFont(Theme.TextFamily, 9.5f, FontStyle.Regular, DeviceDpi) };
-      ModernButton button = new ModernButton { Text = buttonText ?? "Choose…", Theme = Theme, SurfaceColor = Theme.Surface };
+      ModernButton button = new ModernButton { Text = buttonText ?? Tr("Choose…"), Theme = Theme, SurfaceColor = Theme.Surface };
       button.Click += delegate { click(); };
       row.Controls.Add(value);
       row.Controls.Add(button);
@@ -361,36 +361,37 @@ namespace OpenHardwareMonitor.GUI.Panels {
     // ---- Panel ----
 
     private void BuildDocument(PanelDocument d) {
-      Title("Panel", "Click an element to edit it. Drag elements from the left onto the canvas.");
-      TextRow("Name", d.Name, t => { if (t.Trim().Length > 0) d.Name = t.Trim().Substring(0, Math.Min(t.Trim().Length, PanelJson.MaxNameLength)); });
+      Title(Tr("Panel"), Tr("Click an element to edit it. Drag elements from the left onto the canvas."));
+      TextRow(Tr("Name"), d.Name, t => { if (t.Trim().Length > 0) d.Name = t.Trim().Substring(0, Math.Min(t.Trim().Length, PanelJson.MaxNameLength)); });
+      (string Name, int W, int H)[] known = Sizes;
       List<string> sizes = new List<string>();
       int current = -1;
-      for (int i = 0; i < Sizes.Length; i++) {
-        sizes.Add(Sizes[i].Name);
-        if (Sizes[i].W == d.Width && Sizes[i].H == d.Height)
+      for (int i = 0; i < known.Length; i++) {
+        sizes.Add(known[i].Name);
+        if (known[i].W == d.Width && known[i].H == d.Height)
           current = i;
       }
-      sizes.Add("Other");
-      ComboRow("Screen size", current >= 0 ? Sizes[current].Name : "Other", sizes, text => {
-        foreach ((string name, int w, int h) in Sizes)
+      sizes.Add(Tr("Other"));
+      ComboRow(Tr("Screen size"), current >= 0 ? known[current].Name : Tr("Other"), sizes, text => {
+        foreach ((string name, int w, int h) in known)
           if (name == text) {
             d.Width = w;
             d.Height = h;
             designer.CanvasResized();
           }
       }, false);
-      NumberRow("Width", d.Width, v => { d.Width = (int)v; designer.CanvasResized(); }, PanelDocument.MinCanvas, PanelDocument.MaxCanvas);
-      NumberRow("Height", d.Height, v => { d.Height = (int)v; designer.CanvasResized(); }, PanelDocument.MinCanvas, PanelDocument.MaxCanvas);
-      SegmentRow("Palette", new[] { "Graphite (dark)", "Paper (light)" }, d.IsDark ? 0 : 1,
+      NumberRow(Tr("Width"), d.Width, v => { d.Width = (int)v; designer.CanvasResized(); }, PanelDocument.MinCanvas, PanelDocument.MaxCanvas);
+      NumberRow(Tr("Height"), d.Height, v => { d.Height = (int)v; designer.CanvasResized(); }, PanelDocument.MinCanvas, PanelDocument.MaxCanvas);
+      SegmentRow(Tr("Palette"), new[] { Tr("Graphite (dark)"), Tr("Paper (light)") }, d.IsDark ? 0 : 1,
         i => d.Palette = i == 0 ? "dark" : "light");
-      ColorRow("Background", d.Background, c => d.Background = c ?? "@background", false);
-      ButtonRow("Background image", d.BackgroundImage ?? "None", () => designer.ChooseBackgroundImage());
+      ColorRow(Tr("Background"), d.Background, c => d.Background = c ?? "@background", false);
+      ButtonRow(Tr("Background image"), d.BackgroundImage ?? Tr("None"), () => designer.ChooseBackgroundImage());
       if (d.BackgroundImage != null)
-        ButtonRow("", "Remove the background image", () => { d.BackgroundImage = null; designer.Commit("Remove background"); designer.RebuildProperties(); }, "Remove");
-      NumberRow("Snap grid (px)", d.Grid, v => d.Grid = Math.Max(1, (int)v), 1, 256);
+        ButtonRow("", Tr("Remove the background image"), () => { d.BackgroundImage = null; designer.Commit("Remove background"); designer.RebuildProperties(); }, Tr("Remove"));
+      NumberRow(Tr("Snap grid (px)"), d.Grid, v => d.Grid = Math.Max(1, (int)v), 1, 256);
       Gap();
-      Caption("Elements");
-      Label count = new Label { Text = d.Elements.Count + " of at most " + PanelDocument.MaxElements, ForeColor = Theme.TextSecondary,
+      Caption(Tr("Elements"));
+      Label count = new Label { Text = TrF("{0} of at most {1}", d.Elements.Count, PanelDocument.MaxElements), ForeColor = Theme.TextSecondary,
         AutoSize = false, BackColor = Color.Transparent };
       Add(count, Px(22));
     }
@@ -399,14 +400,14 @@ namespace OpenHardwareMonitor.GUI.Panels {
 
     private static string TypeTitle(PanelElementType type) {
       switch (type) {
-        case PanelElementType.Text: return "Text label";
-        case PanelElementType.Value: return "Value";
-        case PanelElementType.Bar: return "Bar";
-        case PanelElementType.Gauge: return "Gauge";
-        case PanelElementType.Graph: return "Graph";
-        case PanelElementType.Image: return "Image";
-        case PanelElementType.Clock: return "Clock or date";
-        default: return "Group box";
+        case PanelElementType.Text: return Tr("Text label");
+        case PanelElementType.Value: return Tr("Value");
+        case PanelElementType.Bar: return Tr("Bar");
+        case PanelElementType.Gauge: return Tr("Gauge");
+        case PanelElementType.Graph: return Tr("Graph");
+        case PanelElementType.Image: return Tr("Image");
+        case PanelElementType.Clock: return Tr("Clock or date");
+        default: return Tr("Group box");
       }
     }
 
@@ -415,98 +416,98 @@ namespace OpenHardwareMonitor.GUI.Panels {
       if (e.UsesSensor) {
         int index = designer.Document.Elements.IndexOf(e);
         ISensor? bound = designer.Renderer?.SensorOf(index);
-        note = e.Sensor == null ? "No sensor chosen yet." :
-          bound == null ? "The sensor \"" + e.Sensor + "\" is not on this PC; the element shows a dash." :
-          "Shows " + bound.Hardware?.Name + " › " + bound.Name + ".";
+        note = e.Sensor == null ? Tr("No sensor chosen yet.") :
+          bound == null ? TrF("The sensor \"{0}\" is not on this PC; the element shows a dash.", e.Sensor) :
+          TrF("Shows {0} › {1}.", bound.Hardware?.Name, bound.Name);
       }
       Title(TypeTitle(e.Type), note);
       FourNumbers(e);
       if (e.UsesSensor)
-        ButtonRow("Sensor", e.Sensor?.ToString() ?? "None", () => designer.ChooseSensor(e));
+        ButtonRow(Tr("Sensor"), e.Sensor?.ToString() ?? Tr("None"), () => designer.ChooseSensor(e));
 
       switch (e.Type) {
         case PanelElementType.Text:
-          TextRow("Text", e.Text ?? "", t => e.Text = t);
+          TextRow(Tr("Text"), e.Text ?? "", t => e.Text = t);
           TextStyle(e, true);
-          ColorRow("Text colour", e.Color, c => e.Color = c ?? "@text", false);
+          ColorRow(Tr("Text colour"), e.Color, c => e.Color = c ?? "@text", false);
           Frame(e);
           break;
         case PanelElementType.Value:
           ValueFormat(e);
           TextStyle(e, true);
-          ColorRow("Colour", e.Color, c => e.Color = c ?? "@text", false);
+          ColorRow(Tr("Colour"), e.Color, c => e.Color = c ?? "@text", false);
           Thresholds(e);
           Frame(e);
           break;
         case PanelElementType.Bar:
           Range(e);
-          NumberRow("Segments (0 for a solid bar)", e.Segments, v => e.Segments = (int)v, 0, 100);
-          ToggleRow("Fill upward", e.Vertical, v => e.Vertical = v);
-          ColorRow("Lit colour", e.Color, c => e.Color = c ?? "@signal", false);
-          ColorRow("Track", e.Fill, c => e.Fill = c, true);
-          ColorRow("Border", e.Border, c => e.Border = c, true);
+          NumberRow(Tr("Segments (0 for a solid bar)"), e.Segments, v => e.Segments = (int)v, 0, 100);
+          ToggleRow(Tr("Fill upward"), e.Vertical, v => e.Vertical = v);
+          ColorRow(Tr("Lit colour"), e.Color, c => e.Color = c ?? "@signal", false);
+          ColorRow(Tr("Track"), e.Fill, c => e.Fill = c, true);
+          ColorRow(Tr("Border"), e.Border, c => e.Border = c, true);
           Thresholds(e);
           break;
         case PanelElementType.Gauge:
-          TextRow("Caption", e.Text ?? "", t => e.Text = t.Length == 0 ? null : t);
+          TextRow(Tr("Caption"), e.Text ?? "", t => e.Text = t.Length == 0 ? null : t);
           Range(e);
-          NumberRow("Arc thickness (0 for automatic)", e.Thickness, v => e.Thickness = v, 0, 400);
+          NumberRow(Tr("Arc thickness (0 for automatic)"), e.Thickness, v => e.Thickness = v, 0, 400);
           ValueFormat(e);
           TextStyle(e, false);
-          ColorRow("Arc colour", e.Color, c => e.Color = c ?? "@signal", false);
-          ColorRow("Track", e.Fill, c => e.Fill = c, true);
+          ColorRow(Tr("Arc colour"), e.Color, c => e.Color = c ?? "@signal", false);
+          ColorRow(Tr("Track"), e.Fill, c => e.Fill = c, true);
           Thresholds(e);
           break;
         case PanelElementType.Graph:
-          TextRow("Caption", e.Text ?? "", t => e.Text = t.Length == 0 ? null : t);
-          NumberRow("History (seconds)", e.Seconds, v => e.Seconds = (int)v, 5, PanelDocument.MaxSeconds);
-          Range(e, "Min and max equal: the range follows the readings.");
-          NumberRow("Line thickness", e.Thickness, v => e.Thickness = v, 0, 40);
+          TextRow(Tr("Caption"), e.Text ?? "", t => e.Text = t.Length == 0 ? null : t);
+          NumberRow(Tr("History (seconds)"), e.Seconds, v => e.Seconds = (int)v, 5, PanelDocument.MaxSeconds);
+          Range(e, Tr("Min and max equal: the range follows the readings."));
+          NumberRow(Tr("Line thickness"), e.Thickness, v => e.Thickness = v, 0, 40);
           TextStyle(e, false);
-          ColorRow("Line colour", e.Color, c => e.Color = c ?? "@signal", false);
+          ColorRow(Tr("Line colour"), e.Color, c => e.Color = c ?? "@signal", false);
           Thresholds(e);
           Frame(e);
           break;
         case PanelElementType.Image:
-          ButtonRow("Image (PNG)", e.Image ?? "None", () => designer.ChooseImage(e));
+          ButtonRow(Tr("Image (PNG)"), e.Image ?? Tr("None"), () => designer.ChooseImage(e));
           break;
         case PanelElementType.Clock:
-          ComboRow("Format", e.Text ?? "HH:mm", PanelFormat.ClockPresets, t => {
+          ComboRow(Tr("Format"), e.Text ?? "HH:mm", PanelFormat.ClockPresets, t => {
             if (PanelFormat.IsValidClockFormat(t))
               e.Text = t;
           });
           TextStyle(e, true);
-          ColorRow("Colour", e.Color, c => e.Color = c ?? "@text", false);
+          ColorRow(Tr("Colour"), e.Color, c => e.Color = c ?? "@text", false);
           Frame(e);
           break;
         case PanelElementType.Group:
-          TextRow("Title", e.Text ?? "", t => e.Text = t.Length == 0 ? null : t);
-          NumberRow("Title size", e.FontSize, v => e.FontSize = v, 4, 200);
-          ColorRow("Title colour", e.Color, c => e.Color = c ?? "@caption", false);
+          TextRow(Tr("Title"), e.Text ?? "", t => e.Text = t.Length == 0 ? null : t);
+          NumberRow(Tr("Title size"), e.FontSize, v => e.FontSize = v, 4, 200);
+          ColorRow(Tr("Title colour"), e.Color, c => e.Color = c ?? "@caption", false);
           Frame(e);
           break;
       }
       Gap();
-      ToggleRow("Hidden", e.Hidden, v => e.Hidden = v);
-      ToggleRow("Locked", e.Locked, v => e.Locked = v);
+      ToggleRow(Tr("Hidden"), e.Hidden, v => e.Hidden = v);
+      ToggleRow(Tr("Locked"), e.Locked, v => e.Locked = v);
     }
 
     private void TextStyle(PanelElement e, bool align) {
-      ComboRow("Font", e.Font, FontRoles, t => { if (t.Trim().Length > 0 && t.Length <= 64) e.Font = t.Trim(); });
-      NumberRow("Font size (px)", e.FontSize, v => e.FontSize = v, 4, 600);
-      ToggleRow("Bold", e.Bold, v => e.Bold = v);
+      ComboRow(Tr("Font"), e.Font, FontRoles, t => { if (t.Trim().Length > 0 && t.Length <= 64) e.Font = t.Trim(); });
+      NumberRow(Tr("Font size (px)"), e.FontSize, v => e.FontSize = v, 4, 600);
+      ToggleRow(Tr("Bold"), e.Bold, v => e.Bold = v);
       if (align)
-        SegmentRow("Align", new[] { "Left", "Centre", "Right" }, Array.IndexOf(Aligns, e.Align), i => e.Align = Aligns[i]);
+        SegmentRow(Tr("Align"), new[] { Tr("Left"), Tr("Centre"), Tr("Right") }, Array.IndexOf(Aligns, e.Align), i => e.Align = Aligns[i]);
     }
 
     private void ValueFormat(PanelElement e) {
-      ComboRow("Decimals", e.Decimals < 0 ? "auto" : e.Decimals.ToString(CultureInfo.InvariantCulture), Decimals,
+      ComboRow(Tr("Decimals"), e.Decimals < 0 ? "auto" : e.Decimals.ToString(CultureInfo.InvariantCulture), Decimals,
         t => e.Decimals = t == "auto" ? -1 : int.Parse(t, CultureInfo.InvariantCulture), false);
-      ComboRow("Unit", e.Unit, Units, t => { if (t.Length <= 16) e.Unit = t.Length == 0 ? "none" : t; });
+      ComboRow(Tr("Unit"), e.Unit, Units, t => { if (t.Length <= 16) e.Unit = t.Length == 0 ? "none" : t; });
     }
 
     private void Range(PanelElement e, string? note = null) {
-      Caption(note == null ? "Scale (in the sensor's unit, °C for temperatures)" : note);
+      Caption(note == null ? Tr("Scale (in the sensor's unit, °C for temperatures)") : note);
       int w = (RowWidth - Px(8)) / 2;
       ModernTextField Make(float value, Action<float> set, int index, string name) {
         ModernTextField f = new ModernTextField { Theme = Theme, SurfaceColor = Theme.Surface, Text = Format(value),
@@ -524,19 +525,19 @@ namespace OpenHardwareMonitor.GUI.Panels {
         rows.Add(f);
         return f;
       }
-      Make(e.Min, v => e.Min = v, 0, "minimum");
-      Make(e.Max, v => e.Max = v, 1, "maximum");
+      Make(e.Min, v => e.Min = v, 0, Tr("minimum"));
+      Make(e.Max, v => e.Max = v, 1, Tr("maximum"));
       y += Px(32);
       Gap();
     }
 
     private void Thresholds(PanelElement e) {
-      TextRow("Colour thresholds (sensor unit)", PanelColor.FormatThresholds(e.Thresholds), t => {
+      TextRow(Tr("Colour thresholds (sensor unit)"), PanelColor.FormatThresholds(e.Thresholds), t => {
         if (PanelColor.TryParseThresholds(t, out List<PanelThreshold> list, out _))
           e.Thresholds = list;
       }, "70 @warm; 85 @hot");
       Label hint = new Label {
-        Text = "A number and a colour each; the last one reached wins. \"<20 @hot\" warns below.",
+        Text = Tr("A number and a colour each; the last one reached wins. \"<20 @hot\" warns below."),
         ForeColor = Theme.TextTertiary, AutoSize = false, BackColor = Color.Transparent,
         Font = Theme.CreateFont(Theme.TextFamily, 8.5f, FontStyle.Regular, DeviceDpi)
       };
@@ -547,22 +548,22 @@ namespace OpenHardwareMonitor.GUI.Panels {
     }
 
     private void Frame(PanelElement e) {
-      ColorRow("Fill", e.Fill, c => e.Fill = c, true);
-      ColorRow("Border", e.Border, c => e.Border = c, true);
+      ColorRow(Tr("Fill"), e.Fill, c => e.Fill = c, true);
+      ColorRow(Tr("Border"), e.Border, c => e.Border = c, true);
     }
 
     // ---- Several ----
 
     private void BuildMany(List<PanelElement> selection) {
-      Title(selection.Count + " elements", "Align them with the Align menu, move them together on the canvas, " +
-        "or set a colour for all of them.");
-      ColorRow("Colour of all", selection[0].Color, c => {
+      Title(TrN(selection.Count, "{0} element", "{0} elements"), Tr("Align them with the Align menu, move them together on the canvas, " +
+        "or set a colour for all of them."));
+      ColorRow(Tr("Colour of all"), selection[0].Color, c => {
         if (c != null)
           foreach (PanelElement e in selection)
             e.Color = c;
       }, false);
-      ToggleRow("Hidden", selection.TrueForAll(e => e.Hidden), v => selection.ForEach(e => e.Hidden = v));
-      ToggleRow("Locked", selection.TrueForAll(e => e.Locked), v => selection.ForEach(e => e.Locked = v));
+      ToggleRow(Tr("Hidden"), selection.TrueForAll(e => e.Hidden), v => selection.ForEach(e => e.Hidden = v));
+      ToggleRow(Tr("Locked"), selection.TrueForAll(e => e.Locked), v => selection.ForEach(e => e.Locked = v));
     }
 
     protected override void OnPaintBackground(PaintEventArgs e) {

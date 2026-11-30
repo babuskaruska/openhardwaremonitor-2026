@@ -48,7 +48,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
     public SensorPanelWindow(bool windowed, Rectangle bounds, bool topMost) {
       this.windowed = windowed;
       invalidate = InvalidateArea;
-      Text = "Sensor panel";
+      Text = Tr("Sensor panel");
       ShowIcon = false;
       StartPosition = FormStartPosition.Manual;
       AutoScaleMode = AutoScaleMode.None;

@@ -78,17 +78,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       stateCard.ActionClicked += delegate { stateAction?.Invoke(); };
       accessCard = new HealthMessageCard {
         Visible = false,
-        Title = "Processor temperatures need full sensor access",
-        Body = "Windows only lets OHM Bench read the processor and motherboard temperatures " +
+        Title = Tr("Processor temperatures need full sensor access"),
+        Body = Tr("Windows only lets OHM Bench read the processor and motherboard temperatures " +
           "through the PawnIO driver. Until it is set up, the processor and the room temperature are not " +
-          "learned. Graphics cards and drives are learned as usual.",
-        ActionText = "Set up"
+          "learned. Graphics cards and drives are learned as usual."),
+        ActionText = Tr("Set up")
       };
       accessCard.ActionClicked += delegate { SetUpAccessRequested?.Invoke(this, EventArgs.Empty); };
       footer = new HealthFooter { Visible = false };
       footer.BaselineClicked += delegate { NewBaselineRequested?.Invoke(this, null); };
 
-      viewPicker = new SegmentedControl { Items = new[] { "Modules", "Map" }, SelectedIndex = 0, AccessibleName = "View" };
+      viewPicker = new SegmentedControl { Items = new[] { Tr("Modules"), Tr("Map") }, SelectedIndex = 0, AccessibleName = Tr("View") };
       viewPicker.SelectedIndexChanged += delegate { ShowMap(viewPicker.SelectedIndex == 1); };
       map = new ThermalMapView { Visible = false };
       map.LayoutChanged += delegate { LayoutContent(); };
@@ -203,11 +203,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>While the history is still being read.</summary>
     public void ShowStarting() {
       report = null;
-      header.SetLamp("Starting", HealthLamp.Neutral);
+      header.SetLamp(Tr("Starting"), HealthLamp.Neutral);
       header.Room = null;
       header.Caveat = null;
       header.Problem = null;
-      SetState("Reading what was learned", "Cooling health is loading its history. This takes a moment.", null, null);
+      SetState(Tr("Reading what was learned"), Tr("Cooling health is loading its history. This takes a moment."), null, null);
       Show(accessCard, false);
       Show(footer, false);
       SyncCards(Array.Empty<ComponentHealth>(), null);
@@ -224,17 +224,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       UpdateHeader(value, present);
 
       if (!value.Enabled) {
-        SetState("Learning is off", "Turn it on to learn how warm each part runs and to hear when cooling gets " +
-          "worse. What was learned so far is kept.", "Turn on", () => TurnOnRequested?.Invoke(this, EventArgs.Empty));
+        SetState(Tr("Learning is off"), Tr("Turn it on to learn how warm each part runs and to hear when cooling gets " +
+          "worse. What was learned so far is kept."), Tr("Turn on"), () => TurnOnRequested?.Invoke(this, EventArgs.Empty));
       } else if (present.Count == 0) {
-        SetState("Nothing learned yet", "Cooling health starts as soon as the processor, graphics card or drives " +
-          "report temperatures. It learns quietly in the background; there is nothing to set up.", null, null);
+        SetState(Tr("Nothing learned yet"), Tr("Cooling health starts as soon as the processor, graphics card or drives " +
+          "report temperatures. It learns quietly in the background; there is nothing to set up."), null, null);
       } else if (present.All(c => !c.Learning.Ready)) {
         int days = present[0].Learning.RequiredDays;
-        SetState("Learning your normal", "For the first " + HealthText.Count(days, "day", "days") + ", cooling " +
+        SetState(Tr("Learning your normal"), TrN(days, "For the first {0} day, cooling " +
           "health learns how warm each part runs at idle, light, medium and heavy load. A day counts once a load " +
           "level has 20 minutes of steady use (10 minutes for medium and heavy). Later weeks are compared with this " +
-          "baseline, and any change shows here.", null, null);
+          "baseline, and any change shows here.", "For the first {0} days, cooling " +
+          "health learns how warm each part runs at idle, light, medium and heavy load. A day counts once a load " +
+          "level has 20 minutes of steady use (10 minutes for medium and heavy). Later weeks are compared with this " +
+          "baseline, and any change shows here."), null, null);
       } else {
         SetState(null, null, null, null);
       }
@@ -261,30 +264,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int worse = present.Count(c => c.Verdict == CoolingVerdict.Worse);
       int watch = present.Count(c => c.Verdict == CoolingVerdict.Watch);
       if (!value.Enabled) {
-        header.SetLamp("Off", HealthLamp.Neutral);
+        header.SetLamp(Tr("Off"), HealthLamp.Neutral);
       } else if (worse > 0) {
-        header.SetLamp(worse.ToString(System.Globalization.CultureInfo.CurrentCulture) + " worse" +
-          (watch > 0 ? "  ·  " + watch.ToString(System.Globalization.CultureInfo.CurrentCulture) + " to watch" : ""),
+        header.SetLamp(TrF("{0} worse", worse.ToString(System.Globalization.CultureInfo.CurrentCulture)) +
+          (watch > 0 ? "  ·  " + TrF("{0} to watch", watch.ToString(System.Globalization.CultureInfo.CurrentCulture)) : ""),
           HealthLamp.Hot);
       } else if (watch > 0) {
-        header.SetLamp(watch.ToString(System.Globalization.CultureInfo.CurrentCulture) + " to watch", HealthLamp.Warm);
+        header.SetLamp(TrF("{0} to watch", watch.ToString(System.Globalization.CultureInfo.CurrentCulture)), HealthLamp.Warm);
       } else if (present.Any(c => c.Verdict == CoolingVerdict.Good)) {
-        header.SetLamp("All good", HealthLamp.Good);
+        header.SetLamp(Tr("All good"), HealthLamp.Good);
       } else if (present.Count > 0) {
         int days = present.Max(c => c.Learning.Ready ? c.Learning.RequiredDays : c.Learning.BaselineDays);
         int required = present[0].Learning.RequiredDays;
-        header.SetLamp("Learning  ·  " + days.ToString(System.Globalization.CultureInfo.CurrentCulture) + " of " +
-          required.ToString(System.Globalization.CultureInfo.CurrentCulture) + " days", HealthLamp.Neutral);
+        header.SetLamp(Tr("Learning") + "  ·  " + string.Format(System.Globalization.CultureInfo.CurrentCulture,
+          TrNFormat(required, "{0} of {1} day", "{0} of {1} days"), days, required), HealthLamp.Neutral);
       } else {
-        header.SetLamp("Learning", HealthLamp.Neutral);
+        header.SetLamp(Tr("Learning"), HealthLamp.Neutral);
       }
 
-      header.Room = value.AmbientKnown ? "Room temperature from " + value.AmbientSensorName : null;
+      header.Room = value.AmbientKnown ? TrF("Room temperature from {0}", value.AmbientSensorName) : null;
       header.Caveat = present.Count > 0 && !value.AmbientKnown
-        ? "Room temperature is not measured on this board, so summer and winter can look like a change."
+        ? Tr("Room temperature is not measured on this board, so summer and winter can look like a change.")
         : null;
       header.Problem = value.LoadProblem != null
-        ? "The learned history could not be read, so learning started over." : null;
+        ? Tr("The learned history could not be read, so learning started over.") : null;
     }
 
     private void SetState(string? title, string? body, string? action, Action? onAction) {
@@ -345,10 +348,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// when what they show changed.
     /// </summary>
     public void ShowExtras(DriveWearReport? drives, ThrottleReport? throttling, bool fullAccess) {
-      drivesHeading.Set("Drives", "Learns how much you write to each SSD a day and forecasts how long its rated " +
-        "endurance lasts. Warns when media errors appear or spare blocks run low.");
-      throttleHeading.Set("Throttling", "Notes every time the processor or graphics card is held back: by heat, " +
-        "a power or current limit, or the motherboard, with the program that was running.");
+      drivesHeading.Set(Tr("Drives"), Tr("Learns how much you write to each SSD a day and forecasts how long its rated " +
+        "endurance lasts. Warns when media errors appear or spare blocks run low."));
+      throttleHeading.Set(Tr("Throttling"), Tr("Notes every time the processor or graphics card is held back: by heat, " +
+        "a power or current limit, or the motherboard, with the program that was running."));
       List<HealthBlock> blocks = new List<HealthBlock>();
       List<DriveWear> shownDrives = new List<DriveWear>();
       if (drives != null && drives.Enabled)
@@ -595,10 +598,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
     // The tab is Health, and the page holds cooling, drive wear and throttling.
-    private const string TitleText = "Health";
-    private const string SubtitleText =
+    private static string TitleText => Tr("Health");
+    private static string SubtitleText => Tr(
       "Learns how warm each part runs at each load and tells you when cooling gets worse; drive wear and " +
-      "throttling are below.";
+      "throttling are below.");
 
     private Theme theme = Theme.Current;
     private int fontDpi;
@@ -939,7 +942,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       SetStyle(ControlStyles.Selectable, false);
       TabStop = false;
-      baseline = new ModernButton { Text = "Cleaned the whole PC? Set a new baseline for all parts" };
+      baseline = new ModernButton { Text = Tr("Cleaned the whole PC? Set a new baseline for all parts") };
       baseline.Click += delegate { BaselineClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(baseline);
     }
@@ -959,20 +962,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public void Bind(CoolingReport report, bool anyPresent) {
       string since = report.FirstDate.HasValue
-        ? "Learning since " + HealthText.Date(report.FirstDate.Value) + "  ·  " +
-          HealthText.Count(report.DaysRecorded, "day", "days") + " recorded. "
+        ? TrF("Learning since {0}", HealthText.Date(report.FirstDate.Value)) + "  ·  " +
+          TrN(report.DaysRecorded, "{0} day recorded.", "{0} days recorded.") + " "
         : "";
-      text = since + "Everything learned stays on this PC, in cooling-history.json in the data folder. " +
+      text = since + Tr("Everything learned stays on this PC, in cooling-history.json in the data folder.") + " " +
         (report.AmbientKnown
-          ? "Comparisons use steady minutes only, measured above room temperature, so a warm day or a heavy " +
-            "game is not mistaken for worse cooling."
-          : "Comparisons use steady minutes only, and each part is compared with the others, so a warm day " +
-            "or a heavy game is not mistaken for worse cooling.");
+          ? Tr("Comparisons use steady minutes only, measured above room temperature, so a warm day or a heavy " +
+            "game is not mistaken for worse cooling.")
+          : Tr("Comparisons use steady minutes only, and each part is compared with the others, so a warm day " +
+            "or a heavy game is not mistaken for worse cooling."));
       List<string> names = new List<string>();
       foreach (ComponentHealth c in report.Components)
         if (!c.IsPresent)
-          names.Add(c.Name + " (last seen " + HealthText.Date(c.LastSeenUtc.ToLocalTime()) + ")");
-      gone = names.Count > 0 ? "Remembered, not in this PC now: " + string.Join(", ", names) + "." : null;
+          names.Add(TrF("{0} (last seen {1})", c.Name, HealthText.Date(c.LastSeenUtc.ToLocalTime())));
+      gone = names.Count > 0 ? TrF("Remembered, not in this PC now: {0}.", string.Join(", ", names)) : null;
       showBaseline = anyPresent && report.Enabled;
       baseline.Visible = showBaseline;
       Invalidate();

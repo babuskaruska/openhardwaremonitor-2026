@@ -77,13 +77,13 @@ namespace OpenHardwareMonitor.GUI.Widgets {
 
     public static string KindName(WidgetKind kind) {
       switch (kind) {
-        case WidgetKind.Cpu: return "Processor";
-        case WidgetKind.Gpu: return "Graphics";
-        case WidgetKind.Memory: return "Memory";
-        case WidgetKind.Disk: return "Drive";
-        case WidgetKind.Network: return "Network";
-        case WidgetKind.Power: return "PC power and cost";
-        default: return "Sensors";
+        case WidgetKind.Cpu: return Tr("Processor");
+        case WidgetKind.Gpu: return Tr("Graphics");
+        case WidgetKind.Memory: return Tr("Memory");
+        case WidgetKind.Disk: return Tr("Drive");
+        case WidgetKind.Network: return Tr("Network");
+        case WidgetKind.Power: return Tr("PC power and cost");
+        default: return Tr("Sensors");
       }
     }
 
@@ -101,24 +101,24 @@ namespace OpenHardwareMonitor.GUI.Widgets {
     }
 
     public static string SizeName(WidgetSize size) {
-      return size == WidgetSize.Compact ? "Compact" : size == WidgetSize.Large ? "Large" : "Normal";
+      return size == WidgetSize.Compact ? Tr("Compact") : size == WidgetSize.Large ? Tr("Large") : Tr("Normal");
     }
 
     public static string ThemeName(WidgetTheme theme) {
-      return theme == WidgetTheme.Dark ? "Dark" : theme == WidgetTheme.Light ? "Light" : "Auto";
+      return theme == WidgetTheme.Dark ? Tr("Dark") : theme == WidgetTheme.Light ? Tr("Light") : Tr("Auto");
     }
 
     /// <summary>"Compact · dark · on top · 80 %", for the list in Settings.</summary>
     public string Summary() {
       string text = SizeName(Size) + "  ·  " + ThemeName(Theme).ToLowerInvariant() +
-        (Transparent ? ", no background" : "") + "  ·  " +
-        (Layer == WidgetLayer.OnTop ? "on top of windows" : "on the desktop");
+        (Transparent ? Tr(", no background") : "") + "  ·  " +
+        (Layer == WidgetLayer.OnTop ? Tr("on top of windows") : Tr("on the desktop"));
       if (Opacity < 100)
         text += "  ·  " + Opacity.ToString(CultureInfo.CurrentCulture) + " %";
       if (Locked)
-        text += "  ·  locked";
+        text += "  ·  " + Tr("locked");
       if (Kind == WidgetKind.Custom)
-        text += "  ·  " + (Sensors.Count == 1 ? "1 sensor" : Sensors.Count.ToString(CultureInfo.CurrentCulture) + " sensors");
+        text += "  ·  " + TrN(Sensors.Count, "{0} sensor", "{0} sensors");
       return text;
     }
   }

@@ -50,7 +50,7 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       this.topMost = topMost;
       this.clickThrough = clickThrough;
       CreateParams cp = new CreateParams {
-        Caption = "OHM Bench widget",
+        Caption = Tr("OHM Bench widget"),
         X = location.X,
         Y = location.Y,
         Width = 1,

@@ -168,26 +168,26 @@ namespace OpenHardwareMonitor.GUI.Panels {
     public static string Describe(Screen screen) {
       string name = screen.DeviceName.TrimStart('\\', '.');
       if (name.StartsWith("DISPLAY", StringComparison.OrdinalIgnoreCase))
-        name = "Display " + name.Substring(7);
-      return name + " · " + screen.Bounds.Width + " × " + screen.Bounds.Height + (screen.Primary ? " · main" : "");
+        name = TrF("Display {0}", name.Substring(7));
+      return name + " · " + screen.Bounds.Width + " × " + screen.Bounds.Height + (screen.Primary ? " · " + Tr("main") : "");
     }
 
     public string DescribeScreen() {
       string name = ScreenName;
       if (name == WindowScreen)
-        return "In a window";
+        return Tr("In a window");
       if (name.Length == 0)
-        return "Not chosen";
+        return Tr("Not chosen");
       Screen? screen = FindScreen(name, settings.GetValue(KeyScreenSize, null!));
-      return screen != null ? Describe(screen) : "Not connected (" + name.TrimStart('\\', '.') + ")";
+      return screen != null ? Describe(screen) : TrF("Not connected ({0})", name.TrimStart('\\', '.'));
     }
 
     public string DescribePanel() {
       string key = PanelKey;
       foreach (PanelEntry entry in Store.List())
         if (entry.Key == key)
-          return entry.Name + " · " + entry.Width + " × " + entry.Height + (entry.ReadyMade ? " · ready-made" : "");
-      return "Missing (" + key + ")";
+          return (entry.ReadyMade ? Tr(entry.Name) : entry.Name) + " · " + entry.Width + " × " + entry.Height + (entry.ReadyMade ? " · " + Tr("ready-made") : "");
+      return TrF("Missing ({0})", key);
     }
 
     // ---- Opening and closing ----
@@ -213,7 +213,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
         document = Store.Load(PanelKey);
       } catch (Exception ex) when (ex is PanelFormatException || ex is IOException ||
         ex is UnauthorizedAccessException) {
-        Problem = "The panel could not be read: " + ex.Message;
+        Problem = TrF("The panel could not be read: {0}", ex.Message);
         ApplicationLog.Warning("Sensor panel: " + Problem);
         StateChanged?.Invoke(this, EventArgs.Empty);
         return false;
@@ -225,15 +225,15 @@ namespace OpenHardwareMonitor.GUI.Panels {
         bounds = screen.Bounds;
       } else {
         if (!windowed && !userAsked) {
-          Problem = ScreenName.Length == 0 ? "Choose the screen for the panel." :
-            "The panel's screen is not connected.";
+          Problem = ScreenName.Length == 0 ? Tr("Choose the screen for the panel.") :
+            Tr("The panel's screen is not connected.");
           ApplicationLog.Info("Sensor panel not opened: " + Problem);
           StateChanged?.Invoke(this, EventArgs.Empty);
           return false;
         }
         if (!windowed)
-          Problem = ScreenName.Length == 0 ? "No screen is chosen, so the panel opened in a window." :
-            "The panel's screen is not connected, so the panel opened in a window.";
+          Problem = ScreenName.Length == 0 ? Tr("No screen is chosen, so the panel opened in a window.") :
+            Tr("The panel's screen is not connected, so the panel opened in a window.");
         windowed = true;
         Rectangle work = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
         float fit = Math.Min(1f, Math.Min(work.Width * 0.7f / document.Width, work.Height * 0.7f / document.Height));
@@ -299,7 +299,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
       if (screen == null) {
         // The display went away: close; it opens again with the app or from Settings.
         Close();
-        Problem = "The panel's screen was disconnected.";
+        Problem = Tr("The panel's screen was disconnected.");
         StateChanged?.Invoke(this, EventArgs.Empty);
         return;
       }

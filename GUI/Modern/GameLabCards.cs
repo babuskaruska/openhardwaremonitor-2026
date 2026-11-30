@@ -162,14 +162,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (present.Length > 0)
         parts.Add(present);
       if (!double.IsNaN(live.WallWatts))
-        parts.Add("PC " + GameLabText.Watts(live.WallWatts) + " (" + GameLabText.PerWatt(live.FpsPerWallWatt) + " FPS/W)");
+        parts.Add(TrF("PC {0} ({1} FPS/W)", GameLabText.Watts(live.WallWatts), GameLabText.PerWatt(live.FpsPerWallWatt)));
       if (!double.IsNaN(live.GpuWatts))
-        parts.Add("Graphics card " + GameLabText.Watts(live.GpuWatts) + " (" + GameLabText.PerWatt(live.FpsPerGpuWatt) + " FPS/W)");
+        parts.Add(TrF("Graphics card {0} ({1} FPS/W)", GameLabText.Watts(live.GpuWatts), GameLabText.PerWatt(live.FpsPerGpuWatt)));
       string? cost = GameLabText.Cost(live.Cost, live.Currency);
       if (live.KWh > 0)
-        parts.Add("So far " + EnergyText.Energy(live.KWh) + (cost != null ? ", " + cost : ""));
+        parts.Add(TrF("So far {0}", EnergyText.Energy(live.KWh)) + (cost != null ? ", " + cost : ""));
       if (live.GameProfileActive)
-        parts.Add("Game fan profile on");
+        parts.Add(Tr("Game fan profile on"));
       return string.Join("  ·  ", parts);
     }
 
@@ -209,7 +209,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     protected override void PaintContent(Graphics g, Rectangle clip) {
       int pad = S(Theme.ModulePadding);
       int inner = Width - 2 * pad;
-      string caption = "Now playing" + (live.SessionSeconds >= 60 ? "  ·  " + GameLabText.Duration(live.SessionSeconds) : "");
+      string caption = Tr("Now playing") + (live.SessionSeconds >= 60 ? "  ·  " + GameLabText.Duration(live.SessionSeconds) : "");
       Write(g, EnergyText.Caption(caption), CaptionFont, new Rectangle(left.X, left.Y, left.Width, CaptionFont.Height),
         Theme.Signal);
       Write(g, live.GameName ?? "", TitleFont, new Rectangle(left.X, left.Y + CaptionFont.Height + S(4), left.Width,
@@ -223,10 +223,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Theme.TextTertiary);
 
       (string Caption, string Value, string? Unit)[] cells = {
-        ("1 % low", GameLabText.Fps(live.Low1Fps), "FPS"),
-        ("0.1 % low", GameLabText.Fps(live.Low01Fps), "FPS"),
-        ("Frame time", GameLabText.Ms(live.FrameTimeMs), "ms"),
-        ("Average", GameLabText.Fps(live.AverageFps), "FPS")
+        (Tr("1 % low"), GameLabText.Fps(live.Low1Fps), "FPS"),
+        (Tr("0.1 % low"), GameLabText.Fps(live.Low01Fps), "FPS"),
+        (Tr("Frame time"), GameLabText.Ms(live.FrameTimeMs), "ms"),
+        (Tr("Average"), GameLabText.Fps(live.AverageFps), "FPS")
       };
       int cellWidth = left.Width / cellColumns;
       for (int i = 0; i < cells.Length; i++) {
@@ -251,8 +251,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void DrawFrameTimes(Graphics g) {
       Rectangle plot = new Rectangle(graph.X, graph.Y + CaptionFont.Height + S(6), graph.Width,
         graph.Height - CaptionFont.Height - S(6));
-      Write(g, EnergyText.Caption("Frame time, last " + live.FrameTimes.Length.ToString(CultureInfo.CurrentCulture) +
-        " frames"), CaptionFont, new Rectangle(graph.X, graph.Y, graph.Width, CaptionFont.Height), Theme.TextTertiary);
+      Write(g, EnergyText.Caption(TrN(live.FrameTimes.Length, "Frame time, last {0} frame", "Frame time, last {0} frames")), CaptionFont, new Rectangle(graph.X, graph.Y, graph.Width, CaptionFont.Height), Theme.TextTertiary);
       if (plot.Height < S(30))
         return;
       float[] frames = live.FrameTimes;
@@ -287,7 +286,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Keyboard: Tab reaches the table, the arrow keys choose a game (RowKeys.cs).
       SetStyle(ControlStyles.Selectable, true);
       TabStop = true;
-      AccessibleName = "Games";
+      AccessibleName = Tr("Games");
       AccessibleRole = AccessibleRole.List;
     }
 
@@ -340,9 +339,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     // Column: caption, logical width (0 = the rest), the narrowest table that shows it.
-    private static readonly (string Caption, int Width, int MinTable)[] Columns = {
-      ("Game", 0, 0), ("Sessions", 70, 900), ("Played", 96, 0), ("Average", 76, 0), ("1 % low", 70, 0),
-      ("FPS per watt", 96, 980), ("Cost", 76, 600)
+    private static (string Caption, int Width, int MinTable)[]? columns;
+
+    private static (string Caption, int Width, int MinTable)[] Columns => columns ??= new (string, int, int)[] {
+      (Tr("Game"), 0, 0), (Tr("Sessions"), 70, 900), (Tr("Played"), 96, 0), (Tr("Average"), 76, 0), (Tr("1 % low"), 70, 0),
+      (Tr("FPS per watt"), 96, 980), (Tr("Cost"), 76, 600)
     };
 
     protected override int Arrange(int width) {
@@ -380,7 +381,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       int pad = S(Theme.ModulePadding);
-      DrawHead(g, "Games", games.Count == 1 ? "1 game" : games.Count.ToString(CultureInfo.CurrentCulture) + " games",
+      DrawHead(g, Tr("Games"), TrN(games.Count, "{0} game", "{0} games"),
         pad, pad, Width - 2 * pad);
       foreach ((int index, int x, int w) in ColumnLayout(Width)) {
         string caption = EnergyText.Caption(Columns[index].Caption);
@@ -469,7 +470,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // Keyboard: Tab reaches the card, the arrow keys choose a session (RowKeys.cs).
       SetStyle(ControlStyles.Selectable, true);
       TabStop = true;
-      AccessibleName = "Sessions";
+      AccessibleName = Tr("Sessions");
     }
 
     protected override bool IsInputKey(Keys keyData) {
@@ -516,18 +517,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private (string Caption, string Value, string? Unit)[] Figures() {
       GameSessionRecord s = session!;
       return new (string, string, string?)[] {
-        ("Average", GameLabText.Fps(s.AverageFps), "FPS"),
-        ("1 % low", GameLabText.Fps(s.Low1Fps), "FPS"),
-        ("0.1 % low", GameLabText.Fps(s.Low01Fps), "FPS"),
-        ("Stability", GameLabText.Percent(s.Stability), null),
-        ("Per watt, PC", GameLabText.PerWatt(s.FpsPerWallWatt), "FPS/W"),
-        ("Per watt, graphics", GameLabText.PerWatt(s.FpsPerGpuWatt), "FPS/W"),
-        ("Energy", s.KWh > 0 ? EnergyText.EnergyParts(s.KWh).Number : "—", s.KWh > 0 ? EnergyText.EnergyParts(s.KWh).Unit : null),
-        ("Cost", GameLabText.Cost(s.Cost, s.Currency) ?? "—", null),
-        ("CPU, avg / max", Pair(s.CpuTemperature), "°C"),
-        ("GPU, avg / max", Pair(s.GpuTemperature), "°C"),
-        ("GPU power", GameLabText.Fps(s.GpuPower.Average), "W"),
-        ("Throttled", Throttled(s), null)
+        (Tr("Average"), GameLabText.Fps(s.AverageFps), "FPS"),
+        (Tr("1 % low"), GameLabText.Fps(s.Low1Fps), "FPS"),
+        (Tr("0.1 % low"), GameLabText.Fps(s.Low01Fps), "FPS"),
+        (Tr("Stability"), GameLabText.Percent(s.Stability), null),
+        (Tr("Per watt, PC"), GameLabText.PerWatt(s.FpsPerWallWatt), "FPS/W"),
+        (Tr("Per watt, graphics"), GameLabText.PerWatt(s.FpsPerGpuWatt), "FPS/W"),
+        (Tr("Energy"), s.KWh > 0 ? EnergyText.EnergyParts(s.KWh).Number : "—", s.KWh > 0 ? EnergyText.EnergyParts(s.KWh).Unit : null),
+        (Tr("Cost"), GameLabText.Cost(s.Cost, s.Currency) ?? "—", null),
+        (Tr("CPU, avg / max"), Pair(s.CpuTemperature), "°C"),
+        (Tr("GPU, avg / max"), Pair(s.GpuTemperature), "°C"),
+        (Tr("GPU power"), GameLabText.Fps(s.GpuPower.Average), "W"),
+        (Tr("Throttled"), Throttled(s), null)
       };
     }
 
@@ -539,7 +540,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       double total = 0;
       foreach (double v in s.ThrottleSeconds.Values)
         total += v;
-      return total <= 0 ? "No" : GameLabText.Duration(total);
+      return total <= 0 ? Tr("No") : GameLabText.Duration(total);
     }
 
     protected override int Arrange(int width) {
@@ -577,12 +578,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int pad = S(Theme.ModulePadding);
       int inner = Width - 2 * pad;
       if (game == null || session == null) {
-        DrawHead(g, "Sessions", "Choose a game above", pad, pad, inner);
+        DrawHead(g, Tr("Sessions"), Tr("Choose a game above"), pad, pad, inner);
         return;
       }
-      DrawHead(g, game.Name, (game.Sessions == 1 ? "1 session" : game.Sessions.ToString(CultureInfo.CurrentCulture) +
-        " sessions") + "  ·  " + GameLabText.Duration(game.Seconds) + " played  ·  this session " +
-        GameLabText.When(session.StartUtc, nowUtc), pad, pad, inner);
+      DrawHead(g, game.Name, TrN(game.Sessions, "{0} session", "{0} sessions") + "  ·  " +
+        TrF("{0} played", GameLabText.Duration(game.Seconds)) + "  ·  " +
+        TrF("this session {0}", GameLabText.When(session.StartUtc, nowUtc)), pad, pad, inner);
       DrawChart(g);
 
       int columnWidth = inner / figureColumns;
@@ -599,7 +600,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         y = DrawHint(g, hint, pad, y, inner) + S(12);
 
       Rule(g, listTop - S(12), pad, Width - pad);
-      Write(g, EnergyText.Caption("Latest sessions"), CaptionFont, new Point(pad, listTop), Theme.TextTertiary);
+      Write(g, EnergyText.Caption(Tr("Latest sessions")), CaptionFont, new Point(pad, listTop), Theme.TextTertiary);
       for (int i = 0; i < sessionRows.Count; i++) {
         (Rectangle row, GameSessionRecord r) = sessionRows[i];
         bool isSelected = ReferenceEquals(r, session);
@@ -620,7 +621,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void DrawChart(Graphics g) {
       GameTimeline t = session!.Timeline;
       if (t.Count < 2) {
-        Write(g, "Too short for a chart.", BodyFont, new Point(chart.X, chart.Y), Theme.TextTertiary);
+        Write(g, Tr("Too short for a chart."), BodyFont, new Point(chart.X, chart.Y), Theme.TextTertiary);
         return;
       }
       double max = 0;
@@ -650,12 +651,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Write(g, caption, CaptionFont, new Point(x, legend.Y), Theme.TextTertiary);
         x += Measure(caption, CaptionFont).Width + S(18);
       }
-      Key(Theme.Signal, "Frame rate");
+      Key(Theme.Signal, Tr("Frame rate"));
       if (!double.IsNaN(tMin))
         Key(temperature, "GPU " + GameLabText.Fps(tMin) + "–" + GameLabText.Fps(tMax) + " °C");
       if (!double.IsNaN(wMin))
-        Key(power, "PC " + GameLabText.Fps(wMin) + "–" + GameLabText.Fps(wMax) + " W");
-      string span = "Every " + GameLabText.Duration(t.StepSeconds);
+        Key(power, TrF("PC {0}", GameLabText.Fps(wMin) + "–" + GameLabText.Fps(wMax) + " W"));
+      string span = TrF("Every {0}", GameLabText.Duration(t.StepSeconds));
       TextRight(g, EnergyText.Caption(span), CaptionFont, legend.Right, legend.Y, Theme.TextTertiary);
     }
 

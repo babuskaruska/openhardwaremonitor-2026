@@ -124,11 +124,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float left = P(44), right = P(CanvasWidth - 44);
         Mark.Draw(g, new RectangleF(left, P(42), P(30), P(30)));
         TextRenderer.DrawText(g, "OHM Bench", brand, new Point(I(84), I(41)), t.Text, Flags);
-        TextRenderer.DrawText(g, "PC HEALTH REPORT", caption, new Point(I(84), I(41) + brand.Height + I(1)), t.TextTertiary, Flags);
-        string number = "No. " + r.Id;
+        TextRenderer.DrawText(g, Tr("PC HEALTH REPORT"), caption, new Point(I(84), I(41) + brand.Height + I(1)), t.TextTertiary, Flags);
+        string number = TrF("No. {0}", r.Id);
         Size numberSize = TextRenderer.MeasureText(number, mono, Size.Empty, Flags);
         TextRenderer.DrawText(g, number, mono, new Point((int)right - numberSize.Width, I(43)), t.TextSecondary, Flags);
-        string made = "MADE " + r.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture).ToUpperInvariant();
+        string made = TrF("MADE {0}", r.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", EnergyText.DateCulture)).ToUpper(EnergyText.DateCulture);
         Size madeSize = TextRenderer.MeasureText(made, caption, Size.Empty, Flags);
         TextRenderer.DrawText(g, made, caption, new Point((int)right - madeSize.Width, I(43) + mono.Height + I(3)), t.TextTertiary, Flags);
 
@@ -140,7 +140,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Rectangle lineBounds = new Rectangle((int)left, (int)(vy + title.Height + P(6)), (int)(right - left), sentence.Height * 2);
         TextRenderer.DrawText(g, r.OverallText, sentence, lineBounds, t.TextSecondary, (Flags & ~TextFormatFlags.SingleLine) |
           TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-        string basis = "EVERY CHECK BELOW SHOWS HOW SURE IT IS. MEASURED READINGS ARE KEPT APART FROM ESTIMATES.";
+        string basis = Tr("EVERY CHECK BELOW SHOWS HOW SURE IT IS. MEASURED READINGS ARE KEPT APART FROM ESTIMATES.");
         TextRenderer.DrawText(g, basis, caption, new Point((int)left, (int)(vy + title.Height + P(6) + sentence.Height * 2 + P(6))),
           t.TextTertiary, Flags);
 
@@ -151,9 +151,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float columnWidth = (right - left - gap) / 2;
         float rowHeight = P(25);
         float headY = top + P(16);
-        TextRenderer.DrawText(g, "THIS PC", caption, new Point((int)left, (int)headY), t.TextTertiary, Flags);
+        TextRenderer.DrawText(g, Tr("THIS PC"), caption, new Point((int)left, (int)headY), t.TextTertiary, Flags);
         float rightColumn = left + columnWidth + gap;
-        TextRenderer.DrawText(g, "CHECKS", caption, new Point((int)rightColumn, (int)headY), t.TextTertiary, Flags);
+        TextRenderer.DrawText(g, Tr("CHECKS"), caption, new Point((int)rightColumn, (int)headY), t.TextTertiary, Flags);
         float y0 = headY + caption.Height + P(8);
         Pen hair = PaintCache.Pen(Theme.Blend(t.Surface, t.Border, 0.8f), Math.Max(1f, P(1)));
         for (int i = 0; i < SystemRows(r); i++) {
@@ -187,7 +187,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (problems.Count > 0) {
           g.DrawLine(PaintCache.Pen(t.Border, Math.Max(1f, P(1))), left, cursor, right, cursor);
           cursor += P(14);
-          TextRenderer.DrawText(g, "PROBLEMS FOUND", caption, new Point((int)left, (int)cursor), t.TextTertiary, Flags);
+          TextRenderer.DrawText(g, Tr("PROBLEMS FOUND"), caption, new Point((int)left, (int)cursor), t.TextTertiary, Flags);
           cursor += caption.Height + P(8);
           for (int i = 0; i < problems.Count && i < MaxProblems; i++) {
             HealthItem p = problems[i];
@@ -211,7 +211,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (r.Coverage.Count > 0) {
           g.DrawLine(PaintCache.Pen(t.Border, Math.Max(1f, P(1))), left, cursor, right, cursor);
           cursor += P(14);
-          TextRenderer.DrawText(g, "SENSOR COVERAGE", caption, new Point((int)left, (int)cursor), t.TextTertiary, Flags);
+          TextRenderer.DrawText(g, Tr("SENSOR COVERAGE"), caption, new Point((int)left, (int)cursor), t.TextTertiary, Flags);
           cursor += caption.Height + P(8);
           for (int i = 0; i < r.Coverage.Count; i++) {
             CoverageRow row = r.Coverage[i];
@@ -222,7 +222,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             using (GraphicsPath bp = Theme.RoundedRect(box, P(Theme.RadiusSmall)))
               g.DrawPath(PaintCache.Pen(t.BorderStrong, Math.Max(1f, P(1))), bp);
             TextRenderer.DrawText(g, row.Kind, chip, new Point((int)(box.X + (box.Width - code.Width) / 2), (int)(box.Y + P(2))), t.TextSecondary, Flags);
-            string text = SensorCoverage.Count(row) + (row.Unsupported.Count > 0 ? " · " + row.Unsupported.Count.ToString(CultureInfo.InvariantCulture) + " unsupported" : "");
+            string text = SensorCoverage.Count(row) + (row.Unsupported.Count > 0 ? " · " + TrF("{0} unsupported", row.Unsupported.Count.ToString(CultureInfo.InvariantCulture)) : "");
             TextRenderer.DrawText(g, text, key, new Rectangle((int)(box.Right + P(10)), (int)y, (int)(columnWidth - box.Width - P(10)), key.Height),
               row.EstimatedCount > 0 ? TestPaint.ToneText(t, TestTone.Warm) : t.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
           }
@@ -231,12 +231,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float footerTop = P(canvasHeight - 62);
         g.DrawLine(PaintCache.Pen(t.Border, Math.Max(1f, P(1))), left, footerTop, right, footerTop);
         TextRenderer.DrawText(g, ("OHM Bench " + r.AppVersion).Trim(), key, new Point((int)left, (int)(footerTop + P(12))), t.TextTertiary, Flags);
-        TextRenderer.DrawText(g, "NO USER NAME, COMPUTER NAME OR SERIAL NUMBERS", caption,
+        TextRenderer.DrawText(g, Tr("NO USER NAME, COMPUTER NAME OR SERIAL NUMBERS"), caption,
           new Point((int)left, (int)(footerTop + P(12)) + key.Height + I(2)), t.TextTertiary, Flags);
         string check = "SHA-256 " + (r.Checksum.Length >= 16 ? r.Checksum.Substring(0, 8) + "…" + r.Checksum.Substring(r.Checksum.Length - 8) : r.Checksum);
         Size checkSize = TextRenderer.MeasureText(check, mono, Size.Empty, Flags);
         TextRenderer.DrawText(g, check, mono, new Point((int)right - checkSize.Width, (int)(footerTop + P(12))), t.TextSecondary, Flags);
-        string why = "FULL REPORT AND CHECK: THE HTML AND JSON FILES";
+        string why = Tr("FULL REPORT AND CHECK: THE HTML AND JSON FILES");
         Size whySize = TextRenderer.MeasureText(why, caption, Size.Empty, Flags);
         TextRenderer.DrawText(g, why, caption, new Point((int)right - whySize.Width, (int)(footerTop + P(12)) + mono.Height + I(2)), t.TextTertiary, Flags);
       } finally {
