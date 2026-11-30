@@ -95,9 +95,14 @@ namespace OpenHardwareMonitor.Hardware.Panels {
       };
     }
 
+    // A GPU at full load is normal in a game, so its load has no warning colours.
+    private static List<PanelThreshold> None() {
+      return new List<PanelThreshold>();
+    }
+
     private static List<PanelThreshold> Load() {
       return new List<PanelThreshold> {
-        new PanelThreshold { At = 85, Color = "@warm" }, new PanelThreshold { At = 97, Color = "@hot" }
+        new PanelThreshold { At = 90, Color = "@warm" }, new PanelThreshold { At = 98, Color = "@hot" }
       };
     }
 
@@ -193,20 +198,20 @@ namespace OpenHardwareMonitor.Hardware.Panels {
       b.Clock(44, 140, 520, 15, "dddd d MMMM", "caption", "@caption");
       b.Caption(600, 52, 384, "OHM BENCH", 13, "right");
 
-      Module(b, 40, 196, "CPU", CpuTemp(), Temp(80, 92), CpuLoad());
-      Module(b, 528, 196, "GPU", GpuTemp(), Temp(75, 85), GpuLoad());
+      Module(b, 40, 196, "CPU", CpuTemp(), Temp(80, 92), CpuLoad(), Load());
+      Module(b, 528, 196, "GPU", GpuTemp(), Temp(75, 85), GpuLoad(), None());
       return b.D;
     }
 
     private static void Module(Builder b, float x, float y, string title, PanelSensorRef temp,
-      List<PanelThreshold> thresholds, PanelSensorRef load) {
+      List<PanelThreshold> thresholds, PanelSensorRef load, List<PanelThreshold> loadThresholds) {
       const float w = 456, h = 364;
       b.Group(x, y, w, h, title);
       b.Caption(x + 28, y + 56, 200, "TEMPERATURE", 12);
       b.Value(x + 24, y + 76, w - 48, 120, temp, thresholds);
       b.Caption(x + 28, y + 252, 200, "LOAD", 12);
-      b.Value(x + w - 228, y + 240, 200, 28, load, Load(), "right", "figure");
-      b.Bar(x + 28, y + 290, w - 56, 36, load, 100, Load(), 28);
+      b.Value(x + w - 228, y + 240, 200, 28, load, loadThresholds, "right", "figure");
+      b.Bar(x + 28, y + 290, w - 56, 36, load, 100, loadThresholds, 28);
     }
 
     // ---- Gaming: 1280 × 800 ----
@@ -224,12 +229,12 @@ namespace OpenHardwareMonitor.Hardware.Panels {
 
       b.Group(656, 96, 576, 456, "GPU");
       b.Gauge(656 + 128, 96 + 48, 320, GpuTemp(), "TEMPERATURE", 100, Temp(75, 85));
-      Stat(b, 656 + 32, 96 + 368, "LOAD", GpuLoad(), Load());
+      Stat(b, 656 + 32, 96 + 368, "LOAD", GpuLoad(), None());
       Stat(b, 656 + 208, 96 + 368, "CLOCK", GpuClock(), null);
       Stat(b, 656 + 384, 96 + 368, "POWER", GpuPower(), null);
 
       b.Group(48, 584, 1184, 176, null);
-      b.Graph(72, 600, 1136, 144, GpuLoad(), "GPU LOAD · 2 MIN", 0, 100, 120, Load());
+      b.Graph(72, 600, 1136, 144, GpuLoad(), "GPU LOAD · 2 MIN", 0, 100, 120, None()).Border = null;
       return b.D;
     }
 
@@ -258,7 +263,7 @@ namespace OpenHardwareMonitor.Hardware.Panels {
 
       b.Group(right, y, colW, 330, "GRAPHICS");
       Row(b, right, y + 44, colW, "Core temperature", GpuTemp(), Temp(75, 85), 1, 30, 100);
-      Row(b, right, y + 114, colW, "Core load", GpuLoad(), Load(), 1, 0, 100);
+      Row(b, right, y + 114, colW, "Core load", GpuLoad(), None(), 1, 0, 100);
       Row(b, right, y + 184, colW, "Board power", GpuPower(), null, 1, 0, 0);
       Row(b, right, y + 254, colW, "Fan", GpuFan(), null, 0, 0, 0);
 
@@ -297,9 +302,9 @@ namespace OpenHardwareMonitor.Hardware.Panels {
       b.Caption(52, 400, 300, "OHM BENCH", 12);
 
       float x = 400, w = 360, gap = 24;
-      Strip(b, x, w, "CPU", CpuTemp(), Temp(80, 92), CpuLoad());
+      Strip(b, x, w, "CPU", CpuTemp(), Temp(80, 92), CpuLoad(), Load());
       x += w + gap;
-      Strip(b, x, w, "GPU", GpuTemp(), Temp(75, 85), GpuLoad());
+      Strip(b, x, w, "GPU", GpuTemp(), Temp(75, 85), GpuLoad(), None());
       x += w + gap;
       b.Group(x, 40, w, 400, "MEMORY");
       b.Caption(x + 24, 92, 200, "LOAD", 12);
@@ -320,13 +325,13 @@ namespace OpenHardwareMonitor.Hardware.Panels {
     }
 
     private static void Strip(Builder b, float x, float w, string title, PanelSensorRef temp,
-      List<PanelThreshold> thresholds, PanelSensorRef load) {
+      List<PanelThreshold> thresholds, PanelSensorRef load, List<PanelThreshold> loadThresholds) {
       b.Group(x, 40, w, 400, title);
       b.Caption(x + 24, 92, 200, "TEMPERATURE", 12);
       b.Value(x + 20, 110, w - 40, 88, temp, thresholds);
       b.Caption(x + 24, 236, 200, "LOAD", 12);
-      b.Value(x + w - 184, 226, 160, 26, load, Load(), "right", "figure");
-      b.Bar(x + 24, 268, w - 48, 20, load, 100, Load(), 24);
+      b.Value(x + w - 184, 226, 160, 26, load, loadThresholds, "right", "figure");
+      b.Bar(x + 24, 268, w - 48, 20, load, 100, loadThresholds, 24);
       b.Graph(x + 24, 312, w - 48, 104, temp, "60 S", 30, 100, 60, thresholds).Border = null;
     }
   }

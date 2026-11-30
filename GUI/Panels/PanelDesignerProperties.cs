@@ -248,6 +248,17 @@ namespace OpenHardwareMonitor.GUI.Panels {
       };
       combo.Leave += delegate { designer.Commit("Edit " + caption.ToLowerInvariant()); };
       Add(combo, 0);
+      if (editable) {
+        // Not shown as selected text until the user goes there.
+        combo.SelectionStart = combo.Text.Length;
+        combo.SelectionLength = 0;
+        combo.HandleCreated += delegate { combo.SelectionLength = 0; };
+        // A drop-down combo selects all its text when resized.
+        combo.Resize += delegate {
+          if (!combo.Focused)
+            combo.SelectionLength = 0;
+        };
+      }
       Gap();
       return combo;
     }

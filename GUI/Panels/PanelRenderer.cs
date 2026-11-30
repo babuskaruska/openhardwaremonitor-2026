@@ -198,7 +198,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
     /// offset); <paramref name="scale"/> is that factor, for hairlines.
     /// </summary>
     public void Draw(Graphics g, RectangleF region, float scale) {
-      g.FillRectangle(PaintCache.Brush(background), region);
+      g.FillRectangle(PaintCache.Brush(background), region.X, region.Y, region.Width, region.Height);
       if (backgroundImage != null) {
         RectangleF canvas = new RectangleF(0, 0, document.Width, document.Height);
         backgroundImage.Draw(g, canvas, scale);
@@ -236,7 +236,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
       /// <summary>The element rectangle and the area it paints (canvas pixels).</summary>
       public readonly RectangleF Box, Paint;
 
-      private readonly Color baseColor, fill, border, caption, sunken;
+      private readonly Color baseColor, fill, border, caption, sunken, ink, rule;
       private readonly Color[] thresholdColors;
       private readonly bool hasFill, hasBorder;
       private readonly GlyphFont? font, unitFont, captionFont;
@@ -269,6 +269,8 @@ namespace OpenHardwareMonitor.GUI.Panels {
         border = owner.Resolve(element.Border, Color.Transparent);
         caption = owner.Resolve("@caption", Color.Gray);
         sunken = owner.Resolve("@sunken", Color.DimGray);
+        ink = owner.Resolve("@text", Color.White);
+        rule = owner.Resolve("@border", Color.Gray);
         thresholdColors = new Color[element.Thresholds.Count];
         for (int i = 0; i < thresholdColors.Length; i++)
           thresholdColors[i] = owner.Resolve(element.Thresholds[i].Color, baseColor);
@@ -437,7 +439,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
             g.DrawPath(PaintCache.Pen(border, hairline), frame);
         } else {
           if (hasFill)
-            g.FillRectangle(PaintCache.Brush(fill), Box);
+            g.FillRectangle(PaintCache.Brush(fill), Box.X, Box.Y, Box.Width, Box.Height);
           if (hasBorder)
             g.DrawRectangle(PaintCache.Pen(border, hairline), Box.X, Box.Y, Box.Width, Box.Height);
         }
@@ -499,7 +501,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
         bool vertical = Element.Vertical;
         float length = vertical ? Box.Height : Box.Width;
         if (segments <= 0) {
-          g.FillRectangle(PaintCache.Brush(track), Box);
+          g.FillRectangle(PaintCache.Brush(track), Box.X, Box.Y, Box.Width, Box.Height);
           if (level > 0) {
             float l = length * fraction;
             if (vertical)
@@ -540,7 +542,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
           g.DrawArc(PaintCache.Pen(Current, thickness), ring, GaugeStart, GaugeSweep * level / 480f);
         // Limit ticks at the ends of the scale.
         RectangleF centre = new RectangleF(ring.X, ring.Y + ring.Height * 0.32f, ring.Width, ring.Height * 0.36f);
-        DrawReading(g, centre, reading.HasValue ? owner.Resolve("@text", Color.White) : caption, false);
+        DrawReading(g, centre, reading.HasValue ? ink : caption, false);
         if (captionFont != null && !string.IsNullOrEmpty(Element.Text)) {
           float w = captionFont.MeasureString(Element.Text!);
           g.DrawString(Element.Text, captionFont.Font, PaintCache.Brush(caption), ring.X + (ring.Width - w) / 2,
@@ -590,7 +592,7 @@ namespace OpenHardwareMonitor.GUI.Panels {
         if (span <= 0)
           return;
         // A hairline baseline.
-        g.DrawLine(PaintCache.Pen(owner.Resolve("@border", Color.Gray), hairline), plot.X, plot.Bottom, plot.Right, plot.Bottom);
+        g.DrawLine(PaintCache.Pen(rule, hairline), plot.X, plot.Bottom, plot.Right, plot.Bottom);
         int capacity = history.Length;
         float step = plot.Width / (capacity - 1);
         Pen pen = PaintCache.Pen(Current, Element.Thickness > 0 ? Element.Thickness : 1.5f);
