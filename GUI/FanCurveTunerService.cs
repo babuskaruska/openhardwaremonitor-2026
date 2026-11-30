@@ -61,10 +61,11 @@ namespace OpenHardwareMonitor.GUI {
         return "Fan control is off, so the tuner cannot change the fan.";
       if (control.Control == null)
         return "This fan cannot be controlled.";
-      if (FanControlService.IsGraphicsCard(control))
-        return "Graphics card fans are left to their driver's minimum, so the tuner cannot know their range. " +
-          "Tune a processor, pump or case fan.";
-      if (curves.Store.GetCalibration(control.Identifier.ToString()) == null)
+      bool graphics = FanControlService.IsGraphicsCard(control);
+      if (graphics && !GpuFanTuning.IsTunable(control.Hardware?.HardwareType))
+        return "Only NVIDIA graphics card fans can be tuned for now. Tune a processor, pump or case fan.";
+      // A graphics card fan's floor is the card's own minimum (GpuFanTuning), not a calibration.
+      if (!graphics && curves.Store.GetCalibration(control.Identifier.ToString()) == null)
         return "Calibrate this fan first (Detect and calibrate), so the tuner knows the slowest speed it starts at.";
       FanTuningSession? detection = curves.Tuning;
       if (detection != null && detection.IsRunning)
@@ -94,7 +95,10 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     public FanCalibration? Calibration(ISensor control) {
-      return curves.Store.GetCalibration(control.Identifier.ToString());
+      FanCalibration? stored = curves.Store.GetCalibration(control.Identifier.ToString());
+      if (FanControlService.IsGraphicsCard(control) && control.Control != null)
+        return GpuFanTuning.CalibrationFor(control.Control.MinSoftwareValue, control.Control.MaxSoftwareValue, stored);
+      return stored;
     }
 
     public FanCurve? CurrentCurve(ISensor control) {
@@ -128,7 +132,8 @@ namespace OpenHardwareMonitor.GUI {
       if (problem != null)
         return null;
       string id = control.Identifier.ToString();
-      FanCalibration calibration = curves.Store.GetCalibration(id)!;
+      bool graphics = FanControlService.IsGraphicsCard(control);
+      FanCalibration calibration = Calibration(control)!;
       IFanTunerLoad? load = null;
       if (testLoad) {
         StressService? service = stress();
@@ -140,9 +145,18 @@ namespace OpenHardwareMonitor.GUI {
           problem = "A stability test is running. Wait for it to finish, or choose your own load.";
           return null;
         }
-        load = new StressFanTunerLoad(service);
+        if (graphics) {
+          int adapter = GpuFanTuning.ChooseAdapter(service.GpuAdapters, control.Hardware?.Name);
+          if (adapter < 0) {
+            problem = "The graphics card test cannot run on this PC. Choose your own load, such as a game.";
+            return null;
+          }
+          load = new GpuStressFanTunerLoad(service, adapter);
+        } else {
+          load = new StressFanTunerLoad(service);
+        }
       }
-      string? speed = curves.Store.GetPairing(id)?.SpeedSensorIdentifier;
+      string? speed = graphics ? GraphicsFanSpeed(control) : curves.Store.GetPairing(id)?.SpeedSensorIdentifier;
       ComputerFanTunerRig rig = poller.RunLocked(() => new ComputerFanTunerRig(computer, sourceIdentifier, id, speed));
       double gpu = StressService.DefaultGpuTemperatureLimit, hotSpot = StressService.DefaultGpuHotSpotLimit;
       FanTunerOptions options = new FanTunerOptions {
@@ -175,6 +189,19 @@ namespace OpenHardwareMonitor.GUI {
         target.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " °C, " +
         (load != null ? "test load." : "the user's own load."));
       return tuner;
+    }
+
+    /// <summary>A graphics card fan's speed: the card's own fan sensor (the tuner's stall check).</summary>
+    private string? GraphicsFanSpeed(ISensor control) {
+      IHardware? card = control.Hardware;
+      if (card == null)
+        return null;
+      return poller.RunLocked(() => {
+        foreach (ISensor sensor in card.Sensors)
+          if (sensor.SensorType == SensorType.Fan)
+            return sensor.Identifier.ToString();
+        return (string?)null;
+      });
     }
 
     /// <summary>On the sensor thread (or the UI thread on cancel).</summary>
