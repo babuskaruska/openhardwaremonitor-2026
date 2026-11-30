@@ -193,11 +193,19 @@ namespace OpenHardwareMonitor.Hardware.Panels {
       return name;
     }
 
-    /// <summary>Moves a panel file aside (kept as .deleted-&lt;time&gt;, not destroyed).</summary>
+    /// <summary>Moves a panel file into panels\deleted (kept, not destroyed).</summary>
     public void Delete(string fileName) {
       string? path = IsSafeFileName(fileName) ? Inside(Folder, fileName) : null;
-      if (path != null && File.Exists(path))
-        SafeFile.MoveAside(path, ".deleted-" + SafeFile.Stamp(DateTime.UtcNow));
+      if (path == null || !File.Exists(path))
+        return;
+      string deleted = Path.Combine(Folder, "deleted");
+      Directory.CreateDirectory(deleted);
+      string target = Path.Combine(deleted, Path.GetFileNameWithoutExtension(fileName) + "-" +
+        SafeFile.Stamp(DateTime.UtcNow) + ".json");
+      for (int i = 2; File.Exists(target); i++)
+        target = Path.Combine(deleted, Path.GetFileNameWithoutExtension(fileName) + "-" +
+          SafeFile.Stamp(DateTime.UtcNow) + "-" + i + ".json");
+      File.Move(path, target);
     }
 
     // ---- Images ----
