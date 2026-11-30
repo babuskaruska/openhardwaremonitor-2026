@@ -254,14 +254,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return layouts.Length;
       }
       compactExport = false;
-      int full = Choose(Width - RightClusterWidth(false) - S(16));
-      int compact = Choose(Width - RightClusterWidth(true) - S(16));
+      int full = Choose(Width - RightClusterWidth(false) - S(28));
+      int compact = Choose(Width - RightClusterWidth(true) - S(28));
       if (compact == layouts.Length) {
         // Nothing fits even with the short Record button (a long language
         // at a narrow width): the export button takes its short word too.
         compactExport = true;
-        full = Choose(Width - RightClusterWidth(false) - S(16));
-        compact = Choose(Width - RightClusterWidth(true) - S(16));
+        full = Choose(Width - RightClusterWidth(false) - S(28));
+        compact = Choose(Width - RightClusterWidth(true) - S(28));
       }
       // The word on the Record button goes before the version does, and
       // before the tabs would run under the buttons.

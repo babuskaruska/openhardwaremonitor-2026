@@ -1446,7 +1446,7 @@
     "After your maintenance on {0}": "Pärast hooldust {0}",
     "Learning": "Õpib",
     "Nothing to compare": "Pole midagi võrrelda",
-    "Cooler": "Jahedam",
+    "Cooler": "Jahuti",
     "Warmer": "Soojem",
     "Mixed": "Segane",
     "No measurable change": "Mõõdetavat muutust pole",
@@ -1479,7 +1479,7 @@
     "© 2009-2020 Michael Möller, © 2020-2026 contributors. Formerly Open Hardware Monitor 2026, a fork of Open Hardware Monitor by Michael Möller.": "© 2009-2020 Michael Möller, © 2020-2026 kaasautorid. Varem Open Hardware Monitor 2026, Michael Mölleri Open Hardware Monitori haru.",
     "Mozilla Public License 2.0": "Mozilla Public License 2.0",
     "The licence of OHM Bench and the bundled components.": "OHM Benchi ja kaasasolevate komponentide litsents.",
-    "Read": "Loe",
+    "Read": "Lugemine",
     "Project": "Projekt",
     "Source code, issues and discussions on GitHub.": "Lähtekood, probleemid ja arutelud GitHubis.",
     "VERSION  ·  .NET {0}": "VERSIOON  ·  .NET {0}",
@@ -5359,6 +5359,17 @@
     "decimal|about {0} more years": "veel umbes {0} aastat",
     "{0} of {1} MB": "{0} / {1} MB",
     "{0} of {1} GB": "{0} / {1} GB",
-    "short|Export for AI": "Tehisarule"
+    "short|Export for AI": "Tehisarule",
+    "column|Change": "Muutus",
+    "d MMM yyyy": "d. MMM yyyy",
+    "d MMM": "d. MMM",
+    "d MMM yyyy, HH:mm": "d. MMM yyyy, HH:mm",
+    "The price service is busy; trying again later.": "Hinnateenus on hõivatud, proovin hiljem uuesti.",
+    "The price service has no prices for this zone and day.": "Hinnateenusel pole selle piirkonna ja päeva hindu.",
+    "No connection to the price service.": "Hinnateenusega puudub ühendus.",
+    "The price service did not answer in time.": "Hinnateenus ei vastanud õigel ajal.",
+    "The price service sent something unexpected.": "Hinnateenus saatis ootamatu vastuse.",
+    "column|Copy": "Kopeerimine",
+    "d MMM, HH:mm": "d. MMM, HH:mm"
   }
 }

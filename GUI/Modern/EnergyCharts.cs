@@ -457,7 +457,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           }
         } else if (range == 1) {
           if (s.Start.Day == 1) {
-            label = Theme.Caption(s.Start.ToString("d MMM", EnergyText.DateCulture));
+            label = Theme.Caption(s.Start.ToString(Tr("d MMM"), EnergyText.DateCulture));
             strong = true;
           } else if (s.Start.Day % 5 == 0 && s.Start.Day < 30) {
             label = s.Start.Day.ToString(CultureInfo.InvariantCulture);
@@ -690,7 +690,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (value.PriceMode == PriceMode.Spot && !tomorrowKnown && prices.Count > 0)
         sentences.Add((Tr("Tomorrow's prices are published in the early afternoon and appear here then."), Theme.TextTertiary));
       if (!string.IsNullOrEmpty(value.PriceProblem))
-        sentences.Add((value.PriceProblem! + (prices.Count > 0 ? " " + Tr("The prices shown are the last ones received.") : ""),
+        sentences.Add((Tr(value.PriceProblem!) + (prices.Count > 0 ? " " + Tr("The prices shown are the last ones received.") : ""),
           Theme.Warm));
 
       StringBuilder b = new StringBuilder(1024);

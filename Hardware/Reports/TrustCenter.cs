@@ -139,7 +139,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public static List<TrustLine> Network(TrustState s) {
       List<TrustLine> list = new List<TrustLine>();
       string last = s.LastUpdateCheck.HasValue
-        ? " " + TrF("Last check {0}.", s.LastUpdateCheck.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm", C)) : "";
+        ? " " + TrF("Last check {0}.", s.LastUpdateCheck.Value.ToLocalTime().ToString(Tr("d MMM yyyy, HH:mm"), C)) : "";
       list.Add(new TrustLine(Tr("Update check"), s.UpdateChecksOn, s.UpdateChecksOn ? Tr("On, daily") : Tr("Off"),
         TrF("Asks GitHub (api.github.com) for the newest release of {0}; sends nothing but the version in the request.", UpdateChecker.Repository) +
         (s.AutoInstallOn ? " " + Tr("Installs updates by itself.") : "") + last));

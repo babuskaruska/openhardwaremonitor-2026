@@ -629,7 +629,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ComponentHealth c = component!;
       Columns col = ColumnsFor(t);
       string versus = c.Learning.FromUser ? Tr("New baseline") : Tr("First week");
-      DrawTableHead(g, t, (versus, col.Baseline), (Tr("Now"), col.Now), (Tr("Change"), col.MeterRight));
+      DrawTableHead(g, t, (versus, col.Baseline), (Tr("Now"), col.Now), (TrC("column", "Change"), col.MeterRight));
       int y = t.Top + captionFont!.Height + S(10);
       int row = RowHeight;
       for (int i = 0; i < 4; i++) {

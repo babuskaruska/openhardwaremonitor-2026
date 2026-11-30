@@ -112,7 +112,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       DateTime today = nowUtc.ToLocalTime().Date;
       string day = local.Date == today ? Tr("Today") : local.Date == today.AddDays(-1) ? Tr("Yesterday")
         : local.Year == today.Year ? local.ToString("ddd d MMM", EnergyText.DateCulture)
-        : local.ToString("d MMM yyyy", EnergyText.DateCulture);
+        : local.ToString(Tr("d MMM yyyy"), EnergyText.DateCulture);
       return day + ", " + local.ToString("HH:mm", CultureInfo.InvariantCulture);
     }
 

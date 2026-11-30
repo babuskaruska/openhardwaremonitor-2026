@@ -383,7 +383,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
 
     /// <summary>"Since the BIOS update on 3 Mar: CPU 4 °C warmer at the same load, all-core score +2 %."</summary>
     public static string Headline(VersionChange change, IReadOnlyList<BeforeAfterMetric> metrics) {
-      string date = change.DetectedUtc.ToString("d MMM", C);
+      string date = change.DetectedUtc.ToString(Tr("d MMM"), C);
       if (metrics.Count == 0)
         return TrF("Since the {0} on {1}: not enough readings or benchmark runs on both sides yet to compare.", change.KindLabel, date);
       List<string> parts = new List<string>();

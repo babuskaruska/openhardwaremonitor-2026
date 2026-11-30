@@ -360,7 +360,7 @@ namespace OpenHardwareMonitor.GUI {
         Environment.SpecialFolder.LocalApplicationData), "%LOCALAPPDATA%", StringComparison.OrdinalIgnoreCase);
       if (u.OldestUtc.HasValue)
         return TrF("{0} of {1}, since {2}. In {3}.", BackupSheets.FormatSize(u.Bytes), BackupSheets.FormatSize(u.LimitBytes),
-          u.OldestUtc.Value.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture), folder);
+          u.OldestUtc.Value.ToLocalTime().ToString(Tr("d MMM yyyy"), CultureInfo.CurrentCulture), folder);
       return TrF("{0} of {1}. In {2}.", BackupSheets.FormatSize(u.Bytes), BackupSheets.FormatSize(u.LimitBytes), folder);
     }
 

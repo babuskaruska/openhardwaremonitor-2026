@@ -5359,6 +5359,17 @@
     "decimal|about {0} more years": "etwa {0} weitere Jahre",
     "{0} of {1} MB": "{0} von {1} MB",
     "{0} of {1} GB": "{0} von {1} GB",
-    "short|Export for AI": "Für KI"
+    "short|Export for AI": "Für KI",
+    "column|Change": "Änderung",
+    "d MMM yyyy": "d. MMM yyyy",
+    "d MMM": "d. MMM",
+    "d MMM yyyy, HH:mm": "d. MMM yyyy, HH:mm",
+    "The price service is busy; trying again later.": "Der Preisdienst ist ausgelastet; später erneut versuchen.",
+    "The price service has no prices for this zone and day.": "Der Preisdienst hat keine Preise für diese Zone und diesen Tag.",
+    "No connection to the price service.": "Keine Verbindung zum Preisdienst.",
+    "The price service did not answer in time.": "Der Preisdienst hat nicht rechtzeitig geantwortet.",
+    "The price service sent something unexpected.": "Der Preisdienst hat unerwartete Daten gesendet.",
+    "column|Copy": "Kopieren",
+    "d MMM, HH:mm": "d. MMM, HH:mm"
   }
 }

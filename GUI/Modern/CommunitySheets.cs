@@ -687,7 +687,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       TextBlock footer = new TextBlock(theme, TextBlock.Role.Caption,
         TrF("Checked {0} in {1} s  ·  verdicts from the PC health report and a few live readings",
-          result.CreatedUtc.ToLocalTime().ToString("d MMM, HH:mm", CultureInfo.CurrentCulture),
+          result.CreatedUtc.ToLocalTime().ToString(Tr("d MMM, HH:mm"), CultureInfo.CurrentCulture),
           Math.Max(0.1, result.Milliseconds / 1000).ToString("0.0", CultureInfo.CurrentCulture)));
       Add(footer, w => footer.MeasureHeight(w), 16);
       AddButton("Close", ButtonKind.Primary, Close);

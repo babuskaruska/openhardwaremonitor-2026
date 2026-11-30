@@ -206,7 +206,7 @@ namespace OpenHardwareMonitor.GUI {
 
       SettingsSection copy = page.AddSection("Updates and this copy");
       copy.AddInfo("Update verification", () => TrustCenter.UpdateVerification() + (updateChecker.LastCheck.HasValue
-        ? " " + TrF("Last check {0}.", updateChecker.LastCheck.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture))
+        ? " " + TrF("Last check {0}.", updateChecker.LastCheck.Value.ToLocalTime().ToString(Tr("d MMM yyyy, HH:mm"), System.Globalization.CultureInfo.InvariantCulture))
         : " " + Tr("Not checked yet.")));
       copy.KeywordsForLastRow("sha256 checksum github release");
       copy.AddInfo("Code signing", () => exeSignature.HasValue ? TrustCenter.CodeSigning(exeSignature.Value)

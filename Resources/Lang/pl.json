@@ -1472,7 +1472,7 @@
     "After your maintenance on {0}": "Po konserwacji {0}",
     "Learning": "Uczenie się",
     "Nothing to compare": "Brak danych do porównania",
-    "Cooler": "Chłodniej",
+    "Cooler": "Chłodzenie",
     "Warmer": "Cieplej",
     "Mixed": "Różnie",
     "No measurable change": "Brak mierzalnej zmiany",
@@ -5522,6 +5522,17 @@
     "decimal|about {0} more years": "jeszcze ok. {0} roku",
     "{0} of {1} MB": "{0} z {1} MB",
     "{0} of {1} GB": "{0} z {1} GB",
-    "short|Export for AI": "Dla AI"
+    "short|Export for AI": "Dla AI",
+    "column|Change": "Zmiana",
+    "The price service is busy; trying again later.": "Usługa cen jest zajęta; kolejna próba później.",
+    "The price service has no prices for this zone and day.": "Usługa cen nie ma cen dla tej strefy i dnia.",
+    "No connection to the price service.": "Brak połączenia z usługą cen.",
+    "The price service did not answer in time.": "Usługa cen nie odpowiedziała na czas.",
+    "The price service sent something unexpected.": "Usługa cen przesłała nieoczekiwane dane.",
+    "column|Copy": "Kopiowanie",
+    "d MMM yyyy": "d MMM yyyy",
+    "d MMM yyyy, HH:mm": "d MMM yyyy, HH:mm",
+    "d MMM, HH:mm": "d MMM, HH:mm",
+    "d MMM": "d MMM"
   }
 }

@@ -418,7 +418,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Rule(g, y, x, x + width);
           DateTime local = e.StartUtc.ToLocalTime();
           string day = local.Date == DateTime.Today ? local.ToString("t", c)
-            : local.ToString("d MMM", c) + "  " + local.ToString("t", c);
+            : local.ToString(Tr("d MMM"), c) + "  " + local.ToString("t", c);
           int ty = y + (row - RowFont!.Height) / 2;
           Write(g, day, RowFont, new Rectangle(when, ty, what - when - S(8), RowFont.Height), T.TextSecondary);
           string reason = ThrottleText.DeviceName(e.Device) + " " + ThrottleText.Noun(e.Reason) +

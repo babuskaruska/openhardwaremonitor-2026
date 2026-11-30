@@ -267,10 +267,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         header.SetLamp(Tr("Off"), HealthLamp.Neutral);
       } else if (worse > 0) {
         header.SetLamp(TrF("{0} worse", worse.ToString(System.Globalization.CultureInfo.CurrentCulture)) +
-          (watch > 0 ? "  ·  " + TrF("{0} to watch", watch.ToString(System.Globalization.CultureInfo.CurrentCulture)) : ""),
+          (watch > 0 ? "  ·  " + TrN(watch, "{0} to watch", "{0} to watch") : ""),
           HealthLamp.Hot);
       } else if (watch > 0) {
-        header.SetLamp(TrF("{0} to watch", watch.ToString(System.Globalization.CultureInfo.CurrentCulture)), HealthLamp.Warm);
+        header.SetLamp(TrN(watch, "{0} to watch", "{0} to watch"), HealthLamp.Warm);
       } else if (present.Any(c => c.Verdict == CoolingVerdict.Good)) {
         header.SetLamp(Tr("All good"), HealthLamp.Good);
       } else if (present.Count > 0) {

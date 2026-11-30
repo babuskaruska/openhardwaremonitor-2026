@@ -390,13 +390,13 @@ namespace OpenHardwareMonitor.Hardware.History {
             end.ToString("0", c), rises[rises.Count - 1].Date.ToString("yyyy-MM-dd", c)),
           string.Format(c, TrNFormat(rises.Count, "The count rose on {0} days: {1}.", "The count rose on {0} days: {1}."),
             rises.Count.ToString(c), string.Join(", ",
-            rises.ConvertAll(r => r.Date.ToString("d MMM", HistoryText.DateCulture) + " (+" + (r.To - r.From).ToString("0", c) + ")")))
+            rises.ConvertAll(r => r.Date.ToString(Tr("d MMM"), HistoryText.DateCulture) + " (+" + (r.To - r.From).ToString("0", c) + ")")))
         };
         findings.Add(new ProblemFinding {
           Id = "drive-errors:" + drive.Name,
           Kind = ProblemKind.DriveErrorsRising,
           Sentence = TrF("{0}: media errors started rising on {1} ({2} → {3}).", drive.Name,
-            rises[0].Date.ToString("d MMM", HistoryText.DateCulture), start.ToString("0", c), end.ToString("0", c)),
+            rises[0].Date.ToString(Tr("d MMM"), HistoryText.DateCulture), start.ToString("0", c), end.ToString("0", c)),
           Part = "drive",
           Component = drive.Name,
           SinceUtc = DateTime.SpecifyKind(rises[0].Date, DateTimeKind.Utc),

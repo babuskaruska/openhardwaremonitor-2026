@@ -278,7 +278,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private static string Since(EnergyReport r) {
       return r.TrackingSinceUtc is DateTime since
-        ? "  " + TrF("since {0}", since.ToLocalTime().ToString("d MMM yyyy", EnergyText.DateCulture)) : "";
+        ? "  " + TrF("since {0}", since.ToLocalTime().ToString(Tr("d MMM yyyy"), EnergyText.DateCulture)) : "";
     }
 
     // ---- layout ---------------------------------------------------------------------

@@ -239,7 +239,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>"3 Nov 2026".</summary>
     public static string Date(DateTime local) {
-      return local.ToString("d MMM yyyy", DateCulture);
+      return local.ToString(Tr("d MMM yyyy"), DateCulture);
     }
 
     /// <summary>Month and weekday names: English as before, or the language's own.</summary>
@@ -391,7 +391,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             anyRest = true;
             break;
           default:
-            tail.Add(new BreakdownSegment(group, part.Label, part.Watts, part.Estimated, 0));
+            tail.Add(new BreakdownSegment(group, Tr(part.Label), part.Watts, part.Estimated, 0)); // "Power supply losses", "Monitor" (display-keys.txt)
             break;
         }
       }

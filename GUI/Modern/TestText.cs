@@ -255,12 +255,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>"3 Mar" this year, "3 Mar 2025" before.</summary>
     public static string ShortDate(DateTime local, DateTime? today = null) {
       DateTime now = today ?? DateTime.Now;
-      return local.ToString(local.Year == now.Year ? "d MMM" : "d MMM yyyy", DateCulture);
+      return local.ToString(local.Year == now.Year ? Tr("d MMM") : Tr("d MMM yyyy"), DateCulture);
     }
 
     /// <summary>"29 Nov 2026, 21:40".</summary>
     public static string DateTimeText(DateTime local) {
-      return local.ToString("d MMM yyyy, HH:mm", DateCulture);
+      return local.ToString(Tr("d MMM yyyy, HH:mm"), DateCulture);
     }
 
     // English month names as before; another language its own.

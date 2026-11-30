@@ -128,7 +128,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         string number = TrF("No. {0}", r.Id);
         Size numberSize = TextRenderer.MeasureText(number, mono, Size.Empty, Flags);
         TextRenderer.DrawText(g, number, mono, new Point((int)right - numberSize.Width, I(43)), t.TextSecondary, Flags);
-        string made = TrF("MADE {0}", r.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", EnergyText.DateCulture)).ToUpper(EnergyText.DateCulture);
+        string made = TrF("MADE {0}", r.CreatedUtc.ToLocalTime().ToString(Tr("d MMM yyyy, HH:mm"), EnergyText.DateCulture)).ToUpper(EnergyText.DateCulture);
         Size madeSize = TextRenderer.MeasureText(made, caption, Size.Empty, Flags);
         TextRenderer.DrawText(g, made, caption, new Point((int)right - madeSize.Width, I(43) + mono.Height + I(3)), t.TextTertiary, Flags);
 

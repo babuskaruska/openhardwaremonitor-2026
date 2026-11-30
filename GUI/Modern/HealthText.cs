@@ -144,11 +144,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public static string Date(DateTime date) {
-      return date.ToString("d MMM yyyy", EnergyText.DateCulture);
+      return date.ToString(Tr("d MMM yyyy"), EnergyText.DateCulture);
     }
 
     public static string ShortDate(DateTime date) {
-      return date.ToString("d MMM", EnergyText.DateCulture);
+      return date.ToString(Tr("d MMM"), EnergyText.DateCulture);
     }
 
     // ---- what each comparison is measured against -------------------------------------

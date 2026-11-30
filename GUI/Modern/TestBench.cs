@@ -131,7 +131,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static Score[] Memory => memory ??= new[] {
       new Score(Tr("Read"), "GB/s", r => r.MemoryReadGBps, true, TestText.OneDecimal),
       new Score(Tr("Write"), "GB/s", r => r.MemoryWriteGBps, true, TestText.OneDecimal),
-      new Score(Tr("Copy"), "GB/s", r => r.MemoryCopyGBps, true, TestText.OneDecimal),
+      new Score(TrC("column", "Copy"), "GB/s", r => r.MemoryCopyGBps, true, TestText.OneDecimal),
       new Score(Tr("Latency"), "ns", r => r.MemoryLatencyNanoseconds, false, TestText.OneDecimal)
     };
 

@@ -137,7 +137,7 @@ namespace OpenHardwareMonitor.Hardware.Network {
     public string CycleLabel {
       get {
         return CycleDay <= 1 ? Tr("This month")
-          : TrF("Since {0}", CycleStart.ToString("d MMM", CultureInfo.CurrentCulture));
+          : TrF("Since {0}", CycleStart.ToString(Tr("d MMM"), CultureInfo.CurrentCulture));
       }
     }
   }
@@ -249,7 +249,7 @@ namespace OpenHardwareMonitor.Hardware.Network {
       string percent = (r.CapUsed * 100).ToString("0", c);
       if (!double.IsNaN(r.ProjectedCycle) && r.CapState != DataCapState.Over)
         return TrF("{0} of {1} used ({2} %), about {3} by {4} at this pace.", Bytes(r.CycleCounted), Bytes(r.CapBytes),
-          percent, Bytes(r.ProjectedCycle), r.CycleEnd.AddDays(-1).ToString("d MMM", c));
+          percent, Bytes(r.ProjectedCycle), r.CycleEnd.AddDays(-1).ToString(Tr("d MMM"), c));
       return TrF("{0} of {1} used ({2} %).", Bytes(r.CycleCounted), Bytes(r.CapBytes), percent);
     }
 

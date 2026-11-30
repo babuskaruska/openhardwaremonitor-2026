@@ -1164,7 +1164,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     private static string DateText(DateTime date) {
       OpenHardwareMonitor.Localization.Catalog language = OpenHardwareMonitor.Localization.Translations.Current;
-      return date.ToString("d MMM yyyy", language.IsSource ? CultureInfo.InvariantCulture : language.Culture);
+      return date.ToString(Tr("d MMM yyyy"), language.IsSource ? CultureInfo.InvariantCulture : language.Culture);
     }
 
     private static string BandText(LoadBand band) {

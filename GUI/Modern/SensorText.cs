@@ -113,7 +113,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     public static string Date(DateTime utc) {
-      return utc.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+      return utc.ToLocalTime().ToString(Tr("d MMM yyyy"), CultureInfo.InvariantCulture);
     }
   }
 }

@@ -416,7 +416,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       CultureInfo c = CultureInfo.CurrentCulture;
       bool first = true;
       foreach ((HealthReport report, string path) in saved) {
-        string date = report.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", c);
+        string date = report.CreatedUtc.ToLocalTime().ToString(Tr("d MMM yyyy, HH:mm"), c);
         list.Add(new PickList.Row(date, HealthReport.VerdictText(report.Overall) + "  ·  " + report.OverallText, null, path), first);
         first = false;
       }
@@ -449,7 +449,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         (HealthReport Report, string Path)? opened = OpenFile?.Invoke(dialog.FileName);
         if (opened == null)
           return;
-        list.Add(new PickList.Row(opened.Value.Report.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture),
+        list.Add(new PickList.Row(opened.Value.Report.CreatedUtc.ToLocalTime().ToString(Tr("d MMM yyyy, HH:mm"), CultureInfo.InvariantCulture),
           System.IO.Path.GetFileName(opened.Value.Path), null, opened.Value.Path), true);
         FitHeight();
       }
@@ -638,7 +638,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private static string Describe(ReportComparison c) {
       CultureInfo culture = CultureInfo.CurrentCulture;
-      string Date(HealthReport r) => r.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", culture);
+      string Date(HealthReport r) => r.CreatedUtc.ToLocalTime().ToString(Tr("d MMM yyyy, HH:mm"), culture);
       return Date(c.Before) + "  →  " + Date(c.After);
     }
 

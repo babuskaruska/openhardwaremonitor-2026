@@ -157,7 +157,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
               g.DrawLine(PaintCache.Pen(Theme.Blend(t.Surface, t.Border, 0.8f), Math.Max(1f, P(1))), x, y - P(4),
                 x + columnWidth, y - P(4));
             int keyWidth = (int)(columnWidth * 0.38f);
-            TextRenderer.DrawText(g, rows[i].Key, key, new Rectangle((int)x, (int)y, keyWidth - I(8), key.Height),
+            TextRenderer.DrawText(g, Tr(rows[i].Key), key, new Rectangle((int)x, (int)y, keyWidth - I(8), key.Height),
               t.TextTertiary, Flags | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, rows[i].Value, value, new Rectangle((int)x + keyWidth, (int)y,
               (int)columnWidth - keyWidth, value.Height), t.Text, Flags | TextFormatFlags.EndEllipsis);

@@ -724,7 +724,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return clock;
       if (local.Date > DateTime.Today.AddDays(-6))
         return local.ToString("ddd", CultureInfo.CurrentCulture) + " " + clock;
-      return local.ToString("d MMM", CultureInfo.CurrentCulture) + " " + clock;
+      return local.ToString(Tr("d MMM"), CultureInfo.CurrentCulture) + " " + clock;
     }
 
     private void DrawStatistics(Graphics g) {

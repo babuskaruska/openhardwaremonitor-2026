@@ -237,7 +237,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       StringBuilder sb = new StringBuilder();
       string E(string? s) => ReportHtml.E(s);
       ReportHtml.Begin(sb, Tr("Report comparison"), Tr("Report comparison"),
-        Before.CreatedUtc.ToString("d MMM yyyy", C) + " → " + After.CreatedUtc.ToString("d MMM yyyy", C));
+        Before.CreatedUtc.ToString(Tr("d MMM yyyy"), C) + " → " + After.CreatedUtc.ToString(Tr("d MMM yyyy"), C));
       sb.Append("<section class=\"card\"><div class=\"verdict\">").Append(E(Summary)).Append("</div>");
       string changed = Tr(" (its checksum does not match: the file was changed)");
       sb.Append("<p class=\"caption\" style=\"margin:6px 0 0\">")

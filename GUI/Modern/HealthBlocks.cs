@@ -331,7 +331,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       CultureInfo c = CultureInfo.CurrentCulture;
       int labelY = plot.Bottom + S(5);
       foreach (int i in new[] { 0, days.Count / 2, days.Count - 1 }) {
-        string text = days[i].Date.ToString("d MMM", c);
+        string text = days[i].Date.ToString(Tr("d MMM"), c);
         int w = Measure(text, AxisFont).Width;
         int cx = plot.Left + (int)(i * slot + slot / 2);
         int left = Math.Max(plot.Left, Math.Min(plot.Right - w, cx - w / 2));

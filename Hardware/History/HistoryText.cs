@@ -25,7 +25,7 @@ namespace OpenHardwareMonitor.Hardware.History {
     public static string Day(DateTime utc, DateTime nowUtc) {
       DateTime local = utc.ToLocalTime();
       CultureInfo culture = DateCulture;
-      return local.Year == nowUtc.ToLocalTime().Year ? local.ToString("d MMM", culture) : local.ToString("d MMM yyyy", culture);
+      return local.Year == nowUtc.ToLocalTime().Year ? local.ToString(Tr("d MMM"), culture) : local.ToString(Tr("d MMM yyyy"), culture);
     }
 
     /// <summary>Month names: English as always, else the language's own.</summary>

@@ -160,3 +160,10 @@ Hardware/Stress/StressHistory.cs	Processor
 Hardware/Stress/StressHistory.cs	Graphics card
 Hardware/Stress/StressHistory.cs	Memory
 Hardware/Stress/StressHistory.cs	Motherboard
+Hardware/Energy/EnergyService.cs	Power supply losses
+Hardware/Energy/EnergyService.cs	Monitor
+Hardware/Energy/EnergyService.cs	The price service is busy; trying again later.
+Hardware/Energy/EnergyService.cs	The price service has no prices for this zone and day.
+Hardware/Energy/EnergyService.cs	No connection to the price service.
+Hardware/Energy/EnergyService.cs	The price service did not answer in time.
+Hardware/Energy/EnergyService.cs	The price service sent something unexpected.

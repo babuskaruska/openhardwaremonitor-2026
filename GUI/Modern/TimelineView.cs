@@ -423,7 +423,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int textX, int row) {
       CultureInfo c = CultureInfo.CurrentCulture;
       // Date and time on the left, right-aligned against the rail.
-      string day = local.ToString("d MMM", c);
+      string day = local.ToString(Tr("d MMM"), c);
       string time = local.ToString("t", c);
       Size daySize = TextRenderer.MeasureText(day, titleFont!, Size.Empty, Flags);
       TextRenderer.DrawText(g, day, titleFont, new Point(dateWidth - daySize.Width, y + S(4)), theme.Text, Flags);
