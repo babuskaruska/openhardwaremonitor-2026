@@ -151,7 +151,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
     }
 
-    private static string Code(HardwareType type) {
+    internal static string Code(HardwareType type) {
       switch (type) {
         case HardwareType.CPU: return "CPU";
         case HardwareType.GpuNvidia:
