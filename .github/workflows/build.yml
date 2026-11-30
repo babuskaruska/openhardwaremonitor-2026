@@ -80,6 +80,8 @@ jobs:
           }
           Write-Output "No driver payload in the published output."
 
+      # Authenticode signing through the SignPath Foundation goes here once
+      # approved (it must come before the checksums): see docs/code-signing.md.
       - name: Package
         shell: pwsh
         run: |

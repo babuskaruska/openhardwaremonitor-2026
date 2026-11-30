@@ -1,6 +1,6 @@
 # Security policy
 
-Open Hardware Monitor reads hardware sensors, can control fans and lighting,
+OHM Bench reads hardware sensors, can control fans and lighting,
 runs a local web server when you turn it on, and installs its own updates. We
 take reports about any of these seriously.
 
@@ -53,13 +53,21 @@ What to expect:
 
 - Releases are built by GitHub Actions from this repository, never on a
   personal computer.
-- Each release has `SHA256SUMS.txt`; the app checks the download against it
-  before installing, and only accepts files from this repository's releases.
+- Each release has `SHA256SUMS.txt` and its signature `SHA256SUMS.txt.sig`
+  (ECDSA P-256 over SHA-256, DER, base64), made by the release workflow with
+  a key only it holds. From 1.0.1 on the app verifies the signature against
+  the public keys built into it and installs no later release without a
+  valid one, then checks the download against `SHA256SUMS.txt`. It only
+  accepts files from this repository's releases (under its old name
+  `openhardwaremonitor-2026` or its new name `ohm-bench`). Details:
+  [docs/code-signing.md](docs/code-signing.md).
+- Every action in the workflows is pinned to a full commit, and Dependabot
+  proposes updates.
 - Each release also has a GitHub **build provenance attestation**. You can
   check that an executable was built by this repository's workflow with the
   [GitHub CLI](https://cli.github.com/):
   `gh attestation verify OpenHardwareMonitor.exe --repo babuskaruska/openhardwaremonitor-2026`
 - The executable is **not code-signed yet**, so Windows SmartScreen may warn
-  about it. Code signing for open-source projects is on the
-  [roadmap](ROADMAP.md).
-- Open Hardware Monitor ships no kernel driver of its own.
+  about it. Code signing through the SignPath Foundation programme is being
+  prepared ([docs/code-signing.md](docs/code-signing.md)).
+- OHM Bench ships no kernel driver of its own.

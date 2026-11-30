@@ -1,6 +1,6 @@
 # Code of conduct
 
-Open Hardware Monitor is built by people in their free time, for everyone who
+OHM Bench is built by people in their free time, for everyone who
 wants to understand their PC. Please help keep it a friendly place.
 
 **Expected:**

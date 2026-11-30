@@ -1,6 +1,6 @@
 # winget package
 
-These are the manifests for publishing Open Hardware Monitor 2026 to the
+These are the manifests for publishing OHM Bench to the
 [Windows Package Manager](https://learn.microsoft.com/windows/package-manager/)
 as `babuskaruska.OpenHardwareMonitor2026`. They are prepared here and have
 **not** been submitted.

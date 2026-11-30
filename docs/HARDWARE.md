@@ -1,6 +1,6 @@
 # Hardware support
 
-Open Hardware Monitor separates two kinds of support:
+OHM Bench separates two kinds of support:
 
 - **Verified on real hardware**: someone ran it on that hardware and the
   readings were checked.

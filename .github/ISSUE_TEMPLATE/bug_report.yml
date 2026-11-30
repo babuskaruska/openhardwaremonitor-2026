@@ -1,12 +1,12 @@
 name: Bug report
-description: Something in Open Hardware Monitor does not work as it should.
+description: Something in OHM Bench does not work as it should.
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a problem. In Open Hardware Monitor, **Settings › Diagnostics and about › Report a problem** (or **⋯ › Report a problem**) fills in the first fields and exports a diagnostics report to attach.
+        Thanks for reporting a problem. In OHM Bench, **Settings › Diagnostics and about › Report a problem** (or **⋯ › Report a problem**) fills in the first fields and exports a diagnostics report to attach.
 
         The diagnostics report lists your hardware and sensor readings. Please look it over before you post it.
 
@@ -15,7 +15,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Open Hardware Monitor version
+      label: OHM Bench version
       description: Shown in Settings › Diagnostics and about › About.
       placeholder: "0.14.0"
     validations:
