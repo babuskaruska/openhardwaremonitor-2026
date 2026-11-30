@@ -116,9 +116,18 @@ namespace OpenHardwareMonitor {
         // any text is made.
         ApplyLanguage();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        Application.SetColorMode(ReadColorMode());
         Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
+        // Before the colour mode, and never fatal. SetColorMode waits for
+        // Windows to confirm the change and pumps messages while it waits;
+        // when the answer does not come at once, that pump creates WinForms'
+        // first (hidden) window, and this call then refuses to run. With the
+        // colour mode first, such a start ended in a crash report.
+        try {
+          Application.SetCompatibleTextRenderingDefault(false);
+        } catch (InvalidOperationException) {
+          // false is the default already; nothing is lost
+        }
+        Application.SetColorMode(ReadColorMode());
 
         using (MainForm form = new MainForm()) {
           form.FormClosed += delegate(object sender, FormClosedEventArgs e) {
