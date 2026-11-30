@@ -145,6 +145,32 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public override Color ImageMarginGradientEnd { get { return theme.Surface; } }
       public override Color SeparatorDark { get { return theme.Border; } }
       public override Color SeparatorLight { get { return theme.Border; } }
+
+      // Tool strip buttons (the panel designer's Grid, Snap and Live values):
+      // theme surfaces instead of the system's blue highlight.
+      public override Color ButtonSelectedHighlight { get { return theme.SurfaceHover; } }
+      public override Color ButtonSelectedHighlightBorder { get { return theme.BorderStrong; } }
+      public override Color ButtonSelectedBorder { get { return theme.BorderStrong; } }
+      public override Color ButtonSelectedGradientBegin { get { return theme.SurfaceHover; } }
+      public override Color ButtonSelectedGradientMiddle { get { return theme.SurfaceHover; } }
+      public override Color ButtonSelectedGradientEnd { get { return theme.SurfaceHover; } }
+      public override Color ButtonPressedHighlight { get { return theme.SurfaceSunken; } }
+      public override Color ButtonPressedHighlightBorder { get { return theme.BorderStrong; } }
+      public override Color ButtonPressedBorder { get { return theme.BorderStrong; } }
+      public override Color ButtonPressedGradientBegin { get { return theme.SurfaceSunken; } }
+      public override Color ButtonPressedGradientMiddle { get { return theme.SurfaceSunken; } }
+      public override Color ButtonPressedGradientEnd { get { return theme.SurfaceSunken; } }
+      public override Color ButtonCheckedHighlight { get { return theme.SurfaceSunken; } }
+      public override Color ButtonCheckedHighlightBorder { get { return theme.Border; } }
+      public override Color ButtonCheckedGradientBegin { get { return theme.SurfaceSunken; } }
+      public override Color ButtonCheckedGradientMiddle { get { return theme.SurfaceSunken; } }
+      public override Color ButtonCheckedGradientEnd { get { return theme.SurfaceSunken; } }
+      public override Color CheckBackground { get { return theme.SurfaceSunken; } }
+      public override Color CheckSelectedBackground { get { return theme.SurfaceHover; } }
+      public override Color CheckPressedBackground { get { return theme.SurfaceSunken; } }
+      public override Color ToolStripGradientBegin { get { return theme.Background; } }
+      public override Color ToolStripGradientMiddle { get { return theme.Background; } }
+      public override Color ToolStripGradientEnd { get { return theme.Background; } }
     }
   }
 }

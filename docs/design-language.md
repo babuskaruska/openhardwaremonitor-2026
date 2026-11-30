@@ -220,3 +220,28 @@ Defined in `GUI/Modern/Animator.cs` (`Motion` constants and `Easing`).
    colour; the chrome around it stays neutral.
 4. Respect `Animator.Enabled` and `Animator.IsOnScreen`, and call
    `Theme.ApplyScrollbars` on any scrollable control.
+
+## Adding a drill-in page (sensor history, Game lab, PCs)
+
+A page that is not a tab opens over the current page and goes back to it.
+
+1. Open it with `ViewTransition.Switch(CurrentView, page, true)`
+   (`MainForm.Pages.cs`), so a drill-in opened from another drill-in replaces
+   it instead of showing beside it; add its `Visible…Page` to `CurrentView`.
+2. Back sits 16 px from the top in a 34 px row, outlined, labelled with the
+   page it returns to; Esc and Alt+Left do the same (a `Process…Key` in
+   `MainForm.ProcessCmdKey`). The title follows 14 px below.
+3. A painted list must work with the keyboard: Tab reaches it, the arrow keys,
+   Home and End choose, Enter opens, the menu key opens the item's menu, and
+   the chosen row has the focus ring (`RowKeys.cs`).
+4. Put the entry in the ⋯ menu's first group (go to) and, if it has settings,
+   a section in the category where people would look for it.
+
+## The overview header
+
+From the left: the PC name, the system line and the status chips (access or
+alerts, cooling, playing); from the right: the PC power readout and Check my
+PC. Chips never run under the readout: the cooling chip shortens to
+"Cooling", then pushes Check my PC out; the playing chip gives way first.
+Check my PC and Game lab are also in the ⋯ menu, so nothing is lost on a narrow
+window.
