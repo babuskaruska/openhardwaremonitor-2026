@@ -308,7 +308,7 @@ namespace OpenHardwareMonitor.Hardware.Controller {
     }
 
     protected override void Read(HidStream stream) {
-      int count = stream.Read(data, 0, data.Length);
+      int count = ReadLatest(stream, data);
       if (count < 7 || data[0] != 0x04 || data[1] == 0)
         return;
       temperature.Value = data[1] + data[2] / 10f;

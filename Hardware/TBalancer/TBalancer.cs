@@ -291,9 +291,18 @@ namespace OpenHardwareMonitor.Hardware.TBalancer {
       return r.ToString();
     }
 
+    private volatile bool closed;
+
     private void DelayedAlternativeRequest() {
-      System.Threading.Thread.Sleep(500);      
-      FTD2XX.Write(handle, new byte[] { 0x37 });
+      System.Threading.Thread.Sleep(500);
+      if (closed)
+        return;
+      try {
+        FTD2XX.Write(handle, new byte[] { 0x37 });
+      } catch (Exception) {
+        // On a pool thread nothing may escape: the driver library can be
+        // gone or the device unplugged by now.
+      }
     }
 
     public void Open() {
@@ -313,10 +322,13 @@ namespace OpenHardwareMonitor.Hardware.TBalancer {
         FTD2XX.ReadByte(handle);
 
       FTD2XX.Write(handle, new byte[] { 0x38 });
-      alternativeRequest.BeginInvoke(null, null);
+      // Delegate.BeginInvoke does not exist on modern .NET: it threw on
+      // every update, and from the constructor, for anyone with this device.
+      System.Threading.ThreadPool.QueueUserWorkItem(_ => alternativeRequest());
     }
 
     public override void Close() {
+      closed = true;
       FTD2XX.FT_Close(handle);
       base.Close();
     }

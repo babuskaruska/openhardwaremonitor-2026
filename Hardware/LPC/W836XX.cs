@@ -378,7 +378,12 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
           int divisor = 1 << divisorBits;
 
-          Fans[i] = count < 0xff ? 1.35e6f / (count * divisor) : 0;
+          // A count of zero is no measurement; dividing by it gave an
+          // infinite speed.
+          if (count == 0)
+            Fans[i] = null;
+          else
+            Fans[i] = count < 0xff ? 1.35e6f / (count * divisor) : 0;
 
           switch (count) {
             // update fan divisor
@@ -393,6 +398,18 @@ namespace OpenHardwareMonitor.Hardware.LPC {
           newBits = SetBit(newBits, FAN_DIV_BIT2[i], (divisorBits >> 2) & 1);
           newBits = SetBit(newBits, FAN_DIV_BIT1[i], (divisorBits >> 1) & 1);
           newBits = SetBit(newBits, FAN_DIV_BIT0[i], divisorBits & 1);
+        }
+
+        // Write the new fan divisors. Without this the divisor never
+        // followed the fan: a slow fan stayed at the counter's limit and
+        // read 0 RPM for good.
+        for (int i = FAN_BIT_REG.Length - 1; i >= 0; i--) {
+          byte oldByte = (byte)(bits & 0xFF);
+          byte newByte = (byte)(newBits & 0xFF);
+          bits >>= 8;
+          newBits >>= 8;
+          if (oldByte != newByte)
+            WriteByte(0, FAN_BIT_REG[i], newByte);
         }
 
         for (int i = 0; i < Controls.Length; i++) {

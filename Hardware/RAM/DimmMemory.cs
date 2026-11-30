@@ -63,14 +63,20 @@ namespace OpenHardwareMonitor.Hardware.RAM {
 
     public override void Update() {
       if (!detailsRead) {
-        detailsRead = true;
-        ReadDetails();
+        // The SMBus is shared. One failed read at start (another tool on
+        // the bus) used to leave the module without timings and limits for
+        // the whole session, so it is tried a few more times.
+        detailsRead = ReadDetails() || ++detailsAttempts >= MaxDetailsAttempts;
       }
       if (device.ThermalSensorAddress.HasValue)
         temperature.Value = SpdDetector.ReadTemperature(bus, device);
     }
 
-    private void ReadDetails() {
+    private const int MaxDetailsAttempts = 5;
+    private int detailsAttempts;
+
+    /// <summary>False when the SPD should have been readable but was not.</summary>
+    private bool ReadDetails() {
       byte[]? spd = SpdDetector.ReadFirstPage(bus, device);
       if (spd != null) {
         info = SpdDecoding.Decode(spd);
@@ -85,6 +91,7 @@ namespace OpenHardwareMonitor.Hardware.RAM {
         }
       }
       limits = SpdDetector.ReadLimits(bus, device);
+      return spd != null || !device.FirstPageReadable;
     }
 
     public IReadOnlyList<HardwareSpec> GetSpecs() {

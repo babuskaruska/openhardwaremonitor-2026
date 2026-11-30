@@ -173,7 +173,7 @@ namespace OpenHardwareMonitor.Hardware.Controller {
     protected override void Read(HidStream stream) {
       int count;
       try {
-        count = stream.Read(report, 0, report.Length);
+        count = ReadLatest(stream, report);
       } catch (TimeoutException) {
         // Reports come at the device's own pace, so a poll can fall between
         // two of them. Keep the last readings unless the device has really

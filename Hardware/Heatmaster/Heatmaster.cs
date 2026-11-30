@@ -69,7 +69,7 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
 
     protected string ReadString(int device, char field) {
       string s = ReadField(device, field);
-      if (s != null && s[0] == '"' && s[s.Length - 1] == '"')
+      if (s != null && s.Length >= 2 && s[0] == '"' && s[s.Length - 1] == '"')
         return s.Substring(1, s.Length - 2);
       else
         return null;
@@ -131,7 +131,7 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
         controls = new Sensor[fanCount];
         for (int i = 0; i < fanCount; i++) {
           int device = 33 + i;
-          string name = ReadString(device, 'C');
+          string name = ReadName(device, "Fan " + (i + 1));
           fans[i] = new Sensor(name, device, SensorType.Fan, this, settings);          
           fans[i].Value = ReadInteger(device, 'R');
           ActivateSensor(fans[i]);
@@ -144,7 +144,7 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
         temperatures = new Sensor[temperatureCount];
         for (int i = 0; i < temperatureCount; i++) {
           int device = 49 + i;
-          string name = ReadString(device, 'C');
+          string name = ReadName(device, "Temperature " + (i + 1));
           temperatures[i] =
             new Sensor(name, device, SensorType.Temperature, this, settings);
           int value = ReadInteger(device, 'T');
@@ -156,7 +156,7 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
         flows = new Sensor[flowCount];
         for (int i = 0; i < flowCount; i++) {
           int device = 65 + i;
-          string name = ReadString(device, 'C');
+          string name = ReadName(device, "Flow " + (i + 1));
           flows[i] = new Sensor(name, device, SensorType.Flow, this, settings);
           flows[i].Value = 0.1f * ReadInteger(device, 'L');
           ActivateSensor(flows[i]);
@@ -165,7 +165,7 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
         relays = new Sensor[relayCount];
         for (int i = 0; i < relayCount; i++) {
           int device = 81 + i;
-          string name = ReadString(device, 'C');
+          string name = ReadName(device, "Relay " + (i + 1));
           relays[i] = 
             new Sensor(name, device, SensorType.Control, this, settings);
           relays[i].Value = 100 * ReadInteger(device, 'S');
@@ -177,7 +177,19 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
         
         available = true;
 
-      } catch (IOException) { } catch (TimeoutException) { }      
+      } catch (Exception e) when (IsPortError(e)) { }
+    }
+
+    /// <summary>What a serial port throws when it is busy, gone or silent.</summary>
+    private static bool IsPortError(Exception e) {
+      return e is IOException || e is TimeoutException ||
+        e is UnauthorizedAccessException || e is InvalidOperationException;
+    }
+
+    /// <summary>The device's own name for a channel, or a plain one when it gives none.</summary>
+    private string ReadName(int device, string fallback) {
+      string name = ReadString(device, 'C');
+      return string.IsNullOrWhiteSpace(name) ? fallback : name;
     }
 
     public override HardwareType HardwareType {
@@ -202,21 +214,21 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
               continue; 
             switch (device) {
               case 32:
-                if (ints.Length == 3 && ints[0] <= fans.Length) {
+                if (ints.Length == 3 && ints[0] >= 1 && ints[0] <= fans.Length) {
                   fans[ints[0] - 1].Value = ints[1];
                   controls[ints[0] - 1].Value = (100 / 255.0f) * ints[2];
                 }
                 break;
               case 48:
-                if (ints.Length == 2 && ints[0] <= temperatures.Length)
+                if (ints.Length == 2 && ints[0] >= 1 && ints[0] <= temperatures.Length)
                   temperatures[ints[0] - 1].Value = 0.1f * ints[1];
                 break;
               case 64:
-                if (ints.Length == 3 && ints[0] <= flows.Length)
+                if (ints.Length == 3 && ints[0] >= 1 && ints[0] <= flows.Length)
                   flows[ints[0] - 1].Value = 0.1f * ints[1];
                 break;
               case 80:
-                if (ints.Length == 2 && ints[0] <= relays.Length)
+                if (ints.Length == 2 && ints[0] >= 1 && ints[0] <= relays.Length)
                   relays[ints[0] - 1].Value = 100 * ints[1];
                 break;
             }
@@ -229,14 +241,23 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
       if (!available)
         return;
 
-      while (serialPort.IsOpen &&  serialPort.BytesToRead > 0) {
-        byte b = (byte)serialPort.ReadByte();
-        if (b == 0x0D) {
-          ProcessUpdateLine(buffer.ToString());
-          buffer.Length = 0;
-        } else {
-          buffer.Append((char)b);
+      try {
+        while (serialPort != null && serialPort.IsOpen && serialPort.BytesToRead > 0) {
+          byte b = (byte)serialPort.ReadByte();
+          if (b == 0x0D) {
+            ProcessUpdateLine(buffer.ToString());
+            buffer.Length = 0;
+          } else if (buffer.Length < 4096) {
+            // A device that never ends its line must not grow this forever.
+            buffer.Append((char)b);
+          }
         }
+      } catch (Exception e) when (IsPortError(e)) {
+        // Unplugged: the last values are no longer readings.
+        buffer.Length = 0;
+        foreach (Sensor[] group in new[] { fans, controls, temperatures, flows, relays })
+          foreach (Sensor sensor in group)
+            sensor.Value = null;
       }
     }
 
@@ -259,8 +280,12 @@ namespace OpenHardwareMonitor.Hardware.Heatmaster {
     }
 
     public override void Close() {
-      serialPort.Close();
-      serialPort.Dispose();
+      try {
+        serialPort?.Close();
+        serialPort?.Dispose();
+      } catch (Exception e) when (IsPortError(e)) {
+        // The port went away with the device.
+      }
       serialPort = null;
       base.Close();
     }

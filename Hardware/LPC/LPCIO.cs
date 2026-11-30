@@ -633,8 +633,15 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       if (io == null && !Ring0.IsOpen)
         return;
 
-      if (!this.io.WaitIsaBusMutex(100))
+      // Detection runs once: giving up after 100 ms while another
+      // monitoring tool held the bus left the session without any mainboard
+      // sensor or fan control. Two seconds at start is the better trade.
+      if (!this.io.WaitIsaBusMutex(2000)) {
+        report.AppendLine("The ISA bus was held by another program for 2 s; " +
+          "no Super I/O chip was looked for.");
+        report.AppendLine();
         return;
+      }
 
       try {
         Detect();

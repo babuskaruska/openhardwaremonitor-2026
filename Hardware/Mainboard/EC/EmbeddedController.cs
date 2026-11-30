@@ -794,9 +794,24 @@ namespace OpenHardwareMonitor.Hardware.Mainboard.EC {
       return list;
     }
 
+    /// <summary>
+    /// How long the last values stand in for a failed read. Another tool
+    /// holding the controller for a moment is normal; after this the
+    /// values are no reading at all, so that a fan curve on the VRM or
+    /// water temperature goes to its fail-safe instead of trusting a
+    /// frozen number.
+    /// </summary>
+    internal const int StaleSeconds = 10;
+    private DateTime lastRead = MonotonicTime.Now;
+
     public override void Update() {
-      if (!io.Read(registers, data))
+      if (!io.Read(registers, data)) {
+        if ((MonotonicTime.Now - lastRead).TotalSeconds >= StaleSeconds)
+          for (int i = 0; i < sensors.Count; i++)
+            sensors[i].Value = null;
         return;
+      }
+      lastRead = MonotonicTime.Now;
 
       int offset = 0;
       for (int i = 0; i < sensors.Count; i++) {

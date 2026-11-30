@@ -54,6 +54,10 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
             int count = r.ReadInt32();
             r.ReadInt64();
             r.ReadInt32();
+            // The count comes from firmware: a negative or absurd one
+            // threw out of the constructor or asked for gigabytes.
+            if (count < 0 || count > 256)
+              throw new IOException("Invalid sensor count.");
             sensors = new Sensor[count];
             for (int i = 0; i < sensors.Length; i++) {
               sensors[i].Name = new string(r.ReadChars(32)).TrimEnd('\0');
@@ -70,7 +74,9 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
               }
               r.ReadInt64();
             }
-          } catch (IOException) { sensors = new Sensor[0]; }
+          } catch (Exception ex) when (ex is IOException || ex is ArgumentException) {
+            sensors = new Sensor[0];
+          }
         }
       } else {
         sensors = new Sensor[0]; 
