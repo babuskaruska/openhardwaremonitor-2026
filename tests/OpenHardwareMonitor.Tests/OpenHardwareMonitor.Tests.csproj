@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The linked interface files call Tr("..."). -->
+    <Using Include="OpenHardwareMonitor.Localization.Localizer" Static="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\OpenHardwareMonitorLib.csproj" />
   </ItemGroup>
 

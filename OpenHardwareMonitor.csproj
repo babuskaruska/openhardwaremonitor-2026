@@ -49,6 +49,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Tr("..."), TrF and TrN everywhere (docs/translation.md). -->
+    <Using Include="OpenHardwareMonitor.Localization.Localizer" Static="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="Resources\app.manifest" />
   </ItemGroup>
 

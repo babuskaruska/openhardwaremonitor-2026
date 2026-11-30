@@ -1,0 +1,6 @@
+# Texts the coverage report should not count as untranslated interface text:
+# machine output, ids, names from the hardware, texts for maintainers.
+# One per line: a file (the whole file is not interface text), or
+# file<TAB>text for one literal. Paths are relative to the repository root.
+Hardware/Localization/Catalog.cs
+Hardware/Localization/Translations.cs

@@ -263,6 +263,7 @@ namespace OpenHardwareMonitor.GUI {
       measure.KeywordsForLastRow("polling refresh rate");
       measure.AddButton("Minimum and maximum values", "Start recording lows, highs and averages again (Ctrl+R).",
         "Reset", () => resetMinMaxMenuItem_Click(this, EventArgs.Empty));
+      BuildLanguageSettings(page); // MainForm.Language.cs
     }
 
     private static readonly int[] UpdateIntervals = { 500, 1000, 2000, 5000 };
@@ -546,7 +547,9 @@ namespace OpenHardwareMonitor.GUI {
       if (settingsPage == null || startupTheme < 0)
         return;
       settingsPage.SetRestartNotice(ThemeRestartPending() // MainForm.OverviewLayout.cs
-        ? "The new theme applies after a restart. Sensors, logging and fan control pick up where they were."
+        ? Tr("The new theme applies after a restart. Sensors, logging and fan control pick up where they were.")
+        : LanguageRestartPending() // MainForm.Language.cs
+        ? Tr("The new language applies after a restart. Sensors, logging and fan control pick up where they were.")
         : null);
     }
 

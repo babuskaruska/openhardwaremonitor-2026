@@ -26,6 +26,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Translations (docs/translation.md): every xx.json is a language. The
+         template is for translators and is not embedded. -->
+    <EmbeddedResource Include="Resources\Lang\*.json" Exclude="Resources\Lang\*template*.json"
+                      LogicalName="OpenHardwareMonitor.Lang.%(Filename).json" />
+    <Using Include="OpenHardwareMonitor.Localization.Localizer" Static="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Heatmaster / T-Balancer fan controllers speak over a serial port. -->
     <PackageReference Include="System.IO.Ports" Version="10.0.0" />
     <!-- USB coolers, PSUs and controllers (Apache-2.0, see Licenses/HidSharp.txt). -->

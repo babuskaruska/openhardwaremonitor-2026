@@ -36,6 +36,8 @@ namespace OpenHardwareMonitor.GUI {
         Program.PendingUpdate == PendingUpdateState.FirstStart);
       if (introduction.ShowWhatsNew)
         OfferWhatsNew();
+      else
+        OfferWindowsLanguage(); // MainForm.Language.cs
       if (!introduction.ShowWelcome)
         return;
       // The window may start hidden in the notification area or minimized;

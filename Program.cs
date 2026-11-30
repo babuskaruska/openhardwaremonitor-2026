@@ -109,6 +109,9 @@ namespace OpenHardwareMonitor {
         // Both of these must precede creating any window. DPI awareness is
         // declared here rather than in the manifest so the WinForms runtime
         // can scale correctly per monitor.
+        // The language (Settings › General) is fixed for the session, before
+        // any text is made.
+        ApplyLanguage();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.SetColorMode(ReadColorMode());
         Application.EnableVisualStyles();
@@ -265,6 +268,23 @@ namespace OpenHardwareMonitor {
     /// they are created; that is also why a change takes effect on restart.
     /// 0 = follow Windows (the default), 1 = light, 2 = dark.
     /// </summary>
+    /// <summary>
+    /// The language chosen under Settings › General: English unless the user
+    /// picked another. Applies from the start, like the theme.
+    /// </summary>
+    private static void ApplyLanguage() {
+      try {
+        PersistentSettings settings = new PersistentSettings();
+        settings.Load(MainForm.GetConfigurationPath());
+        Localization.Catalog used = Localization.Translations.Use(
+          settings.GetValue(Localization.Translations.SettingKey, "en"));
+        if (!used.IsSource)
+          ApplicationLog.Info("Interface language: " + used.Name + ".");
+      } catch (Exception) {
+        // An unreadable settings file must not prevent startup; English stays.
+      }
+    }
+
     private static SystemColorMode ReadColorMode() {
       try {
         PersistentSettings settings = new PersistentSettings();
