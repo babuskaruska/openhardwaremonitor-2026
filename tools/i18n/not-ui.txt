@@ -716,3 +716,8 @@ GUI/Modern/OverviewPanel.cs	Read Rate
 GUI/Modern/OverviewPanel.cs	Write Rate
 GUI/Panels/PanelSampleValues.cs	Total Activity
 GUI/Modern/BenchComboBox.cs	Explorer
+Hardware/History/TimelineEvent.cs	not installed
+Hardware/History/TimelineEvent.cs	 GB usable
+Hardware/History/TimelineEvent.cs	 modules
+Hardware/History/TimelineEvent.cs	 module
+GUI/Modern/SensorText.cs	Probe thermometer

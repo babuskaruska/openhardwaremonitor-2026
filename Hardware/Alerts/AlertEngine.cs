@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using OpenHardwareMonitor.Hardware.Diagnostics;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Alerts {
 
@@ -369,6 +370,33 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     /// </summary>
     public AlertRecord? Report(string ruleId, DiagnosticSeverity severity, string title, string message,
       string? hardwareName = null, string? sensorIdentifier = null) {
+      return Report(ruleId, severity, title, message, title, message, hardwareName, sensorIdentifier);
+    }
+
+    /// <summary>
+    /// As <see cref="Report(string, DiagnosticSeverity, string, string, string?, string?)"/>,
+    /// with texts built by the callbacks twice: in English for the log the
+    /// API and Export for AI read, and in the language of the app for display.
+    /// </summary>
+    public AlertRecord? Report(string ruleId, DiagnosticSeverity severity, Func<string> title, Func<string> message,
+      string? hardwareName = null, string? sensorIdentifier = null) {
+      if (title == null)
+        throw new ArgumentNullException(nameof(title));
+      if (message == null)
+        throw new ArgumentNullException(nameof(message));
+      string englishTitle, englishMessage;
+      using (Translations.Scope(Catalog.English)) {
+        englishTitle = title();
+        englishMessage = message();
+      }
+      if (Translations.Current.IsSource)
+        return Report(ruleId, severity, englishTitle, englishMessage, englishTitle, englishMessage,
+          hardwareName, sensorIdentifier);
+      return Report(ruleId, severity, englishTitle, englishMessage, title(), message(), hardwareName, sensorIdentifier);
+    }
+
+    private AlertRecord? Report(string ruleId, DiagnosticSeverity severity, string title, string message,
+      string displayTitle, string displayMessage, string? hardwareName, string? sensorIdentifier) {
       if (title == null)
         throw new ArgumentNullException(nameof(title));
       AlertRecord record;
@@ -382,6 +410,8 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
           RuleId = ruleId,
           Title = title,
           Message = message ?? "",
+          DisplayTitle = displayTitle,
+          DisplayMessage = displayMessage ?? "",
           HardwareName = hardwareName,
           SensorIdentifier = sensorIdentifier,
           Notify = true
@@ -509,7 +539,11 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
     private void Record(AlertWatch watch, AlertKind kind, DiagnosticSeverity severity,
       AlertCondition condition, bool notify, DateTime now) {
-      AlertText text = watch.Describe(condition, formatValue);
+      // English for the log (API, diagnostics, Export for AI), the app's language for display.
+      AlertText text;
+      using (Translations.Scope(Catalog.English))
+        text = watch.Describe(condition, formatValue);
+      AlertText shown = Translations.Current.IsSource ? text : watch.Describe(condition, formatValue);
       AlertRecord record = new AlertRecord {
         Time = new DateTimeOffset(DateTime.SpecifyKind(now, DateTimeKind.Utc)).ToLocalTime(),
         Kind = kind,
@@ -517,6 +551,8 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
         RuleId = watch.RuleId,
         Title = text.Title,
         Message = text.Message,
+        DisplayTitle = shown.Title,
+        DisplayMessage = shown.Message,
         HardwareName = text.HardwareName,
         SensorIdentifier = text.SensorIdentifier,
         CustomRuleId = (watch as CustomWatch)?.CustomRuleId,

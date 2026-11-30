@@ -27,7 +27,10 @@ namespace OpenHardwareMonitor.Hardware.Energy {
 
     /// <summary>ISO 3166 alpha-2, "EU" for the European Union, "WORLD" for the world average.</summary>
     public string Country { get; }
+    /// <summary>In English ("Estonia", "the world"); see <see cref="DisplayName"/>.</summary>
     public string Name { get; }
+    /// <summary><see cref="Name"/> in the interface language.</summary>
+    public string DisplayName => Tr(Name);
     /// <summary>Grams of CO₂-equivalent per kWh generated, life-cycle.</summary>
     public double GramsPerKWh { get; }
     public int Year { get; }

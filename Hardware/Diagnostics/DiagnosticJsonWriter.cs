@@ -17,6 +17,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using OpenHardwareMonitor.Hardware.Alerts;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
@@ -29,6 +30,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
   public static class DiagnosticJsonWriter {
 
     public static byte[] ToUtf8Bytes(DiagnosticSnapshot snapshot) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (snapshot == null)
         throw new ArgumentNullException(nameof(snapshot));
       byte[] json;
@@ -42,10 +44,12 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
     }
 
     public static string ToJson(DiagnosticSnapshot snapshot) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       return Encoding.UTF8.GetString(ToUtf8Bytes(snapshot));
     }
 
     public static void Write(Stream stream, DiagnosticSnapshot snapshot) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (stream == null)
         throw new ArgumentNullException(nameof(stream));
       byte[] json = ToUtf8Bytes(snapshot);

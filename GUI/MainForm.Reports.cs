@@ -23,6 +23,7 @@ using OpenHardwareMonitor.Hardware.Diagnostics;
 using OpenHardwareMonitor.Hardware.Integrations;
 using OpenHardwareMonitor.Hardware.Maintenance;
 using OpenHardwareMonitor.Hardware.Reports;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -83,7 +84,10 @@ namespace OpenHardwareMonitor.GUI {
 
     // ---- hardware report ------------------------------------------------------------------
 
-    private InventoryReport BuildInventory(bool serials) {
+    private InventoryReport BuildInventory(bool serials) => BuildInventory(serials, false);
+
+    private InventoryReport BuildInventory(bool serials, bool english) {
+      // Read before an English scope: drive wear keeps the report it evaluates, and shows it.
       Hardware.Health.DriveWearReport? wear = TryGet(DiagnosticsExport.DriveWearReport, "Drive wear");
       Hardware.LowLevel.PawnIoSetupStatus? pawn = null;
       try {
@@ -91,9 +95,10 @@ namespace OpenHardwareMonitor.GUI {
       } catch (Exception ex) {
         NonFatalErrors.Report("PawnIO status", ex);
       }
-      return poller.RunLocked(() => InventoryBuilder.Build(computer, new InventoryOptions {
-        IncludeSerialNumbers = serials, DriveWear = wear, PawnIo = pawn
-      }));
+      using (english ? Translations.Scope(Catalog.English) : null)
+        return poller.RunLocked(() => InventoryBuilder.Build(computer, new InventoryOptions {
+          IncludeSerialNumbers = serials, DriveWear = wear, PawnIo = pawn
+        }));
     }
 
     private void ShowHardwareReport() {
@@ -392,8 +397,11 @@ namespace OpenHardwareMonitor.GUI {
     private IReadOnlyList<BundleFile> CollectBundlePart(string id, int historyChoice) {
       switch (id) {
         case DiagnosticBundle.Inventory: {
-          InventoryReport inventory = BuildInventory(false);
-          return new[] { new BundleFile("hardware-report.html", inventory.ToHtml()), new BundleFile("hardware-report.csv", inventory.ToCsv()) };
+          // The bundle is for maintainers: in English.
+          InventoryReport inventory = BuildInventory(false, true);
+          using (Translations.Scope(Catalog.English)) {
+            return new[] { new BundleFile("hardware-report.html", inventory.ToHtml()), new BundleFile("hardware-report.csv", inventory.ToCsv()) };
+          }
         }
         case DiagnosticBundle.Health: {
           HealthReport report = Sealed(BuildHealthReport());
@@ -411,9 +419,11 @@ namespace OpenHardwareMonitor.GUI {
           return DiagnosticBundle.DataFiles(Path.Combine(AppDataPaths.Root, Hardware.Stress.StressService.CertificatesFolder),
             "certificates/", "OHM-*.json", "OHM-*.html");
         case DiagnosticBundle.WindowsErrors: {
-          DateTime since = DateTime.UtcNow.AddDays(-30);
-          (List<WindowsErrorRecord> records, string? problem) = WindowsErrorLog.Read(since);
-          return new[] { new BundleFile("windows-errors.txt", WindowsErrorLog.ToText(records, since, problem)) };
+          using (Translations.Scope(Catalog.English)) {
+            DateTime since = DateTime.UtcNow.AddDays(-30);
+            (List<WindowsErrorRecord> records, string? problem) = WindowsErrorLog.Read(since);
+            return new[] { new BundleFile("windows-errors.txt", WindowsErrorLog.ToText(records, since, problem)) };
+          }
         }
         case DiagnosticBundle.ApplicationLog:
           ApplicationLog.Flush();

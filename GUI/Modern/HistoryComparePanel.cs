@@ -228,9 +228,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       // What it cannot see, in one line.
       string limit = "";
+      string room = LongHistoryService.RoomLimit;
       foreach (PastComparison p in comparisons)
         foreach (string l in p.Limits)
-          if (limit.Length == 0 || (l.StartsWith("Room", StringComparison.Ordinal) && !limit.StartsWith("Room", StringComparison.Ordinal)))
+          if (limit.Length == 0 || (l == room && limit != room))
             limit = l;
       if (limit.Length > 0)
         TextRenderer.DrawText(g, TrF("Last two days against two days around then, steady minutes only. {0}", limit), bodyFont,

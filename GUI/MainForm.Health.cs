@@ -228,8 +228,11 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Raised on the thread pool; the alert engine notifies through the tray.</summary>
     private void OnCoolingWorse(object? sender, CoolingNotification e) {
       // The component's id rides along, so clicking the notification opens its module.
+      // The title in English for the log the API and Export for AI read, and again for display.
+      // The finding's message was written by the evaluator in the app's language.
       alerts.Report(DiagnosticRules.CoolingWorse, DiagnosticSeverity.Warning,
-        TrF("{0}: cooling has got worse", e.Component.Name), e.Finding.Message, e.Component.HardwareName, e.Component.Id);
+        () => TrF("{0}: cooling has got worse", e.Component.Name), () => e.Finding.Message,
+        e.Component.HardwareName, e.Component.Id);
     }
 
     // ---- settings ---------------------------------------------------------------

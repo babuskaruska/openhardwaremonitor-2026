@@ -15,6 +15,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Health {
 
@@ -39,6 +40,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     /// <summary>The report as a standalone UTF-8 JSON document.</summary>
     /// <param name="includeTrends">Weekly series per component and band (larger).</param>
     public static byte[] ToUtf8Bytes(CoolingReport report, bool includeTrends = true) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       using (MemoryStream stream = new MemoryStream())
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream)) {
         Write(w, report, includeTrends);
@@ -49,6 +51,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     /// <summary>Writes the report as one JSON object at the writer's position.</summary>
     public static void Write(Utf8JsonWriter w, CoolingReport report, bool includeTrends) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (report == null)
         throw new ArgumentNullException(nameof(report));
       w.WriteStartObject();
@@ -236,6 +239,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     /// per component, and the findings in full.
     /// </summary>
     public static string ToMarkdown(CoolingReport report) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (report == null)
         throw new ArgumentNullException(nameof(report));
       StringBuilder md = new StringBuilder();

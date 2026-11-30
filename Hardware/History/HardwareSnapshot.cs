@@ -105,7 +105,7 @@ namespace OpenHardwareMonitor.Hardware.History {
       if (installed != null) {
         int at = installed.IndexOf("version ", StringComparison.Ordinal);
         s.PawnIo = at >= 0 ? installed.Substring(at + 8) : installed.StartsWith("No", StringComparison.Ordinal)
-          ? "not installed" : null;
+          ? "not installed" : null;   // kept in English; TimelineText translates it for display
       }
       if (computer == null || computer.CPUEnabled)
         s.ReadKinds.Add("cpu");

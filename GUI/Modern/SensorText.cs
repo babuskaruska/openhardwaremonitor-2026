@@ -61,10 +61,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (!c.CalibratedUtc.HasValue)
             return TrF("Calibrated: your correction {0} is applied.", correction);
           string date = Date(c.CalibratedUtc.Value);
-          return c.Method != null
-            ? TrF("Calibrated: your correction {0} is applied, found on {1} with a {2}.", correction, date,
-              c.Method.ToLowerInvariant())
-            : TrF("Calibrated: your correction {0} is applied, found on {1}.", correction, date);
+          // The method is stored in English; the one the wizard writes has its own sentence.
+          return c.Method == null ? TrF("Calibrated: your correction {0} is applied, found on {1}.", correction, date)
+            : c.Method == "Probe thermometer"
+              ? TrF("Calibrated: your correction {0} is applied, found on {1} with a probe thermometer.", correction, date)
+              : TrF("Calibrated: your correction {0} is applied, found on {1} with a {2}.", correction, date,
+                c.Method.ToLowerInvariant());
         }
         // The energy estimate scaled to a wall meter: the engine's own words.
       }

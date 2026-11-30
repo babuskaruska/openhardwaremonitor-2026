@@ -116,7 +116,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       string average = Math.Round(r.AverageGramsPerKWh).ToString("0", c) + " g/kWh";
       // English says "Estonia's grid"; other languages get the plain name for their own grammar.
       string place = r.Country == "WORLD" ? Tr("The world average")
-        : TrF("{0} grid", OpenHardwareMonitor.Localization.Translations.Current.IsSource ? Possessive(r.CountryName) : r.CountryName);
+        : TrF("{0} grid", OpenHardwareMonitor.Localization.Translations.Current.IsSource ? Possessive(r.CountryName) : Tr(r.CountryName));
       if (r.Mode == Co2Mode.Hourly)
         return TrF("{0} hour by hour from {1} where known, else {2} ({3} average, Ember)", place, HourlySourceName,
           average, r.AverageYear.ToString(c));

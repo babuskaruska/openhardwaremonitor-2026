@@ -204,7 +204,7 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
       if (c.Service == NotificationService.HomeAssistant && c.HomeAssistantRoute == HomeAssistantRoute.Mqtt) {
         INotificationMqttSink? sink = Mqtt;
         if (sink == null)
-          result = new SendResult(false, "MQTT is not available.");
+          result = SendResult.Make(false, () => Tr("MQTT is not available."));
         else if (sink.TryPublish(outgoing, out string reason))
           result = new SendResult(true, reason);
         else
@@ -212,7 +212,7 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
       } else {
         NotificationRequest? request = NotificationPayloads.Build(c, outgoing, out string? problem);
         if (request == null)
-          result = new SendResult(false, problem ?? "Not set up.");
+          result = SendResult.Make(false, () => Tr(problem ?? "Not set up."));   // problems: NotificationPayloads.cs, display-keys
         else
           result = await sender.SendAsync(request, cancellation).ConfigureAwait(false);
       }
@@ -221,7 +221,7 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
       else
         ApplicationLog.Warning("Phone notification via " + NotificationSettings.Name(c.Service) + ": " + result.Message);
       lock (sync)
-        status[c.Service] = new ChannelStatus(c.Service, clock(), result.Ok, result.Message);
+        status[c.Service] = new ChannelStatus(c.Service, clock(), result.Ok, result.Display);
       try {
         StatusChanged?.Invoke(this, EventArgs.Empty);
       } catch (Exception) {

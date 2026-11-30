@@ -19,19 +19,37 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Notifications {
 
   /// <summary>The outcome of one send. The text never contains a token or a webhook's path.</summary>
   public sealed class SendResult {
-    public SendResult(bool ok, string message, int? status = null) {
+    public SendResult(bool ok, string message, int? status = null) : this(ok, message, status, null) { }
+
+    private SendResult(bool ok, string message, int? status, string? display) {
       Ok = ok;
       Message = message;
       Status = status;
+      Display = display ?? message;
+    }
+
+    /// <summary>
+    /// A result whose text is built twice: in English for <see cref="Message"/>
+    /// (the log) and in the interface language for <see cref="Display"/>.
+    /// </summary>
+    public static SendResult Make(bool ok, Func<string> text, int? status = null) {
+      string english;
+      using (Translations.Scope(Catalog.English))
+        english = text();
+      return new SendResult(ok, english, status, Translations.Current.IsSource ? english : text());
     }
 
     public bool Ok { get; }
+    /// <summary>In English, for the log.</summary>
     public string Message { get; }
+    /// <summary><see cref="Message"/> in the interface language, for the settings and Trust pages.</summary>
+    public string Display { get; }
     public int? Status { get; }
   }
 
@@ -82,7 +100,7 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
 
     public async Task<SendResult> SendAsync(NotificationRequest request, CancellationToken cancellation) {
       if (request.Body.Length > NotificationPayloads.MaxBodyBytes)
-        return new SendResult(false, "The message is too large to send.");
+        return SendResult.Make(false, () => Tr("The message is too large to send."));
       Uri uri = request.Uri;
       string host = NotificationUrlPolicy.Describe(uri);
       // HttpClient.Timeout stops at the headers (ResponseHeadersRead) and
@@ -107,31 +125,31 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
                 // 301, 302 and 303 tell a client to repeat a POST as a GET
                 // (or leave it undefined); re-posting the alert there could
                 // send it twice or to a page that was never meant to take it.
-                return new SendResult(false, host + " moved the address (" +
-                  status.ToString(CultureInfo.InvariantCulture) + "); not followed. Enter the new address.", status);
+                return SendResult.Make(false, () => TrF("{0} moved the address ({1}); not followed. Enter the new address.",
+                  host, status.ToString(CultureInfo.InvariantCulture)), status);
               if (status >= 300 && status < 400 && response.Headers.Location != null) {
                 Uri next = response.Headers.Location.IsAbsoluteUri ? response.Headers.Location
                   : new Uri(uri, response.Headers.Location);
                 if (!NotificationUrlPolicy.IsAllowedRedirect(uri, next))
-                  return new SendResult(false, host + " redirected to another address; not followed.", status);
+                  return SendResult.Make(false, () => TrF("{0} redirected to another address; not followed.", host), status);
                 uri = next;
                 continue;
               }
               // Read a little of the answer, never more, for the error text.
               string body = await ReadCapped(response, token).ConfigureAwait(false);
               if (response.IsSuccessStatusCode)
-                return new SendResult(true, "Delivered to " + host + ".", status);
-              return new SendResult(false, DescribeStatus(host, status, body), status);
+                return SendResult.Make(true, () => TrF("Delivered to {0}.", host), status);
+              return SendResult.Make(false, () => DescribeStatus(host, status, body), status);
             }
           }
         }
-        return new SendResult(false, host + " redirected too many times.");
+        return SendResult.Make(false, () => TrF("{0} redirected too many times.", host));
       } catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) {
-        return new SendResult(false, host + " did not answer in time.");
+        return SendResult.Make(false, () => TrF("{0} did not answer in time.", host));
       } catch (HttpRequestException ex) {
-        return new SendResult(false, "Could not reach " + host + DescribeNetwork(ex) + ".");
+        return SendResult.Make(false, () => DescribeNetwork(host, ex));
       } catch (Exception ex) when (ex is IOException || ex is InvalidOperationException || ex is FormatException) {
-        return new SendResult(false, "Could not send to " + host + ".");
+        return SendResult.Make(false, () => TrF("Could not send to {0}.", host));
       }
     }
 
@@ -166,33 +184,33 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
       switch (status) {
         case 401:
         case 403:
-          return host + " refused the token (" + code + "). Check the token or access rights.";
+          return TrF("{0} refused the token ({1}). Check the token or access rights.", host, code);
         case 404:
-          return host + " does not know this address (404). Check the topic, webhook or service name.";
+          return TrF("{0} does not know this address (404). Check the topic, webhook or service name.", host);
         case 413:
-          return host + " found the message too large (413).";
+          return TrF("{0} found the message too large (413).", host);
         case 429:
-          return host + " asks to slow down (429); later messages are sent as usual.";
+          return TrF("{0} asks to slow down (429); later messages are sent as usual.", host);
         default:
-          return host + " answered " + code + (status >= 500 ? ", a problem on its side." : ".");
+          return status >= 500 ? TrF("{0} answered {1}, a problem on its side.", host, code) : TrF("{0} answered {1}.", host, code);
       }
     }
 
-    private static string DescribeNetwork(HttpRequestException ex) {
+    private static string DescribeNetwork(string host, HttpRequestException ex) {
       if (ex.InnerException is System.Security.Authentication.AuthenticationException)
-        return " (its certificate is not trusted)";
+        return TrF("Could not reach {0} (its certificate is not trusted).", host);
       if (ex.InnerException is System.Net.Sockets.SocketException socket) {
         switch (socket.SocketErrorCode) {
           case System.Net.Sockets.SocketError.HostNotFound:
           case System.Net.Sockets.SocketError.NoData:
-            return " (the name was not found)";
+            return TrF("Could not reach {0} (the name was not found).", host);
           case System.Net.Sockets.SocketError.ConnectionRefused:
-            return " (nothing is listening there)";
+            return TrF("Could not reach {0} (nothing is listening there).", host);
           case System.Net.Sockets.SocketError.TimedOut:
-            return " (no answer)";
+            return TrF("Could not reach {0} (no answer).", host);
         }
       }
-      return "";
+      return TrF("Could not reach {0}.", host);
     }
 
     public void Dispose() {

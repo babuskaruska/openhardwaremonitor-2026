@@ -255,7 +255,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Write(g, Theme.Caption(TestText.EventCaption(ev.Kind)), CaptionFont, new Point(kx + S(12), ty + S(2)),
           tone == TestTone.Neutral ? Theme.TextTertiary : TestPaint.ToneText(Theme, tone));
         string message = ev.Message;
-        if (ev.Core is int core && message.IndexOf("core", StringComparison.OrdinalIgnoreCase) < 0)
+        if (ev.Core is int core && !ev.NamesCore)
           message = TestText.CoreLabel(core, Environment.CoreKinds) + ": " + message;
         Write(g, message, SmallFont, new Rectangle(kx + kindWidth, ty + S(1), e.Right - kx - kindWidth, SmallFont.Height),
           Theme.TextSecondary);

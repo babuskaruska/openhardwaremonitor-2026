@@ -17,6 +17,7 @@ using System.Windows.Forms;
 using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware.Alerts;
 using OpenHardwareMonitor.Hardware.Maintenance;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -40,7 +41,8 @@ namespace OpenHardwareMonitor.GUI {
       try {
         AlertActions? ran = alertActions?.Handle(record, AlertsPaused);
         if (ran != null)
-          ApplicationLog.Info("Alert actions for \"" + record.Title + "\": " + ran.Describe() + ".");
+          using (Translations.Scope(Catalog.English))
+            ApplicationLog.Info("Alert actions for \"" + record.Title + "\": " + ran.Describe() + ".");
       } catch (Exception ex) {
         ApplicationLog.Warning("Alert actions failed: " + ex.Message);
       }

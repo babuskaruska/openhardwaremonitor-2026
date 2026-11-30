@@ -16,6 +16,7 @@ using OpenHardwareMonitor.GUI.Modern;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Hardware.LowLevel;
 using OpenHardwareMonitor.Hardware.Maintenance;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -98,7 +99,10 @@ namespace OpenHardwareMonitor.GUI {
     private void OfferWhatsNew() {
       string version = introduction.Running.ToString();
       int count = introduction.Highlights.Count;
-      string first = count > 0 ? Tr(introduction.Highlights[0].Title).ToLowerInvariant() : "";
+      // English runs the title into the sentence in lower case; other languages keep its
+      // capitals (German nouns).
+      string first = count == 0 ? "" : Translations.Current.IsSource
+        ? introduction.Highlights[0].Title.ToLowerInvariant() : Tr(introduction.Highlights[0].Title);
       overview.ShowNotice(Tr("Updated"),
         count == 0 ? TrF("Version {0} is installed.", version)
           : count == 1 ? TrF("Version {0} is installed: {1}.", version, first)

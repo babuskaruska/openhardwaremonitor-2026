@@ -225,9 +225,10 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Raised on the thread pool; the alert engine notifies through the tray.</summary>
     private void OnDataCap(object? sender, DataCapNotification e) {
       NetworkUsageReport r = e.Report;
-      string title = e.Percent >= 100 ? Tr("Monthly data cap reached") : Tr("80 % of the monthly data cap used");
-      alerts.Report(DiagnosticRules.DataCap, DiagnosticSeverity.Warning, title,
-        NetworkUsageFormat.CapSentence(r), null, "network-usage");
+      // Built in English for the log the API and Export for AI read, and again for display.
+      alerts.Report(DiagnosticRules.DataCap, DiagnosticSeverity.Warning,
+        () => e.Percent >= 100 ? Tr("Monthly data cap reached") : Tr("80 % of the monthly data cap used"),
+        () => NetworkUsageFormat.CapSentence(r), null, "network-usage");
     }
 
     /// <summary>The data usage details with the cap settings. UI thread.</summary>

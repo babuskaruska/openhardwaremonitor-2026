@@ -118,7 +118,11 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     }
 
     public void AddEvent(string kind, string message, int? core = null, int? logical = null) {
-      StressEvent e = new StressEvent(Elapsed, kind, message, core) { LogicalProcessor = logical };
+      // Whether the message already names the core (by its label, which is not translated).
+      bool namesCore = core.HasValue && core.Value >= 0 && core.Value < Topology.Cores.Count &&
+        Topology.Cores[core.Value].Label.Length > 0 &&
+        message.IndexOf(Topology.Cores[core.Value].Label, StringComparison.Ordinal) >= 0;
+      StressEvent e = new StressEvent(Elapsed, kind, message, core) { LogicalProcessor = logical, NamesCore = namesCore };
       lock (sync) {
         if (events.Count < MaxEvents)
           events.Add(e);

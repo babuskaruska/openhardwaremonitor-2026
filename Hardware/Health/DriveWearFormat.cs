@@ -15,6 +15,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Health {
 
@@ -31,6 +32,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     }
 
     public static byte[] ToUtf8Bytes(DriveWearReport report) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       using (MemoryStream stream = new MemoryStream())
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream)) {
         Write(w, report);
@@ -40,6 +42,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     }
 
     public static void Write(Utf8JsonWriter w, DriveWearReport report) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       if (report == null)
         throw new ArgumentNullException(nameof(report));
       w.WriteStartObject();
@@ -99,6 +102,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     /// <summary>A Markdown section for Export for AI.</summary>
     public static string ToMarkdown(DriveWearReport report) {
+      using IDisposable english = Translations.Scope(Catalog.English);
       StringBuilder md = new StringBuilder();
       CultureInfo c = CultureInfo.InvariantCulture;
       md.Append("## Drive wear (learned over time)\n\n");

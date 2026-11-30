@@ -60,13 +60,13 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
             return null;
           NotificationLevel level = record.Severity == DiagnosticSeverity.Critical
             ? NotificationLevel.Critical : NotificationLevel.Warning;
-          return new PhoneNotification(NotificationKind.Alert, level, record.Title, record.Message, utc, rule,
+          return new PhoneNotification(NotificationKind.Alert, level, record.DisplayTitle, record.DisplayMessage, utc, rule,
             "alert|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where + "|" + PhoneNotification.LevelKey(level));
         case AlertKind.Recovered:
           if (!recoveries)
             return null;
           return new PhoneNotification(NotificationKind.Recovered, NotificationLevel.Info,
-            record.Title, record.Message, utc, rule, "recovered|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where);
+            record.DisplayTitle, record.DisplayMessage, utc, rule, "recovered|" + rule + "|" + (record.CustomRuleId ?? "") + "|" + where);
         default:
           return null;
       }

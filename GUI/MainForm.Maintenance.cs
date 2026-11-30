@@ -225,7 +225,7 @@ namespace OpenHardwareMonitor.GUI {
       string running = checker.RunningVersion?.ToString() ?? Application.ProductVersion;
       ReleaseInfo? update = checker.AvailableUpdate;
       if (update != null && unsignedUpdate != null && unsignedUpdate.Equals(update.Version))
-        return UpdateSignature.NotSignedMessage + " " +
+        return Tr(UpdateSignature.NotSignedMessage) + " " +
           TrF("Version {0} is available, but it could not be verified. You have {1}.", update.Version, running);
       ReleaseInfo? latest = checker.LatestRelease;
       DateTimeOffset? lastCheck = checker.LastCheck;
@@ -234,7 +234,7 @@ namespace OpenHardwareMonitor.GUI {
         status = TrF("Version {0} is available. You have {1}.", update.Version, running) +
           (DescribeAutoUpdate() is string auto ? " " + auto : "");
       else if (checker.LastError != null)
-        status = TrF("The last check failed. {0}", checker.LastError);
+        status = TrF("The last check failed. {0}", Tr(checker.LastError));   // English in UpdateChecker (logged); display-keys
       else if (latest != null && UpdateChecker.IsNewer(latest.Version, checker.RunningVersion))
         status = TrF("You skipped version {0}. You have {1}.", latest.Version, running);
       else if (latest != null)
@@ -360,7 +360,7 @@ namespace OpenHardwareMonitor.GUI {
         unsignedUpdate = update.Version;
         ApplicationLog.Warning("Update to " + version + " refused: " + ex.Message);
         if (!IsDisposed)
-          ModernMessage.Show(this, Tr("The update was not installed"), ex.Message +
+          ModernMessage.Show(this, Tr("The update was not installed"), Tr(ex.Message) +
             " " + Tr("This copy is unchanged."), Tr("OK"), Severity.Hot);
       } catch (UpdateInstallException ex) {
         ApplicationLog.Warning("Update to " + version + " failed: " + ex.Message);

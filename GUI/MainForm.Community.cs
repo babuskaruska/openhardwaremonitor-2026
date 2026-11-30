@@ -24,6 +24,7 @@ using OpenHardwareMonitor.Hardware.Health;
 using OpenHardwareMonitor.Hardware.LowLevel;
 using OpenHardwareMonitor.Hardware.Maintenance;
 using OpenHardwareMonitor.Hardware.Reports;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -368,7 +369,10 @@ namespace OpenHardwareMonitor.GUI {
         coolingHealth?.SetBaseline(null, MaintenanceRecord.BaselineNote(kind, note));
         maintenanceLog.Add(record);
         maintenanceLog.Save(MaintenancePathSafe());
-        ApplicationLog.Info("Before maintenance: snapshot saved (" + MaintenanceRecord.KindText(kind) + ", " +
+        string kindText;
+        using (Translations.Scope(Catalog.English))
+          kindText = MaintenanceRecord.KindText(kind);
+        ApplicationLog.Info("Before maintenance: snapshot saved (" + kindText + ", " +
           record.Before.Count.ToString(CultureInfo.InvariantCulture) + " cooling figures); a new cooling baseline starts tomorrow.");
       } catch (Exception ex) when (!(ex is OutOfMemoryException)) {
         if (!IsDisposed)
@@ -381,7 +385,12 @@ namespace OpenHardwareMonitor.GUI {
       }
       RefreshCommunityBlocks();
       using (MessageSheet sheet = new MessageSheet(uiTheme, Tr("Snapshot saved"),
-        TrF("Go ahead with the {0}. OHM Bench keeps learning in the background.", MaintenanceRecord.KindText(kind)))) {
+        kind switch {
+          MaintenanceKind.Clean => Tr("Go ahead with the cleaning. OHM Bench keeps learning in the background."),
+          MaintenanceKind.Repaste => Tr("Go ahead with the new thermal paste. OHM Bench keeps learning in the background."),
+          MaintenanceKind.Fan => Tr("Go ahead with the fan change. OHM Bench keeps learning in the background."),
+          _ => Tr("Go ahead with the maintenance. OHM Bench keeps learning in the background.")
+        })) {
         sheet.Lamp(Tr("Saved"), Severity.Normal, record.Before.Count > 0
           ? TrN(MaintenanceComparison.RequiredDays,
             "How warm each part runs now is kept with a PC health report. From tomorrow cooling health learns the new normal, " +

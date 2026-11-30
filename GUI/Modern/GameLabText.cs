@@ -128,7 +128,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static string PresentLine(string? mode, int syncInterval, bool tearing, string? source) {
       List<string> parts = new List<string>();
       if (mode != null)
-        parts.Add(mode);
+        parts.Add(Tr(mode));   // kept in English with the session (GameSessionRecorder.PresentModeText)
       if (syncInterval == 0)
         parts.Add(tearing ? Tr("V-Sync off, tearing allowed") : Tr("V-Sync off"));
       else if (syncInterval > 0)

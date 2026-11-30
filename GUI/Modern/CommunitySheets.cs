@@ -891,7 +891,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (comparison == null)
           return "";
         MaintenanceRecord r = comparison.Record;
-        return TrF("After your {0} on {1}", Tr(MaintenanceRecord.KindText(r.Kind)), HealthText.ShortDate(r.LocalDate));
+        string date = HealthText.ShortDate(r.LocalDate);
+        switch (r.Kind) {
+          case MaintenanceKind.Clean: return TrF("After your cleaning on {0}", date);
+          case MaintenanceKind.Repaste: return TrF("After your new thermal paste on {0}", date);
+          case MaintenanceKind.Fan: return TrF("After your fan change on {0}", date);
+          default: return TrF("After your maintenance on {0}", date);
+        }
       }
     }
 
@@ -899,7 +905,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       MaintenanceComparison c = comparison!;
       switch (c.State) {
         case MaintenanceState.Learning:
-          return (Tr("Learning") + "  ·  " + c.ProgressText.Replace(" at ", "  ·  "), T.TextTertiary, true);
+          return (Tr("Learning") + "  ·  " + c.ProgressShort, T.TextTertiary, true);
         case MaintenanceState.NoBefore:
           return (Tr("Nothing to compare"), T.TextTertiary, true);
       }
@@ -949,7 +955,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (c.State == MaintenanceState.Ready && c.Lead != null) {
         MaintenanceRow lead = c.Lead;
-        string band = MaintenanceComparison.BandText(lead.Band).ToLowerInvariant();
+        string band = MaintenanceComparison.BandLower(lead.Band);
         string caption = (lead.AboveRoom ? TrF("{0}, above room, vs before", band) : TrF("{0}, vs before", band)) +
           "  ·  " + lead.ComponentName;
         Color heroColor = lead.Change <= -MaintenanceComparison.Threshold ? T.Signal
