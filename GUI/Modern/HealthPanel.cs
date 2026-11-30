@@ -32,7 +32,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// The page shows reports it is given and never polls: the owner calls
   /// <see cref="ShowReport"/> when the report changes or the page opens.
   /// </summary>
-  public sealed class HealthPanel : UserControl {
+  public sealed partial class HealthPanel : UserControl {
 
     private readonly HealthHeader header;
     private readonly HealthScroller scroller;
@@ -316,6 +316,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         throttleCard.Bind(throttling, fullAccess);
         blocks.Add(throttleCard);
       }
+      AppendDoctor(blocks);
       SetExtras(blocks);
       for (int i = driveCards.Count - 1; i >= shownDrives.Count; i--) {
         driveCards[i].Dispose();

@@ -30,6 +30,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public string? Description;
     /// <summary>The processor's APIC id from the event data, when the record names one.</summary>
     public uint? ApicId;
+    /// <summary>The event's XML, when the reader was asked to keep it.</summary>
+    public string? Xml;
   }
 
   /// <summary>What a hardware error record means for a stability test.</summary>
@@ -263,9 +265,19 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// for unexpected restarts and stop errors too.
     /// </summary>
     internal static List<WheaRecord> ReadLog(string query, string provider = Provider, int max = 200) {
+      return ReadLog(query, provider, max, "System", false, false);
+    }
+
+    /// <summary>
+    /// Reads records of <paramref name="channel"/> ("System", "Application"),
+    /// newest first when asked (so the cap keeps the latest), keeping each
+    /// event's XML when asked (the crash analysis reads its event data).
+    /// </summary>
+    internal static List<WheaRecord> ReadLog(string query, string provider, int max, string channel, bool newestFirst,
+      bool keepXml) {
       var list = new List<WheaRecord>();
-      IntPtr results = NativeMethods.EvtQuery(IntPtr.Zero, "System", query,
-        NativeMethods.EvtQueryChannelPath | NativeMethods.EvtQueryForwardDirection);
+      IntPtr results = NativeMethods.EvtQuery(IntPtr.Zero, channel, query, NativeMethods.EvtQueryChannelPath |
+        (newestFirst ? NativeMethods.EvtQueryReverseDirection : NativeMethods.EvtQueryForwardDirection));
       if (results == IntPtr.Zero)
         throw new Win32Exception(Marshal.GetLastWin32Error());
       IntPtr publisher = IntPtr.Zero;
@@ -285,8 +297,11 @@ namespace OpenHardwareMonitor.Hardware.Stress {
               if (xml == null)
                 continue;
               WheaRecord? r = ParseXml(xml, publisher != IntPtr.Zero ? Format(publisher, events[i]) : null);
-              if (r != null)
+              if (r != null) {
+                if (keepXml)
+                  r.Xml = xml;
                 list.Add(r);
+              }
             } finally {
               NativeMethods.EvtClose(events[i]);
             }
@@ -324,6 +339,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     private static class NativeMethods {
       public const int EvtQueryChannelPath = 0x1;
       public const int EvtQueryForwardDirection = 0x100;
+      public const int EvtQueryReverseDirection = 0x200;
       public const int EvtRenderEventXml = 1;
       public const int EvtFormatMessageEvent = 1;
       public const int ErrorNoMoreItems = 259;

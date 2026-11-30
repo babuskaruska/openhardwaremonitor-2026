@@ -86,6 +86,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeEnergy(); // MainForm.Energy.cs
       InitializeStress(); // MainForm.Stress.cs: the Test page
       InitializeExtras(); // MainForm.Extras.cs: drive wear, data usage, throttling
+      InitializeDoctor(); // MainForm.Doctor.cs: crashes, power supply, BIOS and driver changes
       InitializeIntroduction(); // MainForm.Welcome.cs
 
       SuspendLayout();
