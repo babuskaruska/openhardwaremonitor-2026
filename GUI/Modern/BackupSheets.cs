@@ -38,6 +38,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (DataBackup.IsHistory(name))
         return "Sensor history";
+      if (name.StartsWith(DataBackup.PanelsFolder + "/", StringComparison.OrdinalIgnoreCase))
+        return "Sensor panels";
       return name.StartsWith(DataBackup.CertificatesFolder + "/", StringComparison.OrdinalIgnoreCase)
         ? "Test certificates" : name;
     }
@@ -57,6 +59,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "Test certificates": return "Certificates of passed stability tests.";
         case "Timeline": return "Hardware changes, tests and problems over time.";
         case "Sensor history": return "Up to a year of chosen sensors.";
+        case "Sensor panels": return "The panels you designed, with their images.";
       }
       return "";
     }
@@ -101,8 +104,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return (bytes / (1024.0 * 1024)).ToString("0.0", CultureInfo.CurrentCulture) + " MB";
     }
 
-    private const string PasswordNote = "The settings include the MQTT password, if you saved one. It is encrypted " +
-      "and only works for this Windows account on this PC; elsewhere you enter it again.";
+    private const string PasswordNote = "The settings include the secrets you saved: the MQTT password, the phone " +
+      "notification addresses and tokens, and the codes of the PCs you paired with. They are encrypted and only " +
+      "work for this Windows account on this PC; elsewhere you enter them again. This PC's own pairing code is stored " +
+      "unencrypted.";
 
     /// <summary>Before saving a backup: what goes in it.</summary>
     public static MessageSheet BackupSheet(Theme theme, IReadOnlyList<string> names) {

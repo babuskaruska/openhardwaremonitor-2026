@@ -90,6 +90,15 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData("Certificates/sub/x.html", false)]
     [InlineData("C:/Windows/x.json", false)]
     [InlineData("PawnIOModules/IntelMSR.bin", false)]
+    [InlineData("fans-under-control.txt", false)]
+    [InlineData("panels/Desk panel.json", true)]
+    [InlineData("panels/images/logo-1a2b3c4d.png", true)]
+    [InlineData("panels/deleted/Old-20261101.json", false)]
+    [InlineData("panels/images/../../OpenHardwareMonitor.config", false)]
+    [InlineData("panels/../evil.json", false)]
+    [InlineData("panels/images/x.svg", false)]
+    [InlineData("panels/CON.json", false)]
+    [InlineData("panels/sub/x.json", false)]
     public void IncludesOnlySafeNames(string name, bool included) {
       Assert.Equal(included, DataBackup.IsIncluded(name));
     }
@@ -143,6 +152,25 @@ namespace OpenHardwareMonitor.Tests {
       // Logs and modules are untouched.
       Assert.Equal("log", File.ReadAllText(Path.Combine(data, "Logs", "app.log")));
       Assert.Equal("module", File.ReadAllText(Path.Combine(data, "PawnIOModules", "IntelMSR.bin")));
+    }
+
+    [Fact]
+    public void ThePanelsTheUserDesignedAreBackedUpAndRestored() {
+      Write(data, "OpenHardwareMonitor.config", "<configuration/>");
+      Write(data, "panels/Desk.json", "{\"panel\":1}");
+      Write(data, "panels/images/logo-1a2b3c4d.png", "png");
+      Write(data, "panels/deleted/Old-20261101.json", "{\"old\":1}");
+      Assert.Equal(new[] { "OpenHardwareMonitor.config", "panels/Desk.json", "panels/images/logo-1a2b3c4d.png" },
+        DataBackup.CollectFiles(data));
+
+      string zip = Path.Combine(other, "backup.zip");
+      DataBackup.Create(data, zip, "1.0.0", DateTimeOffset.Now);
+      Directory.Delete(Path.Combine(data, "panels"), true);
+      DataBackup.Stage(zip, data);
+      DataRestoreResult? result = DataBackup.ApplyPending(data, DateTime.Now);
+      Assert.Equal(3, result!.Restored);
+      Assert.Equal("{\"panel\":1}", File.ReadAllText(Path.Combine(data, "panels", "Desk.json")));
+      Assert.Equal("png", File.ReadAllText(Path.Combine(data, "panels", "images", "logo-1a2b3c4d.png")));
     }
 
     [Fact]

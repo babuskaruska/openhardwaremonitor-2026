@@ -81,10 +81,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// learned: OpenHardwareMonitor.config (fan curves and tuning, alert rules
   /// and lighting profiles live in it), the history files (cooling, energy,
   /// prices, drive wear, network usage, throttling, stability test runs,
-  /// benchmarks) and the
-  /// stress test certificates. Logs, crash and problem reports, PawnIO
-  /// modules, update downloads and the files the stores move aside are left
-  /// out.
+  /// benchmarks), the stress test certificates and the sensor panels the
+  /// user designed (panels\*.json and their images). Logs, crash and
+  /// problem reports, PawnIO modules, update downloads, fans-under-control.txt
+  /// and the files the stores move aside are left out.
   ///
   /// A restore never writes over files the running application still owns:
   /// <see cref="Stage"/> unpacks a checked backup into a folder of its own,
@@ -99,6 +99,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public const string ManifestName = "manifest.json";
     public const string ConfigurationName = "OpenHardwareMonitor.config";
     public const string CertificatesFolder = "Certificates";
+
+    /// <summary>The user's sensor panels (<see cref="Panels.PanelStore"/>) and, below it, their images.</summary>
+    public const string PanelsFolder = Panels.PanelStore.FolderName;
+    private const string PanelImagesFolder = PanelsFolder + "/images";
 
     /// <summary>
     /// The long sensor history (history\ in the data folder). It can be tens
@@ -152,6 +156,14 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       const string history = HistoryFolder + "/";
       if (name.StartsWith(history, StringComparison.OrdinalIgnoreCase))
         return HistoryFileName.IsMatch(name.Substring(history.Length));
+      // Panels: plain names only, checked as the panel store checks them
+      // (no folders, no "..", no device names); panels\deleted is left out.
+      const string images = PanelImagesFolder + "/";
+      if (name.StartsWith(images, StringComparison.OrdinalIgnoreCase))
+        return Panels.PanelStore.IsSafeImageName(name.Substring(images.Length));
+      const string panels = PanelsFolder + "/";
+      if (name.StartsWith(panels, StringComparison.OrdinalIgnoreCase))
+        return Panels.PanelStore.IsSafeFileName(name.Substring(panels.Length));
       const string prefix = CertificatesFolder + "/";
       if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
         string file = name.Substring(prefix.Length);
@@ -211,13 +223,15 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         if (IsIncluded(name))
           names.Add(name);
       }
-      string certificates = Path.Combine(dataDirectory, CertificatesFolder);
-      if (Directory.Exists(certificates))
-        foreach (string path in Directory.GetFiles(certificates)) {
-          string name = CertificatesFolder + "/" + Path.GetFileName(path);
-          if (IsIncluded(name))
-            names.Add(name);
-        }
+      foreach (string folder in new[] { CertificatesFolder, PanelsFolder, PanelImagesFolder }) {
+        string full = Path.Combine(dataDirectory, folder.Replace('/', Path.DirectorySeparatorChar));
+        if (Directory.Exists(full))
+          foreach (string path in Directory.GetFiles(full)) {
+            string name = folder + "/" + Path.GetFileName(path);
+            if (IsIncluded(name))
+              names.Add(name);
+          }
+      }
       names.Sort(StringComparer.OrdinalIgnoreCase);
       return names;
     }
