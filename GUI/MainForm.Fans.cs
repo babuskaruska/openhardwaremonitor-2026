@@ -208,5 +208,14 @@ namespace OpenHardwareMonitor.GUI {
     void IFanControlHost.SaveProfile(FanProfileKind profile) {
       FanService.SaveProfile(profile);
     }
+
+    private FanCurveTunerService? fanTuner;
+
+    IFanCurveTunerHost? IFanControlHost.CurveTuner {
+      get {
+        return fanTuner ??= new FanCurveTunerService(this, computer, settings, fanCurves, FanService, poller,
+          () => stress);
+      }
+    }
   }
 }

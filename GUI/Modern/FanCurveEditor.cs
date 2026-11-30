@@ -22,8 +22,11 @@ using OpenHardwareMonitor.Hardware;
 namespace OpenHardwareMonitor.GUI.Modern {
 
   /// <summary>
-  /// Edits a fan curve in place: the temperature source, a graph of duty
-  /// against temperature with draggable points, and the hysteresis. Every
+  /// Edits a fan curve in place: the temperatures it follows (one or more,
+  /// each with its own curve), a graph of duty against temperature with
+  /// draggable points for the selected one, the hysteresis, and options for
+  /// how several temperatures combine, offsets and ramp rates. A line in the
+  /// graph previews the duty the fan gets from all of them right now. Every
   /// finished change raises <see cref="CurveCommitted"/>; nothing is applied
   /// while a point is still being dragged.
   /// </summary>
@@ -34,13 +37,34 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private const float MaxHysteresis = 10;
 
+    private sealed class EditableSource {
+      public EditableSource(string identifier, IEnumerable<FanCurvePoint> points, float offset, float weight) {
+        Identifier = identifier;
+        Points = points.ToList();
+        Offset = offset;
+        Weight = weight;
+      }
+
+      public string Identifier;
+      public List<FanCurvePoint> Points;
+      public float Offset;
+      public float Weight;
+    }
+
     private readonly SensorPicker source;
     private readonly ModernButton lessHysteresis;
     private readonly ModernButton moreHysteresis;
+    private readonly FanCurveSourceBar bar;
     private readonly CurveGraph graph;
+    private readonly List<EditableSource> sources = new List<EditableSource>();
+    private int selectedSource;
+    private FanCurveCombine combine = FanCurveCombine.Max;
+    private float dutyOffset, rampUp, rampDown;
     private Theme theme = Theme.Current;
-    private string? sourceIdentifier;
     private float hysteresis = FanCurve.DefaultHysteresis;
+    private string? primaryName;
+    private float? previewDuty;
+    private int previewSource = -1;
     private int fontDpi;
     private Font? smallFont;
 
@@ -53,16 +77,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
         AccessibleName = "Less hysteresis" };
       moreHysteresis = new ModernButton { Text = "+", Kind = ButtonKind.Secondary,
         AccessibleName = "More hysteresis" };
+      bar = new FanCurveSourceBar();
       graph = new CurveGraph();
 
-      source.Click += delegate { ShowSourceMenu(); };
+      source.Click += delegate { ShowSourceMenu(false); };
       lessHysteresis.Click += delegate { ChangeHysteresis(-1); };
       moreHysteresis.Click += delegate { ChangeHysteresis(1); };
-      graph.Committed += delegate { Commit(); };
+      graph.Committed += delegate {
+        SaveGraph();
+        Commit();
+      };
+      bar.SourceSelected += (sender, index) => SelectSource(index);
+      bar.SourceRemoved += (sender, index) => RemoveSource(index);
+      bar.AddRequested += delegate { ShowSourceMenu(true); };
+      bar.OptionsRequested += delegate { ShowOptionsMenu(); };
 
       Controls.Add(source);
       Controls.Add(lessHysteresis);
       Controls.Add(moreHysteresis);
+      Controls.Add(bar);
       Controls.Add(graph);
       AccessibleName = "Fan curve editor";
     }
@@ -73,11 +106,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Supplies the sensors a curve can follow when the picker opens.</summary>
     public Func<IReadOnlyList<ISensor>>? TemperatureSensors { get; set; }
 
+    /// <summary>Finds a sensor by identifier, for names and live readings; null leaves them out.</summary>
+    public Func<string, ISensor?>? ResolveSensor { get; set; }
+
+    private IEnumerable<ModernControl> Children {
+      get { return new ModernControl[] { source, lessHysteresis, moreHysteresis, bar, graph }; }
+    }
+
     public Theme Theme {
       get { return theme; }
       set {
         theme = value;
-        foreach (ModernControl child in new ModernControl[] { source, lessHysteresis, moreHysteresis, graph }) {
+        foreach (ModernControl child in Children) {
           child.Theme = value;
           child.SurfaceColor = BackColor;
         }
@@ -90,7 +130,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       set {
         base.BackColor = value;
         if (source != null)
-          foreach (ModernControl child in new ModernControl[] { source, lessHysteresis, moreHysteresis, graph })
+          foreach (ModernControl child in Children)
             child.SurfaceColor = value;
       }
     }
@@ -121,46 +161,196 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
+    /// <summary>The source whose curve the graph shows.</summary>
+    public int SelectedSource {
+      get { return selectedSource; }
+    }
+
+    /// <summary>The duty the preview line shows: every source's curve at its current reading, combined.</summary>
+    public float? PreviewDuty {
+      get { return previewDuty; }
+    }
+
     private float S(float logical) {
       return logical * DeviceDpi / 96f;
     }
 
     public int PreferredHeight {
-      get { return (int)Math.Round(S(34 + 10 + 196 + 8 + 16)); }
+      get { return (int)Math.Round(S(34 + 8 + 28 + 10 + 196 + 8 + 16)); }
     }
 
     /// <summary>Shows <paramref name="curve"/>, unless the user is changing the curve right now.</summary>
     public void Load(FanCurve curve, string? sourceName) {
       if (IsEditing)
         return;
-      sourceIdentifier = curve.SourceSensorIdentifier;
+      string? selectedId = selectedSource < sources.Count ? sources[selectedSource].Identifier : null;
+      sources.Clear();
+      foreach (FanCurveSource s in curve.Sources)
+        sources.Add(new EditableSource(s.Identifier, s.Points, s.Offset, s.Weight));
+      int keep = selectedId != null ? sources.FindIndex(s => s.Identifier == selectedId) : -1;
+      selectedSource = keep >= 0 ? keep : 0;
+      primaryName = sourceName;
       hysteresis = curve.Hysteresis;
-      source.Text = sourceName ?? "A sensor that is not available";
-      graph.SetPoints(curve.Points);
+      combine = curve.Combine;
+      dutyOffset = curve.DutyOffset;
+      rampUp = curve.RampUpSeconds;
+      rampDown = curve.RampDownSeconds;
+      ShowSelected();
       UpdateHysteresisButtons();
       Invalidate();
     }
 
-    /// <summary>The current temperature of the source and the duty the fan gets.</summary>
+    private string NameOf(int index, bool full) {
+      string id = sources[index].Identifier;
+      ISensor? sensor = ResolveSensor?.Invoke(id);
+      if (sensor != null)
+        return full ? SensorName(sensor) : sensor.Name;
+      if (index == 0 && primaryName != null)
+        return primaryName;
+      return "A sensor that is not available";
+    }
+
+    private float? Reading(int index) {
+      float? value = ResolveSensor?.Invoke(sources[index].Identifier)?.Value;
+      return value.HasValue && float.IsFinite(value.Value) ? value : null;
+    }
+
+    /// <summary>Puts the selected source in the picker and the graph, the others behind it.</summary>
+    private void ShowSelected() {
+      if (sources.Count == 0)
+        return;
+      selectedSource = Math.Clamp(selectedSource, 0, sources.Count - 1);
+      EditableSource s = sources[selectedSource];
+      source.Text = NameOf(selectedSource, true);
+      graph.SetPoints(s.Points);
+      List<IReadOnlyList<FanCurvePoint>> others = new List<IReadOnlyList<FanCurvePoint>>();
+      for (int i = 0; i < sources.Count; i++)
+        if (i != selectedSource)
+          others.Add(sources[i].Points);
+      graph.Others = others;
+      SyncBar();
+      UpdatePreview();
+    }
+
+    private void SyncBar() {
+      List<FanCurveSourceBar.Chip> chips = new List<FanCurveSourceBar.Chip>();
+      for (int i = 0; i < sources.Count; i++) {
+        EditableSource s = sources[i];
+        List<string> badges = new List<string>();
+        if (s.Offset != 0)
+          badges.Add(s.Offset.ToString("+0;−0", CultureInfo.CurrentCulture) + "°");
+        if (combine == FanCurveCombine.Weighted)
+          badges.Add("×" + s.Weight.ToString("0.#", CultureInfo.CurrentCulture));
+        float? reading = Reading(i);
+        chips.Add(new FanCurveSourceBar.Chip(NameOf(i, false), badges.Count > 0 ? string.Join(" ", badges) : null,
+          reading.HasValue ? reading.Value.ToString("0", CultureInfo.CurrentCulture) + " °C" : null));
+      }
+      bar.CanAdd = sources.Count < FanCurve.MaxSources;
+      bar.SetChips(chips, selectedSource);
+    }
+
+    /// <summary>The current temperature of the selected source and the duty the fan gets.</summary>
     public void SetLive(float? temperature, float? duty) {
-      graph.SetLive(temperature, duty);
+      // With several sources the fan's duty comes from all of them; the dot
+      // marks the selected curve and the preview line the result.
+      graph.SetLive(temperature, sources.Count > 1 ? null : duty);
+    }
+
+    /// <summary>Reads every source's sensor and refreshes the dot, the chips and the preview.</summary>
+    public void RefreshLive(float? fanDuty) {
+      if (sources.Count == 0)
+        return;
+      SetLive(Reading(selectedSource), fanDuty);
+      if (!IsEditing)
+        SyncBar();
+      UpdatePreview();
+    }
+
+    private void UpdatePreview() {
+      FanCurve? curve = BuildCurve(false);
+      float? duty = null;
+      int from = -1;
+      if (curve != null && sources.Count > 0) {
+        float?[] readings = new float?[sources.Count];
+        float?[] duties = new float?[sources.Count];
+        bool any = false;
+        for (int i = 0; i < sources.Count; i++) {
+          readings[i] = Reading(i);
+          if (readings[i].HasValue) {
+            any = true;
+            duties[i] = curve.Sources[i].Evaluate(readings[i]!.Value);
+          }
+        }
+        if (any) {
+          duty = curve.CombineDuties(duties);
+          if (duty.HasValue)
+            duty = Math.Clamp(duty.Value, MinimumDuty, Math.Max(MinimumDuty, MaximumDuty));
+          float best = float.NegativeInfinity;
+          for (int i = 0; i < duties.Length; i++) {
+            if (duties[i].HasValue && duties[i]!.Value > best) {
+              best = duties[i]!.Value;
+              from = i;
+            }
+          }
+        }
+      }
+      previewSource = from;
+      bool show = sources.Count > 1 || dutyOffset != 0;
+      graph.SetResult(show ? duty : null);
+      if (duty != previewDuty) {
+        previewDuty = duty;
+        Invalidate();
+      }
     }
 
     /// <summary>The curve as edited, or null when it cannot be built.</summary>
     public FanCurve? BuildCurve() {
-      if (string.IsNullOrEmpty(sourceIdentifier) || graph.Points.Count < 2)
+      return BuildCurve(true);
+    }
+
+    private FanCurve? BuildCurve(bool takeGraph) {
+      if (takeGraph)
+        SaveGraph();
+      if (sources.Count == 0 || sources.Any(s => string.IsNullOrEmpty(s.Identifier) || s.Points.Count < 2))
         return null;
       try {
-        return new FanCurve(sourceIdentifier,
-          graph.Points.Select(p => new FanCurvePoint(p.X, p.Y)), hysteresis);
+        return new FanCurve(sources.Select(s => new FanCurveSource(s.Identifier, s.Points, s.Offset, s.Weight)),
+          hysteresis, combine, dutyOffset, rampUp, rampDown);
       } catch (ArgumentException) {
         return null;
       }
     }
 
+    private void SaveGraph() {
+      if (selectedSource < sources.Count && graph.Points.Count >= 2)
+        sources[selectedSource].Points = graph.Points.Select(p => new FanCurvePoint(p.X, p.Y)).ToList();
+    }
+
     private void Commit() {
-      if (BuildCurve() != null)
+      if (BuildCurve() != null) {
+        UpdatePreview();
         CurveCommitted?.Invoke(this, EventArgs.Empty);
+      }
+    }
+
+    private void SelectSource(int index) {
+      if (index < 0 || index >= sources.Count || index == selectedSource)
+        return;
+      SaveGraph();
+      selectedSource = index;
+      ShowSelected();
+      Invalidate();
+    }
+
+    private void RemoveSource(int index) {
+      if (sources.Count <= 1 || index < 0 || index >= sources.Count)
+        return;
+      SaveGraph();
+      sources.RemoveAt(index);
+      if (selectedSource >= index && selectedSource > 0)
+        selectedSource--;
+      ShowSelected();
+      Commit();
     }
 
     private void ChangeHysteresis(float change) {
@@ -190,12 +380,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Invalidate(true);
     }
 
-    private void ShowSourceMenu() {
+    /// <summary>
+    /// The sensor menu: <paramref name="add"/> adds a source (a copy of the
+    /// selected source's curve to start from), otherwise it changes the
+    /// selected source's sensor.
+    /// </summary>
+    private void ShowSourceMenu(bool add) {
       IReadOnlyList<ISensor> sensors = TemperatureSensors?.Invoke() ?? Array.Empty<ISensor>();
       ContextMenuStrip menu = new ContextMenuStrip();
       if (sensors.Count == 0) {
         menu.Items.Add(new ToolStripMenuItem("No temperature sensors are available") { Enabled = false });
       }
+      string? current = selectedSource < sources.Count ? sources[selectedSource].Identifier : null;
       IHardware? group = null;
       foreach (ISensor sensor in sensors) {
         if (sensor.Hardware != group) {
@@ -205,21 +401,115 @@ namespace OpenHardwareMonitor.GUI.Modern {
           menu.Items.Add(new ToolStripMenuItem(group?.Name ?? "") { Enabled = false });
         }
         string id = sensor.Identifier.ToString();
+        bool used = sources.Any(s => s.Identifier == id);
         ToolStripMenuItem item = new ToolStripMenuItem(sensor.Name) {
-          Checked = id == sourceIdentifier
+          Checked = !add && id == current,
+          Enabled = !used || (!add && id == current)
         };
-        string name = SensorName(sensor);
         item.Click += delegate {
-          if (id == sourceIdentifier)
+          if (add) {
+            SaveGraph();
+            List<FanCurvePoint> start = selectedSource < sources.Count
+              ? new List<FanCurvePoint>(sources[selectedSource].Points)
+              : new List<FanCurvePoint> { new FanCurvePoint(40, 30), new FanCurvePoint(80, 100) };
+            sources.Add(new EditableSource(id, start, 0, 1));
+            selectedSource = sources.Count - 1;
+            ShowSelected();
+            Commit();
             return;
-          sourceIdentifier = id;
-          source.Text = name;
+          }
+          if (id == current || selectedSource >= sources.Count)
+            return;
+          sources[selectedSource].Identifier = id;
+          if (selectedSource == 0)
+            primaryName = SensorName(sensor);
+          ShowSelected();
           Commit();
         };
         menu.Items.Add(item);
       }
       menu.Closed += delegate { BeginInvoke((Action)menu.Dispose); };
-      menu.Show(source, new Point(0, source.Height));
+      if (add)
+        menu.Show(bar, bar.AddMenuLocation);
+      else
+        menu.Show(source, new Point(0, source.Height));
+    }
+
+    private static ToolStripMenuItem Choices(string text, IEnumerable<(string Label, float Value)> choices,
+      float current, Action<float> set) {
+      ToolStripMenuItem parent = new ToolStripMenuItem(text);
+      foreach ((string label, float value) in choices) {
+        ToolStripMenuItem item = new ToolStripMenuItem(label) { Checked = Math.Abs(current - value) < 0.01f };
+        item.Click += delegate { set(value); };
+        parent.DropDownItems.Add(item);
+      }
+      return parent;
+    }
+
+    private static IEnumerable<(string, float)> Degrees(params float[] values) {
+      return values.Select(v => (v == 0 ? "None" : v.ToString("+0;−0", CultureInfo.CurrentCulture) + " °C", v));
+    }
+
+    private static IEnumerable<(string, float)> Percent(params float[] values) {
+      return values.Select(v => (v == 0 ? "None" : v.ToString("+0;−0", CultureInfo.CurrentCulture) + " %", v));
+    }
+
+    private static IEnumerable<(string, float)> Seconds(params float[] values) {
+      return values.Select(v => (v == 0 ? "Immediate" : v.ToString("0", CultureInfo.CurrentCulture) + " s from 0 to 100 %", v));
+    }
+
+    /// <summary>How the sources combine, the selected source's offset and weight, the duty offset and the ramp rates.</summary>
+    private void ShowOptionsMenu() {
+      if (sources.Count == 0)
+        return;
+      ContextMenuStrip menu = new ContextMenuStrip();
+      ToolStripMenuItem header = new ToolStripMenuItem("When several temperatures disagree") { Enabled = false };
+      menu.Items.Add(header);
+      foreach ((FanCurveCombine kind, string label) in new[] {
+        (FanCurveCombine.Max, "Follow the hottest (highest duty)"),
+        (FanCurveCombine.Average, "Average the duties"),
+        (FanCurveCombine.Weighted, "Weighted average of the duties") }) {
+        ToolStripMenuItem item = new ToolStripMenuItem(label) { Checked = combine == kind };
+        item.Click += delegate {
+          combine = kind;
+          SyncBar();
+          Commit();
+        };
+        menu.Items.Add(item);
+      }
+      menu.Items.Add(new ToolStripSeparator());
+      EditableSource selected = sources[selectedSource];
+      string name = NameOf(selectedSource, false);
+      menu.Items.Add(Choices("Temperature offset for " + name, Degrees(-10, -5, -3, 0, 3, 5, 10),
+        selected.Offset, v => {
+          selected.Offset = v;
+          SyncBar();
+          Commit();
+        }));
+      if (combine == FanCurveCombine.Weighted)
+        menu.Items.Add(Choices("Weight of " + name, new[] {
+          ("0.5", 0.5f), ("1", 1f), ("2", 2f), ("3", 3f), ("5", 5f) }, selected.Weight, v => {
+            selected.Weight = v;
+            SyncBar();
+            Commit();
+          }));
+      menu.Items.Add(Choices("Duty offset", Percent(-10, -5, 0, 5, 10, 15), dutyOffset, v => {
+        dutyOffset = v;
+        Commit();
+      }));
+      menu.Items.Add(new ToolStripSeparator());
+      menu.Items.Add(Choices("Speed up at most", Seconds(0, 2, 5, 10, 20, 30), rampUp, v => {
+        rampUp = v;
+        Commit();
+        Invalidate();
+      }));
+      menu.Items.Add(Choices("Slow down at most", Seconds(0, 5, 10, 20, 40, 60, 120), rampDown, v => {
+        rampDown = v;
+        Commit();
+        Invalidate();
+      }));
+      menu.Closed += delegate { BeginInvoke((Action)menu.Dispose); };
+      menu.Show(bar, bar.OptionsMenuLocation);
     }
 
     public static string SensorName(ISensor sensor) {
@@ -249,10 +539,38 @@ namespace OpenHardwareMonitor.GUI.Modern {
       moreHysteresis.Bounds = new Rectangle(new Point(Width - button.Width, 0), button);
       lessHysteresis.Bounds = new Rectangle(new Point(moreHysteresis.Left - textWidth - button.Width, 0), button);
       source.Bounds = new Rectangle(0, 0, Math.Max((int)S(80), lessHysteresis.Left - (int)S(12)), row);
-      int graphTop = row + (int)S(10);
+      int barTop = row + (int)S(8);
+      bar.Bounds = new Rectangle(0, barTop, Width, (int)S(28));
+      int graphTop = bar.Bottom + (int)S(10);
       int hint = (int)S(16);
       graph.Bounds = new Rectangle(0, graphTop, Width,
         Math.Max((int)S(80), Height - graphTop - hint - (int)S(8)));
+    }
+
+    /// <summary>The line under the graph: what the fan gets now and from what, or how to edit.</summary>
+    internal string HintText() {
+      CultureInfo c = CultureInfo.CurrentCulture;
+      List<string> parts = new List<string>();
+      if (sources.Count > 1 || dutyOffset != 0) {
+        if (previewDuty.HasValue) {
+          string what = sources.Count == 1 ? "" : combine == FanCurveCombine.Max
+            ? (previewSource >= 0 ? " from " + NameOf(previewSource, false) + ", the hottest of " +
+              sources.Count.ToString(c) : "")
+            : combine == FanCurveCombine.Average ? ", the average of " + sources.Count.ToString(c)
+            : ", the weighted average of " + sources.Count.ToString(c);
+          parts.Add(string.Format(c, "Fan gets {0:0} % now{1}", previewDuty.Value, what));
+        } else {
+          parts.Add("No temperature reads now");
+        }
+        if (dutyOffset != 0)
+          parts.Add("duty " + dutyOffset.ToString("+0;−0", c) + " %");
+      }
+      if (rampUp > 0 || rampDown > 0)
+        parts.Add("speeds up over " + (rampUp > 0 ? rampUp.ToString("0", c) + " s" : "no time") +
+          ", slows down over " + (rampDown > 0 ? rampDown.ToString("0", c) + " s" : "no time"));
+      if (parts.Count == 0)
+        return "Drag points. Double-click adds one; right-click or Delete removes it.";
+      return string.Join("  ·  ", parts);
     }
 
     protected override void OnPaint(PaintEventArgs e) {
@@ -264,7 +582,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         moreHysteresis.Left - lessHysteresis.Right, lessHysteresis.Height);
       TextRenderer.DrawText(g, HysteresisText(), smallFont!, hysteresisText, text,
         Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-      TextRenderer.DrawText(g, "Drag points. Double-click adds one; right-click or Delete removes it.",
+      TextRenderer.DrawText(g, HintText(),
         smallFont!, new Rectangle(0, graph.Bottom + (int)S(6), Width, smallFont!.Height),
         theme.TextTertiary, Flags | TextFormatFlags.EndEllipsis);
     }
@@ -376,6 +694,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool changed;
     private bool keyChanging;
     private float? liveTemperature, liveDuty;
+    private float? resultDuty;
+    private IReadOnlyList<IReadOnlyList<FanCurvePoint>> others = Array.Empty<IReadOnlyList<FanCurvePoint>>();
 
     public CurveGraph() {
       AccessibleRole = AccessibleRole.Chart;
@@ -414,6 +734,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
         selected = points.Count - 1;
       hover = -1;
       Describe();
+      Invalidate();
+    }
+
+    /// <summary>The other sources' curves, drawn faintly behind the one being edited.</summary>
+    public IReadOnlyList<IReadOnlyList<FanCurvePoint>> Others {
+      get { return others; }
+      set {
+        others = value ?? Array.Empty<IReadOnlyList<FanCurvePoint>>();
+        Invalidate();
+      }
+    }
+
+    /// <summary>The duty the fan gets from every source combined, drawn as a level line; null hides it.</summary>
+    public void SetResult(float? duty) {
+      if (duty == resultDuty)
+        return;
+      resultDuty = duty;
       Invalidate();
     }
 
@@ -765,6 +1102,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
       }
 
+      // The other sources' curves, faint, behind the one being edited.
+      if (others.Count > 0) {
+        GraphicsState behind = g.Save();
+        g.SetClip(plot);
+        using (Pen pen = new Pen(ColorMath.WithAlpha(Theme.TextTertiary, 0.6f * fade), S(1.25f)) {
+          LineJoin = LineJoin.Round, DashStyle = DashStyle.Dot
+        }) {
+          foreach (IReadOnlyList<FanCurvePoint> other in others) {
+            if (other.Count < 2)
+              continue;
+            List<PointF> line = new List<PointF> { new PointF(plot.Left, YOf(other[0].Duty)) };
+            line.AddRange(other.Select(p => new PointF(XOf(p.Temperature), YOf(p.Duty))));
+            line.Add(new PointF(plot.Right, YOf(other[other.Count - 1].Duty)));
+            g.DrawLines(pen, line.ToArray());
+          }
+        }
+        g.Restore(behind);
+      }
+
       if (points.Count >= 2) {
         List<PointF> line = new List<PointF> { new PointF(plot.Left, YOf(points[0].Y)) };
         line.AddRange(points.Select(p => new PointF(XOf(p.X), YOf(p.Y))));
@@ -784,6 +1140,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
         })
           g.DrawLines(pen, line.ToArray());
         g.Restore(state);
+      }
+
+      // What the fan gets from every source combined.
+      if (resultDuty.HasValue && float.IsFinite(resultDuty.Value)) {
+        float y = YOf(Math.Clamp(resultDuty.Value, 0, 100));
+        using (Pen pen = new Pen(ColorMath.WithAlpha(Theme.Text, 0.75f * fade), S(1.25f)) { DashStyle = DashStyle.Dash })
+          g.DrawLine(pen, plot.Left, y, plot.Right, y);
+        string label = Theme.Caption("Result ") + resultDuty.Value.ToString("0", CultureInfo.CurrentCulture) + " %";
+        Size size = TextRenderer.MeasureText(g, label, SemiboldFont, Size.Empty, TextFlags);
+        RectangleF chip = new RectangleF(plot.Right - size.Width - S(14), y - size.Height - S(7),
+          size.Width + S(10), size.Height + S(4));
+        if (chip.Y < plot.Top)
+          chip.Y = y + S(3);
+        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall)))
+          g.FillPath(PaintCache.Brush(Theme.Blend(Behind, Theme.SurfaceSunken, 0.9f)), path);
+        TextRenderer.DrawText(g, label, SemiboldFont, Rectangle.Round(chip), Theme.Text,
+          TextFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
       }
 
       // Where the fan is now.

@@ -67,6 +67,47 @@ for 5 seconds (and at least 2 updates), its fan goes to a safe duty:
 
 The user is told once. When the sensor reports again, the curve takes over.
 
+A curve can follow several temperatures (for example the processor package,
+the graphics core, the VRM and an NVMe drive), each with its own points. The
+rule then applies per source:
+
+- a source that misses a reading keeps the duty it last asked for, so a gap
+  in the hottest sensor never lowers the fan;
+- a source missing for 5 seconds (and at least 2 updates) while another still
+  reports is left out, logged, and the user is told once; the fan follows the
+  others; it joins again as soon as it reports;
+- when no source reports, the fail-safe above applies (full speed, or the
+  graphics driver).
+
+The run-away rule looks at every source that reports: the one nearest its
+limit decides, and the fan only leaves full speed once every limited source
+is 10 °C below its limit and none of them is missing. Ramp rates (a curve
+may limit how fast it speeds up, at most 30 s for 0 to 100 %, and slows down)
+never delay the fail-safe or the run-away rule: both write full speed at once.
+
+## The fan curve tuner
+
+The tuner (Fans page, "Find quietest curve") runs only when the user presses
+Start in its window, and applies nothing until the user presses Apply. The
+code is in `Hardware/FanTuner/`. While it runs:
+
+- it needs the fan's calibration and never writes a duty below the measured
+  start duty;
+- the fan stays under software control, so the watchdog covers it like any
+  curve; curves and detection keep their hands off the fan;
+- it stops at once, ends its test load and gives the fan its previous setting
+  back when the processor or graphics card comes within 5 °C of the stress
+  test's limits, the tuned temperature is 15 °C above the target (or above
+  where the user's own setting settled), a temperature is missing for 5 s, the
+  fan reads stopped for 4 s, the test load ends by itself, an error happens,
+  the 22-minute budget runs out, the user cancels or closes the window, fan
+  control is turned off, a profile is applied, or the application exits;
+- if anything else changes the fan, it stops and leaves the fan as that set it.
+
+An applied curve keeps the previous setting in the settings file
+(`<control>/curve.beforeTuner`); "Put back the previous setting" restores it,
+also after a restart.
+
 ## The start after a session that ended badly
 
 If the last session did not close properly (its session marker is still
