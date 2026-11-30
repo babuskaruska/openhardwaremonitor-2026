@@ -345,7 +345,7 @@ namespace OpenHardwareMonitor.Tests {
       // A backup in portable mode takes the same files.
       Assert.Contains("stress-history.json", DataBackup.CollectFiles(data));
 
-      Assert.Equal("Open Hardware Monitor is already portable.", PortableMode.Problem(exe, data));
+      Assert.Equal("OHM Bench is already portable.", PortableMode.Problem(exe, data));
     }
 
     [Fact]

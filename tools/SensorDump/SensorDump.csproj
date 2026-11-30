@@ -12,7 +12,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>SensorDump</AssemblyName>
     <RootNamespace>OpenHardwareMonitor.Tools.SensorDump</RootNamespace>
-    <AssemblyTitle>Open Hardware Monitor Sensor Dump</AssemblyTitle>
+    <AssemblyTitle>OHM Bench Sensor Dump</AssemblyTitle>
   </PropertyGroup>
 
   <ItemGroup>

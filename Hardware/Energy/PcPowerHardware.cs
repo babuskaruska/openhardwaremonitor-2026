@@ -74,7 +74,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     }
 
     public override string GetReport() {
-      return "This PC\r\n\r\n Whole-PC power and energy computed by Open Hardware Monitor from the other sensors.\r\n\r\n";
+      return "This PC\r\n\r\n Whole-PC power and energy computed by OHM Bench from the other sensors.\r\n\r\n";
     }
   }
 

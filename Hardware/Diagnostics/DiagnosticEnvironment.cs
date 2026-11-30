@@ -25,7 +25,7 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
 
     internal DiagnosticApplicationInfo() { }
 
-    public string Name { get; internal set; } = "Open Hardware Monitor";
+    public string Name { get; internal set; } = "OHM Bench";
     public string Version { get; internal set; } = "";
 
     /// <summary>Local process start time, when it could be read.</summary>

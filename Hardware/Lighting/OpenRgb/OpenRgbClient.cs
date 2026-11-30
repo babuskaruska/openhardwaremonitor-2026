@@ -46,7 +46,7 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
     private int disconnectRaised;
     private bool disposed;
 
-    public OpenRgbClient(string clientName = "Open Hardware Monitor") {
+    public OpenRgbClient(string clientName = "OHM Bench") {
       this.clientName = clientName;
     }
 

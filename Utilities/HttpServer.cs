@@ -248,7 +248,7 @@ namespace OpenHardwareMonitor.Utilities {
       switch (ex.ErrorCode) {
         case ErrorAccessDenied:
           return allowRemoteConnections
-            ? "Listening on the network requires running Open Hardware Monitor " +
+            ? "Listening on the network requires running OHM Bench " +
               "as administrator. Turn off Allow Remote Connections to serve " +
               "this computer only, which needs no special rights."
             : "Access to the port was denied.";
@@ -483,7 +483,7 @@ namespace OpenHardwareMonitor.Utilities {
       using (Utf8JsonWriter w = new Utf8JsonWriter(stream)) {
         w.WriteStartObject();
         w.WriteNumber("apiVersion", 1);
-        w.WriteString("application", "Open Hardware Monitor");
+        w.WriteString("application", "OHM Bench");
         w.WriteString("version", GetVersion());
         w.WriteString("machine", Environment.MachineName);
         w.WriteString("timestamp", DateTimeOffset.UtcNow);
@@ -790,7 +790,7 @@ namespace OpenHardwareMonitor.Utilities {
       bool headOnly) {
       DiagnosticSnapshot? snapshot = OnUiThread(
         () => CaptureLocked(() => DiagnosticSnapshot.Capture(computer, new DiagnosticCaptureOptions {
-          ApplicationName = "Open Hardware Monitor",
+          ApplicationName = "OHM Bench",
           Cooling = CoolingHealth?.LatestReport,
           Energy = EnergyReportOrNull(),
           DriveWear = DriveWear?.LatestReport,

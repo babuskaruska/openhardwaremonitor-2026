@@ -164,10 +164,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         // A few good checks are not enough to call the whole PC good.
         report.Overall = HealthVerdict.NotEnoughData;
         report.OverallText = "Too little data yet for an overall verdict: " + Count(good, "check", "checks") + " good, " +
-          (report.Items.Count - good).ToString(C) + " without enough data. Keep Open Hardware Monitor running for a few days, or run a stability test.";
+          (report.Items.Count - good).ToString(C) + " without enough data. Keep OHM Bench running for a few days, or run a stability test.";
       } else {
         report.Overall = HealthVerdict.NotEnoughData;
-        report.OverallText = "Too little data yet for a verdict. Keep Open Hardware Monitor running for a few days, or run a stability test.";
+        report.OverallText = "Too little data yet for a verdict. Keep OHM Bench running for a few days, or run a stability test.";
       }
     }
 
@@ -460,7 +460,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         item.Confidence = days >= 14 ? HealthConfidence.High : days >= 5 ? HealthConfidence.Medium : HealthConfidence.Low;
       }
       item.Limits = "Power-limit throttling is by design (laptops, small cases) and not counted as a problem. Watched for " +
-        days.ToString("0", C) + " days, only while Open Hardware Monitor ran.";
+        days.ToString("0", C) + " days, only while OHM Bench ran.";
       report.Items.Add(item);
     }
 

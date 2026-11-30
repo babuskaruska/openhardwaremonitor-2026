@@ -62,7 +62,7 @@ namespace OpenHardwareMonitor.GUI {
         SendHideShowCommand();
       };
       this.mainIcon.Icon = EmbeddedResources.GetIcon("smallicon.ico");
-      this.mainIcon.Text = "Open Hardware Monitor";
+      this.mainIcon.Text = "OHM Bench";
     }
 
     private void HardwareRemoved(IHardware hardware) {

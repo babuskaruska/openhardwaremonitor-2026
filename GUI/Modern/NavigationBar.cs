@@ -29,7 +29,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
-    private const string AppName = "Open Hardware Monitor";
+    private const string AppName = "OHM Bench";
     private const string ExportText = "Export for AI";
     private const int ExportTarget = 100, MoreTarget = 101, RecordTarget = 102;
 

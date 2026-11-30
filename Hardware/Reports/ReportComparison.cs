@@ -256,7 +256,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
       if (area.Length > 0)
         sb.Append("</table></section>\n");
-      sb.Append("<footer><p>Made by Open Hardware Monitor from two PC health reports. Nothing was sent anywhere.</p></footer>\n");
+      sb.Append("<footer><p>Made by OHM Bench from two PC health reports. Nothing was sent anywhere.</p></footer>\n");
       ReportHtml.End(sb);
       return sb.ToString();
     }

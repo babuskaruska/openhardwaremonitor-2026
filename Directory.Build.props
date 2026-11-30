@@ -33,11 +33,15 @@
     <!-- Assembly metadata is generated from these properties; the hand-written
          Properties\AssemblyInfo.cs files were removed to avoid CS0579 duplicates. -->
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <!-- Release builds from a v* tag set InformationalVersion (see build.yml). -->
-    <InformationalVersion Condition="'$(InformationalVersion)' == ''">1.0.0-dev</InformationalVersion>
-    <Product>Open Hardware Monitor</Product>
-    <Company>Open Hardware Monitor</Company>
+    <InformationalVersion Condition="'$(InformationalVersion)' == ''">1.0.1-dev</InformationalVersion>
+    <!-- The display name is OHM Bench (formerly Open Hardware Monitor 2026).
+         The executable, assembly names, namespaces, data folder and settings
+         keys keep the old technical name on purpose: see docs/naming.md.
+         The Win32 FileDescription comes from each project's AssemblyTitle. -->
+    <Product>OHM Bench</Product>
+    <Company>OHM Bench contributors</Company>
     <Copyright>Copyright © 2009-2020 Michael Möller, © 2020-2026 contributors</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
 

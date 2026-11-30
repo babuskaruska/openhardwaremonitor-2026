@@ -238,7 +238,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (report == null || report.Format != FormatName)
         throw new FormatException("Not a PC health report.");
       if (report.Version > FormatVersion)
-        throw new FormatException("The report was written by a newer version of Open Hardware Monitor.");
+        throw new FormatException("The report was written by a newer version of OHM Bench.");
       return report;
     }
 
@@ -318,7 +318,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       StringBuilder sb = new StringBuilder();
       string E(string? s) => ReportHtml.E(s);
       ReportHtml.Begin(sb, "PC health report " + Id, "PC health report",
-        "Open Hardware Monitor " + AppVersion + " · " + Id);
+        "OHM Bench " + AppVersion + " · " + Id);
 
       sb.Append("<section class=\"card ").Append(VerdictClass(Overall)).Append("\"><div class=\"verdict\"><span class=\"lamp\"></span>")
         .Append(E(VerdictText(Overall))).Append("</div>\n<p class=\"muted\" style=\"margin:6px 0 0\">").Append(E(OverallText)).Append("</p>\n");
@@ -352,7 +352,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
       if (Coverage.Count > 0) {
         sb.Append("<section class=\"card\"><h2>Sensor coverage</h2><p class=\"caption\" style=\"margin:0 0 8px\">")
-          .Append("Measured readings come from the part's own sensor. Estimated ones are worked out by Open Hardware Monitor. ")
+          .Append("Measured readings come from the part's own sensor. Estimated ones are worked out by OHM Bench. ")
           .Append("Unsupported means the part cannot report it here.</p><table><tr><th>Part</th><th>Measured</th><th>Estimated</th><th>Unsupported</th></tr>");
         foreach (CoverageRow row in Coverage) {
           sb.Append("<tr><td><span class=\"chip\">").Append(E(row.Kind)).Append("</span> ").Append(E(row.Part));
@@ -445,7 +445,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
 
       sb.Append("<footer><p>Checksum (SHA-256 over the report's data): <code>").Append(E(Checksum)).Append("</code></p>\n");
       sb.Append("<p>The checksum shows whether this file was changed after it was written. It is not a signature: it cannot ")
-        .Append("prove who made the file. Open Hardware Monitor checks it when you compare or open a report. No user name, ")
+        .Append("prove who made the file. OHM Bench checks it when you compare or open a report. No user name, ")
         .Append("computer name or serial numbers are in this report.</p></footer>\n");
       sb.Append(EmbedStart).Append(Encoding.UTF8.GetString(ToJson(false))).Append(EmbedEnd).Append('\n');
       ReportHtml.End(sb);

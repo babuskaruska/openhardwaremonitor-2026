@@ -49,7 +49,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       facts ??= new EnvironmentFacts();
 
       StringBuilder s = new StringBuilder();
-      s.AppendLine("Open Hardware Monitor crash report");
+      s.AppendLine("OHM Bench crash report");
       s.AppendLine("==================================");
       s.AppendLine();
       Fact(s, "Time", time.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture));

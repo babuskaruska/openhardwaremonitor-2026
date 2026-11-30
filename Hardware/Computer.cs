@@ -568,7 +568,7 @@ namespace OpenHardwareMonitor.Hardware {
       using (StringWriter w = new StringWriter(CultureInfo.InvariantCulture)) {
 
         w.WriteLine();
-        w.WriteLine("Open Hardware Monitor Report");
+        w.WriteLine("OHM Bench Report");
         w.WriteLine();
 
         Version version = typeof(Computer).Assembly.GetName().Version;

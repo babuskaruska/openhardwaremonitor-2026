@@ -192,7 +192,7 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(CreateReportProblemMenuItem());
       menu.Items.Add(new ToolStripMenuItem("Welcome", null, delegate { ShowWelcome(); }));
       menu.Items.Add(new ToolStripMenuItem("What is new", null, delegate { ShowWhatsNew(); }));
-      menu.Items.Add(new ToolStripMenuItem("About Open Hardware Monitor", null,
+      menu.Items.Add(new ToolStripMenuItem("About OHM Bench", null,
         delegate { aboutMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { Close(); }));
       menu.Closed += delegate { BeginInvoke((Action)menu.Dispose); };
@@ -210,7 +210,7 @@ namespace OpenHardwareMonitor.GUI {
     string? IFanControlHost.AccessNote {
       get {
         if (!isElevated)
-          return "Changing fan speeds needs Open Hardware Monitor to run as administrator (Settings › Hardware access).";
+          return "Changing fan speeds needs OHM Bench to run as administrator (Settings › Hardware access).";
         if (!HardwareAccess.SupportsIoPort)
           return "Motherboard fans need PawnIO. Graphics card fans work without it.";
         return null;

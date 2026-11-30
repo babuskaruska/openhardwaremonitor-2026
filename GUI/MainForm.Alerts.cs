@@ -126,7 +126,7 @@ namespace OpenHardwareMonitor.GUI {
       section.AddInfo("Latest alert", DescribeLatestAlert);
       section.AddButton("Recent alerts",
         "The last " + AlertEngine.MaxRecentAlerts.ToString(CultureInfo.CurrentCulture) +
-        " alerts since Open Hardware Monitor started.", "Show", ShowRecentAlerts);
+        " alerts since OHM Bench started.", "Show", ShowRecentAlerts);
     }
 
     /// <summary>
@@ -195,7 +195,7 @@ namespace OpenHardwareMonitor.GUI {
     private string DescribeLatestAlert() {
       AlertRecord? latest = alerts.LatestAlert;
       if (latest == null)
-        return alerts.Enabled ? "None since Open Hardware Monitor started." : "Alerts are off.";
+        return alerts.Enabled ? "None since OHM Bench started." : "Alerts are off.";
       return AlertValueFormat.Time(latest.Time) + "  ·  " + latest.Title;
     }
 

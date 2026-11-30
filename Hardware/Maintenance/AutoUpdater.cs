@@ -171,7 +171,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           InstallFailedBefore(release.Version) || !DownloadDue(release.Version))
           return Task.FromResult<StagedUpdate?>(null);
         if (!CanReplaceExecutable()) {
-          LastProblem = "Open Hardware Monitor may not write to its own folder, so it cannot " +
+          LastProblem = "OHM Bench may not write to its own folder, so it cannot " +
             "update itself. Start it as administrator, or download the new version yourself.";
           return Task.FromResult<StagedUpdate?>(null);
         }
@@ -196,7 +196,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         WriteMarker(staged);
         LastProblem = null;
         ApplicationLog.Info("Automatic update: version " + release.Version +
-          " is downloaded and verified; it installs when Open Hardware Monitor exits or starts.");
+          " is downloaded and verified; it installs when OHM Bench exits or starts.");
         return staged;
       } catch (OperationCanceledException) {
         return null;

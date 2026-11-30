@@ -165,7 +165,7 @@ namespace OpenHardwareMonitor.Hardware {
     /// <summary>For application exit: stops now and puts the fan back on automatic control.</summary>
     public void Release() {
       Abort(FanTuningOutcome.ApplicationExit,
-        "Stopped because Open Hardware Monitor is closing.");
+        "Stopped because OHM Bench is closing.");
     }
 
     // ---- the state machine ------------------------------------------------------

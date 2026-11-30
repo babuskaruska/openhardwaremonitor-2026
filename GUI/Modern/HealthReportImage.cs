@@ -123,7 +123,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
         float left = P(44), right = P(CanvasWidth - 44);
         Mark.Draw(g, new RectangleF(left, P(42), P(30), P(30)));
-        TextRenderer.DrawText(g, "Open Hardware Monitor", brand, new Point(I(84), I(41)), t.Text, Flags);
+        TextRenderer.DrawText(g, "OHM Bench", brand, new Point(I(84), I(41)), t.Text, Flags);
         TextRenderer.DrawText(g, "PC HEALTH REPORT", caption, new Point(I(84), I(41) + brand.Height + I(1)), t.TextTertiary, Flags);
         string number = "No. " + r.Id;
         Size numberSize = TextRenderer.MeasureText(number, mono, Size.Empty, Flags);
@@ -230,7 +230,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
         float footerTop = P(canvasHeight - 62);
         g.DrawLine(PaintCache.Pen(t.Border, Math.Max(1f, P(1))), left, footerTop, right, footerTop);
-        TextRenderer.DrawText(g, ("Open Hardware Monitor " + r.AppVersion).Trim(), key, new Point((int)left, (int)(footerTop + P(12))), t.TextTertiary, Flags);
+        TextRenderer.DrawText(g, ("OHM Bench " + r.AppVersion).Trim(), key, new Point((int)left, (int)(footerTop + P(12))), t.TextTertiary, Flags);
         TextRenderer.DrawText(g, "NO USER NAME, COMPUTER NAME OR SERIAL NUMBERS", caption,
           new Point((int)left, (int)(footerTop + P(12)) + key.Height + I(2)), t.TextTertiary, Flags);
         string check = "SHA-256 " + (r.Checksum.Length >= 16 ? r.Checksum.Substring(0, 8) + "…" + r.Checksum.Substring(r.Checksum.Length - 8) : r.Checksum);

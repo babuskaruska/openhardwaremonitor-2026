@@ -57,7 +57,7 @@ namespace OpenHardwareMonitor.GUI {
       reportFont = Theme.CreateFont(Theme.MonoFamily, 9f, FontStyle.Regular, dpi);
 
       SuspendLayout();
-      Text = "Open Hardware Monitor";
+      Text = "OHM Bench";
       // Sizes below are already in device pixels.
       AutoScaleMode = AutoScaleMode.None;
       BackColor = theme.Background;
@@ -74,7 +74,7 @@ namespace OpenHardwareMonitor.GUI {
 
       LampHeading heading = new LampHeading(theme,
         canContinue ? "Error" : "Stopped", canContinue ? theme.Warm : theme.Hot,
-        canContinue ? "Something went wrong" : "Open Hardware Monitor stopped working");
+        canContinue ? "Something went wrong" : "OHM Bench stopped working");
       TextBlock message = new TextBlock(theme, TextBlock.Role.Lead,
         (canContinue ? "Monitoring and fan control are still running, so you can keep " +
             "working; closing and starting again is the safest choice. " : "") +

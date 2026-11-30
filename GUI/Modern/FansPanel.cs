@@ -117,7 +117,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       header = new PageHeader {
         Dock = DockStyle.Top,
         Title = "Fans",
-        Subtitle = "Choose how each fan is driven. Fans always return to automatic control when Open Hardware Monitor exits."
+        Subtitle = "Choose how each fan is driven. Fans always return to automatic control when OHM Bench exits."
       };
       toolbar = new FansToolbar { Dock = DockStyle.Top, Visible = false };
       toolbar.ProfileSelected += OnProfileSelected;

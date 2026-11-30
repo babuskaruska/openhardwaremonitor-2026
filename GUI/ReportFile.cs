@@ -34,7 +34,7 @@ namespace OpenHardwareMonitor.GUI {
 
       StringBuilder text = new StringBuilder();
       Version? version = typeof(ReportFile).Assembly.GetName().Version;
-      text.AppendLine("Open Hardware Monitor " + kind + " report");
+      text.AppendLine("OHM Bench " + kind + " report");
       text.AppendLine("Version: " + version);
       text.AppendLine("Created: " + DateTime.Now.ToString("u"));
       if (!string.IsNullOrWhiteSpace(contact))

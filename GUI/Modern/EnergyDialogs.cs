@@ -40,7 +40,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         "Plug the PC into a wall meter (a plug-in power meter). Let it settle at a steady load, idle is fine, " +
         "and type what the meter shows. Every figure, including the history from now on, is scaled to match. " +
         "Plug only the PC into the meter, or add the monitor's watts in Settings › Energy as well.");
-      section.AddInfo("Open Hardware Monitor estimates", () => {
+      section.AddInfo("OHM Bench estimates", () => {
         double w = estimate();
         return double.IsNaN(w) ? "No reading yet." : EnergyText.Watts(w) + (calibrated ? ", with the current calibration" : "");
       });

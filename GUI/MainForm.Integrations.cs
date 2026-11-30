@@ -142,7 +142,7 @@ namespace OpenHardwareMonitor.GUI {
       SettingsSection overlay = page.AddSection("In-game overlay",
         "Shows chosen sensors on top of games through RivaTuner Statistics Server (RTSS), which must be running.");
       overlay.AddToggle("Show sensors in games",
-        "Open Hardware Monitor only hands RTSS the text; RTSS draws it. Nothing is injected into games by this program.",
+        "OHM Bench only hands RTSS the text; RTSS draws it. Nothing is injected into games by this program.",
         () => service.RtssEnabled, value => service.RtssEnabled = value);
       overlay.AddChoice("Layout", null, new[] { "A line per device", "One line" },
         () => service.RtssLayout, index => service.RtssLayout = index);
@@ -152,7 +152,7 @@ namespace OpenHardwareMonitor.GUI {
           "Show in game"));
       overlay.AddInfo("Status", () => service.RtssStatus);
       overlay.AddButton("Get RivaTuner Statistics Server",
-        "Free, from Guru3D. Nothing is downloaded by Open Hardware Monitor.",
+        "Free, from Guru3D. Nothing is downloaded by OHM Bench.",
         "Open website", () => ShellLauncher.OpenUrl("https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/"));
     }
 

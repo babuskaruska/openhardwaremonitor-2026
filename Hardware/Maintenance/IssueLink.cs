@@ -91,7 +91,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       string? frame = FirstOwnFrame(root);
       string title = "Crash: " + root.GetType().Name + (frame != null ? " in " + frame : "");
       StringBuilder text = new StringBuilder();
-      text.Append("Open Hardware Monitor stopped working.\n\n```\n");
+      text.Append("OHM Bench stopped working.\n\n```\n");
       text.Append(root.GetType().FullName).Append(": ").Append(root.Message).Append('\n');
       foreach (string line in StackLines(root, 12))
         text.Append(line).Append('\n');

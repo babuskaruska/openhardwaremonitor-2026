@@ -411,7 +411,7 @@ namespace OpenHardwareMonitor.GUI {
       this.Icon = OpenHardwareMonitor.Utilities.EmbeddedResources.GetIcon("icon.ico");
       this.Name = "MainForm";
       this.StartPosition = FormStartPosition.Manual;
-      this.Text = "Open Hardware Monitor";
+      this.Text = "OHM Bench";
       this.FormClosed += new FormClosedEventHandler(this.MainForm_FormClosed);
       this.Load += new System.EventHandler(this.MainForm_Load);
       this.ResizeEnd += new System.EventHandler(this.MainForm_MoveOrResize);

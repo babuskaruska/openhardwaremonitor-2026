@@ -121,8 +121,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         () => ShellLauncher.OpenUrl(UpdateChecker.ReleasesPageUrl));
 
       SettingsSection legal = sheet.AddSection("Licence",
-        "© 2009-2020 Michael Möller, © 2020-2026 contributors.");
-      legal.AddButton("Mozilla Public License 2.0", "The licence of Open Hardware Monitor and the bundled components.",
+        "© 2009-2020 Michael Möller, © 2020-2026 contributors. Formerly Open Hardware Monitor 2026, " +
+        "a fork of Open Hardware Monitor by Michael Möller.");
+      legal.AddButton("Mozilla Public License 2.0", "The licence of OHM Bench and the bundled components.",
         "Read", () => {
           string license = Path.Combine(AppContext.BaseDirectory, "License.html");
           if (File.Exists(license))
@@ -161,7 +162,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         using (Font version = Theme.CreateFont(Theme.DisplayFamily, 24f, FontStyle.Regular, DeviceDpi))
         using (Font caption = Theme.CaptionFont(DeviceDpi, 7.5f)) {
           float x = mark.Right + 18 * s;
-          TextRenderer.DrawText(g, "Open Hardware Monitor", name, new Point((int)x, (int)(mark.Y - 4 * s)), theme.Text,
+          TextRenderer.DrawText(g, "OHM Bench", name, new Point((int)x, (int)(mark.Y - 4 * s)), theme.Text,
             TextFormatFlags.NoPadding);
           TextRenderer.DrawText(g, Application.ProductVersion.Split('+')[0], version,
             new Point((int)x, (int)(mark.Y + name.Height - 2 * s)), theme.Text, TextFormatFlags.NoPadding);
@@ -460,7 +461,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SettingsPanel sheet = new SettingsPanel { Theme = theme, ShowHeader = false };
       SettingsSection details = sheet.AddSection("What happens");
       details.AddInfo("Source", () => "github.com/" + UpdateChecker.Repository + ", release " +
-        update.Tag + ". Open Hardware Monitor downloads only from this address.");
+        update.Tag + ". OHM Bench downloads only from this address.");
       details.AddInfo("Check", () => "The file is compared with the release's SHA-256 " +
         "checksums. If it differs in any way, nothing is installed.");
       details.AddInfo("Safety net", () => "Your current version is kept until the new one has " +

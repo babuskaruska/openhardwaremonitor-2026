@@ -206,7 +206,7 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
 
       if (!PawnIOLib.TryOpen(out IntPtr handle, out int openResult)) {
         errorMessage = openResult == AccessDenied
-          ? "PawnIO requires Open Hardware Monitor to run as administrator."
+          ? "PawnIO requires OHM Bench to run as administrator."
           : "The PawnIO driver could not be opened (0x" +
             openResult.ToString("X8") + ").";
         report.AppendLine("Module " + label + ": driver open failed, 0x" +

@@ -352,7 +352,7 @@ namespace OpenHardwareMonitor.GUI {
         return;
       SettingsSection tracking = page.AddSection("Energy tracking",
         "Worked out from the power sensors, and stays on this PC.");
-      tracking.AddToggle("Track energy", "Counts energy while Open Hardware Monitor runs (a few kilobytes a day).",
+      tracking.AddToggle("Track energy", "Counts energy while OHM Bench runs (a few kilobytes a day).",
         () => service.Enabled, SetEnergyEnabled);
       tracking.AddInfo("Now", DescribeEnergy);
       tracking.AddButton("Energy page", "Power, use and cost by hour, day and month (Ctrl+5).", "Open", ShowEnergyPage);

@@ -98,7 +98,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float left = P(44), right = P(CanvasWidth - 44);
         // Top: the mark and the name; the number and the date on the right.
         Mark.Draw(g, new RectangleF(left, P(42), P(30), P(30)));
-        TextRenderer.DrawText(g, "Open Hardware Monitor", brand, new Point(I(84), I(41)), t.Text, Flags);
+        TextRenderer.DrawText(g, "OHM Bench", brand, new Point(I(84), I(41)), t.Text, Flags);
         TextRenderer.DrawText(g, "STABILITY CERTIFICATE", caption, new Point(I(84), I(41) + brand.Height + I(1)),
           t.TextTertiary, Flags);
         string number = "No. " + (c.Id.Length > 0 ? c.Id : TestText.Dash);
@@ -205,7 +205,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
         // Footer: the version on the left, the checksum on the right.
         g.DrawLine(PaintCache.Pen(t.Border, Math.Max(1f, P(1))), left, footerTop, right, footerTop);
-        string version = "Open Hardware Monitor " + (c.AppVersion.Length > 0 ? c.AppVersion : "");
+        string version = "OHM Bench " + (c.AppVersion.Length > 0 ? c.AppVersion : "");
         TextRenderer.DrawText(g, version.Trim(), key, new Point((int)left, (int)(footerTop + P(12))), t.TextTertiary, Flags);
         string check = "SHA-256 " + TestText.ShortChecksum(c.Checksum);
         Size checkSize = TextRenderer.MeasureText(check, mono, Size.Empty, Flags);

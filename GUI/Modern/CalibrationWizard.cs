@@ -211,7 +211,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case 0: {
           SettingsSection s = p.AddSection(Caption("What you need"),
             "A plug-in power meter (a wall meter) between the wall socket and the PC. Plug only the PC into it, " +
-            "or add the monitor's watts in Settings › Energy first. Open Hardware Monitor then scales its " +
+            "or add the monitor's watts in Settings › Energy first. OHM Bench then scales its " +
             "whole-PC estimate to match the meter, and marks it calibrated.");
           s.AddInfo("Now shown", () => Watts(t.ShownWatts) + (Math.Abs(t.CurrentFactor - 1) > 1e-6
             ? ", with the current calibration" : ", estimated"));
@@ -227,7 +227,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           SettingsSection s = p.AddSection(Caption("A steady load"),
             "Let the PC settle at a steady load: idle at the desktop is fine. Wait until the meter's reading " +
             "stops changing, then type what it shows.");
-          s.AddInfo("Open Hardware Monitor estimates", () => Watts(t.ShownWatts));
+          s.AddInfo("OHM Bench estimates", () => Watts(t.ShownWatts));
           entry = new ModernTextField { LogicalWidth = 110 };
           s.AddEditor("The meter shows (W)", "Watts, for example " +
             182.5.ToString("0.0", CultureInfo.CurrentCulture) + ".", entry);
@@ -238,7 +238,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             "A second point makes the fit better at other loads. Put the PC under a steady heavy load, such as " +
             "a game or a test from the Test page, wait a minute until the meter settles, and type its reading " +
             "again. Or skip this step.");
-          s.AddInfo("Open Hardware Monitor estimates", () => Watts(t.ShownWatts));
+          s.AddInfo("OHM Bench estimates", () => Watts(t.ShownWatts));
           entry = new ModernTextField { LogicalWidth = 110 };
           s.AddEditor("The meter shows (W)", "Leave empty to skip.", entry);
           break;

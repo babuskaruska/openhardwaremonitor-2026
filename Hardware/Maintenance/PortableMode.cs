@@ -77,17 +77,17 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// </summary>
     public static string? Problem(string executableDirectory, string currentRoot) {
       if (string.IsNullOrEmpty(executableDirectory) || !Directory.Exists(executableDirectory))
-        return "The folder of Open Hardware Monitor could not be found.";
+        return "The folder of OHM Bench could not be found.";
       if (IsUnderProgramFiles(executableDirectory))
-        return "Open Hardware Monitor is in Program Files, where it may not keep its own files. " +
+        return "OHM Bench is in Program Files, where it may not keep its own files. " +
           "Copy OpenHardwareMonitor.exe to a folder of your own (or a USB stick) first.";
       if (!CanWrite(executableDirectory))
-        return "Open Hardware Monitor may not write to its own folder (" + executableDirectory + "). " +
+        return "OHM Bench may not write to its own folder (" + executableDirectory + "). " +
           "Copy OpenHardwareMonitor.exe to a folder of your own (or a USB stick) first.";
       string target = AppDataPaths.PortableRoot(executableDirectory);
       if (string.Equals(Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar),
         Path.GetFullPath(currentRoot).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
-        return "Open Hardware Monitor is already portable.";
+        return "OHM Bench is already portable.";
       return null;
     }
 
@@ -112,12 +112,12 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         // Written last: an interrupted copy never switches the application
         // to a half-filled folder.
         File.WriteAllText(Path.Combine(executableDirectory, AppDataPaths.PortableMarkerName),
-          "; Open Hardware Monitor keeps its settings and data in the Data folder next to this file.\r\n" +
+          "; OHM Bench keeps its settings and data in the Data folder next to this file.\r\n" +
           "; Delete this file (and move the Data folder away) to use %LOCALAPPDATA%\\OpenHardwareMonitor again.\r\n" +
           "[Portable]\r\nEnabled=1\r\n");
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         throw new PortableModeException("The data could not be copied: " + ex.Message +
-          " Nothing was changed; Open Hardware Monitor keeps using " + sourceRoot + ".", ex);
+          " Nothing was changed; OHM Bench keeps using " + sourceRoot + ".", ex);
       }
       return copied;
     }

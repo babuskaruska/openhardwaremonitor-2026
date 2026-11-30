@@ -357,7 +357,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       sb.Append("</style>\n</head>\n<body>\n<div class=\"page\">\n<header>\n");
       sb.Append("<svg class=\"mark\" width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><rect width=\"40\" height=\"40\" rx=\"9\" fill=\"#16171A\" stroke=\"#26282D\"/>");
       sb.Append("<polyline points=\"7,26 13,26 16,15 21,31 25,11 28,26 33,26\" fill=\"none\" stroke=\"#4FD1B5\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>\n");
-      sb.Append("<div><h1>Stability certificate</h1><p class=\"sub\">Open Hardware Monitor · ").Append(E(c.Id)).Append("</p></div>\n</header>\n");
+      sb.Append("<div><h1>Stability certificate</h1><p class=\"sub\">OHM Bench · ").Append(E(c.Id)).Append("</p></div>\n</header>\n");
 
       sb.Append("<section class=\"card\"><div class=\"verdict\"><span class=\"lamp\"></span>Passed: ")
         .Append(E(StressText.KindName(c.Kind)));
@@ -366,7 +366,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       sb.Append(" · ").Append(E(StressText.Duration(c.Duration.TotalSeconds))).Append("</div>\n");
       sb.Append("<p class=\"summary\">").Append(E(c.Summary)).Append("</p>\n");
       sb.Append("<p class=\"summary\">Issued ").Append(E(c.IssuedUtc.ToString("d MMMM yyyy, HH:mm 'UTC'", CultureInfo.InvariantCulture)))
-        .Append(" by Open Hardware Monitor ").Append(E(c.AppVersion)).Append(".</p></section>\n");
+        .Append(" by OHM Bench ").Append(E(c.AppVersion)).Append(".</p></section>\n");
 
       sb.Append("<div class=\"grid\">\n");
       Table(sb, "System", c.System);
@@ -388,7 +388,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
       sb.Append("<footer><p>Checksum (SHA-256 over the certificate's data): <code>").Append(E(c.Checksum)).Append("</code></p>\n");
       sb.Append("<p>The checksum shows whether this file was changed after it was written. It is not a signature: it cannot prove who made the file. ");
-      sb.Append("Open Hardware Monitor checks it with Verify certificate.</p></footer>\n");
+      sb.Append("OHM Bench checks it with Verify certificate.</p></footer>\n");
       sb.Append(EmbedStart).Append(Encoding.UTF8.GetString(Write(c, true, false))).Append(EmbedEnd).Append('\n');
       sb.Append("</div>\n</body>\n</html>\n");
       return sb.ToString();

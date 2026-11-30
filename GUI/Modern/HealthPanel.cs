@@ -75,7 +75,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       accessCard = new HealthMessageCard {
         Visible = false,
         Title = "Processor temperatures need full sensor access",
-        Body = "Windows only lets Open Hardware Monitor read the processor and motherboard temperatures " +
+        Body = "Windows only lets OHM Bench read the processor and motherboard temperatures " +
           "through the PawnIO driver. Until it is set up, the processor and the room temperature are not " +
           "learned. Graphics cards and drives are learned as usual.",
         ActionText = "Set up"
