@@ -254,10 +254,17 @@ namespace OpenHardwareMonitor.GUI {
       section.KeywordsForLastRow("rules per rule");
       section.AddToggle("When an alert clears", "Also a short note when the problem is over.",
         () => s.Recoveries, value => s.Recoveries = value);
-      section.AddChoice("Summary", TrF("Alerts, health, energy and stability tests in one message, at {0}:00 (weekly on Sundays).",
-        s.SummaryHour.ToString("00", CultureInfo.CurrentCulture)),
-        new[] { "Off", "Daily", "Weekly" }, () => (int)s.Summary, index => s.Summary = (SummarySchedule)index);
+      section.AddChoice("Summary", "Alerts, health, energy and stability tests in one message, at the time below " +
+        "(weekly on Sundays).",
+        new[] { "Off", "Daily", "Weekly" }, () => (int)s.Summary, index => {
+          s.Summary = (SummarySchedule)index;
+          section.RefreshValues();
+        });
       section.KeywordsForLastRow("daily weekly report digest");
+      section.AddEditor("Summary time", "This PC's local time. A PC that is off then sends it within three hours " +
+        "after, or skips it.", PhoneSummaryHourPicker(s));
+      section.ShowLastRowWhen(() => s.Summary != SummarySchedule.Off);
+      section.KeywordsForLastRow("hour clock evening when");
       section.AddButton("Name of this PC", null, "Change", () => {
         ChangePhoneAlias();
         section.RefreshValues();
@@ -273,6 +280,23 @@ namespace OpenHardwareMonitor.GUI {
           "set up last, and shows what each answered."));
       section.KeywordsForLastRow("try check");
       section.AddInfo("Limits", () => DescribePhoneLimits());
+    }
+
+    /// <summary>The summary's hour, from a menu of the 24 hours like the night price hours on the Energy page.</summary>
+    private ModernButton PhoneSummaryHourPicker(NotificationSettings s) {
+      return EnergyMenuPicker(
+        () => NotificationComposer.SummaryTimeText(s.SummaryHour),
+        () => {
+          (string, string, bool)[] hours = new (string, string, bool)[24];
+          int current = s.SummaryHour;
+          for (int h = 0; h < 24; h++)
+            hours[h] = (NotificationComposer.SummaryTimeText(h), h.ToString(CultureInfo.InvariantCulture), h == current);
+          return hours;
+        },
+        value => {
+          if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int hour))
+            s.SummaryHour = hour;
+        });
     }
 
     private static string PhoneServiceBlurb(NotificationService service) {

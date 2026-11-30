@@ -88,6 +88,12 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public bool CoreCycleBothThreads { get; init; }
     /// <summary>The graphics card's hot spot limit (°C); null = <see cref="GpuTemperatureLimit"/> + 15, or 105.</summary>
     public double? GpuHotSpotLimit { get; init; }
+    /// <summary>
+    /// GPU test: the share of the time the card works, 0.2–1, with pauses
+    /// between dispatches; null = all the time. The fan curve tuner's
+    /// moderate load uses a part of it, for steady heat below the maximum.
+    /// </summary>
+    public double? GpuLoadShare { get; init; }
   }
 
   /// <summary>Where one core stands in a processor test.</summary>

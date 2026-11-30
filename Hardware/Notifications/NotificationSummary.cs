@@ -115,15 +115,23 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
         "summary|" + utc.ToString("yyyyMMddHH", c));
     }
 
+    /// <summary>The summary time as shown in Settings, such as "19:00".</summary>
+    public static string SummaryTimeText(int hour) {
+      return Math.Clamp(hour, 0, 23).ToString("00", CultureInfo.InvariantCulture) + ":00";
+    }
+
     /// <summary>
     /// Whether the summary is due: at or after the chosen local hour, daily,
     /// or weekly on Sundays; once per day (or week), and only within three
     /// hours of that time (a PC that was off does not send a stale summary
-    /// when it starts the next morning).
+    /// when it starts the next morning). Moving the hour later on the same
+    /// day does not send a second one: at least 12 hours (3½ days for the
+    /// weekly one) must have passed since the last.
     /// </summary>
     public static bool SummaryDue(SummarySchedule schedule, int hour, DateTime? lastSentUtc, DateTime nowUtc, TimeZoneInfo zone) {
       if (schedule == SummarySchedule.Off)
         return false;
+      hour = Math.Clamp(hour, 0, 23);
       DateTime local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc), zone);
       DateTime slot = local.Date.AddHours(hour);
       if (schedule == SummarySchedule.Weekly) {
@@ -139,7 +147,8 @@ namespace OpenHardwareMonitor.Hardware.Notifications {
       if (!lastSentUtc.HasValue)
         return true;
       DateTime lastLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lastSentUtc.Value, DateTimeKind.Utc), zone);
-      return lastLocal < slot;
+      TimeSpan gap = schedule == SummarySchedule.Weekly ? TimeSpan.FromHours(84) : TimeSpan.FromHours(12);
+      return lastLocal < slot && nowUtc - lastSentUtc.Value >= gap;
     }
   }
 }

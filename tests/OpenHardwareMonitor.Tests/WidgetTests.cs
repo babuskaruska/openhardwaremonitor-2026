@@ -526,6 +526,30 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void DiskCardShowsTheDriveActivitySensors() {
+      // The names DriveActivityMeter gives its sensors (Hardware/HDD/DriveActivity.cs).
+      SimHardware drive = new SimHardware("Test NVMe 2TB", HardwareType.HDD, "nvme", "0");
+      SimSensor temperature = drive.Add("Temperature", SensorType.Temperature);
+      SimSensor used = drive.Add("Used Space", SensorType.Load);
+      SimSensor activity = drive.Add("Total Activity", SensorType.Load);
+      SimSensor read = drive.Add("Read Rate", SensorType.Throughput);
+      SimSensor write = drive.Add("Write Rate", SensorType.Throughput);
+      temperature.Value = 41f;
+      used.Value = 60f;
+      activity.Value = 23f;
+      read.Value = 512f;
+      write.Value = 0.5f;
+      WidgetFeed feed = new WidgetFeed(new WidgetConfig { Kind = WidgetKind.Disk, Size = WidgetSize.Large });
+      feed.Bind(new IHardware[] { drive });
+      feed.Update(false, default);
+      Dictionary<string, string> rows = feed.Rows.ToDictionary(r => r.Label, r => r.Value.Text);
+      Assert.Equal("23 %", rows["Activity"]);
+      Assert.True(rows.ContainsKey("Read"));
+      Assert.True(rows.ContainsKey("Write"));
+      Assert.NotNull(feed.Spark);
+    }
+
+    [Fact]
     public void WithoutATemperatureTheLoadLeads() {
       var cpu = Cpu();
       cpu.Package.Value = null;

@@ -106,8 +106,16 @@ namespace OpenHardwareMonitor.Hardware.History {
         }
       }
       foreach (ISensor sensor in all.Values)
-        if (sensor.SensorType == SensorType.Fan)
+        if (sensor.SensorType == SensorType.Fan) {
           Take(sensor, "fan", cpu, gpu);
+          // The fan's setting (duty) beside its speed: fan wear compares the
+          // speed at the same setting over weeks.
+          string fanId = sensor.Identifier.ToString();
+          string? control = FanWearHistory.ControlFor(fanId);
+          if (control != null && !removed.Contains(fanId) && all.TryGetValue(control, out ISensor? duty) &&
+            duty.SensorType == SensorType.Control)
+            Take(duty, "fan", null, null);
+        }
       if (all.TryGetValue(WallSensor, out ISensor? wall))
         Take(wall, "pc", cpu, gpu);
 

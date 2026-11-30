@@ -526,4 +526,115 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
   }
+
+  /// <summary>
+  /// The column heights of the overview's masonry: each module goes into the
+  /// shortest column, a wide module into the two neighbouring columns that
+  /// are free soonest. One instance is reused for every layout pass, so a
+  /// steady update allocates nothing.
+  /// </summary>
+  public sealed class MasonryColumns {
+
+    private int[] heights = new int[1];
+
+    public int Columns { get; private set; } = 1;
+
+    /// <summary>Starts a pass with <paramref name="columns"/> empty columns.</summary>
+    public void Reset(int columns) {
+      columns = Math.Max(1, columns);
+      if (heights.Length < columns)
+        heights = new int[columns];
+      Array.Clear(heights, 0, heights.Length);
+      Columns = columns;
+    }
+
+    /// <summary>Where the next module of a column would start (its height so far, gaps included).</summary>
+    public int Height(int column) {
+      return heights[column];
+    }
+
+    public int Tallest {
+      get {
+        int tallest = 0;
+        for (int i = 0; i < Columns; i++)
+          tallest = Math.Max(tallest, heights[i]);
+        return tallest;
+      }
+    }
+
+    /// <summary>The top of the shortest column, the leftmost of equals.</summary>
+    public int Shortest(out int column) {
+      column = 0;
+      for (int i = 1; i < Columns; i++)
+        if (heights[i] < heights[column])
+          column = i;
+      return heights[column];
+    }
+
+    /// <summary>Where a wide module would start, and its left column; a single column when there is one.</summary>
+    public int WideStart(out int column) {
+      if (Columns < 2)
+        return Shortest(out column);
+      column = 0;
+      int top = int.MaxValue;
+      for (int i = 0; i + 1 < Columns; i++) {
+        int start = Math.Max(heights[i], heights[i + 1]);
+        if (start < top) {
+          top = start;
+          column = i;
+        }
+      }
+      return top;
+    }
+
+    /// <summary>Places a module of one column; returns its top.</summary>
+    public int PlaceNormal(int height, int gap, out int column) {
+      int top = Shortest(out column);
+      heights[column] = top + height + gap;
+      return top;
+    }
+
+    /// <summary>Places a module that spans two columns (one when there is one); returns its top.</summary>
+    public int PlaceWide(int height, int gap, out int column) {
+      if (Columns < 2)
+        return PlaceNormal(height, gap, out column);
+      int top = WideStart(out column);
+      heights[column] = heights[column + 1] = top + height + gap;
+      return top;
+    }
+
+    /// <summary>
+    /// The empty space a wide module placed now would leave above itself:
+    /// how far the shortest of its two columns ends before it starts.
+    /// </summary>
+    public int WideHole(out int column) {
+      column = 0;
+      if (Columns < 2)
+        return 0;
+      int top = WideStart(out int left);
+      column = heights[left] <= heights[left + 1] ? left : left + 1;
+      return top - heights[column];
+    }
+
+    /// <summary>
+    /// Whether a one-column module that comes later in the order should go
+    /// first, into the hole a wide module would leave (the Gaming profile's
+    /// empty top-right slot at four columns). Only when that module lands in
+    /// the hole (it is the shortest column), the hole is at least
+    /// <paramref name="minimumHole"/> tall, and the module does not overshoot
+    /// it by more than half, so the wide module moves down little and the
+    /// user's order changes as little as it can.
+    /// </summary>
+    public bool ShouldFillBeforeWide(int normalHeight, int gap, int minimumHole) {
+      if (Columns < 2)
+        return false;
+      int hole = WideHole(out int holeColumn);
+      if (hole < Math.Max(1, minimumHole))
+        return false;
+      Shortest(out int shortest);
+      if (shortest != holeColumn)
+        return false;
+      return (long)normalHeight + gap <= hole + (long)hole / 2;
+    }
+  }
 }

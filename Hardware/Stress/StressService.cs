@@ -667,7 +667,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           }
         case StressKind.Gpu: {
             run.ExpectEngines(1);
-            var gpu = new GpuStressEngine();
+            var gpu = new GpuStressEngine { LoadShare = options.GpuLoadShare ?? 1 };
             disposables.Add(gpu);
             state.ThroughputUnit = "GFLOPS";
             Start("graphics card", () => {

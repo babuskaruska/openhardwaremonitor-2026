@@ -278,6 +278,25 @@ void check(uint3 id : SV_DispatchThreadID) {
       runSeed = seed ?? BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8), 0);
     }
 
+    /// <summary>
+    /// The share of the time the card works, 0.2–1: after each dispatch the
+    /// engine pauses so that work over work plus pause is this share (the
+    /// fan curve tuner's moderate load). 1, the default, never pauses.
+    /// </summary>
+    public double LoadShare {
+      get { return loadShare; }
+      set { loadShare = double.IsFinite(value) ? Math.Clamp(value, 0.2, 1) : 1; }
+    }
+
+    private double loadShare = 1;
+
+    /// <summary>The pause after a dispatch of <paramref name="dispatchMilliseconds"/> that keeps <paramref name="share"/>.</summary>
+    internal static int PauseMilliseconds(double dispatchMilliseconds, double share) {
+      if (share >= 1 || !double.IsFinite(dispatchMilliseconds) || dispatchMilliseconds <= 0)
+        return 0;
+      return (int)Math.Round(Math.Min(500, dispatchMilliseconds * (1 - share) / share));
+    }
+
     public string AdapterName => device?.AdapterName ?? "";
     public GpuArithmetic Arithmetic { get; private set; }
     public int Iterations => iterations;
@@ -481,6 +500,9 @@ void check(uint3 id : SV_DispatchThreadID) {
         while (!run.Token.IsCancellationRequested) {
           double flops = DispatchOnce(m => run.Error(m), run.Info);
           run.AddGpuWork(flops / 1e9);
+          int pause = PauseMilliseconds(LastDispatchMilliseconds, loadShare);
+          if (pause > 0 && run.Token.WaitHandle.WaitOne(pause))
+            break;
           if (sinceMemory.Elapsed >= settings.MemoryPassInterval) {
             VideoMemoryPass(pass++, m => run.MemoryError(m));
             sinceMemory.Restart();

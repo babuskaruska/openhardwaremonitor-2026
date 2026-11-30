@@ -184,6 +184,7 @@ namespace OpenHardwareMonitor.GUI {
       Hardware.Health.CoolingReport? cooling = TryGet(DiagnosticsExport.CoolingReport, "Cooling health");
       Hardware.Health.DriveWearReport? wear = TryGet(DiagnosticsExport.DriveWearReport, "Drive wear");
       Hardware.Health.ThrottleReport? throttling = TryGet(DiagnosticsExport.ThrottleReport, "Throttling log");
+      System.Threading.Tasks.Task<CheckExtras> extras = System.Threading.Tasks.Task.Run(() => GatherCheckExtras(cooling));
       Hardware.Energy.EnergyReport? energyReport = null;
       try {
         energyReport = energy?.Report();
@@ -204,6 +205,8 @@ namespace OpenHardwareMonitor.GUI {
       (List<WindowsErrorRecord> errors, string? problem) = WindowsErrorLog.Read(since);
       sources.WindowsErrors = problem != null && errors.Count == 0 ? null : errors;
       sources.WindowsErrorsProblem = problem;
+      CheckExtras more = extras.Result;
+      lastFanWear = more.FanWear;
       return HealthReportBuilder.Build(new HealthReportInput {
         AppVersion = HealthReportBuilder.CurrentVersion(),
         Inventory = inventory,
@@ -218,7 +221,9 @@ namespace OpenHardwareMonitor.GUI {
         Benchmarks = sources.Benchmarks,
         WindowsErrors = problem != null && errors.Count == 0 ? null : errors,
         WindowsErrorsProblem = problem,
-        DoctorItems = DoctorItemsForReport()
+        DoctorItems = DoctorItemsForReport(),
+        ExtraItems = more.Items,
+        HistorySinceUtc = more.HistorySinceUtc
       });
     }
 

@@ -76,6 +76,13 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public int WindowsErrorDays { get; set; } = 30;
     /// <summary>The PC doctor's findings (crashes, power supply, BIOS and driver changes); null when not available.</summary>
     public IReadOnlyList<HealthItem>? DoctorItems { get; set; }
+    /// <summary>
+    /// More checks, merged one per issue with the rest (see <see cref="CheckSources"/>):
+    /// the long history's findings, fan wear. Null leaves them out.
+    /// </summary>
+    public IReadOnlyList<HealthItem>? ExtraItems { get; set; }
+    /// <summary>When the long sensor history starts, for the days the reliability score rests on; null without one.</summary>
+    public DateTime? HistorySinceUtc { get; set; }
     /// <summary>Test seam for the report id.</summary>
     internal string? Id { get; set; }
   }
@@ -113,12 +120,14 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       AddEnergy(report, input.Energy);
       if (input.DoctorItems != null)
         report.Items.AddRange(input.DoctorItems);
+      CheckSources.Merge(report.Items, input.ExtraItems);
       if (input.Coverage != null)
         report.Coverage = input.Coverage;
 
       foreach (HealthItem item in report.Items)
         Settle(item);
       Summarize(report);
+      report.Reliability = ReliabilityScore.Compute(report.Items, report.CoolingEfficiency, DataDays(input, now));
 
       report.Limits.Add(Tr("Verdicts compare this PC with its own earlier readings and with the limits of its parts, not with other PCs."));
       report.Limits.Add(Tr("A clean report does not prove a part will not fail; it shows nothing measurable pointed that way."));
@@ -183,6 +192,24 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
     }
 
+    /// <summary>
+    /// The days of readings the checks rest on: the longest of cooling
+    /// health, the throttling log, drive wear and the long history.
+    /// </summary>
+    internal static int DataDays(HealthReportInput input, DateTime nowUtc) {
+      double days = 0;
+      if (input.Cooling != null && input.Cooling.Enabled)
+        foreach (ComponentHealth c in input.Cooling.Components)
+          days = Math.Max(days, c.DaysRecorded);
+      if (input.DriveWear != null)
+        foreach (DriveWear d in input.DriveWear.Drives)
+          days = Math.Max(days, d.DaysRecorded);
+      if (input.Throttling?.FirstDate is DateTime first)
+        days = Math.Max(days, (nowUtc.Date - first.Date).TotalDays + 1);
+      if (input.HistorySinceUtc is DateTime since)
+        days = Math.Max(days, (nowUtc - since).TotalDays);
+      return (int)Math.Max(0, Math.Floor(days));
+    }
     // ---- system ----------------------------------------------------------------------------
 
     private static void AddSystem(HealthReport report, InventoryReport? inventory) {

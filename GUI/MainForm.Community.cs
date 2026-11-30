@@ -92,6 +92,7 @@ namespace OpenHardwareMonitor.GUI {
     private void AddCommunityMenuItems(ContextMenuStrip menu) {
       menu.Items.Add(new ToolStripMenuItem(Tr("I am about to clean / repaste / change a fan…"), null, delegate { StartMaintenance(); }));
       menu.Items.Add(new ToolStripMenuItem(VerifyHardwareDialog.Title + "…", null, delegate { ShowHardwareVerification(); }));
+      menu.Items.Add(new ToolStripMenuItem(SupportDialog.Title + "…", null, delegate { ShowSupport(); }));
     }
 
     /// <summary>Settings › Trust and privacy: Help verify your hardware.</summary>
@@ -103,6 +104,9 @@ namespace OpenHardwareMonitor.GUI {
         "highest value, access and version. Nothing is sent: you save it, or open a prefilled report on GitHub yourself.",
         "Start", ShowHardwareVerification);
       verify.KeywordsForLastRow("community verify github issue report sensors support");
+      verify.AddButton(SupportDialog.Title, "Each part of this PC: what it reads, whether that is verified on a real PC or " +
+        "only recognised, and what needs PawnIO or administrator rights.", "Show", ShowSupport);
+      verify.KeywordsForLastRow("supported hardware verified recognised pawnio administrator chip");
       verify.AddButton("Supported hardware", "Which hardware is verified on a real PC and which is only recognised.", "Open",
         () => ShellLauncher.OpenUrl(CommunityLinks.HardwareListUrl));
     }
@@ -413,7 +417,7 @@ namespace OpenHardwareMonitor.GUI {
     private void RefreshCommunityBlocks() {
       if (healthPage == null || healthActions == null || maintenanceCard == null)
         return;
-      List<HealthBlock> blocks = new List<HealthBlock> { healthActions };
+      List<HealthBlock> blocks = new List<HealthBlock> { EnsureReliabilityBlock(), healthActions };
       MaintenanceRecord? record = CurrentMaintenance();
       if (record != null) {
         try {

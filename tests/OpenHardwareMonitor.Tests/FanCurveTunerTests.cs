@@ -29,7 +29,7 @@ namespace OpenHardwareMonitor.Tests {
     private double powerDrift = 1;
 
     public SimulatedThermalPc(double r0, double k, double capacity, double loadWatts, int seed = 7,
-      double temperatureNoise = 0.5, double powerWander = 0.01) {
+      double temperatureNoise = 0.5, double powerWander = 0.01, SimulatedFan? fan = null) {
       R0 = r0;
       K = k;
       Capacity = capacity;
@@ -37,7 +37,7 @@ namespace OpenHardwareMonitor.Tests {
       TemperatureNoise = temperatureNoise;
       PowerWander = powerWander;
       random = new Random(seed);
-      Fan = new SimulatedFan("tuned", 22, 28, 1800, 1.0, 0.02f, seed) { AutomaticDuty = 60 };
+      Fan = fan ?? new SimulatedFan("tuned", 22, 28, 1800, 1.0, 0.02f, seed) { AutomaticDuty = 60 };
       Temperature = Ambient + IdleWatts * Resistance(Airflow(Fan.EffectiveDuty));
     }
 
@@ -55,6 +55,13 @@ namespace OpenHardwareMonitor.Tests {
     public bool CpuMissing { get; set; }
     /// <summary>The graphics card safety reading (null: none).</summary>
     public float? GpuReading { get; set; }
+    /// <summary>
+    /// A graphics card fan: the tuned temperature is the card's core, which
+    /// is also its safety reading, and the hot spot runs this much hotter.
+    /// </summary>
+    public double? HotSpotAbove { get; set; }
+    /// <summary>The processor safety reading while a graphics card is tuned (null: none).</summary>
+    public float? CpuReading { get; set; }
     public SimulatedFan Fan { get; }
     public double Temperature { get; private set; }
     public double Now { get; private set; } = 5000;
@@ -114,6 +121,9 @@ namespace OpenHardwareMonitor.Tests {
     public FanTunerSample Read() {
       Fan.ClearReading();
       float? t = SourceMissing ? null : (float)(Temperature + TemperatureNoise * (random.NextDouble() * 2 - 1));
+      if (HotSpotAbove.HasValue)
+        return new FanTunerSample(t, CpuReading, t, t + (float)HotSpotAbove.Value, Fan.Reading(),
+          (float)(Power * (1 + 0.01 * (random.NextDouble() - 0.5))), Fan.EffectiveDuty);
       return new FanTunerSample(t, CpuMissing ? null : t, GpuReading, null, Fan.Reading(), (float)(Power * (1 + 0.01 * (random.NextDouble() - 0.5))),
         Fan.EffectiveDuty);
     }

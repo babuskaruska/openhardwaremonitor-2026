@@ -88,6 +88,12 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     SignalBinding? Binding(DoctorSignal signal);
     /// <summary>The samples from <paramref name="fromUtc"/> up to (not including) <paramref name="untilUtc"/>, oldest first.</summary>
     IReadOnlyList<SignalSample> Read(DoctorSignal signal, DateTime fromUtc, DateTime untilUtc);
+    /// <summary>
+    /// How long the sample at <paramref name="timeUtc"/> summarises, for
+    /// counting minutes: 30 seconds in the 24-hour history; a minute or a
+    /// quarter hour in the long history, depending on its age.
+    /// </summary>
+    TimeSpan SampleSpan(DoctorSignal signal, DateTime timeUtc) => SensorTreeHistorySource.BucketSize;
   }
 
   /// <summary>A history held in memory: for tests, renders, and as the snapshot the sensor tree adapter fills.</summary>

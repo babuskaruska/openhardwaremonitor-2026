@@ -267,6 +267,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     public List<PcCheckItem> Items { get; } = new List<PcCheckItem>();
     public string Headline { get; internal set; } = "";
     public string Subline { get; internal set; } = "";
+    /// <summary>The long-term reliability score from the health report, or null without one.</summary>
+    public ReliabilitySection? Reliability { get; internal set; }
     /// <summary>How long the check took, for the log and the sheet's footer.</summary>
     public double Milliseconds { get; set; }
 
@@ -311,6 +313,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
           Text = Tr("The health report could not be made, so the parts' history was not checked."),
           Confidence = HealthConfidence.None, Evidence = Tr("Only the live checks below.")
         });
+      AddEfficiency(result, input);
+      result.Reliability = input.Report?.Reliability;
       AddTemperatures(result, input);
       AddThrottlingNow(result, input);
       AddErrorsSinceBoot(result, input);
@@ -400,10 +404,53 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         }
         case "Windows errors":
           return (Tr("Based on the Windows System log of the last 30 days."), PcCheckLink.None, null);
+        case "Fans":
+        case "Crashes":
+        case "Power supply":
+        case "Updates":
+        case CheckSources.HistoryArea:
+          return ("", PcCheckLink.Health, null);
         case "Battery":
           return (Tr("From the battery's own fuel gauge."), PcCheckLink.Energy, null);
         default:
           return ("", PcCheckLink.None, null);
+      }
+    }
+
+    // ---- cooling efficiency ------------------------------------------------------------
+
+    /// <summary>
+    /// Cooling efficiency per part from the health report: how well it is
+    /// cooled for its class. A weak rating is an early sign worth a look
+    /// (a guide against rough ranges, never a fault); learning is not measured.
+    /// </summary>
+    private static void AddEfficiency(PcCheckResult result, PcCheckInput input) {
+      List<CoolingEfficiencyEntry>? entries = input.Report?.CoolingEfficiency;
+      if (entries == null)
+        return;
+      foreach (CoolingEfficiencyEntry e in entries) {
+        string title = "Cooling efficiency: " + e.Name;
+        string evidence = e.Basis.Length > 0 ? e.Basis : e.Evidence.Count > 0 ? e.Evidence[0] : "";
+        const string limits = "Compared with rough typical ranges for its class, not a lab measurement; the room and the case matter too.";
+        if (!e.Score.HasValue || e.Confidence == HealthConfidence.None) {
+          result.Items.Add(new PcCheckItem {
+            Group = PcCheckGroup.NotMeasured, Title = title, Text = e.Headline, Confidence = HealthConfidence.None,
+            Evidence = evidence.Length > 0 ? evidence : "Needs an hour of heavy load over two days.", Limits = limits,
+            Link = PcCheckLink.Health
+          });
+        } else if (e.Score.Value < 45) {
+          result.Items.Add(new PcCheckItem {
+            Group = PcCheckGroup.NeedsAttention, Title = title,
+            Text = "An early sign: " + e.Score.Value.ToString(C) + " (" + e.Rating + "). " + e.Headline + " Worth a look, not a fault.",
+            Confidence = e.Confidence > HealthConfidence.Medium ? HealthConfidence.Medium : e.Confidence, Tentative = true,
+            Evidence = evidence, Limits = limits, Link = PcCheckLink.Health
+          });
+        } else {
+          result.Items.Add(new PcCheckItem {
+            Group = PcCheckGroup.Fine, Title = title, Text = e.Score.Value.ToString(C) + " (" + e.Rating + "). " + e.Headline,
+            Confidence = e.Confidence, Evidence = evidence, Limits = limits, Link = PcCheckLink.Health
+          });
+        }
       }
     }
 

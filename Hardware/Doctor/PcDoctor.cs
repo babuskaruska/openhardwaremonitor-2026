@@ -131,6 +131,11 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         BoardRails = PsuTelemetry.BoardRails(computer)
       };
     }
+
+    /// <summary>The same snapshot reading its history from <paramref name="history"/> (the long history, for one).</summary>
+    public DoctorSnapshot WithHistory(ISensorHistorySource? history) {
+      return new DoctorSnapshot { History = history, Psu = Psu, BoardRails = BoardRails };
+    }
   }
 
   /// <summary>

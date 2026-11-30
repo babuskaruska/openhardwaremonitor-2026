@@ -76,6 +76,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string? sourceIdentifier;
     private float target = 80;
     private bool testLoad = true;
+    // A graphics card fan: the core temperature, the GPU test load, the card's minimum as the floor.
+    private readonly bool graphics;
     private bool applied;
     private Page page = Page.Setup;
     private TunerChart? chart;
@@ -89,6 +91,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       : base(theme, Tr("Find the quietest curve"), control.Hardware.Name + "  ·  " + control.Name) {
       this.control = control;
       this.host = host;
+      graphics = FanControlService.IsGraphicsCard(control);
+      if (graphics)
+        target = GpuFanTuning.DefaultTarget;
       ClientSize = new Size(Px(760), Px(720));
       MinimumSize = new Size(Px(600), Px(520));
       body = new BufferedScrollPanel { AutoScroll = true, BackColor = theme.Background, Padding = new Padding(Px(24), Px(4), Px(24), Px(16)) };
@@ -176,7 +181,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         : float.NaN;
       CultureInfo c = CultureInfo.CurrentCulture;
 
-      Add(new TunerText(Tr("The tuner runs this fan at several speeds while the processor works, measures how the " +
+      Add(new TunerText(graphics
+        ? Tr("The tuner runs this fan at several speeds while the graphics card works, measures how the " +
+          "temperature responds, and proposes the quietest curve that keeps the temperature you choose. " +
+          "It takes 10 to 20 minutes. Fan speed stands in for noise; if you own a sound meter you can add " +
+          "its readings at the end.")
+        : Tr("The tuner runs this fan at several speeds while the processor works, measures how the " +
         "temperature responds, and proposes the quietest curve that keeps the temperature you choose. " +
         "It takes 10 to 20 minutes. Fan speed stands in for noise; if you own a sound meter you can add " +
         "its readings at the end.")));
@@ -220,21 +230,31 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       void ShowSetupNotes() {
         string text = "•  " + (float.IsFinite(floor)
-            ? TrF("First your current setting is watched under the load until the temperature settles. Then the fan runs " +
-              "at full speed, then slower in steps, down to {0:0} %, the slowest speed it reliably starts at (from its calibration). " +
-              "It never goes lower.", floor)
+            ? graphics
+              ? TrF("First your current setting is watched under the load until the temperature settles. Then the fan runs " +
+                "at full speed, then slower in steps, down to {0:0} %, the card's minimum for this fan. Below it a card with a zero-RPM mode " +
+                "may stop the fan, so the run and the curve never go lower.", floor)
+              : TrF("First your current setting is watched under the load until the temperature settles. Then the fan runs " +
+                "at full speed, then slower in steps, down to {0:0} %, the slowest speed it reliably starts at (from its calibration). " +
+                "It never goes lower.", floor)
             : Tr("First your current setting is watched under the load until the temperature settles. Then the fan runs " +
               "at full speed, then slower in steps.")) +
           "\n•  " + TrF("The run stops at once, ends the load and gives the fan its previous setting back if a temperature " +
-            "comes within 5 °C of its limit (processor {0:0} °C, graphics card 90 °C), " +
+            "comes within 5 °C of its limit (processor {0:0} °C, graphics card 90 °C, its hot spot 105 °C), " +
             "a reading is lost, the fan stops, something else changes the fan, or you cancel. The fan watchdog keeps watching throughout.",
             host.CpuLimit) +
           "\n•  " + Tr("Nothing is applied until you confirm the result, and your previous setting can be put back with one click.");
-        if (testLoad)
+        if (testLoad && graphics)
+          text += "\n•  " + Tr("The test load runs the stress test's graphics card test at a moderate level (the card works about " +
+            "70 % of the time). The card gets warm and the fan loud at full speed; that is expected.");
+        else if (testLoad)
           text += "\n•  " + Tr("The test load keeps every processor thread busy at a moderate level (the stress test's medium data). " +
             "The PC gets warm and the fan loud at full speed; that is expected.");
         else
-          text += "\n•  " + Tr("Keep your own load (a game, a render) steady for the whole run; a load that changes makes the result less certain.");
+          text += "\n•  " + (graphics
+            ? Tr("Keep your own load (a game, a render) steady for the whole run; a load that changes makes the result less certain. " +
+              "A game in a fixed scene, or its benchmark on a loop, works well.")
+            : Tr("Keep your own load (a game, a render) steady for the whole run; a load that changes makes the result less certain."));
         if (notes != null) {
           notes.Value = text;
           LayoutBody();
