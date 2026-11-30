@@ -20,6 +20,7 @@ using OpenHardwareMonitor.Hardware.Integrations;
 using OpenHardwareMonitor.Hardware.Integrations.Mqtt;
 using OpenHardwareMonitor.Hardware.Integrations.Rtss;
 using OpenHardwareMonitor.Hardware.Maintenance;
+using OpenHardwareMonitor.Hardware.Notifications;
 
 namespace OpenHardwareMonitor.GUI {
 
@@ -36,7 +37,7 @@ namespace OpenHardwareMonitor.GUI {
   /// AppDomain.ProcessExit, so every way out marks the computer offline and
   /// hands the overlay slot back.
   /// </summary>
-  public sealed class IntegrationService {
+  public sealed class IntegrationService : INotificationMqttSink {
 
     private readonly IComputer computer;
     private readonly IntegrationSettings settings;
@@ -195,6 +196,8 @@ namespace OpenHardwareMonitor.GUI {
           return;
         MqttPublisher created = new MqttPublisher(settings.CreatePublisherOptions(version));
         created.StatusChanged += delegate { RaiseChanged(); };
+        if (notificationEvents)
+          created.SetAnnouncements(NotificationAnnouncements(created.Options));
         created.Start();
         nextMqttTicks = 0;
         publisher = created;
@@ -211,6 +214,61 @@ namespace OpenHardwareMonitor.GUI {
       // worker is a background thread, so a hung broker cannot hold us.
       current?.Stop(TimeSpan.FromSeconds(1.5));
       RaiseChanged();
+    }
+
+    // ---- phone notifications as a Home Assistant event entity ---------------------
+
+    private volatile bool notificationEvents;
+
+    /// <summary>
+    /// Whether the notification event entity is announced to Home Assistant
+    /// (phone notifications through Home Assistant over MQTT are on).
+    /// </summary>
+    public bool NotificationEvents {
+      get { return notificationEvents; }
+      set {
+        if (notificationEvents == value)
+          return;
+        notificationEvents = value;
+        MqttPublisher? current = publisher;
+        if (current == null)
+          return;
+        // Off: an empty retained config removes the entity from Home Assistant.
+        MqttPublisherOptions o = current.Options;
+        if (value)
+          current.SetAnnouncements(NotificationAnnouncements(o));
+        else {
+          current.SetAnnouncements(Array.Empty<(string, byte[])>());
+          if (o.DiscoveryPrefix.Length > 0)
+            current.TryEnqueue(NotificationPayloads.EventConfigTopic(o.DiscoveryPrefix, o.NodeId), Array.Empty<byte>(), true);
+        }
+      }
+    }
+
+    private static IReadOnlyList<(string Topic, byte[] Payload)> NotificationAnnouncements(MqttPublisherOptions o) {
+      if (o.DiscoveryPrefix.Length == 0)
+        return Array.Empty<(string, byte[])>();
+      return new[] {
+        (NotificationPayloads.EventConfigTopic(o.DiscoveryPrefix, o.NodeId),
+          NotificationPayloads.HomeAssistantEventConfig(o.TopicPrefix, o.NodeId, o.SoftwareVersion))
+      };
+    }
+
+    /// <summary>Queues a notification event on the MQTT connection; never blocks.</summary>
+    public bool TryPublish(PhoneNotification message, out string reason) {
+      MqttPublisher? current = publisher;
+      if (!settings.MqttEnabled || current == null) {
+        reason = "MQTT is off; turn it on under Integrations.";
+        return false;
+      }
+      MqttPublisherOptions o = current.Options;
+      string topic = NotificationPayloads.EventTopic(o.TopicPrefix, o.NodeId);
+      if (!current.TryEnqueue(topic, NotificationPayloads.HomeAssistantEvent(message), false)) {
+        reason = "Not connected to the MQTT broker right now.";
+        return false;
+      }
+      reason = "Published to " + topic + " on " + o.Connection.Host + ".";
+      return true;
     }
 
     // ---- in-game overlay ----------------------------------------------------------

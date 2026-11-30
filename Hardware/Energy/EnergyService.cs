@@ -171,6 +171,8 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       enabled = config.Enabled;
       history = new EnergyHistory { CreatedUtc = clock() };
       lastSaveUtc = clock();
+      Co2 = new Co2Service(settings, dataDirectory, clock, zone, fetch);
+      Co2.ReloadSettings(config.Mode, config.SpotArea);
       saveCallback = delegate {
         try {
           Save();
@@ -183,6 +185,9 @@ namespace OpenHardwareMonitor.Hardware.Energy {
     }
 
     public string FilePath { get; }
+
+    /// <summary>The CO₂ estimate of the recorded energy (Co2Service.cs); attached to every report.</summary>
+    public Co2Service Co2 { get; }
 
     /// <summary>The exchange price cache.</summary>
     public string PricesFilePath { get; }
@@ -658,8 +663,11 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         input.Current = live ? current!.Clone() : null;
         cpuEstimated = raw.Valid && raw.CpuEstimated;
       }
-      lock (reportSync)
-        return builder.Build(input, now, cpuEstimated, priceProblem, null);
+      lock (reportSync) {
+        EnergyReport report = builder.Build(input, now, cpuEstimated, priceProblem, null);
+        report.Co2 = Co2.Compute(input, now);
+        return report;
+      }
     }
 
     private EnergyBucket[]? cachedClosed;
@@ -686,6 +694,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         InvalidatePrice();
         PriceUnpriced(cfg);
       }
+      Co2.ReloadSettings(cfg.Mode, cfg.SpotArea);
       RaiseChanged();
     }
 
@@ -1023,6 +1032,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       try {
         LoadFile();
         LoadPriceCache();
+        Co2.Load();
         lock (sync) {
           PriceUnpriced(config);
           version++;

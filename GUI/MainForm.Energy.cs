@@ -87,6 +87,7 @@ namespace OpenHardwareMonitor.GUI {
       energyLoad.ContinueWith(_ => {
         OnEnergyChanged(null, EventArgs.Empty);
         UiThread.Redirect(RefreshEnergyPrices);
+        UiThread.Redirect(RefreshEnergyCo2);
       }, System.Threading.Tasks.TaskScheduler.Default);
 
       // The engine saves its history every ten minutes by itself while it changed.
@@ -94,7 +95,10 @@ namespace OpenHardwareMonitor.GUI {
       // Exchange prices: asked every minute; the engine downloads only when
       // today's or tomorrow's are missing or stale, and backs off on failures.
       energyPriceTimer = new System.Windows.Forms.Timer { Interval = (int)EnergyPriceInterval.TotalMilliseconds };
-      energyPriceTimer.Tick += delegate { RefreshEnergyPrices(); };
+      energyPriceTimer.Tick += delegate {
+        RefreshEnergyPrices();
+        RefreshEnergyCo2(); // MainForm.Co2.cs
+      };
       energyPriceTimer.Start();
 
       // Typed settings apply after a short pause, not on every keystroke.
@@ -103,6 +107,7 @@ namespace OpenHardwareMonitor.GUI {
         energyReloadTimer.Stop();
         RunEnergyAction(service.ReloadSettings);
         RefreshEnergyPrices();
+        RefreshEnergyCo2();
       };
 
       service.Changed += OnEnergyChanged;

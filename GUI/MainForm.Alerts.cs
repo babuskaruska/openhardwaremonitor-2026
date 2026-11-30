@@ -61,6 +61,7 @@ namespace OpenHardwareMonitor.GUI {
       // Actions follow the rule, not the notification switch; the engine
       // decides once per episode (AlertActionRunner).
       RunAlertActions(record);
+      ForwardAlertToPhone(record); // MainForm.PhoneNotifications.cs
       if (!record.Notify || !settings.GetValue(AlertNotificationsSetting, true) || AlertsPaused)
         return;
       // Cooling notifications open the Health page on the component they are about.
