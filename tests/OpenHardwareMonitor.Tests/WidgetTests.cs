@@ -195,6 +195,9 @@ namespace OpenHardwareMonitor.Tests {
     public void FullScreenRuleFindsTheCoveredMonitor() {
       Rectangle monitor = new Rectangle(0, 0, 1920, 1080);
       Assert.Equal(monitor, FullScreenRule.Covered(FullScreenRule.RunningD3DFullScreen, null, monitor, false));
+      // "Busy" from an overlay that is not in front: an ordinary window in front hides nothing.
+      Assert.Null(FullScreenRule.Covered(FullScreenRule.Busy, new Rectangle(400, 200, 800, 600), monitor, false, true));
+      Assert.Equal(monitor, FullScreenRule.Covered(FullScreenRule.Busy, new Rectangle(0, 0, 1920, 1080), monitor, false));
       Assert.Equal(monitor, FullScreenRule.Covered(5, new Rectangle(0, 0, 1920, 1080), monitor, false));
       Assert.Null(FullScreenRule.Covered(5, new Rectangle(0, 0, 1920, 1040), monitor, false));
       // The desktop covers the monitor too, but is no game.

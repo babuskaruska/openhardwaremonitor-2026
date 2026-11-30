@@ -154,9 +154,13 @@ namespace OpenHardwareMonitor.GUI {
         if (!interactive)
           return;
         bool copied = DiagnosticsExport.TryCopyToClipboard(markdown);
+        // Before the sheet: the button behind it said "Saving…" for as long
+        // as "Recording saved" stayed open.
+        SavingFinished();
         ShowRecordingSaved(recording, analysis, markdown, copied, markdownPath, csvPath, jsonPath);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         ApplicationLog.Warning("Recording could not be saved: " + ex.Message);
+        SavingFinished();
         if (interactive)
           ModernMessage.Show(this, Tr("Recording not saved"), TrF("The recording could not be saved: {0}",
             ex.Message), Tr("Not saved"), Severity.Hot);
@@ -165,14 +169,21 @@ namespace OpenHardwareMonitor.GUI {
         // thread as an unhandled error, with the crash dialog, even while
         // the application is closing.
         ApplicationLog.Error("Recording could not be saved.", ex);
+        SavingFinished();
         if (interactive && !IsDisposed)
           ModernMessage.Show(this, Tr("Recording not saved"), TrF("The recording could not be saved: {0}",
             ex.Message), Tr("Not saved"), Severity.Hot);
       } finally {
-        savingRecording = false;
-        if (!IsDisposed)
-          UpdateRecordingIndicator();
+        SavingFinished();
       }
+    }
+
+    private void SavingFinished() {
+      if (!savingRecording)
+        return;
+      savingRecording = false;
+      if (!IsDisposed)
+        UpdateRecordingIndicator();
     }
 
     /// <summary>

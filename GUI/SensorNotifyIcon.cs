@@ -47,7 +47,10 @@ namespace OpenHardwareMonitor.GUI {
       this.sensor = sensor;
       this.notifyIcon = new NotifyIcon();
 
-      Color defaultColor = Color.Black;
+      // Until a colour is chosen: one that shows on the taskbar. Black, the
+      // default from the days of light taskbars, cannot be read on the dark
+      // taskbar Windows 10 and 11 start with.
+      Color defaultColor = TaskbarIsDark() ? Color.White : Color.Black;
       if (sensor.SensorType == SensorType.Load ||
           sensor.SensorType == SensorType.Control ||
           sensor.SensorType == SensorType.Level)
@@ -131,6 +134,21 @@ namespace OpenHardwareMonitor.GUI {
 
     public ISensor Sensor {
       get { return sensor; }
+    }
+
+    /// <summary>
+    /// Whether the taskbar is dark ("Windows mode" in the colour settings).
+    /// Dark when Windows does not say: that is its default.
+    /// </summary>
+    internal static bool TaskbarIsDark() {
+      try {
+        using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+          @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+          return !(key?.GetValue("SystemUsesLightTheme") is int light && light != 0);
+      } catch (Exception ex) when (ex is System.Security.SecurityException ||
+        ex is UnauthorizedAccessException || ex is System.IO.IOException) {
+        return true;
+      }
     }
 
     public Color Color {

@@ -25,7 +25,11 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// </summary>
   public static class SettingsVersionGuard {
 
-    public const string LastVersionKey = "app.lastVersion";
+    // Its own key. It used to share "app.lastVersion" with Introduction and
+    // is checked first, so Introduction always found the running version
+    // already recorded: a fresh installation never got its welcome, and an
+    // update installed by hand never said what was new.
+    public const string LastVersionKey = "app.settingsVersion";
 
     /// <summary>
     /// Call right after loading the settings. Returns the copy that was

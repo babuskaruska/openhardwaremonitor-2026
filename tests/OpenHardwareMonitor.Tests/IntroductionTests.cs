@@ -30,6 +30,24 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public void TheSettingsVersionGuardDoesNotHideAFirstStartOrAnUpdate() {
+      // The order of a real start: the guard runs right after the settings
+      // load, the introduction later.
+      FanTestSettings settings = new FanTestSettings();
+      SettingsVersionGuard.Check(settings, "missing.config", "1.1.0", ".", System.DateTime.Now);
+      Introduction first = Introduction.Evaluate(settings, "1.1.0", false, false);
+      Assert.True(first.ShowWelcome);
+      Assert.False(first.ShowWhatsNew);
+      first.MarkWelcomeSeen();
+
+      // The next version, put in place by hand.
+      SettingsVersionGuard.Check(settings, "missing.config", "1.2.0", ".", System.DateTime.Now);
+      Introduction updated = Introduction.Evaluate(settings, "1.2.0", true, false);
+      Assert.False(updated.ShowWelcome);
+      Assert.True(updated.ShowWhatsNew);
+    }
+
+    [Fact]
     public void SkippedWelcomeIsNotShownAgain() {
       FanTestSettings settings = new FanTestSettings();
       Introduction.Evaluate(settings, "0.15.0", false, false).MarkWelcomeSeen();

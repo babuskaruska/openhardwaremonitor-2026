@@ -41,7 +41,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool recorded;
     private bool available;
     private bool fahrenheit;
-    private string? message;
+    // Set from the start: the page can be painted (a page transition takes
+    // a picture of it) before Bind has run, and with neither a message nor
+    // comparisons the paint failed and took the window to the crash dialog.
+    private string? message = Tr("Choose a sensor to compare it with the past.");
     private int fontDpi;
     private Font? captionFont, valueFont, bodyFont, changeFont;
 
@@ -102,10 +105,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private string Describe() {
-      if (message != null)
-        return message;
+      if (message != null || comparisons == null)
+        return message ?? "";
       List<string> parts = new List<string>();
-      foreach (PastComparison p in comparisons!)
+      foreach (PastComparison p in comparisons)
         parts.Add(HistoryText.Comparison(p, fahrenheit));
       return string.Join(" ", parts);
     }
@@ -180,8 +183,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         new Rectangle(pad, pad, Math.Max(1, right - pad), captionFont!.Height), theme.TextTertiary,
         Flags | TextFormatFlags.EndEllipsis);
       int y = pad + captionFont.Height + S(12);
-      if (message != null) {
-        TextRenderer.DrawText(g, message, bodyFont, new Rectangle(pad, y, Math.Max(1, Width - 2 * pad - S(220)),
+      if (message != null || comparisons == null || comparisons.Count == 0) {
+        TextRenderer.DrawText(g, message ?? "", bodyFont, new Rectangle(pad, y, Math.Max(1, Width - 2 * pad - S(220)),
           Height - y - pad), theme.TextSecondary, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
         return;
       }

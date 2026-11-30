@@ -57,9 +57,15 @@ namespace OpenHardwareMonitor.Hardware.CPU {
     private const uint PDH_CSTATUS_VALID_DATA = 0;
     private const uint PDH_CSTATUS_NEW_DATA = 1;
 
-    // Reads closer together than this belong to the same sensor update, so
-    // every core of one update shares one sample.
-    private static readonly long SampleInterval = Stopwatch.Frequency / 10;
+    // Reads closer together than this share one sample. The counter is a
+    // ratio over the time since the last sample, and over a short time it
+    // is noise on a core that mostly slept: measured on a 14700KF, 100 ms
+    // apart gave up to 1164 % (a 40 GHz core) and 17 of 8400 values above
+    // 200 %, where 250 ms and more stayed below 185 %. An update that came
+    // out of step (a report, a second read) took such a sample, and the
+    // spike stayed as the core's maximum. The shortest update setting is
+    // half a second.
+    private static readonly long SampleInterval = Stopwatch.Frequency * 2 / 5;
 
     private readonly int[] logicalProcessors;
     private readonly Dictionary<int, float> performance = new Dictionary<int, float>();

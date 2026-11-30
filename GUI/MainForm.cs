@@ -83,6 +83,8 @@ namespace OpenHardwareMonitor.GUI {
       this.settings.Load(GetConfigurationPath());
       if (settings.LoadProblem != null)
         Hardware.Maintenance.ApplicationLog.Warning(settings.LoadProblem);
+      // Asked now, before the window is shown and its position saved.
+      usedBefore = settings.Contains("mainForm.Location.X");
       // Settings a newer version wrote are copied to Backups before this one uses them.
       Hardware.Maintenance.SettingsVersionGuard.Check(settings, GetConfigurationPath(),
         Application.ProductVersion, Hardware.Maintenance.AppDataPaths.Root, DateTime.Now);
@@ -572,11 +574,39 @@ namespace OpenHardwareMonitor.GUI {
                       (newBounds.Height / 2);
       }
 
-      ApplyMinimumSize(); // MainForm.Pages.cs
-      this.Bounds = newBounds;
-      if (settings.GetValue("mainForm.Maximized", false) && WindowState == FormWindowState.Normal)
-        WindowState = FormWindowState.Maximized;
+      // Read before the bounds are set: moving the window raises Move, whose
+      // handler saves "not maximized" for a normal window, and the window
+      // then never came back maximized.
+      bool maximized = settings.GetValue("mainForm.Maximized", false);
+      restoringBounds = true;
+      try {
+        ApplyMinimumSize(); // MainForm.Pages.cs
+        this.Bounds = newBounds;
+      } finally {
+        restoringBounds = false;
+      }
+      if (maximized) {
+        if (WindowState == FormWindowState.Normal)
+          WindowState = FormWindowState.Maximized;
+        else
+          maximizeWhenRestored = true;   // started minimized to the taskbar
+      }
     }
+
+    /// <summary>
+    /// The settings held a window position when they were loaded, so an
+    /// earlier session ran. Showing the window saves a position, and asking
+    /// afterwards took every first start for an update: no welcome, and an
+    /// "Updated" notice on a fresh installation.
+    /// </summary>
+    private readonly bool usedBefore;
+
+    // True while MainForm_Load places the window, so that placing it is not
+    // taken for the user moving it.
+    private bool restoringBounds;
+    // The window was maximized when it last closed and has started
+    // minimized: it is maximized when it is first brought back.
+    private bool maximizeWhenRestored;
     
     private void MainForm_FormClosed(object sender, FormClosedEventArgs e) {
       Visible = false;      
@@ -879,6 +909,17 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void MainForm_MoveOrResize(object sender, EventArgs e) {
+      if (restoringBounds)
+        return;
+      if (maximizeWhenRestored && WindowState == FormWindowState.Normal) {
+        maximizeWhenRestored = false;
+        // Not from inside the move itself.
+        BeginInvoke((Action)(() => {
+          if (!IsDisposed && WindowState == FormWindowState.Normal)
+            WindowState = FormWindowState.Maximized;
+        }));
+        return;
+      }
       // Only the normal bounds: saving the maximized ones brought the window
       // back as an oversized normal window hanging 8 pixels off the screen.
       if (WindowState == FormWindowState.Normal) {

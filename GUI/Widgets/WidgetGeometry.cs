@@ -340,9 +340,13 @@ namespace OpenHardwareMonitor.GUI.Widgets {
       bool foregroundIsShell, bool foregroundHasTitleBar = false) {
       if (foregroundIsShell)
         return null;
-      if (notificationState == RunningD3DFullScreen || notificationState == PresentationMode ||
-        notificationState == Busy)
+      if (notificationState == RunningD3DFullScreen || notificationState == PresentationMode)
         return foregroundMonitor.IsEmpty ? (Rectangle?)null : foregroundMonitor;
+      // "Busy" alone decides nothing: the shell also says it for a
+      // full-screen overlay that is not in front (a screen recorder's frame,
+      // a remote control tool), and the widgets then vanished while an
+      // ordinary window was being used. The window in front has to cover
+      // its monitor, as below.
       if (foreground.HasValue && !foregroundMonitor.IsEmpty && !foregroundHasTitleBar &&
         foreground.Value.Contains(foregroundMonitor))
         return foregroundMonitor;

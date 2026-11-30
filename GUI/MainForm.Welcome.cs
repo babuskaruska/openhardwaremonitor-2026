@@ -33,7 +33,7 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>Called from InitializePages, once the overview and the settings exist.</summary>
     private void InitializeIntroduction() {
       introduction = Introduction.Evaluate(settings, Application.ProductVersion,
-        settings.Contains("mainForm.Location.X"),
+        usedBefore,
         Program.PendingUpdate == PendingUpdateState.FirstStart);
       if (introduction.ShowWhatsNew)
         OfferWhatsNew();
