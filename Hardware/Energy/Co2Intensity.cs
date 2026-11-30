@@ -169,7 +169,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
             return null;
           string country = root.GetProperty("country").GetString() ?? "";
           DateTime updated = DateTime.Parse(root.GetProperty("updated").GetString() ?? "", CultureInfo.InvariantCulture,
-            DateTimeStyles.RoundtripKind | DateTimeStyles.AdjustToUniversal);
+            DateTimeStyles.RoundtripKind).ToUniversalTime();
           JsonElement h = root.GetProperty("hours"), g = root.GetProperty("grams");
           int n = Math.Min(h.GetArrayLength(), g.GetArrayLength());
           List<long> hours = new List<long>(n);
