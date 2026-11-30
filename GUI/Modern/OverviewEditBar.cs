@@ -36,10 +36,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public OverviewEditBar() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-      done = new ModernButton { Kind = ButtonKind.Primary, Text = "Done" };
-      reset = new ModernButton { Kind = ButtonKind.Subtle, Text = "Reset" };
-      profile = new ModernButton { Kind = ButtonKind.Secondary, Text = "Profile ▾" };
-      restart = new ModernButton { Kind = ButtonKind.Secondary, Text = "Restart to apply theme", Visible = false };
+      done = new ModernButton { Kind = ButtonKind.Primary, Text = Tr("Done") };
+      reset = new ModernButton { Kind = ButtonKind.Subtle, Text = Tr("Reset") };
+      profile = new ModernButton { Kind = ButtonKind.Secondary, Text = Tr("Profile ▾") };
+      restart = new ModernButton { Kind = ButtonKind.Secondary, Text = Tr("Restart to apply theme"), Visible = false };
       done.Click += delegate { DoneClicked?.Invoke(this, EventArgs.Empty); };
       reset.Click += delegate { ResetClicked?.Invoke(this, EventArgs.Empty); };
       profile.Click += delegate {
@@ -51,7 +51,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Controls.Add(profile);
       Controls.Add(restart);
       AccessibleRole = AccessibleRole.ToolBar;
-      AccessibleName = "Edit layout";
+      AccessibleName = Tr("Edit layout");
       Visible = false;
     }
 
@@ -171,9 +171,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         g.FillPath(PaintCache.Brush(theme.Surface), path);
         g.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, S(1))), path);
       }
-      SizeF lampSize = Lamp.Measure("Edit layout", captionFont!, S(1));
+      SizeF lampSize = Lamp.Measure(Tr("Edit layout"), captionFont!, S(1));
       float x = strip.Left + S(Theme.ModulePadding);
-      Lamp.Draw(g, theme, new PointF(x, strip.Top + (strip.Height - lampSize.Height) / 2), "Edit layout",
+      Lamp.Draw(g, theme, new PointF(x, strip.Top + (strip.Height - lampSize.Height) / 2), Tr("Edit layout"),
         captionFont!, theme.Signal, S(1), theme.Surface);
       x += lampSize.Width + S(12);
       float right = buttonsLeft - S(6);

@@ -37,8 +37,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public SafeModeBar() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-      primary = new ModernButton { Kind = ButtonKind.Primary, Text = "Start normally" };
-      secondary = new ModernButton { Kind = ButtonKind.Secondary, Text = "Report a problem" };
+      primary = new ModernButton { Kind = ButtonKind.Primary, Text = Tr("Start normally") };
+      secondary = new ModernButton { Kind = ButtonKind.Secondary, Text = Tr("Report a problem") };
       primary.Click += delegate { StartNormallyClicked?.Invoke(this, EventArgs.Empty); };
       secondary.Click += delegate { ReportClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(primary);
@@ -54,7 +54,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return message; }
       set {
         message = value ?? "";
-        AccessibleName = "Safe mode: " + message;
+        AccessibleName = TrF("Safe mode: {0}", message);
         UpdateHeight();
         PerformLayout();
         Invalidate();
@@ -113,7 +113,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private float TextWidth() {
       float margin = S(Theme.PageMargin);
-      float left = margin + S(Theme.ModulePadding) + Lamp.Measure("Safe mode", captionFont!, S(1)).Width + S(12);
+      float left = margin + S(Theme.ModulePadding) + Lamp.Measure(Tr("Safe mode"), captionFont!, S(1)).Width + S(12);
       float buttons = S(12) + primary.GetPreferredSize(Size.Empty).Width + S(8) +
         secondary.GetPreferredSize(Size.Empty).Width + S(12);
       return Width - margin - buttons - left;
@@ -163,9 +163,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         g.FillPath(PaintCache.Brush(Theme.Blend(theme.Surface, tint, theme.IsDark ? 0.10f : 0.07f)), path);
         g.DrawPath(PaintCache.Pen(Theme.Blend(theme.Surface, tint, 0.55f), Math.Max(1f, S(1))), path);
       }
-      SizeF lampSize = Lamp.Measure("Safe mode", captionFont!, S(1));
+      SizeF lampSize = Lamp.Measure(Tr("Safe mode"), captionFont!, S(1));
       float x = strip.Left + S(Theme.ModulePadding);
-      Lamp.Draw(g, theme, new PointF(x, strip.Top + (strip.Height - lampSize.Height) / 2), "Safe mode",
+      Lamp.Draw(g, theme, new PointF(x, strip.Top + (strip.Height - lampSize.Height) / 2), Tr("Safe mode"),
         captionFont!, tint, S(1), theme.Surface);
       x += lampSize.Width + S(12);
       float right = primary.Left - S(12);

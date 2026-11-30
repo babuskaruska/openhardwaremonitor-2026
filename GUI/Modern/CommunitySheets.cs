@@ -186,7 +186,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, ScrollBars = ScrollBars.Vertical, WordWrap = false,
         BackColor = theme.SurfaceSunken, ForeColor = theme.Text, TabStop = true
       };
-      box.AccessibleName = "Report text";
+      box.AccessibleName = Tr("Report text");
       Controls.Add(box);
     }
 
@@ -246,7 +246,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   internal sealed class VerifyHardwareDialog : BlockDialog {
 
-    public const string Title = "Help verify your hardware";
+    public static string Title => Tr("Help verify your hardware");
 
     private readonly NoteStrip privacy;
     private readonly SampleProgress progress;
@@ -257,15 +257,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool ready;
 
     public VerifyHardwareDialog(Theme theme)
-      : base(theme, Title, "Your report helps move hardware from \"recognised\" to \"verified on a real PC\" in OHM Bench's support list.", 720) {
+      : base(theme, Title, Tr("Your report helps move hardware from \"recognised\" to \"verified on a real PC\" in OHM Bench's support list."), 720) {
       intro = new TextBlock(theme, TextBlock.Role.Body,
-        "OHM Bench reads every sensor for a minute and lists the lowest, average and highest value of each, with where it " +
-        "comes from and what is missing per part, together with the parts, the sensor access and the app version.");
+        Tr("OHM Bench reads every sensor for a minute and lists the lowest, average and highest value of each, with where it " +
+        "comes from and what is missing per part, together with the parts, the sensor access and the app version."));
       Add(intro, w => intro.MeasureHeight(w));
-      privacy = new NoteStrip(theme, "Nothing leaves this PC on its own",
-        "No serial numbers, user name or computer name are in the report, and network adapters are left out. Read it in full " +
+      privacy = new NoteStrip(theme, Tr("Nothing leaves this PC on its own"),
+        Tr("No serial numbers, user name or computer name are in the report, and network adapters are left out. Read it in full " +
         "below. Save keeps a copy; Open a report on GitHub fills in a new issue in your browser, which you check and post " +
-        "yourself.", theme.Signal);
+        "yourself."), theme.Signal);
       Add(privacy, w => privacy.MeasureHeight(w), 12);
       progress = new SampleProgress(theme);
       Add(progress, w => progress.MeasureHeight(w), 16);
@@ -296,7 +296,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>While sampling: the seconds done of the total; the first call also shows a preview of the text.</summary>
     public void ShowProgress(int seconds, int total, string preview) {
       int left = Math.Max(0, total - seconds);
-      progress.Set("Reading every sensor for a minute  ·  " + left.ToString(CultureInfo.CurrentCulture) + " s left",
+      progress.Set(TrF("Reading every sensor for a minute  ·  {0} s left", left.ToString(CultureInfo.CurrentCulture)),
         total <= 0 ? 1 : seconds / (double)total);
       // The text is set once, so a reader's scroll position is not reset every second.
       if (view.Text.Length == 0)
@@ -305,8 +305,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>The finished report.</summary>
     public void ShowReport(string text, int sensors, int parts) {
-      progress.Set("Done  ·  " + sensors.ToString(CultureInfo.CurrentCulture) + " sensors on " +
-        parts.ToString(CultureInfo.CurrentCulture) + " parts", 1);
+      progress.Set(TrF("Done  ·  {0} on {1}", TrN(sensors, "{0} sensor", "{0} sensors"),
+        TrN(parts, "{0} part", "{0} parts")), 1);
       view.Text = text;
       SetReady(true);
       LayoutBlocks();
@@ -370,9 +370,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     internal static string GroupTitle(PcCheckGroup group) {
       switch (group) {
-        case PcCheckGroup.NeedsAttention: return "Needs attention";
-        case PcCheckGroup.Fine: return "Fine";
-        default: return "Not measured";
+        case PcCheckGroup.NeedsAttention: return Tr("Needs attention");
+        case PcCheckGroup.Fine: return Tr("Fine");
+        default: return Tr("Not measured");
       }
     }
 
@@ -510,12 +510,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (item.Group == PcCheckGroup.NotMeasured)
         return "";
       string word = item.Confidence switch {
-        Hardware.Reports.HealthConfidence.High => "High",
-        Hardware.Reports.HealthConfidence.Medium => "Medium",
-        Hardware.Reports.HealthConfidence.Low => "Low",
+        Hardware.Reports.HealthConfidence.High => Tr("High confidence"),
+        Hardware.Reports.HealthConfidence.Medium => Tr("Medium confidence"),
+        Hardware.Reports.HealthConfidence.Low => Tr("Low confidence"),
         _ => ""
       };
-      return word.Length == 0 ? "" : Theme.Caption(word + " confidence");
+      return word.Length == 0 ? "" : Theme.Caption(word);
     }
 
     private Color Dot(PcCheckItem item) {
@@ -662,10 +662,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// <summary>The Check my PC result sheet: the summary, then Needs attention, Fine and Not measured.</summary>
   internal sealed class PcCheckDialog : BlockDialog {
 
-    public const string Title = "Check my PC";
+    public static string Title => Tr("Check my PC");
 
     public PcCheckDialog(Theme theme, PcCheckResult result)
-      : base(theme, Title, "A plain answer from what this PC has measured, with how sure each one is. Nothing leaves this PC.", 720) {
+      : base(theme, Title, Tr("A plain answer from what this PC has measured, with how sure each one is. Nothing leaves this PC."), 720) {
       PcCheckSummary summary = new PcCheckSummary(theme, result);
       Add(summary, w => summary.MeasureHeight(w));
       foreach (PcCheckGroup group in new[] { PcCheckGroup.NeedsAttention, PcCheckGroup.Fine, PcCheckGroup.NotMeasured }) {
@@ -681,9 +681,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Add(list, w => list.MeasureHeight(w), 20);
       }
       TextBlock footer = new TextBlock(theme, TextBlock.Role.Caption,
-        "Checked " + result.CreatedUtc.ToLocalTime().ToString("d MMM, HH:mm", CultureInfo.CurrentCulture) + " in " +
-        Math.Max(0.1, result.Milliseconds / 1000).ToString("0.0", CultureInfo.CurrentCulture) + " s  ·  " +
-        "verdicts from the PC health report and a few live readings");
+        TrF("Checked {0} in {1} s  ·  verdicts from the PC health report and a few live readings",
+          result.CreatedUtc.ToLocalTime().ToString("d MMM, HH:mm", CultureInfo.CurrentCulture),
+          Math.Max(0.1, result.Milliseconds / 1000).ToString("0.0", CultureInfo.CurrentCulture)));
       Add(footer, w => footer.MeasureHeight(w), 16);
       AddButton("Close", ButtonKind.Primary, Close);
       AddButton("Save as health report…", ButtonKind.Secondary, () => {
@@ -708,28 +708,28 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   internal sealed class MaintenanceDialog : BlockDialog {
 
-    public const string Title = "Before maintenance";
+    public static string Title => Tr("Before maintenance");
 
-    private static readonly string[] Choices = { "Clean the dust", "New thermal paste", "Change a fan", "Something else" };
+    private static string[] Choices => new[] { Tr("Clean the dust"), Tr("New thermal paste"), Tr("Change a fan"), Tr("Something else") };
     private int choice;
     private readonly ModernTextField note;
 
     public MaintenanceDialog(Theme theme)
-      : base(theme, Title, "Take a snapshot now, so you can see afterwards whether temperatures really improved.", 620) {
-      SettingsSection what = new SettingsSection("What are you about to do?", null) { Theme = theme };
+      : base(theme, Title, Tr("Take a snapshot now, so you can see afterwards whether temperatures really improved."), 620) {
+      SettingsSection what = new SettingsSection(Tr("What are you about to do?"), null) { Theme = theme };
       what.AddChoice("Work", null, Choices, () => choice, v => choice = v);
-      note = new ModernTextField { LogicalWidth = 240, TextAlign = HorizontalAlignment.Left, Placeholder = "Optional" };
+      note = new ModernTextField { LogicalWidth = 240, TextAlign = HorizontalAlignment.Left, Placeholder = Tr("Optional") };
       what.AddEditor("Note", "For example \"cleaned the front filter\". Stays on this PC.", note);
       Add(what, w => what.MeasureHeight(w));
       FactList steps = new FactList(theme, new[] {
-        new FactList.Item("Now", "A PC health report is saved, with how warm each part runs at idle, light and heavy load.", theme.Accent),
-        new FactList.Item("From tomorrow", "Cooling health learns the new normal as a new baseline. The old history is kept.", theme.Accent),
-        new FactList.Item("After about three days", "The Health page compares temperatures above room temperature at the same loads, " +
-          "before against after, and says how sure it is.", theme.Accent)
+        new FactList.Item(Tr("Now"), Tr("A PC health report is saved, with how warm each part runs at idle, light and heavy load."), theme.Accent),
+        new FactList.Item(Tr("From tomorrow"), Tr("Cooling health learns the new normal as a new baseline. The old history is kept."), theme.Accent),
+        new FactList.Item(Tr("After about three days"), Tr("The Health page compares temperatures above room temperature at the same loads, " +
+          "before against after, and says how sure it is."), theme.Accent)
       });
       Add(steps, w => steps.MeasureHeight(w), 16);
       TextBlock limits = new TextBlock(theme, TextBlock.Role.Caption,
-        "Use the PC as usual afterwards. Idle and light use show a change within days; heavy load needs a game or a test.");
+        Tr("Use the PC as usual afterwards. Idle and light use show a change within days; heavy load needs a game or a test."));
       Add(limits, w => limits.MeasureHeight(w), 12);
       AddButton("Take snapshot", ButtonKind.Primary, () => {
         DialogResult = DialogResult.OK;
@@ -756,13 +756,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly ModernButton check, maintenance;
 
     public HealthActionsBlock() {
-      check = new ModernButton { Text = "Check my PC", Kind = ButtonKind.Primary };
+      check = new ModernButton { Text = Tr("Check my PC"), Kind = ButtonKind.Primary };
       check.Click += delegate { CheckClicked?.Invoke(this, EventArgs.Empty); };
-      maintenance = new ModernButton { Text = "Before maintenance…", Kind = ButtonKind.Secondary };
+      maintenance = new ModernButton { Text = Tr("Before maintenance…"), Kind = ButtonKind.Secondary };
       maintenance.Click += delegate { MaintenanceClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(check);
       Controls.Add(maintenance);
-      AccessibleName = "Check my PC and maintenance";
+      AccessibleName = Tr("Check my PC and maintenance");
     }
 
     public event EventHandler? CheckClicked;
@@ -772,7 +772,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return !check.Enabled; }
       set {
         check.Enabled = !value;
-        check.Text = value ? "Checking…" : "Check my PC";
+        check.Text = value ? Tr("Checking…") : Tr("Check my PC");
       }
     }
 
@@ -790,8 +790,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
     }
 
-    private const string CheckLine = "A plain answer: what is fine, what needs attention and what could not be measured.";
-    private const string MaintenanceLine = "About to clean, repaste or change a fan? Take a snapshot first to see the difference.";
+    private static string CheckLine => Tr("A plain answer: what is fine, what needs attention and what could not be measured.");
+    private static string MaintenanceLine => Tr("About to clean, repaste or change a fan? Take a snapshot first to see the difference.");
 
     protected override int Render(Graphics? g, int width) {
       EnsureFonts();
@@ -802,19 +802,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool side = width >= S(700);
       int half = side ? (width - 2 * pad - S(24)) / 2 : width - 2 * pad;
       int y = pad;
-      int height1 = Column(g, pad, y, half, "Check my PC", CheckLine, check);
+      int height1 = Column(g, pad, y, half, Tr("Check my PC"), CheckLine, check);
       if (side) {
         if (g != null) {
           int x = pad + half + S(12);
           g.DrawLine(PaintCache.Pen(T.Border, Math.Max(1f, S(1))), x + 0.5f, pad, x + 0.5f, pad + height1);
         }
-        int height2 = Column(g, pad + half + S(24), y, half, "Before and after maintenance", MaintenanceLine, maintenance);
+        int height2 = Column(g, pad + half + S(24), y, half, Tr("Before and after maintenance"), MaintenanceLine, maintenance);
         return pad + Math.Max(height1, height2) + pad;
       }
       y += height1 + S(14);
       if (g != null)
         Rule(g, y - S(7), pad, width - pad);
-      int h2 = Column(g, pad, y, half, "Before and after maintenance", MaintenanceLine, maintenance);
+      int h2 = Column(g, pad, y, half, Tr("Before and after maintenance"), MaintenanceLine, maintenance);
       return y + h2 + pad;
     }
 
@@ -857,9 +857,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private DateTime today;
 
     public MaintenanceCard() {
-      compare = new ModernButton { Text = "Compare reports", Kind = ButtonKind.Secondary };
+      compare = new ModernButton { Text = Tr("Compare reports"), Kind = ButtonKind.Secondary };
       compare.Click += delegate { CompareClicked?.Invoke(this, EventArgs.Empty); };
-      hide = new ModernButton { Text = "Hide", Kind = ButtonKind.Subtle };
+      hide = new ModernButton { Text = Tr("Hide"), Kind = ButtonKind.Subtle };
       hide.Click += delegate { HideClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(compare);
       Controls.Add(hide);
@@ -886,7 +886,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (comparison == null)
           return "";
         MaintenanceRecord r = comparison.Record;
-        return "After your " + MaintenanceRecord.KindText(r.Kind) + " on " + HealthText.ShortDate(r.LocalDate);
+        return TrF("After your {0} on {1}", Tr(MaintenanceRecord.KindText(r.Kind)), HealthText.ShortDate(r.LocalDate));
       }
     }
 
@@ -894,20 +894,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       MaintenanceComparison c = comparison!;
       switch (c.State) {
         case MaintenanceState.Learning:
-          return ("Learning  ·  " + c.ProgressText.Replace(" at ", "  ·  "), T.TextTertiary, true);
+          return (Tr("Learning") + "  ·  " + c.ProgressText.Replace(" at ", "  ·  "), T.TextTertiary, true);
         case MaintenanceState.NoBefore:
-          return ("Nothing to compare", T.TextTertiary, true);
+          return (Tr("Nothing to compare"), T.TextTertiary, true);
       }
       List<MaintenanceRow> ready = c.Rows.FindAll(r => r.Ready);
       bool better = ready.Exists(r => r.Change <= -MaintenanceComparison.Threshold);
       bool worse = ready.Exists(r => r.Change >= MaintenanceComparison.Threshold);
       if (better && !worse)
-        return ("Cooler", T.Signal, false);
+        return (Tr("Cooler"), T.Signal, false);
       if (worse && !better)
-        return ("Warmer", T.Warm, false);
+        return (Tr("Warmer"), T.Warm, false);
       if (better && worse)
-        return ("Mixed", T.Warm, false);
-      return ("No measurable change", T.TextTertiary, true);
+        return (Tr("Mixed"), T.Warm, false);
+      return (Tr("No measurable change"), T.TextTertiary, true);
     }
 
     private static string Deg(double v) => v.ToString("0", CultureInfo.CurrentCulture) + " °C";
@@ -936,7 +936,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (g != null)
         Frame(g);
       (string lamp, Color tint, bool neutral) = LampState();
-      string subtitle = c.Record.Note != null ? c.Record.Note : "Before and after, at the same loads";
+      string subtitle = c.Record.Note != null ? c.Record.Note : Tr("Before and after, at the same loads");
       int y = Header(g, width, "PC", TitleText, subtitle, lamp, tint, neutral);
       int pad = S(Theme.ModulePadding);
       int inner = width - 2 * pad;
@@ -944,8 +944,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (c.State == MaintenanceState.Ready && c.Lead != null) {
         MaintenanceRow lead = c.Lead;
-        string caption = MaintenanceComparison.BandText(lead.Band).ToLowerInvariant() + (lead.AboveRoom ? ", above room" : "") +
-          ", vs before  ·  " + lead.ComponentName;
+        string band = MaintenanceComparison.BandText(lead.Band).ToLowerInvariant();
+        string caption = (lead.AboveRoom ? TrF("{0}, above room, vs before", band) : TrF("{0}, vs before", band)) +
+          "  ·  " + lead.ComponentName;
         Color heroColor = lead.Change <= -MaintenanceComparison.Threshold ? T.Signal
           : lead.Change >= MaintenanceComparison.Threshold ? T.Warm : T.Text;
         string number = Signed(lead.Change);
@@ -960,8 +961,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       bool justSaved = c.State == MaintenanceState.Learning && c.Record.LocalDate >= today;
       string headline = justSaved
-        ? "Snapshot saved today. From tomorrow cooling health learns the new normal; the comparison appears here once a load " +
-          "has " + MaintenanceComparison.RequiredDays.ToString(CultureInfo.CurrentCulture) + " days of steady readings."
+        ? TrF("Snapshot saved today. From tomorrow cooling health learns the new normal; the comparison appears here once a load " +
+          "has {0} days of steady readings.", MaintenanceComparison.RequiredDays.ToString(CultureInfo.CurrentCulture))
         : c.Headline;
       y += Paragraph(g, headline, BodyFont!, pad, y, Math.Min(inner, S(860)), T.TextSecondary);
 
@@ -985,10 +986,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
         int labelWidth = table - colChange - colAfter - colBefore;
         if (g != null) {
           int hx = pad;
-          Write(g, Theme.Caption("Part and load"), CaptionFont!, new Rectangle(hx, y, labelWidth, CaptionFont!.Height), T.TextTertiary);
-          TextRight(g, Theme.Caption("Before"), CaptionFont!, pad + labelWidth + colBefore, y, T.TextTertiary);
-          TextRight(g, Theme.Caption("After"), CaptionFont!, pad + labelWidth + colBefore + colAfter, y, T.TextTertiary);
-          TextRight(g, Theme.Caption("Change"), CaptionFont!, pad + table, y, T.TextTertiary);
+          Write(g, Theme.Caption(Tr("Part and load")), CaptionFont!, new Rectangle(hx, y, labelWidth, CaptionFont!.Height), T.TextTertiary);
+          TextRight(g, Theme.Caption(Tr("Before")), CaptionFont!, pad + labelWidth + colBefore, y, T.TextTertiary);
+          TextRight(g, Theme.Caption(Tr("After")), CaptionFont!, pad + labelWidth + colBefore + colAfter, y, T.TextTertiary);
+          TextRight(g, Theme.Caption(Tr("Change")), CaptionFont!, pad + table, y, T.TextTertiary);
         }
         y += CaptionFont!.Height + S(6);
         int shown = 0;
@@ -1011,9 +1012,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
                 : r.Change >= MaintenanceComparison.Threshold ? T.Warm : T.TextTertiary;
               TextRight(g, Signed(r.Change), ValueFont, pad + table, vy, ch);
             } else {
-              string learning = !r.SameLoad && r.AfterDays > 0 ? "other load"
-                : r.AfterDays.ToString(CultureInfo.CurrentCulture) + " of " +
-                  MaintenanceComparison.RequiredDays.ToString(CultureInfo.CurrentCulture) + " days";
+              string learning = !r.SameLoad && r.AfterDays > 0 ? Tr("other load")
+                : TrF("{0} of {1} days", r.AfterDays.ToString(CultureInfo.CurrentCulture),
+                  MaintenanceComparison.RequiredDays.ToString(CultureInfo.CurrentCulture));
               TextRight(g, learning, RowFont, pad + labelWidth + colBefore + colAfter, ty, T.TextTertiary);
               TextRight(g, "–", ValueFont, pad + table, vy, T.TextTertiary);
             }
@@ -1024,12 +1025,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (hidden > 0) {
         y += S(6);
-        string more = "+ " + HealthText.Count(hidden, "more reading", "more readings") +
-          (c.State == MaintenanceState.Ready ? " without a measurable change" : " still learning") + ": " + string.Join(", ", leftNames) + ".";
+        string more = (c.State == MaintenanceState.Ready
+          ? TrN(hidden, "+ {0} more reading without a measurable change", "+ {0} more readings without a measurable change")
+          : TrN(hidden, "+ {0} more reading still learning", "+ {0} more readings still learning")) +
+          ": " + string.Join(", ", leftNames) + ".";
         y += Paragraph(g, more, RowFont!, pad, y, Math.Min(inner, S(860)), T.TextTertiary);
       }
       y += S(12);
-      string limits = c.Limits + (c.Record.ReportFile != null && CanCompare ? " The PC health report from before is kept for a full comparison." : "");
+      string limits = c.Limits + (c.Record.ReportFile != null && CanCompare
+        ? " " + Tr("The PC health report from before is kept for a full comparison.") : "");
       y += Paragraph(g, limits, CaptionFontBody(), pad, y, Math.Min(inner, S(860)), T.TextTertiary);
 
       // Actions.

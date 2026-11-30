@@ -29,15 +29,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public WhatsNewDialog(Theme theme, string version, IReadOnlyList<ReleaseHighlight> highlights,
       Action openReleaseNotes)
-      : base(theme, "What is new in " + version,
+      : base(theme, TrF("What is new in {0}", version),
         highlights.Count > 0
-          ? "Version " + version + " is installed. The highlights, in short:"
-          : "Version " + version + " is installed. It brings fixes and smaller improvements.") {
+          ? TrF("Version {0} is installed. The highlights, in short:", version)
+          : TrF("Version {0} is installed. It brings fixes and smaller improvements.", version)) {
       Panel body = new Panel { BackColor = theme.Background, AutoScroll = true };
       FactList list = new FactList(theme, highlights.Select(h =>
-        new FactList.Item(h.Title, h.Text)));
+        new FactList.Item(Tr(h.Title), Tr(h.Text))));
       TextBlock more = new TextBlock(theme, TextBlock.Role.Body,
-        "The release notes on GitHub list every change.");
+        Tr("The release notes on GitHub list every change."));
       if (highlights.Count > 0)
         body.Controls.Add(list);
       body.Controls.Add(more);
@@ -84,7 +84,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       action = new ModernButton { Kind = ButtonKind.Secondary };
-      dismiss = new ModernButton { Kind = ButtonKind.Subtle, Text = "Dismiss" };
+      dismiss = new ModernButton { Kind = ButtonKind.Subtle, Text = Tr("Dismiss") };
       action.Click += delegate { ActionClicked?.Invoke(this, EventArgs.Empty); };
       dismiss.Click += delegate { DismissClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(action);

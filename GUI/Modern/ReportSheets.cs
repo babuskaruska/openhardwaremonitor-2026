@@ -117,12 +117,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool serials;
 
     public HardwareReportDialog(Theme theme, Func<bool, InventoryReport> build)
-      : base(theme, "Hardware report", "Every part of this PC as a spec sheet: to keep, to compare, or for a sale or a question.", 600) {
+      : base(theme, Tr("Hardware report"), Tr("Every part of this PC as a spec sheet: to keep, to compare, or for a sale or a question."), 600) {
       this.build = build;
       report = build(false);
       facts = new FactList(theme, Items(report));
       Add(facts, w => facts.MeasureHeight(w));
-      options = new SettingsSection("Options", null) { Theme = theme };
+      options = new SettingsSection(Tr("Options"), null) { Theme = theme };
       options.AddToggle("Include serial numbers",
         "Off: no serial numbers, user name or computer name are in the report. Turn on only when someone needs them, " +
         "such as a warranty claim.", () => serials, value => {
@@ -134,9 +134,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int fields = report.AllFields().Count();
       // A sentence, so body type: captions are for short labels.
       caption = new TextBlock(theme, TextBlock.Role.Body,
-        "The saved report has " + sections.ToString(CultureInfo.CurrentCulture) + " sections and " +
-        fields.ToString(CultureInfo.CurrentCulture) + " facts. HTML follows light or dark mode; CSV opens in a spreadsheet; " +
-        "XML is for other programs.");
+        TrF("The saved report has {0} sections and {1} facts. HTML follows light or dark mode; CSV opens in a spreadsheet; " +
+        "XML is for other programs.", sections.ToString(CultureInfo.CurrentCulture), fields.ToString(CultureInfo.CurrentCulture)));
       Add(caption, w => caption.MeasureHeight(w), 10);
       AddButton("Save…", ButtonKind.Primary, Save);
       AddButton("Copy summary", ButtonKind.Secondary, () => {
@@ -180,7 +179,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         items.Add(new FactList.Item(line.Substring(0, colon), line.Substring(colon + 2)));
       }
       if (report.IncludesSerialNumbers)
-        items.Add(new FactList.Item("Serial numbers", "Included in the saved report.", Theme.Current.Warm));
+        items.Add(new FactList.Item(Tr("Serial numbers"), Tr("Included in the saved report."), Theme.Current.Warm));
       return items;
     }
   }
@@ -220,7 +219,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TabStop = true;
       BackColor = theme.Background;
       AccessibleRole = AccessibleRole.List;
-      AccessibleName = "Reports";
+      AccessibleName = Tr("Reports");
     }
 
     public event EventHandler? PickedChanged;
@@ -381,7 +380,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             g.DrawRectangle(ring, S(4), y + S(3), Width - S(9), h - S(7));
       }
       if (rows.Count == 0)
-        TextRenderer.DrawText(g, "No saved health reports yet.", bodyFont!, new Point((int)pad, (int)S(12)), theme.TextTertiary, Flags);
+        TextRenderer.DrawText(g, Tr("No saved health reports yet."), bodyFont!, new Point((int)pad, (int)S(12)), theme.TextTertiary, Flags);
     }
 
     protected override void Dispose(bool disposing) {
@@ -404,13 +403,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly ModernButton compare;
 
     public ReportPickDialog(Theme theme, IReadOnlyList<(HealthReport Report, string Path)> saved)
-      : base(theme, "Compare health reports", "Before and after a repair, a cleaning or an upgrade: what changed.", 600) {
+      : base(theme, Tr("Compare health reports"), Tr("Before and after a repair, a cleaning or an upgrade: what changed."), 600) {
       lead = new TextBlock(theme, TextBlock.Role.Body,
-        "Tick two reports. “Now” makes a fresh report of this PC first. Reports are kept in the Reports folder of the data folder.");
+        Tr("Tick two reports. “Now” makes a fresh report of this PC first. Reports are kept in the Reports folder of the data folder."));
       Add(lead, w => lead.MeasureHeight(w));
       list = new PickList(theme);
       Add(list, w => list.MeasureHeight(w));
-      list.Add(new PickList.Row("Now", "A fresh report of this PC, made when you compare", null, NowTag), true);
+      list.Add(new PickList.Row(Tr("Now"), Tr("A fresh report of this PC, made when you compare"), null, NowTag), true);
       CultureInfo c = CultureInfo.CurrentCulture;
       bool first = true;
       foreach ((HealthReport report, string path) in saved) {
@@ -438,8 +437,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void Browse() {
       using (OpenFileDialog dialog = new OpenFileDialog {
-        Title = "Open a PC health report",
-        Filter = "PC health report (*.json;*.html)|*.json;*.html|All files (*.*)|*.*",
+        Title = Tr("Open a PC health report"),
+        Filter = Tr("PC health report (*.json;*.html)|*.json;*.html|All files (*.*)|*.*"),
         CheckFileExists = true
       }) {
         if (dialog.ShowDialog(this) != DialogResult.OK)
@@ -473,7 +472,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.ResizeRedraw, true);
       BackColor = theme.Background;
       AccessibleRole = AccessibleRole.Table;
-      AccessibleName = "Changes";
+      AccessibleName = Tr("Changes");
     }
 
     private float S(float v) => v * DeviceDpi / 96f;
@@ -558,7 +557,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (start > 0)
           y += (int)S(18);
         TextRenderer.DrawText(g, Theme.Caption(area), captionFont!, new Point(0, y), theme.TextTertiary, Flags);
-        foreach ((string head, float x) in new[] { ("BEFORE", before), ("AFTER", after), ("CHANGE", change) })
+        foreach ((string head, float x) in new[] { (Tr("BEFORE"), before), (Tr("AFTER"), after), (Tr("CHANGE"), change) })
           TextRenderer.DrawText(g, head, captionFont!, new Point((int)x, y), theme.TextTertiary, Flags);
         y += captionFont!.Height + (int)S(8);
         RectangleF frame = new RectangleF(0.5f, y + 0.5f, Width - 1f, blockHeight - 1f);
@@ -612,18 +611,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class ComparisonDialog : BlockDialog {
 
     public ComparisonDialog(Theme theme, ReportComparison comparison)
-      : base(theme, "What changed", Describe(comparison), 720) {
+      : base(theme, Tr("What changed"), Describe(comparison), 720) {
       int worse = comparison.Count(ChangeKind.Worse), better = comparison.Count(ChangeKind.Better);
       SummaryLine summary = new SummaryLine(theme, comparison.Summary, worse > 0 ? theme.Hot : better > 0 ? theme.Signal
         : comparison.Changes.Count > 0 ? theme.Warm : theme.TextTertiary);
       Add(summary, w => summary.MeasureHeight(w));
       if (!comparison.BeforeChecksumValid || !comparison.AfterChecksumValid) {
-        TextBlock warning = new TextBlock(theme, TextBlock.Role.Body, "One of the reports was changed after it was written: its " +
-          "checksum does not match. Its figures may not be what this PC measured.") { Color = theme.Hot };
+        TextBlock warning = new TextBlock(theme, TextBlock.Role.Body, Tr("One of the reports was changed after it was written: its " +
+          "checksum does not match. Its figures may not be what this PC measured.")) { Color = theme.Hot };
         Add(warning, w => warning.MeasureHeight(w), 8);
       }
-      TextBlock note = new TextBlock(theme, TextBlock.Role.Body, "Temperatures are compared at the same load. Differences under " +
-        "3 °C and benchmark differences under 5 % are normal variation and count as the same.");
+      TextBlock note = new TextBlock(theme, TextBlock.Role.Body, Tr("Temperatures are compared at the same load. Differences under " +
+        "3 °C and benchmark differences under 5 % are normal variation and count as the same."));
       Add(note, w => note.MeasureHeight(w), 8);
       ComparisonTable table = new ComparisonTable(theme, comparison.Rows);
       Add(table, w => table.MeasureHeight(w), 18);
@@ -727,10 +726,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int historyChoice;
 
     public BundleDialog(Theme theme, IReadOnlyList<BundlePart> parts, Func<string, int, IReadOnlyList<BundleFile>> collect)
-      : base(theme, "Diagnostic bundle", "One ZIP for a forum, a repair shop or a bug report, with exactly what you choose.", 640) {
+      : base(theme, Tr("Diagnostic bundle"), Tr("One ZIP for a forum, a repair shop or a bug report, with exactly what you choose."), 640) {
       this.parts = parts;
       this.collect = collect;
-      whatSection = new SettingsSection("What goes in", null) { Theme = theme };
+      whatSection = new SettingsSection(Tr("What goes in"), null) { Theme = theme };
       SettingsSection what = whatSection;
       foreach (BundlePart part in parts) {
         BundlePart p = part;
@@ -749,11 +748,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       Add(what, w => what.MeasureHeight(w));
       TextBlock privacy = new TextBlock(theme, TextBlock.Role.Body,
-        "Privacy: user names, the computer name, e-mail addresses and paths in your profile folder are replaced with " +
+        Tr("Privacy: user names, the computer name, e-mail addresses and paths in your profile folder are replaced with " +
         "placeholders such as %USERNAME%. No serial numbers are included. Nothing is sent: the ZIP stays where you save it " +
-        "until you share it yourself.");
+        "until you share it yourself."));
       Add(privacy, w => privacy.MeasureHeight(w), 14);
-      heading = new SectionCaption(theme, "Files in the ZIP");
+      heading = new SectionCaption(theme, Tr("Files in the ZIP"));
       Add(heading, w => (int)(20 * heading.DeviceDpi / 96f), 18);
       preview = new FactList(theme, Array.Empty<FactList.Item>());
       Add(preview, w => preview.MeasureHeight(w), 4);
@@ -807,9 +806,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       FactList old = preview;
       preview = new FactList(UiTheme, items);
       Replace(old, preview, w => preview.MeasureHeight(w));
-      CultureInfo c = CultureInfo.CurrentCulture;
-      heading.Text = "Files in the ZIP  ·  " + (files.Count + 1).ToString(c) + " files  ·  " + DiagnosticBundle.Size(bytes) +
-        " before compression";
+      heading.Text = Tr("Files in the ZIP") + "  ·  " + TrN(files.Count + 1, "{0} file", "{0} files") + "  ·  " +
+        TrF("{0} before compression", DiagnosticBundle.Size(bytes));
       heading.Invalidate();
       save.Enabled = files.Count > 0;
       whatSection.RefreshValues();

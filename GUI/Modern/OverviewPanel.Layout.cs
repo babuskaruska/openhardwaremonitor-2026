@@ -121,11 +121,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (!hero)
         return;
-      model.Title = "Memory";
+      model.Title = Tr("Memory");
       if (hottest != null)
-        SetHero(model, hottest.Value, "Hottest module", Heat(hottest.Value), hottest);
+        SetHero(model, hottest.Value, Tr("Hottest module"), Heat(hottest.Value), hottest);
       else
-        model.Note = AccessNote("Memory temperatures");
+        model.Note = AccessNote(Tr("Memory temperatures"));
     }
   }
 }

@@ -35,15 +35,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
       TextFormatFlags.SingleLine;
-    private const string PlainTextWarning = "There is no HTTPS on the local web server, so pairing codes and " +
-      "readings travel unencrypted on your network. Pair only on a network you trust.";
+    private static string PlainTextWarning => Tr("There is no HTTPS on the local web server, so pairing codes and " +
+      "readings travel unencrypted on your network. Pair only on a network you trust.");
 
     private readonly ModernButton addButton;
     private readonly ModernButton pairButton;
     private readonly CardsView cards;
     private readonly AnimatedValue backHover;
     private Theme theme = Theme.Current;
-    private string backText = "Overview";
+    private string backText = Tr("Overview");
     private Rectangle backBounds;
     private int fontDpi;
     private Font? buttonFont, titleFont, subtitleFont, noticeFont;
@@ -53,8 +53,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       backHover = new AnimatedValue(this, 0.18f);
       backHover.Set(0);
-      addButton = new ModernButton { Text = "Add a PC", Kind = ButtonKind.Primary };
-      pairButton = new ModernButton { Text = "Pair this PC", Kind = ButtonKind.Secondary };
+      addButton = new ModernButton { Text = Tr("Add a PC"), Kind = ButtonKind.Primary };
+      pairButton = new ModernButton { Text = Tr("Pair this PC"), Kind = ButtonKind.Secondary };
       cards = new CardsView(this);
       addButton.Click += delegate { AddClicked?.Invoke(this, EventArgs.Empty); };
       pairButton.Click += delegate { PairClicked?.Invoke(this, EventArgs.Empty); };
@@ -222,10 +222,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       backBounds = Rectangle.Round(back);
 
       int width = (int)Math.Max(1, Width - 2 * margin);
-      TextRenderer.DrawText(g, "PCs on your network", titleFont!, new Rectangle((int)margin, (int)TitleTop, width,
+      TextRenderer.DrawText(g, Tr("PCs on your network"), titleFont!, new Rectangle((int)margin, (int)TitleTop, width,
         titleFont!.Height), theme.Text, Flags);
-      TextRenderer.DrawText(g, "Other PCs running OHM Bench on your network. Updated every 5 seconds while " +
-        "this page is open; click one to open its dashboard.", subtitleFont!,
+      TextRenderer.DrawText(g, Tr("Other PCs running OHM Bench on your network. Updated every 5 seconds while " +
+        "this page is open; click one to open its dashboard."), subtitleFont!,
         new Rectangle((int)margin, (int)(TitleTop + titleFont.Height + S(4)), width, subtitleFont!.Height),
         theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
 
@@ -268,28 +268,28 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static (string Text, Severity Severity, bool Live) Describe(RemotePeerState state, DateTime nowUtc) {
       switch (state.Status) {
         case RemoteStatus.Online:
-          return ("Online", Severity.Normal, true);
+          return (Tr("Online"), Severity.Normal, true);
         case RemoteStatus.Waiting:
-          return ("Connecting…", Severity.Normal, false);
+          return (Tr("Connecting…"), Severity.Normal, false);
         case RemoteStatus.Refused:
-          return ("Code refused", Severity.Hot, false);
+          return (Tr("Code refused"), Severity.Hot, false);
         case RemoteStatus.Incompatible:
-          return ("Needs an update", Severity.Warm, false);
+          return (Tr("Needs an update"), Severity.Warm, false);
         default:
           return (state.LastSuccessUtc.HasValue
-            ? "Offline · seen " + Ago(nowUtc - state.LastSuccessUtc.Value)
-            : "Offline", Severity.Warm, false);
+            ? TrF("Offline · seen {0}", Ago(nowUtc - state.LastSuccessUtc.Value))
+            : Tr("Offline"), Severity.Warm, false);
       }
     }
 
     public static string Ago(TimeSpan span) {
       if (span < TimeSpan.FromMinutes(1))
-        return "just now";
+        return Tr("just now");
       if (span < TimeSpan.FromHours(1))
-        return ((int)span.TotalMinutes).ToString(CultureInfo.CurrentCulture) + " min ago";
+        return TrF("{0} min ago", ((int)span.TotalMinutes).ToString(CultureInfo.CurrentCulture));
       if (span < TimeSpan.FromDays(1))
-        return ((int)span.TotalHours).ToString(CultureInfo.CurrentCulture) + " h ago";
-      return ((int)span.TotalDays).ToString(CultureInfo.CurrentCulture) + " d ago";
+        return TrF("{0} h ago", ((int)span.TotalHours).ToString(CultureInfo.CurrentCulture));
+      return TrF("{0} d ago", ((int)span.TotalDays).ToString(CultureInfo.CurrentCulture));
     }
 
     private sealed class CardsView : ScrollableControl {
@@ -310,7 +310,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         AutoScroll = true;
         TabStop = true;
-        AccessibleName = "PCs on your network";
+        AccessibleName = Tr("PCs on your network");
         AccessibleRole = AccessibleRole.List;
       }
 
@@ -349,7 +349,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         keyIndex = next;
         AccessibleDescription = keyIndex < States.Count
           ? States[keyIndex].Peer.Alias + ", " + Describe(States[keyIndex], NowUtc).Text
-          : Found[keyIndex - States.Count].Address + ", found on your network";
+          : TrF("{0}, found on your network", Found[keyIndex - States.Count].Address);
         ScrollToKeyItem();
         Invalidate();
       }
@@ -483,7 +483,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
         if (Found.Count > 0 || DiscoveryNote != null) {
           y += S(28);
-          TextRenderer.DrawText(g, Theme.Caption("Found on your network"), caption!, new Point((int)margin, (int)y),
+          TextRenderer.DrawText(g, Theme.Caption(Tr("Found on your network")), caption!, new Point((int)margin, (int)y),
             T.TextTertiary, Flags);
           y += S(18);
           for (int i = 0; i < Found.Count; i++) {
@@ -506,13 +506,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
             g.DrawPath(dash, path);
         }
         float x = r.Left + S(Theme.ModulePadding), y = r.Top + S(20);
-        TextRenderer.DrawText(g, "No other PCs yet", title!, new Point((int)x, (int)y), T.Text, Flags);
+        TextRenderer.DrawText(g, Tr("No other PCs yet"), title!, new Point((int)x, (int)y), T.Text, Flags);
         y += title!.Height + S(8);
         string[] lines = {
-          "1.  On the other PC: Settings › Integrations › Web server, turn on the web server and connections from " +
-            "other devices.",
-          "2.  There, choose Pair a phone or PC. It shows an address, a pairing code and a QR code.",
-          "3.  Here, choose Add a PC and enter them (or paste the pairing link)."
+          Tr("1.  On the other PC: Settings › Integrations › Web server, turn on the web server and connections from " +
+            "other devices."),
+          Tr("2.  There, choose Pair a phone or PC. It shows an address, a pairing code and a QR code."),
+          Tr("3.  Here, choose Add a PC and enter them (or paste the pairing link).")
         };
         foreach (string line in lines) {
           TextRenderer.DrawText(g, line, body!, new Rectangle((int)x, (int)y, (int)(r.Width - 2 * S(16)),
@@ -534,7 +534,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           nameWidth, title.Height), T.Text, Flags | TextFormatFlags.EndEllipsis);
         TextRenderer.DrawText(g, pc.Address, body!, new Point((int)(x + nameWidth + S(12)),
           (int)(r.Top + (r.Height - body!.Height) / 2)), T.TextTertiary, Flags);
-        string action = "Add…";
+        string action = Tr("Add…");
         Size actionSize = TextRenderer.MeasureText(action, title, Size.Empty, Flags);
         TextRenderer.DrawText(g, action, title, new Point((int)(r.Right - S(16) - actionSize.Width),
           (int)(r.Top + (r.Height - title.Height) / 2)), T.Text, Flags);
@@ -601,7 +601,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (s == null) {
           // Never reached: say why instead of empty readings.
           string problem = state.Problem ?? (state.Status == RemoteStatus.Waiting
-            ? "Asking for its readings…" : "No readings yet.");
+            ? Tr("Asking for its readings…") : Tr("No readings yet."));
           TextRenderer.DrawText(g, problem, body, Rectangle.Round(new RectangleF(x, y, right - x, r.Bottom - y - pad)),
             state.Status == RemoteStatus.Waiting ? T.TextTertiary : T.ForSeverity(severity),
             TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
@@ -617,7 +617,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
           LoadText(s.Cpu), ink, TemperatureSeverity(s.Cpu?.Temperature, 85, 95, stale));
         PaintReading(g, x + column, y, column, "GPU", Temperature(s.Gpu?.Temperature), Fahrenheit ? "°F" : "°C",
           LoadText(s.Gpu), ink, TemperatureSeverity(s.Gpu?.Temperature, 80, 87, stale));
-        PaintReading(g, x + 2 * column, y, column, "Power", s.PowerWatts.HasValue
+        PaintReading(g, x + 2 * column, y, column, Tr("Power"), s.PowerWatts.HasValue
           ? Math.Round(s.PowerWatts.Value).ToString("0", CultureInfo.CurrentCulture) : "—", "W",
           PowerSourceText(s), ink, null);
         y += caption!.Height + S(4) + figure!.Height + S(2) + body.Height + S(12);
@@ -628,7 +628,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         // Cooling verdict and the latest alert.
         (string verdict, Color verdictColor) = Verdict(s.HealthVerdict);
         g.FillEllipse(PaintCache.Brush(verdictColor), x, y + (body.Height - dot) / 2, dot, dot);
-        string health = "Cooling: " + verdict;
+        string health = TrF("Cooling: {0}", verdict);
         TextRenderer.DrawText(g, health, body, new Point((int)(x + dot + S(8)), (int)y), T.TextSecondary, Flags);
         string energy = EnergyText(s);
         Size energySize = TextRenderer.MeasureText(energy, body, Size.Empty, Flags);
@@ -641,8 +641,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Color alertColor = latest == null ? T.TextTertiary
           : latest.Severity == "Critical" ? T.Hot : latest.Severity == "Warning" ? T.Warm : T.TextTertiary;
         g.FillEllipse(PaintCache.Brush(alertColor), x, y + (body.Height - dot) / 2, dot, dot);
-        string alert = latest == null ? "No alerts in the last 24 hours"
-          : (s.Alerts.Count > 1 ? s.Alerts.Count.ToString(CultureInfo.CurrentCulture) + " alerts  ·  " : "") +
+        string alert = latest == null ? Tr("No alerts in the last 24 hours")
+          : (s.Alerts.Count > 1 ? TrN(s.Alerts.Count, "{0} alert", "{0} alerts") + "  ·  " : "") +
             latest.Title + (latest.Time.HasValue ? "  ·  " + Ago(NowUtc - latest.Time.Value.UtcDateTime) : "");
         TextRenderer.DrawText(g, alert, body, new Rectangle((int)(x + dot + S(8)), (int)y,
           (int)(right - x - dot - S(36)), body.Height), latest == null ? T.TextTertiary : T.Text,
@@ -674,25 +674,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       private static string LoadText(RemoteChip? chip) {
         if (chip == null)
-          return "Not present";
+          return Tr("Not present");
         return chip.Load.HasValue
-          ? Math.Round(chip.Load.Value).ToString("0", CultureInfo.CurrentCulture) + " % load" : "Load unknown";
+          ? TrF("{0} % load", Math.Round(chip.Load.Value).ToString("0", CultureInfo.CurrentCulture)) : Tr("Load unknown");
       }
 
       private static string PowerSourceText(RemoteSummary s) {
         switch (s.PowerSource) {
-          case "Estimated": return "Estimated";
-          case "Calibrated": return "Calibrated";
-          case "MeasuredPsu": return "Measured";
-          default: return s.PowerWatts.HasValue ? "" : "Energy off";
+          case "Estimated": return Tr("Estimated");
+          case "Calibrated": return Tr("Calibrated");
+          case "MeasuredPsu": return Tr("Measured");
+          default: return s.PowerWatts.HasValue ? "" : Tr("Energy off");
         }
       }
 
       private static string EnergyText(RemoteSummary s) {
         if (!s.EnergyTodayKWh.HasValue)
           return "";
-        string text = "Today " + s.EnergyTodayKWh.Value.ToString(s.EnergyTodayKWh.Value < 10 ? "0.00" : "0.0",
-          CultureInfo.CurrentCulture) + " kWh";
+        string text = TrF("Today {0} kWh", s.EnergyTodayKWh.Value.ToString(s.EnergyTodayKWh.Value < 10 ? "0.00" : "0.0",
+          CultureInfo.CurrentCulture));
         if (s.CostToday.HasValue)
           text += "  ·  " + s.CurrencySymbol + s.CostToday.Value.ToString("0.00", CultureInfo.CurrentCulture);
         return text;
@@ -700,12 +700,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       private (string, Color) Verdict(string? verdict) {
         switch (verdict) {
-          case "Good": return ("good", T.Signal);
-          case "Watch": return ("worth watching", T.Warm);
-          case "Worse": return ("worse than it was", T.Hot);
-          case "Learning": return ("still learning", T.TextTertiary);
-          case null: return ("not tracked", T.TextTertiary);
-          default: return ("unknown", T.TextTertiary);
+          case "Good": return (Tr("good"), T.Signal);
+          case "Watch": return (Tr("worth watching"), T.Warm);
+          case "Worse": return (Tr("worse than it was"), T.Hot);
+          case "Learning": return (Tr("still learning"), T.TextTertiary);
+          case null: return (Tr("not tracked"), T.TextTertiary);
+          default: return (Tr("unknown"), T.TextTertiary);
         }
       }
 
@@ -770,13 +770,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       private void ShowMenu(RemotePeer peer, Point location) {
         ContextMenuStrip menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("Open its dashboard", null,
+        menu.Items.Add(new ToolStripMenuItem(Tr("Open its dashboard"), null,
           delegate { owner.OpenRequested?.Invoke(owner, peer); }));
-        menu.Items.Add(new ToolStripMenuItem("Rename…", null, delegate { owner.RenameRequested?.Invoke(owner, peer); }));
-        menu.Items.Add(new ToolStripMenuItem("Copy the address", null,
+        menu.Items.Add(new ToolStripMenuItem(Tr("Rename…"), null, delegate { owner.RenameRequested?.Invoke(owner, peer); }));
+        menu.Items.Add(new ToolStripMenuItem(Tr("Copy the address"), null,
           delegate { owner.CopyAddressRequested?.Invoke(owner, peer); }));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Remove", null, delegate { owner.RemoveRequested?.Invoke(owner, peer); }));
+        menu.Items.Add(new ToolStripMenuItem(Tr("Remove"), null, delegate { owner.RemoveRequested?.Invoke(owner, peer); }));
         menu.Closed += delegate { BeginInvoke((Action)menu.Dispose); };
         menu.Show(this, location);
       }

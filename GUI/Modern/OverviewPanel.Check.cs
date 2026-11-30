@@ -42,9 +42,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
   partial class OverviewHeader {
 
-    internal const string CheckText = "Check my PC";
-    private const string CheckShortText = "Check";
-    private const string CheckBusyText = "Checking…";
+    internal static string CheckText => Tr("Check my PC");
+    private static string CheckShortText => Tr("Check");
+    private static string CheckBusyText => Tr("Checking…");
 
     private Rectangle checkBounds;
     private bool checkHover, showCheck, checkBusy;

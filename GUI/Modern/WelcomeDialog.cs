@@ -45,8 +45,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public Func<IWin32Window, bool>? SetUpFullAccess { get; set; }
     }
 
-    private static readonly string[] StepNames = {
-      "Welcome", "Sensor access", "Preferences", "Record and export"
+    private static string[] StepNames => new[] {
+      Tr("Welcome"), Tr("Sensor access"), Tr("Preferences"), Tr("Record and export")
     };
 
     private readonly Bindings bindings;
@@ -58,7 +58,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public WelcomeDialog(Theme theme, Bindings bindings) {
       this.theme = theme;
       this.bindings = bindings;
-      Text = "Welcome";
+      Text = Tr("Welcome");
       AutoScaleMode = AutoScaleMode.None;
       FormBorderStyle = FormBorderStyle.FixedDialog;
       MaximizeBox = false;
@@ -152,9 +152,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       footer.Paint += (sender, e) =>
         e.Graphics.DrawLine(PaintCache.Pen(theme.Border, 1), 0, 0, footer.Width, 0);
       bool last = step == StepNames.Length - 1;
-      ModernButton next = Button(last ? "Done" : "Next", ButtonKind.Primary, Next);
-      ModernButton back = Button("Back", ButtonKind.Secondary, () => GoTo(step - 1));
-      ModernButton skip = Button("Skip the tour", ButtonKind.Subtle, Close);
+      ModernButton next = Button(last ? Tr("Done") : Tr("Next"), ButtonKind.Primary, Next);
+      ModernButton back = Button(Tr("Back"), ButtonKind.Secondary, () => GoTo(step - 1));
+      ModernButton skip = Button(Tr("Skip the tour"), ButtonKind.Subtle, Close);
       back.Visible = step > 0;
       skip.Visible = !last;
       // Tab goes from left to right: Skip, Back, Next.
@@ -191,7 +191,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       rail.Current = step;
       ResumeLayout(true);
       layoutPage?.Invoke(page.ClientSize.Width);
-      AccessibleDescription = "Step " + (step + 1) + " of " + StepNames.Length;
+      AccessibleDescription = TrF("Step {0} of {1}", step + 1, StepNames.Length);
       next.Focus();
     }
 
@@ -224,16 +224,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
     // ---- step 1: what the overview shows ------------------------------------------------
 
     private void BuildWelcome(Panel host) {
-      Func<int, int> top = Heading(host, "Welcome to OHM Bench",
-        "It reads the sensors in your PC (temperatures, loads, clocks, fans and power) and " +
-        "shows each part as a module on the Overview. This is how to read one.");
+      Func<int, int> top = Heading(host, Tr("Welcome to OHM Bench"),
+        Tr("It reads the sensors in your PC (temperatures, loads, clocks, fans and power) and " +
+        "shows each part as a module on the Overview. This is how to read one."));
       FactList legend = new FactList(theme, new[] {
-        new FactList.Item("1  The headline", "The reading that matters most for the part. It turns " +
-          "amber or red only when something needs attention."),
-        new FactList.Item("2  The trend", "The last five minutes, drawn to scale. Click it to open " +
-          "the history of that sensor."),
-        new FactList.Item("3  Details", "Unfolds every specification in place. Click anywhere else " +
-          "on the module to see all of its sensors.")
+        new FactList.Item(Tr("1  The headline"), Tr("The reading that matters most for the part. It turns " +
+          "amber or red only when something needs attention.")),
+        new FactList.Item(Tr("2  The trend"), Tr("The last five minutes, drawn to scale. Click it to open " +
+          "the history of that sensor.")),
+        new FactList.Item(Tr("3  Details"), Tr("Unfolds every specification in place. Click anywhere else " +
+          "on the module to see all of its sensors."))
       }) { Framed = false };
       SensorCard sample = new SensorCard { Theme = theme, Enabled = false, TabStop = false };
       sample.Model = SampleModel(bindings.GetFahrenheit());
@@ -253,9 +253,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static CardModel SampleModel(bool fahrenheit) {
       float F(float c) => fahrenheit ? c * 1.8f + 32 : c;
       CardModel model = new CardModel {
-        Badge = "CPU", Title = "Processor", Subtitle = "8 cores",
+        Badge = "CPU", Title = Tr("Processor"), Subtitle = TrN(8, "{0} core", "{0} cores"),
         HeroNumber = F(54), HeroUnit = fahrenheit ? "°F" : "°C",
-        HeroLabel = "Package temperature", TrendLabel = "Last 5 minutes",
+        HeroLabel = Tr("Package temperature"), TrendLabel = Tr("Last 5 minutes"),
         ScaleMin = F(20), ScaleMax = F(100), ScaleWarm = F(80), ScaleHot = F(90),
         ScaleStep = fahrenheit ? 18 : 10
       };
@@ -263,33 +263,33 @@ namespace OpenHardwareMonitor.GUI.Modern {
       for (int i = 0; i < trend.Length; i++)
         trend[i] = F(50 + 4 * (float)Math.Sin(i / 9.0) + 2 * (float)Math.Sin(i / 3.1));
       model.Trend = trend;
-      model.Metrics.Add(new CardMetric("Load", "18 %", fraction: 0.18f));
-      model.Metrics.Add(new CardMetric("Power", "46.2 W"));
+      model.Metrics.Add(new CardMetric(Tr("Load"), "18 %", fraction: 0.18f));
+      model.Metrics.Add(new CardMetric(Tr("Power"), "46.2 W"));
       return model;
     }
 
     // ---- step 2: the two levels of access ----------------------------------------------
 
     private void BuildAccess(Panel host) {
-      Func<int, int> top = Heading(host, "Two levels of sensor access",
-        "OHM Bench works without installing anything. A small driver adds the " +
-        "sensors that Windows keeps to itself.");
+      Func<int, int> top = Heading(host, Tr("Two levels of sensor access"),
+        Tr("OHM Bench works without installing anything. A small driver adds the " +
+        "sensors that Windows keeps to itself."));
       bool full = bindings.FullAccess();
-      TierCard basic = new TierCard(theme, "Basic", "Works right away", !full, new[] {
-        "Graphics cards", "Drives and their health", "Memory, network and battery",
-        "Processor load and clocks"
-      }, "No driver, no administrator rights.");
-      TierCard deep = new TierCard(theme, "Full", "Everything the hardware reports", full, new[] {
-        "Processor temperatures and power", "Motherboard fans and voltages",
-        "Board and memory temperatures", "Fan control"
-      }, "Needs PawnIO, a small signed driver, and running as administrator.");
+      TierCard basic = new TierCard(theme, Tr("Basic"), Tr("Works right away"), !full, new[] {
+        Tr("Graphics cards"), Tr("Drives and their health"), Tr("Memory, network and battery"),
+        Tr("Processor load and clocks")
+      }, Tr("No driver, no administrator rights."));
+      TierCard deep = new TierCard(theme, Tr("Full"), Tr("Everything the hardware reports"), full, new[] {
+        Tr("Processor temperatures and power"), Tr("Motherboard fans and voltages"),
+        Tr("Board and memory temperatures"), Tr("Fan control")
+      }, Tr("Needs PawnIO, a small signed driver, and running as administrator."));
       host.Controls.Add(basic);
       host.Controls.Add(deep);
 
       ModernButton? setup = null;
       TextBlock note;
       if (!full && bindings.SetUpFullAccess != null) {
-        setup = Button("Set up full access…", ButtonKind.Primary, () => {
+        setup = Button(Tr("Set up full access…"), ButtonKind.Primary, () => {
           if (bindings.SetUpFullAccess(this)) {
             RestartRequested = true;
             Close();
@@ -298,12 +298,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
           }
         });
         host.Controls.Add(setup);
-        note = new TextBlock(theme, TextBlock.Role.Body, "Three guided steps; Windows asks for your " +
-          "permission. You can also do this later in Settings › Hardware access.");
+        note = new TextBlock(theme, TextBlock.Role.Body, Tr("Three guided steps; Windows asks for your " +
+          "permission. You can also do this later in Settings › Hardware access."));
       } else {
         note = new TextBlock(theme, TextBlock.Role.Body, full
-          ? "Full access is on: every sensor the hardware reports is shown."
-          : "Settings › Hardware access explains how to set it up.");
+          ? Tr("Full access is on: every sensor the hardware reports is shown.")
+          : Tr("Settings › Hardware access explains how to set it up."));
       }
       host.Controls.Add(note);
 
@@ -333,9 +333,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     // ---- step 3: preferences ----------------------------------------------------------
 
     private void BuildPreferences(Panel host) {
-      Func<int, int> top = Heading(host, "Preferences",
-        "A few choices to start with. Everything else, and these again, are in Settings.");
-      SettingsSection look = new SettingsSection("Appearance", null) { Theme = theme };
+      Func<int, int> top = Heading(host, Tr("Preferences"),
+        Tr("A few choices to start with. Everything else, and these again, are in Settings."));
+      SettingsSection look = new SettingsSection(Tr("Appearance"), null) { Theme = theme };
       look.AddChoice("Theme", "The window follows at the next start; this welcome shows it now.",
         new[] { "Follow Windows", "Light", "Dark" }, bindings.GetTheme, index => {
           bindings.SetTheme(index);
@@ -349,7 +349,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         });
       look.AddChoice("Temperature unit", null, new[] { "°C", "°F" },
         () => bindings.GetFahrenheit() ? 1 : 0, index => bindings.SetFahrenheit(index == 1));
-      SettingsSection start = new SettingsSection("Starting and updates", null) { Theme = theme };
+      SettingsSection start = new SettingsSection(Tr("Starting and updates"), null) { Theme = theme };
       if (bindings.GetAutoStart != null && bindings.SetAutoStart != null)
         start.AddToggle("Start with Windows", "OHM Bench starts when you sign in.",
           bindings.GetAutoStart, bindings.SetAutoStart);
@@ -382,16 +382,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
     // ---- step 4: record and export ----------------------------------------------------
 
     private void BuildRecord(Panel host) {
-      Func<int, int> top = Heading(host, "Record a run, export for AI",
-        "Two buttons in the top bar turn readings into something you can ask about.");
-      FeatureRow record = new FeatureRow(theme, FeatureRow.Replica.Record, "Record",
-        "Press Record, run a benchmark or a game, then press Stop. A summary opens and the full " +
-        "report is copied, ready to paste into an AI assistant.", new[] { "Ctrl", "Shift", "R" });
-      FeatureRow export = new FeatureRow(theme, FeatureRow.Replica.Export, "Export for AI",
-        "Saves every sensor with automatic findings, such as a fan that stopped or a drive near " +
-        "its limit, as text an assistant understands.", new[] { "Ctrl", "E" });
+      Func<int, int> top = Heading(host, Tr("Record a run, export for AI"),
+        Tr("Two buttons in the top bar turn readings into something you can ask about."));
+      FeatureRow record = new FeatureRow(theme, FeatureRow.Replica.Record, Tr("Record"),
+        Tr("Press Record, run a benchmark or a game, then press Stop. A summary opens and the full " +
+        "report is copied, ready to paste into an AI assistant."), new[] { Tr("Ctrl"), Tr("Shift"), "R" });
+      FeatureRow export = new FeatureRow(theme, FeatureRow.Replica.Export, Tr("Export for AI"),
+        Tr("Saves every sensor with automatic findings, such as a fan that stopped or a drive near " +
+        "its limit, as text an assistant understands."), new[] { Tr("Ctrl"), "E" });
       TextBlock more = new TextBlock(theme, TextBlock.Role.Body,
-        "The ⋯ menu holds history, reports and this welcome, if you want to see it again.");
+        Tr("The ⋯ menu holds history, reports and this welcome, if you want to see it again."));
       host.Controls.Add(record);
       host.Controls.Add(export);
       host.Controls.Add(more);
@@ -438,7 +438,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       BackColor = theme.Background;
       AccessibleRole = AccessibleRole.Grouping;
-      AccessibleName = caption + " sensor access" + (current ? ", in use" : "");
+      AccessibleName = current ? TrF("{0} sensor access, in use", caption) : TrF("{0} sensor access", caption);
       AccessibleDescription = title + ". " + string.Join(", ", items) + ". " + footnote;
     }
 
@@ -487,8 +487,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TextRenderer.DrawText(g, Theme.Caption(caption), captionFont!,
         new Point((int)pad, (int)(y + (S(22) - captionFont!.Height) / 2)), theme.TextTertiary, Flags);
       if (current) {
-        SizeF lamp = Lamp.Measure("In use", captionFont!, S(1));
-        Lamp.Draw(g, theme, new PointF(Width - pad - lamp.Width, y), "In use", captionFont!,
+        SizeF lamp = Lamp.Measure(Tr("In use"), captionFont!, S(1));
+        Lamp.Draw(g, theme, new PointF(Width - pad - lamp.Width, y), Tr("In use"), captionFont!,
           theme.Signal, S(1), theme.Surface);
       }
       y += S(22) + S(10);
@@ -547,7 +547,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       BackColor = theme.Background;
       AccessibleRole = AccessibleRole.StaticText;
       AccessibleName = title;
-      AccessibleDescription = text + " Shortcut: " + string.Join("+", keys) + ".";
+      AccessibleDescription = text + " " + TrF("Shortcut: {0}.", string.Join("+", keys));
     }
 
     private float S(float logical) {
@@ -621,7 +621,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>The button as it appears in the top bar, at the same size.</summary>
     private void DrawReplica(Graphics g, RectangleF area) {
-      string label = replica == Replica.Record ? "Record" : "Export for AI";
+      string label = replica == Replica.Record ? Tr("Record") : Tr("Export for AI");
       Size text = TextRenderer.MeasureText(label, buttonFont!, Size.Empty, Flags | TextFormatFlags.SingleLine);
       float dot = S(8);
       float width = replica == Replica.Record ? dot + S(8) + text.Width + S(28) : text.Width + S(28);

@@ -127,7 +127,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // opens, so say that rather than showing an empty page.
       header.Title = Environment.MachineName;
       header.Subtitle = SystemSummary();
-      header.Chip = "Detecting hardware…";
+      header.Chip = Tr("Detecting hardware…");
       header.ChipSeverity = Severity.Normal;
     }
 
@@ -220,8 +220,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private static string SystemSummary() {
-      return (Environment.OSVersion.Version.Build >= 22000 ? "Windows 11" : "Windows") +
-        "  ·  " + Environment.ProcessorCount + " logical processors";
+      return TrF("{0}  ·  {1} logical processors",
+        Environment.OSVersion.Version.Build >= 22000 ? "Windows 11" : "Windows", Environment.ProcessorCount);
     }
 
     private void UpdateHeader() {
@@ -239,14 +239,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       (int Count, Severity Severity) alerts = AlertStatus?.Invoke() ?? (0, Severity.Normal);
       header.ChipClickable = alerts.Count > 0;
       if (alerts.Count > 0) {
-        header.Chip = alerts.Count == 1 ? "1 alert"
-          : alerts.Count.ToString(CultureInfo.CurrentCulture) + " alerts";
+        header.Chip = TrN(alerts.Count, "1 alert", "{0} alerts");
         header.ChipSeverity = alerts.Severity;
         header.NoteChipChanged();
         return;
       }
       bool deep = HardwareAccess.Tier == AccessTier.Deep;
-      header.Chip = deep ? "Full sensor access" : "Basic sensor access";
+      header.Chip = deep ? Tr("Full sensor access") : Tr("Basic sensor access");
       header.ChipSeverity = deep ? Severity.Normal : Severity.Warm;
       header.NoteChipChanged();
     }
@@ -711,14 +710,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       model.HeroSeverity = severity;
       model.Trend = Trend(trend);
       model.TrendSensor = trend;
-      model.TrendLabel = "Last 5 minutes";
+      model.TrendLabel = Tr("Last 5 minutes");
     }
 
     /// <summary>"  ·  estimated" or "  ·  calibrated" after a hero's label; empty for a measured reading.</summary>
     private static string SourceSuffix(ISensor? sensor) {
       switch (sensor?.Source) {
-        case SensorSource.Estimated: return "  ·  estimated";
-        case SensorSource.Calibrated: return "  ·  calibrated";
+        case SensorSource.Estimated: return Tr("  ·  estimated");
+        case SensorSource.Calibrated: return Tr("  ·  calibrated");
         default: return "";
       }
     }
@@ -752,13 +751,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
       model.HeroSeverity = severity;
       model.Trend = Trend(trend);
       model.TrendSensor = trend;
-      model.TrendLabel = "Last 5 minutes";
+      model.TrendLabel = Tr("Last 5 minutes");
     }
 
     private static string AccessNote(string what) {
       return HardwareAccess.Tier == AccessTier.Deep
-        ? what + " are not available on this hardware."
-        : what + " need full sensor access. Set it up in Settings › Hardware access.";
+        ? TrF("{0} are not available on this hardware.", what)
+        : TrF("{0} need full sensor access. Set it up in Settings › Hardware access.", what);
     }
 
     // ---- cards -----------------------------------------------------------------------
@@ -769,7 +768,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       int cores = sensors.Count(s => s.SensorType == SensorType.Load &&
         !string.Equals(s.DefaultName, "CPU Total", StringComparison.OrdinalIgnoreCase));
-      model.Subtitle = cores > 0 ? "Processor  ·  " + cores + " cores" : "Processor";
+      model.Subtitle = cores > 0 ? TrN(cores, "Processor  ·  {0} cores", "Processor  ·  {0} cores") : Tr("Processor");
       if (cpu is IHardwareSpecs facts) {
         try {
           string? architecture = facts.GetSpecs()
@@ -798,29 +797,29 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Severity Heat(float? value) => AtLeast(value, tjMax - 20, tjMax - 10);
 
         SetHero(model, hero.Value,
-          package != null ? "Package temperature" : hero.Name + " temperature",
+          package != null ? Tr("Package temperature") : TrF("{0} temperature", hero.Name),
           Heat(hero.Value), hero);
         SetScale(model, 20, tjMax, tjMax - 20, tjMax - 10);
-        model.Metrics.Add(new CardMetric("Load", Percent(total?.Value),
+        model.Metrics.Add(new CardMetric(Tr("Load"), Percent(total?.Value),
           fraction: total?.Value / 100));
-        model.Metrics.Add(FromSensor("Power", Watts(power?.Value), power));
+        model.Metrics.Add(FromSensor(Tr("Power"), Watts(power?.Value), power));
         if (hottest != null)
-          model.Metrics.Add(new CardMetric("Hottest core", Temperature(hottest.Value),
+          model.Metrics.Add(new CardMetric(Tr("Hottest core"), Temperature(hottest.Value),
             Heat(hottest.Value)));
-        model.Metrics.Add(new CardMetric("Peak this session", Temperature(hero.Max),
+        model.Metrics.Add(new CardMetric(Tr("Peak this session"), Temperature(hero.Max),
           Heat(hero.Max)));
       } else {
-        SetHeroPercent(model, total?.Value, "Total load",
+        SetHeroPercent(model, total?.Value, Tr("Total load"),
           AtLeast(total?.Value, 85, 97), total);
         ISensor? fastest = sensors
           .Where(s => s.SensorType == SensorType.Clock && HasValue(s) &&
             !Contains(s.DefaultName, "Bus"))
           .OrderByDescending(s => s.Value).FirstOrDefault();
-        model.Metrics.Add(new CardMetric("Fastest core", fastest?.Value != null
+        model.Metrics.Add(new CardMetric(Tr("Fastest core"), fastest?.Value != null
           ? (fastest.Value.Value / 1000).ToString("F2", CultureInfo.CurrentCulture) + " GHz"
           : "–"));
-        model.Metrics.Add(new CardMetric("Peak load", Percent(total?.Max)));
-        model.Note = AccessNote("Temperatures and power");
+        model.Metrics.Add(new CardMetric(Tr("Peak load"), Percent(total?.Max)));
+        model.Note = AccessNote(Tr("Temperatures and power"));
       }
       return model;
     }
@@ -849,28 +848,28 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       model.Subtitle = HasValue(memoryTotal)
-        ? "Graphics  ·  " + Megabytes(memoryTotal!.Value) : "Graphics";
+        ? TrF("Graphics  ·  {0}", Megabytes(memoryTotal!.Value)) : Tr("Graphics");
 
       Severity Heat(float? value) => AtLeast(value, 75, 83);
       if (HasValue(temperature)) {
-        SetHero(model, temperature!.Value, "Core temperature", Heat(temperature.Value),
+        SetHero(model, temperature!.Value, Tr("Core temperature"), Heat(temperature.Value),
           temperature);
         // Most GPUs begin to slow down in the low 90s; the zones follow Heat.
         SetScale(model, 20, 95, 75, 83);
       }
       else
-        SetHeroPercent(model, load?.Value, "Core load", Severity.Normal, load);
+        SetHeroPercent(model, load?.Value, Tr("Core load"), Severity.Normal, load);
 
-      model.Metrics.Add(new CardMetric("Load", Percent(load?.Value),
+      model.Metrics.Add(new CardMetric(Tr("Load"), Percent(load?.Value),
         fraction: load?.Value / 100));
       // Integrated graphics have no fan and often no power reading: leave
       // the cell out rather than showing a dash that reads as a fault.
       if (sensors.Exists(s => s.SensorType == SensorType.Power))
-        model.Metrics.Add(FromSensor("Power", Watts(power?.Value), power));
+        model.Metrics.Add(FromSensor(Tr("Power"), Watts(power?.Value), power));
       if (sensors.Exists(s => s.SensorType == SensorType.Fan))
-        model.Metrics.Add(new CardMetric("Fan", Rpm(fan?.Value)));
+        model.Metrics.Add(new CardMetric(Tr("Fan"), Rpm(fan?.Value)));
       if (HasValue(memoryUsed) && HasValue(memoryTotal) && memoryTotal!.Value > 0)
-        model.Metrics.Add(new CardMetric("Video memory",
+        model.Metrics.Add(new CardMetric(Tr("Video memory"),
           MegabytesOf(memoryUsed!.Value, memoryTotal.Value!.Value),
           fraction: memoryUsed.Value / memoryTotal.Value));
       AddEngineRows(model, sensors); // OverviewPanel.Devices.cs
@@ -887,16 +886,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ISensor? virtualLoad = Find(sensors, SensorType.Load, "Virtual Memory");
 
       model.Subtitle = HasValue(used) && HasValue(available)
-        ? "Memory  ·  " + Gigabytes(used!.Value + available!.Value) + " usable"
-        : "Memory";
+        ? TrF("Memory  ·  {0} usable", Gigabytes(used!.Value + available!.Value))
+        : Tr("Memory");
       if (modules.Count > 0)
-        model.Subtitle += "  ·  " + (modules.Count == 1 ? "1 module"
-          : modules.Count.ToString(CultureInfo.CurrentCulture) + " modules");
+        model.Subtitle += "  ·  " + TrN(modules.Count, "1 module", "{0} modules");
       if (load != null || modules.Count == 0) {
-        SetHeroPercent(model, load?.Value, "In use", AtLeast(load?.Value, 80, 90), load);
-        model.Metrics.Add(new CardMetric("Used", Gigabytes(used?.Value)));
-        model.Metrics.Add(new CardMetric("Available", Gigabytes(available?.Value)));
-        model.Metrics.Add(new CardMetric("Virtual memory", Percent(virtualLoad?.Value),
+        SetHeroPercent(model, load?.Value, Tr("In use"), AtLeast(load?.Value, 80, 90), load);
+        model.Metrics.Add(new CardMetric(Tr("Used"), Gigabytes(used?.Value)));
+        model.Metrics.Add(new CardMetric(Tr("Available"), Gigabytes(available?.Value)));
+        model.Metrics.Add(new CardMetric(Tr("Virtual memory"), Percent(virtualLoad?.Value),
           AtLeast(virtualLoad?.Value, 80, 90), virtualLoad?.Value / 100));
       }
       AddModuleRows(model, modules, load == null); // OverviewPanel.Layout.cs
@@ -921,7 +919,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<ISensor> sensors = AllSensors(board).ToList();
       CardModel model = new CardModel { Badge = "MB", Title = board.Name };
       string chips = string.Join(", ", board.SubHardware.Select(h => h.Name));
-      model.Subtitle = chips.Length > 0 ? "Motherboard  ·  " + chips : "Motherboard";
+      model.Subtitle = chips.Length > 0 ? TrF("Motherboard  ·  {0}", chips) : Tr("Motherboard");
 
       List<ISensor> temperatures = sensors
         .Where(s => s.SensorType == SensorType.Temperature && HasValue(s))
@@ -935,21 +933,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
           !s.IsDefaultHidden).ToList();
 
       if (temperatures.Count == 0 && fans.Count == 0 && voltages.Count == 0) {
-        model.Note = AccessNote("Fans, voltages and board temperatures");
+        model.Note = AccessNote(Tr("Fans, voltages and board temperatures"));
         return model;
       }
 
       Severity Heat(float? value) => AtLeast(value, 70, 85);
       if (temperatures.Count > 0) {
         ISensor hottest = temperatures[0];
-        SetHero(model, hottest.Value, "Hottest  ·  " + hottest.Name,
+        SetHero(model, hottest.Value, TrF("Hottest  ·  {0}", hottest.Name),
           Heat(hottest.Value), hottest);
         foreach (ISensor temperature in temperatures.Skip(1).Take(3))
           model.Metrics.Add(new CardMetric(temperature.Name,
             Temperature(temperature.Value), Heat(temperature.Value)));
       } else {
         model.HeroNumber = fans.Count;
-        model.HeroLabel = "Fans detected";
+        model.HeroLabel = Tr("Fans detected");
       }
 
       foreach (ISensor fan in fans.Take(6))
@@ -982,8 +980,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         .Where(h => h.HardwareType == HardwareType.HDD).ToList();
       CardModel model = new CardModel {
         Badge = "SSD",
-        Title = "Storage",
-        Subtitle = drives.Count == 1 ? "1 drive" : drives.Count + " drives"
+        Title = Tr("Storage"),
+        Subtitle = TrN(drives.Count, "1 drive", "{0} drives")
       };
 
       Severity Heat(float? value) => AtLeast(value, 60, 70);
@@ -1007,9 +1005,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (HasValue(temperature))
           parts.Add(Temperature(temperature!.Value));
         if (HasValue(life))
-          parts.Add(Percent(life!.Value) + " life");
+          parts.Add(TrF("{0} life", Percent(life!.Value)));
         if (HasValue(used))
-          parts.Add(Percent(used!.Value) + " full");
+          parts.Add(TrF("{0} full", Percent(used!.Value)));
 
         Severity lifeSeverity = !HasValue(life) ? Severity.Normal
           : life!.Value <= 10 ? Severity.Hot
@@ -1026,11 +1024,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       if (hottest != null) {
-        SetHero(model, hottest.Value, "Hottest  ·  " + hottestDrive!.Name,
+        SetHero(model, hottest.Value, TrF("Hottest  ·  {0}", hottestDrive!.Name),
           Heat(hottest.Value), hottest);
       } else {
         model.HeroNumber = drives.Count;
-        model.HeroLabel = "Drives";
+        model.HeroLabel = Tr("Drives");
       }
       return model;
     }
@@ -1041,7 +1039,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       CardModel model = new CardModel {
         Badge = power ? "PWR" : "FAN",
         Title = hardware.Name,
-        Subtitle = power ? "Power monitor" : "Fan controller"
+        Subtitle = power ? Tr("Power monitor") : Tr("Fan controller")
       };
       ISensor? temperature = sensors.FirstOrDefault(s =>
         s.SensorType == SensorType.Temperature && HasValue(s));
@@ -1059,8 +1057,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
-    private const string DetailsText = "More info";
-    private const string ExportText = "Export for AI";
+    private static string DetailsText => Tr("More info");
+    private static string ExportText => Tr("Export for AI");
     private const float EntranceSeconds = 0.55f;
 
     private Theme theme = Theme.Current;
@@ -1324,7 +1322,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float left = chipRight > 0 ? chipRight + S(8) : margin + subtitleSize.Width + S(14);
         if (left + S(24) + size.Width + dot > chipLimit) {
           // Too long for a narrow window: the short form still says where to look.
-          text = Theme.Caption("Cooling") + "  ›";
+          text = Theme.Caption(Tr("Cooling")) + "  ›";
           size = TextRenderer.MeasureText(text, chipFont, Size.Empty, Flags);
         }
         RectangleF chip = new RectangleF(left, rowY, S(8) + dot + S(7) + size.Width + S(9), chipFont.Height + S(8));

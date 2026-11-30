@@ -188,7 +188,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Arrange();
         indicatorLeft.Set(bounds[current].Left);
         indicatorWidth.Set(bounds[current].Width);
-        AccessibleDescription = "Step " + (current + 1) + " of " + steps.Length + ": " + steps[current];
+        AccessibleDescription = TrF("Step {0} of {1}: {2}", current + 1, steps.Length, steps[current]);
         Invalidate();
       }
     }
