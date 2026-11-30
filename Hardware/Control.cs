@@ -52,9 +52,40 @@ namespace OpenHardwareMonitor.Hardware {
       }
 
       // With fan control off, a fixed speed saved in an earlier session is
-      // not applied when the hardware opens. The saved setting is kept.
-      if (this.mode == ControlMode.Software && !FanControlSettings.IsEnabled(settings))
+      // not applied when the hardware opens. The saved setting is kept, and
+      // applied by ResumeHeld when a fan safety pause ends.
+      if (this.mode == ControlMode.Software && !FanControlSettings.IsEnabled(settings)) {
         this.mode = ControlMode.Undefined;
+        heldSoftware = true;
+      }
+    }
+
+    private bool heldSoftware;
+
+    /// <summary>A saved fixed speed is waiting for a fan safety pause to end.</summary>
+    internal bool HeldSoftware {
+      get { return heldSoftware; }
+    }
+
+    /// <summary>
+    /// A fan safety pause (FanSafetyHold): hands a fixed speed back to the
+    /// hardware without saving that, so the saved fixed speed stays.
+    /// </summary>
+    internal void HoldForSafety() {
+      if (mode != ControlMode.Software)
+        return;
+      heldSoftware = true;
+      mode = ControlMode.Default;
+      ControlModeChanged?.Invoke(this);
+    }
+
+    /// <summary>Applies a fixed speed held by a fan safety pause again (when fan control is on).</summary>
+    internal void ResumeHeld() {
+      if (!heldSoftware || !FanControlSettings.IsEnabled(settings))
+        return;
+      heldSoftware = false;
+      if (mode != ControlMode.Software)
+        SetSoftware(softwareValue);
     }
 
     public Identifier Identifier {
@@ -95,6 +126,7 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     public void SetDefault() {
+      heldSoftware = false;
       ControlMode = ControlMode.Default;
     }
 
@@ -113,6 +145,7 @@ namespace OpenHardwareMonitor.Hardware {
     public void SetSoftware(float value) {
       if (!FanControlSettings.IsEnabled(settings))
         return;
+      heldSoftware = false;
       if (mode != ControlMode.Software) {
         // Store the value before switching mode. The mode change applies
         // SoftwareValue, so switching first briefly commanded the previous

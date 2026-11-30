@@ -20,7 +20,7 @@ using System.Text;
 
 namespace OpenHardwareMonitor.Hardware.LPC {
 
-  internal class F718XX : ISuperIO {
+  internal class F718XX : ISuperIO, ISuperIODefaults {
     private readonly IPortAccess io;
     private readonly ushort address;
     private readonly bool hasFanPwmEnable;
@@ -66,6 +66,28 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
     public void WriteGPIO(int index, byte value)
     { }
+
+    // ---- ISuperIODefaults -------------------------------------------------
+    // Which saved states are automatic is not verified for this chip, so no
+    // state is handed over: the fan watchdog sets such a fan to full speed
+    // instead, and only forgetting is supported.
+
+    public byte[] GetSavedDefault(int index) {
+      return null;
+    }
+
+    public bool IsSafeDefault(int index, byte[] state) {
+      return false;
+    }
+
+    public bool LoadSavedDefault(int index, byte[] state) {
+      return false;
+    }
+
+    public void ForgetSavedDefault(int index) {
+      if (index >= 0 && index < restoreDefaultFanPwmControlRequired.Length)
+        restoreDefaultFanPwmControlRequired[index] = false;
+    }
 
     public void SetControl(int index, byte? value) {
       if (index < 0 || index >= Controls.Length)

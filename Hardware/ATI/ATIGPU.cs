@@ -18,7 +18,7 @@ using System.Text;
 using OpenHardwareMonitor.Hardware.Gpu;
 
 namespace OpenHardwareMonitor.Hardware.ATI {
-  internal sealed class ATIGPU : Hardware {
+  internal sealed class ATIGPU : Hardware, FanSafety.IFanRestorable {
 
     private readonly int adapterIndex;
     private readonly int busNumber;
@@ -319,6 +319,29 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         default:
           return;
       }
+    }
+
+
+    // ---- IFanRestorable: the fan watchdog and the start after a crash -------
+    // The driver keeps a manual level after the process that set it is gone,
+    // so a crash used to leave the fan there until the next reboot.
+
+    FanSafety.FanRestoreRecord FanSafety.IFanRestorable.CaptureRestore(ISensor controlSensor) {
+      return new FanSafety.FanRestoreRecord(controlSensor.Identifier.ToString(),
+        FanSafety.FanRestoreKind.Amd, "", null);
+    }
+
+    FanSafety.FanRestoreResult FanSafety.IFanRestorable.Restore(ISensor controlSensor,
+      FanSafety.FanRestoreRecord record, bool handBack)
+    {
+      if (record.Kind != FanSafety.FanRestoreKind.Amd)
+        return FanSafety.FanRestoreResult.Mismatch;
+      if (fanControl == null)
+        return FanSafety.FanRestoreResult.Unsupported;
+      if (!handBack)
+        return FanSafety.FanRestoreResult.StateLoaded;
+      SetDefaultFanSpeed();
+      return FanSafety.FanRestoreResult.Restored;
     }
 
     private void SetDefaultFanSpeed() {

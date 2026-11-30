@@ -27,6 +27,9 @@ namespace OpenHardwareMonitor.Hardware {
       // Safe mode writes no fan speed this session; the saved choice is kept.
       if (Maintenance.SafeMode.IsActive)
         return false;
+      // Paused after a crash or a hang (FanSafety.FanSafetyHold); the same.
+      if (FanSafety.FanSafetyHold.IsActive)
+        return false;
       return settings.GetValue(EnabledKey, "true") != "false";
     }
 

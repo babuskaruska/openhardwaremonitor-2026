@@ -35,6 +35,15 @@ namespace OpenHardwareMonitor.Hardware.LPC {
     void Restore();
   }
 
+  /// <summary>
+  /// Whether the controller was enabled before this process first changed it
+  /// (null while unknown), so the fan watchdog can restore it from another
+  /// process (see ISuperIODefaults).
+  /// </summary>
+  internal interface IGigabyteInitialState {
+    bool? InitialEnabled { get; }
+  }
+
   internal static class GigabyteController {
 
     /// <summary>
@@ -166,7 +175,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
   /// The Gigabyte controller reached through the ISA bridge (Intel and AMD
   /// boards).
   /// </summary>
-  internal sealed class IsaBridgeGigabyteController : IGigabyteController {
+  internal sealed class IsaBridgeGigabyteController : IGigabyteController, IGigabyteInitialState {
 
     private const int SecondSuperIo = 1;
     internal const int ControllerEnableRegister = 0x47;
@@ -254,6 +263,10 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         if (entered)
           ExitMmio(isaBridgeEc);
       }
+    }
+
+    public bool? InitialEnabled {
+      get { return restoreEnabled; }
     }
 
     public void Restore() {
