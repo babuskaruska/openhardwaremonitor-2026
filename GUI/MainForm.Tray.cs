@@ -62,6 +62,8 @@ namespace OpenHardwareMonitor.GUI {
 
       // A backup restored at this start is announced once the window runs.
       System.Threading.SynchronizationContext.Current?.Post(_ => AnnounceRestore(), null);
+      // So are fans handed back after a session that ended badly.
+      System.Threading.SynchronizationContext.Current?.Post(_ => AnnounceFanStartup(), null);
     }
 
     private void UpdateTrayPauseItem() {

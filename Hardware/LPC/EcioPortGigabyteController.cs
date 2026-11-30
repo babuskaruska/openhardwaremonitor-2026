@@ -111,7 +111,7 @@ namespace OpenHardwareMonitor.Hardware.LPC {
   /// The Gigabyte controller reached through the IT879xE ECIO mailbox (AMD
   /// boards).
   /// </summary>
-  internal sealed class EcioPortGigabyteController : IGigabyteController {
+  internal sealed class EcioPortGigabyteController : IGigabyteController, IGigabyteInitialState {
     private const ushort ControllerVersionOffset = 0x00;
     private const ushort ControllerEnableRegister = 0x47;
     private const ushort ControllerFanControlArea = 0x900;
@@ -154,6 +154,10 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         current = enabled;
       }
       return true;
+    }
+
+    public bool? InitialEnabled {
+      get { return initialState; }
     }
 
     public void Restore() {

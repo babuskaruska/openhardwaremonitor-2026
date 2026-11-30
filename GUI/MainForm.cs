@@ -163,6 +163,8 @@ namespace OpenHardwareMonitor.GUI {
       // reaches FormClosed.
       fanCurves = new FanCurveController(computer, settings);
       AppDomain.CurrentDomain.ProcessExit += delegate { fanCurves.Release(); };
+      // The watchdog that hands the fans back if this process dies or hangs.
+      InitializeFanSafety(); // MainForm.FanSafety.cs
 
       InitializeSensorColumns(); // MainForm.SensorCustomization.cs
       InitializeModernInterface();
@@ -401,6 +403,7 @@ namespace OpenHardwareMonitor.GUI {
         poller.RunLocked(() => {
           fanCurves.Release();
           computer.Close();
+          fanSafety?.EndClean();
         });
         SaveConfiguration();
         if (runWebServer.Value) 
@@ -579,6 +582,7 @@ namespace OpenHardwareMonitor.GUI {
       poller.RunLocked(() => {
         fanCurves.Release();
         computer.Close();
+        fanSafety?.EndClean();
       });
       SaveConfiguration();
       if (runWebServer.Value)

@@ -27,9 +27,15 @@ namespace OpenHardwareMonitor.Hardware {
   ///  1. The commanded duty is clamped to the control's own minimum and maximum,
   ///     and a non-zero duty is never below the calibrated minimum that keeps
   ///     the fan turning (or the duty that starts it, when it may be stopped).
-  ///  2. If the source sensor stops reporting for <see cref="LostSourceTicks"/>
-  ///     consecutive updates, control is handed back to the hardware rather than
-  ///     holding whatever duty the last reading produced.
+  ///  2. If the source sensor stops reporting (no value, not a number, or
+  ///     gone) for <see cref="LostSourceSeconds"/> seconds and at least
+  ///     <see cref="LostSourceTicks"/> updates, the fan goes to a safe duty
+  ///     rather than holding whatever duty the last reading produced: a
+  ///     graphics card fan back to the driver's automatic control (the driver
+  ///     reads its own temperature), every other fan - processor, pump, case -
+  ///     to full speed. <see cref="SourceLost"/> tells the window once; when
+  ///     the sensor reports again the curve takes over and
+  ///     <see cref="SourceRecovered"/> says so.
   ///  3. If the temperature a curve follows runs away - a processor within
   ///     <see cref="CpuRunawayMargin"/> °C of its TjMax, a graphics card at
   ///     <see cref="GpuRunawayCelsius"/> °C (hot spot and memory
@@ -50,7 +56,11 @@ namespace OpenHardwareMonitor.Hardware {
   /// </summary>
   public sealed class FanCurveController {
 
-    public const int LostSourceTicks = 5;
+    /// <summary>How long a curve's sensor may be missing before its fan goes to a safe duty.</summary>
+    public const double LostSourceSeconds = 5;
+
+    /// <summary>And in at least this many updates, so a single slow update is not a loss.</summary>
+    public const int LostSourceTicks = 2;
 
     /// <summary>Degrees below TjMax at which a processor temperature counts as running away.</summary>
     public const float CpuRunawayMargin = 3;
@@ -73,6 +83,12 @@ namespace OpenHardwareMonitor.Hardware {
     /// </summary>
     public event EventHandler<FanRunawayEventArgs>? Overheated;
 
+    /// <summary>Raised on the sensor thread, once per loss, when a curve's sensor stopped reporting and its fan went to a safe duty.</summary>
+    public event EventHandler<FanSourceLostEventArgs>? SourceLost;
+
+    /// <summary>Raised on the sensor thread when that sensor reports again and the curve takes over.</summary>
+    public event EventHandler<FanSourceLostEventArgs>? SourceRecovered;
+
     /// <summary>The clock for <see cref="RunawaySeconds"/>; tests replace it.</summary>
     internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
 
@@ -94,7 +110,9 @@ namespace OpenHardwareMonitor.Hardware {
       public FanCurve Curve;
       public readonly FanCurveState State = new FanCurveState();
       public int MissingTicks;
+      public DateTime? MissingSinceUtc;
       public bool FailedSafe;
+      public bool FailedSafeAtFullSpeed;
       public IControl? DrivenControl;
       public DateTime? HotSinceUtc;
       public bool Overheated;
@@ -234,6 +252,7 @@ namespace OpenHardwareMonitor.Hardware {
             // Detection owns this fan for now; start afresh when it hands back.
             entry.State.Reset();
             entry.MissingTicks = 0;
+            entry.MissingSinceUtc = null;
             continue;
           }
 
@@ -241,26 +260,23 @@ namespace OpenHardwareMonitor.Hardware {
           if (index.TryGet(entry.Curve.SourceSensorIdentifier, out ISensor? source) &&
             source != null)
             temperature = source.Value;
+          if (FanSafety.FanSafetyDebug.IsSourceLossActive(Clock()))
+            temperature = null;
 
           if (!temperature.HasValue || !float.IsFinite(temperature.Value)) {
-            entry.MissingTicks++;
-            if (entry.MissingTicks >= LostSourceTicks && !entry.FailedSafe) {
-              control.SetDefault();
-              entry.FailedSafe = true;
-              entry.DrivenControl = null;
-              entry.State.Reset();
-              Maintenance.ApplicationLog.Warning("Fan curve fail-safe: " + pair.Key +
-                " returned to automatic control because " +
-                entry.Curve.SourceSensorIdentifier + " stopped reporting.");
-            }
+            GuardLostSource(pair.Key, entry, controlSensor, control);
             continue;
           }
 
-          if (entry.FailedSafe)
+          if (entry.FailedSafe) {
             Maintenance.ApplicationLog.Info("Fan curve resumed: " + pair.Key +
               " follows " + entry.Curve.SourceSensorIdentifier + " again.");
+            RaiseSource(SourceRecovered, pair.Key, controlSensor, entry, entry.FailedSafeAtFullSpeed);
+          }
           entry.MissingTicks = 0;
+          entry.MissingSinceUtc = null;
           entry.FailedSafe = false;
+          entry.FailedSafeAtFullSpeed = false;
 
           if (GuardRunaway(pair.Key, entry, control, source!, temperature.Value))
             continue;
@@ -282,6 +298,76 @@ namespace OpenHardwareMonitor.Hardware {
 
           entry.DrivenControl = control;
         }
+      }
+    }
+
+    /// <summary>
+    /// Whether a fan whose curve lost its sensor goes back to the hardware's
+    /// automatic control rather than full speed: graphics card fans, whose
+    /// driver reads the card's own temperature.
+    /// </summary>
+    internal static bool LostSourceGoesAutomatic(ISensor controlSensor) {
+      HardwareType? type = null;
+      try {
+        type = controlSensor.Hardware?.HardwareType;
+      } catch (Exception) {
+      }
+      return type == HardwareType.GpuNvidia || type == HardwareType.GpuAti || type == HardwareType.GpuIntel;
+    }
+
+    /// <summary>The source sensor gave no usable value this update (see the class summary). Under the lock.</summary>
+    private void GuardLostSource(string id, Entry entry, ISensor controlSensor, IControl control) {
+      DateTime now = Clock();
+      entry.MissingTicks++;
+      entry.MissingSinceUtc ??= now;
+      if (entry.FailedSafe) {
+        // Keep it at full speed (written again only if something changed it).
+        if (entry.FailedSafeAtFullSpeed &&
+          (control.ControlMode != ControlMode.Software || control.SoftwareValue < control.MaxSoftwareValue - 0.5f)) {
+          control.SetSoftware(control.MaxSoftwareValue);
+          entry.DrivenControl = control;
+        }
+        return;
+      }
+      if (entry.MissingTicks < LostSourceTicks ||
+        (now - entry.MissingSinceUtc.Value).TotalSeconds < LostSourceSeconds)
+        return;
+
+      entry.FailedSafe = true;
+      entry.State.Reset();
+      entry.HotSinceUtc = null;
+      entry.Overheated = false;
+      if (LostSourceGoesAutomatic(controlSensor)) {
+        entry.FailedSafeAtFullSpeed = false;
+        control.SetDefault();
+        entry.DrivenControl = null;
+        Maintenance.ApplicationLog.Warning("Fan curve fail-safe: " + id +
+          " returned to automatic control because " + entry.Curve.SourceSensorIdentifier +
+          " stopped reporting.");
+      } else {
+        entry.FailedSafeAtFullSpeed = true;
+        control.SetSoftware(control.MaxSoftwareValue);
+        entry.DrivenControl = control;
+        Maintenance.ApplicationLog.Warning("Fan curve fail-safe: " + id +
+          " went to full speed because " + entry.Curve.SourceSensorIdentifier +
+          " stopped reporting.");
+      }
+      RaiseSource(SourceLost, id, controlSensor, entry, entry.FailedSafeAtFullSpeed);
+    }
+
+    private void RaiseSource(EventHandler<FanSourceLostEventArgs>? handler, string id, ISensor controlSensor,
+      Entry entry, bool fullSpeed) {
+      if (handler == null)
+        return;
+      string sourceName = entry.Curve.SourceSensorIdentifier;
+      if (index.TryGet(entry.Curve.SourceSensorIdentifier, out ISensor? source) && source != null &&
+        !string.IsNullOrEmpty(source.Name))
+        sourceName = source.Name;
+      try {
+        handler(this, new FanSourceLostEventArgs(id, controlSensor.Name ?? id,
+          entry.Curve.SourceSensorIdentifier, sourceName, fullSpeed));
+      } catch (Exception ex) {
+        Maintenance.ApplicationLog.Warning("A fan safety notice failed: " + ex.Message);
       }
     }
 
@@ -403,6 +489,10 @@ namespace OpenHardwareMonitor.Hardware {
           entry.State.Reset();
           entry.HotSinceUtc = null;
           entry.Overheated = false;
+          entry.FailedSafe = false;
+          entry.FailedSafeAtFullSpeed = false;
+          entry.MissingTicks = 0;
+          entry.MissingSinceUtc = null;
           if (control == null)
             continue;
           try {
@@ -413,6 +503,26 @@ namespace OpenHardwareMonitor.Hardware {
         }
       }
     }
+  }
+
+  /// <summary>A curve whose sensor stopped reporting (or reports again); see <see cref="FanCurveController"/>.</summary>
+  public sealed class FanSourceLostEventArgs : EventArgs {
+    public FanSourceLostEventArgs(string controlIdentifier, string fanName, string sourceIdentifier,
+      string sourceName, bool fullSpeed) {
+      ControlIdentifier = controlIdentifier;
+      FanName = fanName;
+      SourceIdentifier = sourceIdentifier;
+      SourceName = sourceName;
+      FullSpeed = fullSpeed;
+    }
+
+    public string ControlIdentifier { get; }
+    public string FanName { get; }
+    public string SourceIdentifier { get; }
+    public string SourceName { get; }
+
+    /// <summary>True when the fan went to full speed, false when it went back to automatic control.</summary>
+    public bool FullSpeed { get; }
   }
 
   /// <summary>A fan sent to full speed by the run-away rule of <see cref="FanCurveController"/>.</summary>

@@ -122,8 +122,14 @@ namespace OpenHardwareMonitor.GUI {
     /// </summary>
     private void CreateSensorPoller() {
       UiThread.Initialize();
-      poller = new SensorPoller(computer, this, PollOnSensorThread, RefreshAfterPoll,
-        () => computer.Open());
+      poller = new SensorPoller(computer, this, PollOnSensorThread, RefreshAfterPoll, () => {
+        try {
+          computer.Open();
+        } finally {
+          // Fans a crashed session left under control, before anything drives them.
+          RestoreFansAfterOpen(); // MainForm.FanSafety.cs
+        }
+      });
     }
 
     private void StartSensorPolling() {
@@ -140,7 +146,9 @@ namespace OpenHardwareMonitor.GUI {
     /// fan curves, and the other way round.
     /// </summary>
     private void PollOnSensorThread() {
+      try { fanSafety?.BeforeFanUpdate(); } catch (Exception ex) { NonFatalErrors.Report("Fan watchdog", ex); }
       try { fanCurves.Update(); } catch (Exception ex) { NonFatalErrors.Report("Fan curves", ex); }
+      try { fanSafety?.AfterFanUpdate(poller.IntervalMilliseconds); } catch (Exception ex) { NonFatalErrors.Report("Fan watchdog", ex); }
       try { alerts.Update(); } catch (Exception ex) { NonFatalErrors.Report("Alerts", ex); }
       try { recorder?.Tick(); } catch (Exception ex) { NonFatalErrors.Report("Recording", ex); }
       try { coolingHealth?.Sample(); } catch (Exception ex) { NonFatalErrors.Report("Cooling health", ex); }
@@ -156,6 +164,8 @@ namespace OpenHardwareMonitor.GUI {
       }
       if (delayCount < 4)
         delayCount++;
+      // Only with --debug-freeze-sensor-thread-after (a fan watchdog test).
+      Hardware.FanSafety.FanSafetyDebug.FreezeIfDue();
     }
 
     /// <summary>

@@ -18,7 +18,7 @@ using System.Threading;
 using OpenHardwareMonitor.Hardware.Gpu;
 
 namespace OpenHardwareMonitor.Hardware.Nvidia {
-  internal class NvidiaGPU : Hardware, IThreadPoolWorkItem {
+  internal class NvidiaGPU : Hardware, IThreadPoolWorkItem, FanSafety.IFanRestorable {
 
     private readonly int adapterIndex;
     private readonly NvPhysicalGpuHandle handle;
@@ -896,6 +896,28 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
           SoftwareControlValueChanged(control);
           break;
       }
+    }
+
+    // ---- IFanRestorable: the fan watchdog and the start after a crash -------
+    // The driver keeps a manual level after the process that set it is gone,
+    // so a crash used to leave the fan there until the next reboot.
+
+    FanSafety.FanRestoreRecord FanSafety.IFanRestorable.CaptureRestore(ISensor controlSensor) {
+      return new FanSafety.FanRestoreRecord(controlSensor.Identifier.ToString(),
+        FanSafety.FanRestoreKind.Nvidia, "", null);
+    }
+
+    FanSafety.FanRestoreResult FanSafety.IFanRestorable.Restore(ISensor controlSensor,
+      FanSafety.FanRestoreRecord record, bool handBack)
+    {
+      if (record.Kind != FanSafety.FanRestoreKind.Nvidia)
+        return FanSafety.FanRestoreResult.Mismatch;
+      if (fanControl == null)
+        return FanSafety.FanRestoreResult.Unsupported;
+      if (!handBack)
+        return FanSafety.FanRestoreResult.StateLoaded;
+      SetDefaultFanSpeed();
+      return FanSafety.FanRestoreResult.Restored;
     }
 
     /// <summary>Hands the fans back to automatic driver control.</summary>

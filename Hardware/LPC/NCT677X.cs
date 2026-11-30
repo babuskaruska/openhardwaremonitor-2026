@@ -30,7 +30,7 @@ using System.Threading;
 
 namespace OpenHardwareMonitor.Hardware.LPC {
 
-  internal class NCT677X : ISuperIO {
+  internal class NCT677X : ISuperIO, ISuperIODefaults {
     // ReSharper disable InconsistentNaming
     private const ushort ADDRESS_REGISTER_OFFSET = 0x05;
     private const byte BANK_SELECT_REGISTER = 0x4E;
@@ -1420,6 +1420,57 @@ namespace OpenHardwareMonitor.Hardware.LPC {
 
         restoreDefaultFanControlRequired[index] = false;
       }
+    }
+
+    // ---- ISuperIODefaults -------------------------------------------------
+    // State: the saved mode (the whole register, or the channel's manual bit
+    // on the NCT6683D/86D/87D/87DR) and the saved PWM command.
+
+    public byte[] GetSavedDefault(int index) {
+      if (index < 0 || index >= restoreDefaultFanControlRequired.Length ||
+        !restoreDefaultFanControlRequired[index])
+        return null;
+      return new byte[] { initialFanControlMode[index], initialFanPwmCommand[index] };
+    }
+
+    public bool IsSafeDefault(int index, byte[] state) {
+      if (!isNuvotonVendor || state == null || state.Length != 2 || index < 0 ||
+        index >= restoreDefaultFanControlRequired.Length || index >= initialFanPwmCommand.Length)
+        return false;
+      bool automatic;
+      if (Chip is not Chip.NCT6683D and not Chip.NCT6686D and not Chip.NCT6687D and not Chip.NCT6687DR) {
+        // Bits 7-4 select the mode; 0 is manual.
+        automatic = (state[0] & 0xF0) != 0;
+      } else if (Chip is Chip.NCT6687DR) {
+        int bitPos = index < FAN_CONTROL_MODE_BIT.Length ? FAN_CONTROL_MODE_BIT[index] : -1;
+        if (bitPos < 0)
+          return false;
+        // Only the channel's own bit may be set; set means manual.
+        byte bitMask = (byte)(0x01 << bitPos);
+        if ((state[0] & ~bitMask) != 0)
+          return false;
+        automatic = (state[0] & bitMask) == 0;
+      } else {
+        byte bitMask = (byte)(0x01 << index);
+        if ((state[0] & ~bitMask) != 0)
+          return false;
+        automatic = (state[0] & bitMask) == 0;
+      }
+      return automatic || state[1] >= 0x80;
+    }
+
+    public bool LoadSavedDefault(int index, byte[] state) {
+      if (!IsSafeDefault(index, state))
+        return false;
+      initialFanControlMode[index] = state[0];
+      initialFanPwmCommand[index] = state[1];
+      restoreDefaultFanControlRequired[index] = true;
+      return true;
+    }
+
+    public void ForgetSavedDefault(int index) {
+      if (index >= 0 && index < restoreDefaultFanControlRequired.Length)
+        restoreDefaultFanControlRequired[index] = false;
     }
 
     private void DisableIOSpaceLock() {

@@ -24,7 +24,7 @@ using System.Text;
 using System;
 
 namespace OpenHardwareMonitor.Hardware.LPC {
-  internal class IT87XX : ISuperIO, IDisposable {
+  internal class IT87XX : ISuperIO, ISuperIODefaults, IDisposable {
 
     private const int MAX_FAN_HEADERS = 6;
 
@@ -206,9 +206,62 @@ namespace OpenHardwareMonitor.Hardware.LPC {
         // Hand the fans back to the Gigabyte controller once none is under
         // software control any more.
         if (gigabyteController != null &&
-          Array.TrueForAll(restoreDefaultFanPwmControlRequired, r => !r))
+          Array.TrueForAll(restoreDefaultFanPwmControlRequired, r => !r)) {
           gigabyteController.Restore();
+          // A state loaded from another process: this process never saw the
+          // controller enabled, so Restore alone would leave it off.
+          if (loadedGigabyteEnabled == true)
+            gigabyteController.Enable(true);
+          loadedGigabyteEnabled = null;
+        }
       }
+    }
+
+    // ---- ISuperIODefaults -------------------------------------------------
+    // State: FAN_PWM_CTRL, output mode enabled (0/1), FAN_PWM_CTRL_EXT, and
+    // the Gigabyte controller's first state (0 off, 1 on, 2 unknown).
+
+    private bool? loadedGigabyteEnabled;
+
+    public byte[] GetSavedDefault(int index) {
+      if (index < 0 || index >= restoreDefaultFanPwmControlRequired.Length ||
+        !restoreDefaultFanPwmControlRequired[index])
+        return null;
+      bool? gigabyte = (gigabyteController as IGigabyteInitialState)?.InitialEnabled;
+      return new byte[] {
+        initialFanPwmControl[index],
+        (byte)(index < 3 && initialFanOutputModeEnabled[index] ? 1 : 0),
+        initialFanPwmControlExt[index],
+        (byte)(gigabyte == null ? 2 : gigabyte.Value ? 1 : 0)
+      };
+    }
+
+    public bool IsSafeDefault(int index, byte[] state) {
+      if (state == null || state.Length != 4 || index < 0 || index >= controls.Length)
+        return false;
+      // Bit 7 set: automatic (SmartGuardian) mode.
+      if ((state[0] & 0x80) != 0)
+        return true;
+      int duty = hasExtReg ? state[2] : (state[0] & 0x7F) << 1;
+      return duty >= 0x80;
+    }
+
+    public bool LoadSavedDefault(int index, byte[] state) {
+      if (!IsSafeDefault(index, state))
+        return false;
+      initialFanPwmControl[index] = state[0];
+      if (index < 3)
+        initialFanOutputModeEnabled[index] = state[1] != 0;
+      initialFanPwmControlExt[index] = state[2];
+      if (state[3] < 2)
+        loadedGigabyteEnabled = state[3] == 1;
+      restoreDefaultFanPwmControlRequired[index] = true;
+      return true;
+    }
+
+    public void ForgetSavedDefault(int index) {
+      if (index >= 0 && index < restoreDefaultFanPwmControlRequired.Length)
+        restoreDefaultFanPwmControlRequired[index] = false;
     }
 
     public void SetControl(int index, byte? value) {
