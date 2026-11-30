@@ -78,6 +78,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>"Temperature history" in the readout of a part.</summary>
     public event EventHandler<ISensor>? HistoryRequested;
 
+    /// <summary>A new layout was set; the height may change.</summary>
+    public event EventHandler? LayoutChanged;
+
     /// <summary>"Cooling module" in the readout: a cooling health component id.</summary>
     public event EventHandler<string>? ModuleRequested;
 
@@ -115,6 +118,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       layoutWidth = -1;
       UpdateValues();
       Invalidate();
+      LayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Reads every part's sensors; repaints the parts that changed. UI thread, after a poll.</summary>
@@ -390,8 +394,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         r = ToScreen(part.Extra[0]);
         stacked = false;
       }
+      bool hatched = reading.State == HeatState.Warm || reading.State == HeatState.Hot;
       if (stacked) {
         int top = r.Top + (r.Height - codeSize.Height - valueSize.Height - S(2)) / 2;
+        if (hatched)
+          Plate(g, new Rectangle(r.Left + (r.Width - Math.Max(codeSize.Width, valueSize.Width)) / 2, top,
+            Math.Max(codeSize.Width, valueSize.Width), codeSize.Height + S(2) + valueSize.Height), fill);
         TextRenderer.DrawText(g, code, captionFont, new Point(r.Left + (r.Width - codeSize.Width) / 2, top),
           known ? theme.TextSecondary : theme.TextTertiary, Flags);
         TextRenderer.DrawText(g, value, figureFont, new Point(r.Left + (r.Width - valueSize.Width) / 2,
@@ -401,6 +409,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         int left = part.Kind == ThermalPartKind.Gpu ? r.Left + S(10) : r.Left + Math.Max(S(4), (r.Width - total) / 2);
         if (total > r.Width - S(6)) {
           // Too small for both: the number only.
+          if (hatched) {
+            Size small = TextRenderer.MeasureText(value, captionFont, Size.Empty, Flags);
+            Plate(g, new Rectangle(r.Left + (r.Width - small.Width) / 2, r.Top + (r.Height - small.Height) / 2,
+              small.Width, small.Height), fill);
+          }
           TextRenderer.DrawText(g, value, captionFont, r, ink, Flags | TextFormatFlags.HorizontalCenter |
             TextFormatFlags.VerticalCenter);
           return;
@@ -408,11 +421,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
         int midY = r.Top + r.Height / 2;
         if (part.Kind == ThermalPartKind.Gpu)
           midY = r.Top + Math.Max(S(12), (int)(22 * scale));
+        if (hatched)
+          Plate(g, new Rectangle(left, midY - valueSize.Height / 2, total, valueSize.Height), fill);
         TextRenderer.DrawText(g, code, captionFont, new Point(left, midY - codeSize.Height / 2),
           known ? theme.TextSecondary : theme.TextTertiary, Flags);
         TextRenderer.DrawText(g, value, figureFont, new Point(left + codeSize.Width + S(6), midY - valueSize.Height / 2),
           ink, Flags);
       }
+    }
+
+    /// <summary>A solid plate behind a label on a hatched part, so the pattern never crosses the text.</summary>
+    private void Plate(Graphics g, Rectangle text, Color fill) {
+      Rectangle plate = Rectangle.Inflate(text, S(4), S(1));
+      using (GraphicsPath path = Theme.RoundedRect(plate, S(Theme.RadiusSmall)))
+        g.FillPath(PaintCache.Brush(Theme.Blend(fill, theme.Surface, 0.6f)), path);
     }
 
     private void DrawShape(Graphics g, RectangleF design, Color fill, Color stroke, float width, HeatState state,

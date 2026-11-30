@@ -90,6 +90,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       viewPicker = new SegmentedControl { Items = new[] { "Modules", "Map" }, SelectedIndex = 0, AccessibleName = "View" };
       viewPicker.SelectedIndexChanged += delegate { ShowMap(viewPicker.SelectedIndex == 1); };
       map = new ThermalMapView { Visible = false };
+      map.LayoutChanged += delegate { LayoutContent(); };
       scroller.Controls.Add(viewPicker);
       scroller.Controls.Add(map);
       scroller.Controls.Add(stateCard);

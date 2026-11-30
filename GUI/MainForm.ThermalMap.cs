@@ -43,7 +43,6 @@ namespace OpenHardwareMonitor.GUI {
       if (thermalMapDirty || page.Map.MapLayout == null) {
         thermalMapDirty = false;
         page.Map.SetLayout(ThermalMapLayout.Create(ThermalMapBuilder.FromComputer(computer)));
-        page.LayoutContent();
         return;
       }
       page.Map.UpdateValues();

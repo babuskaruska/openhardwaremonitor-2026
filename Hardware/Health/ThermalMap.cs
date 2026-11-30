@@ -276,7 +276,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
         case ThermalPartKind.Vrm: return (85, 100);
         case ThermalPartKind.Chipset: return (70, 85);
         case ThermalPartKind.Memory: return (60, 75);
-        case ThermalPartKind.M2Drive: return (60, 70);
+        case ThermalPartKind.M2Drive: return (65, 75);
         case ThermalPartKind.SataDrive: return (50, 60);
         case ThermalPartKind.Psu: return (60, 75);
         default: return (double.MaxValue, double.MaxValue);
@@ -625,7 +625,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
     }
 
     private static double? TjMax(ISensor? sensor) {
-      if (sensor == null)
+      if (sensor?.Parameters == null)
         return null;
       foreach (IParameter parameter in sensor.Parameters)
         if (parameter.Name.StartsWith("TjMax", StringComparison.OrdinalIgnoreCase))
