@@ -1,43 +1,68 @@
-OHM Bench 1.0.1 (formerly Open Hardware Monitor 2026): trust and safety first. Updates are signed and checked before they are installed, the release pipeline is pinned to exact versions, and the application has a new name.
+OHM Bench 1.1.0: games, a year of history, the desktop, smart cooling and several PCs. Most of what the roadmap planned as 1.1 to 1.5 arrives in one release: Game lab, a long sensor history with a timeline, the PC doctor, desktop widgets and a sensor panel, a customisable overview with styles, multi-sensor fan curves with a curve tuner, a cooling score and thermal map, and other PCs and your phone.
 
 ## Download
 
-- **OpenHardwareMonitor.exe**: Windows 10 and 11, x64. One self-contained file with no installer and no .NET runtime to install. The file keeps its old name, so updates from 1.0.0 and Start with Windows keep working.
+- **OpenHardwareMonitor.exe**: Windows 10 and 11, x64. One self-contained file with no installer and no .NET runtime to install. The file keeps its old name, so updates and Start with Windows keep working.
 - **OpenHardwareMonitor-win-x64.zip**: the same executable with its licence files.
 - **OpenHardwareMonitor-win-arm64-experimental.zip**: Windows on ARM. Untested.
 - **SHA256SUMS.txt**: checksums for the files above.
 - **SHA256SUMS.txt.sig**: the signature of SHA256SUMS.txt (ECDSA P-256, see docs/code-signing.md).
 
-From 0.15.0 or later, choose **Install** under Settings › Updates, or let automatic updates install it. From 0.12.0, 0.13.0 or 0.14.0 the same works, but the window can look frozen for a minute while the download runs; wait, it restarts by itself. From an older version, download the exe once and run it: the newer copy takes over Start with Windows.
+From 1.0.1, choose **Install** under Settings › Updates, or let automatic updates install it: 1.0.1 checks the signature before it installs anything. From 0.15.0 to 1.0.0 the same works with the checksum check. From 0.12.0, 0.13.0 or 0.14.0 the same works, but the window can look frozen for a minute while the download runs; wait, it restarts by itself. From an older version, download the exe once and run it: the newer copy takes over Start with Windows.
 
-Your settings, fan curves, alert rules, lighting profiles and everything learned (cooling health, energy, drive wear, network data, throttling log) are kept. To be extra safe, save a backup first under Settings › Data and backup › Back up.
+Your settings, fan curves, alert rules, lighting profiles and everything learned (cooling health, energy, drive wear, network data, throttling log, test history) are kept. A desktop gadget you had becomes a desktop widget with the same sensors. To be extra safe, save a backup first under Settings › Data and backup › Back up.
 
 The executable is not code-signed yet, so SmartScreen may say "Windows protected your PC"; choose **More info**, then **Run anyway**. Settings › Trust and privacy shows the SHA-256 of the running program, to compare with SHA256SUMS.txt.
 
-## New in 1.0.1
+## New in 1.1.0
 
-- **New name: OHM Bench.** Open Hardware Monitor 2026 is now OHM Bench, in the window, the tray, notifications, reports, certificates and the web dashboard. The program file, the data folder, settings, Start with Windows, MQTT topics and Home Assistant entities and the Prometheus metrics stay exactly as they were (docs/naming.md). The repository moves to github.com/babuskaruska/ohm-bench after this release; old links keep working.
-- **Signed updates:** every release's SHA256SUMS.txt is signed by the release workflow with a key only it holds. From this version on, the application checks that signature against the key built into it and installs no later release without a valid one; Settings › Updates says so plainly. The checksum check stays.
-- **Hardened release pipeline:** every GitHub Action is pinned to a full commit and runs on Node 24; Dependabot proposes updates. Code signing through the SignPath Foundation is prepared (docs/code-signing.md).
-- **Fans stay safe when something goes wrong:**
-  - while any fan is under OHM Bench's control, a small watchdog runs beside it; if OHM Bench is ended in Task Manager or stops responding, the watchdog hands the fans back to the motherboard's and graphics card's own control within seconds;
-  - a fan curve whose temperature sensor disappears turns the processor, pump and case fans to full speed and hands graphics card fans to the driver, and takes over again when the sensor returns;
-  - after a crash, fans left under control are handed back first and fan control waits until you resume it (Settings › Fans can apply saved settings right away instead).
-- **Check my PC** (⋯ menu, overview, Health page): one plain answer in three groups (fine, needs attention, not measured), each with how sure it is and what it rests on. Little data gives an "early sign", never a fault.
-- **Before and after maintenance:** tell OHM Bench you are about to clean, repaste or change a fan; it saves a snapshot and starts a new cooling baseline, and a few days later shows whether the parts really run cooler at the same load.
-- **Help verify your hardware** (⋯ menu, Trust and privacy): a 60-second anonymous sensor report you can read first, save, and send as a ready-filled GitHub report. Nothing is uploaded by itself.
-- **Lighter in the tray:** after two minutes hidden, the window frees what it does not need (about 8 MB less private memory) and is back in a few milliseconds.
-- **Smaller fixes:** right after an update the Health page shows what it learned at once; update installs wait up to about 6 s for an antivirus scan of the new file.
+### Games
+- **Game lab** (⋯ › Game lab, the overview's "Playing" chip, or the Game lab module while a game runs): frame rate, frame times, 1 % and 0.1 % lows measured from Windows' own graphics events, the PresentMon method, with nothing injected into games. Needs OHM Bench to run as administrator.
+- **Game sessions** per game, kept for two years: time played, average and lows, temperatures, power, energy, cost and frames per watt, with a chart of each session and a **bottleneck hint** (graphics card, processor, heat or power limit) with its evidence.
+- The frame rate and 1 % low as the first line of the **in-game overlay** (RivaTuner Statistics Server), and an optional **game fan profile** that switches, for example, to Performance while a game runs and back to Silent at the desktop.
+
+### History and diagnosis
+- **Long sensor history:** the important sensors kept for 7, 30, 90 or 365 days (about 11 MB a year, with a storage limit), shown as 7 d, 30 d, 90 d and 1 y on the history page, with **same-load comparisons** against a week, a month and a year ago.
+- **Timeline** (⋯ › Timeline): BIOS, microcode, driver, Windows and hardware changes (detected by themselves), tests, maintenance and problems on one line, and **What changed** in words, such as "the graphics card runs 5 °C warmer at the same load since the driver update", only with readings on several days before and after. **Unusual lately** on the Health page.
+- **PC doctor** on the Health page: crashes, unexpected restarts and driver resets of the last 30 days with the readings just before them; power supply telemetry (USB power supplies) and rails (approximate, from the motherboard); and what changed after a BIOS or driver update. Patterns are correlations with a confidence, never proof.
+
+### Smart cooling
+- **Fan curves from several sensors** (up to eight), combined by the highest, the average or a weighting, with offsets and ramp times. A sensor that disappears is left out after a few seconds with a notice; with none left the fail-safe takes over.
+- **Find the quietest curve** on a motherboard fan: a moderate processor stress test you start, the fan stepped down, a thermal model, and the quietest curve that holds your target temperature. Nothing changes until you apply it, and it can be undone.
+- **Cooling efficiency score** (0 to 100) per part, with its evidence and confidence, and a **thermal map** of the PC (Health › Map).
+
+### The desktop and the overview
+- **Desktop widgets** replace the gadget: processor, graphics card, memory, drives, network, power and cost, or sensors you pick; three sizes, dark, light or no background, snapping, click-through (Ctrl+Alt+Shift+W) and hiding during full-screen games.
+- **Sensor panel** for a small second screen, with four ready-made panels (Minimal, Gaming, Technical, Wide), a **panel designer** with live values, and `.ohmpanel` import and export. It never takes the focus from a game.
+- **Customisable overview:** drag, hide and widen modules, favourite sensors, a layout per window width, and **display profiles** (Standard, Gaming, Troubleshooting, Everyday, Small screen).
+- **Styles:** Bench, Minimal, Professional and Ultra Dark (true black for OLED), with seven accent colours.
+
+### Several PCs and your phone
+- **PCs on your network** (⋯ menu): every PC running OHM Bench at home on one page, each paired once with a code. Announcing and finding PCs on the network are separate switches, both off by default.
+- **Pair a phone** by QR code; the web dashboard can be installed as an app.
+- **Phone notifications** through ntfy, Discord, Home Assistant or a webhook, with an optional daily or weekly summary; rate limited, secrets encrypted for your Windows account, no user name in messages.
+- **CO₂ estimate** of the electricity used, from yearly averages per country, or the hourly figure if you allow that download (docs/co2.md).
+
+### Smaller changes
+- The ⋯ menu is grouped (go to, view, reports, care, help), with Check my PC first and a switch for the sensor panel.
+- Settings has 17 categories: the sensor panel sits next to the desktop widgets (Widgets and sensor panel), and Game lab has its own.
+- The overview header keeps the PC power readout, Check my PC and the status chips apart at every window width.
+- The Game lab and PCs pages work with the keyboard: Tab reaches the lists, the arrow keys choose, Enter opens, and the menu key opens a PC's menu.
 
 ## Not yet tested
 
-- The signing step ran with a throwaway key on the development PC, not yet on a real tag with the real key; 1.0.1 is the first signed release. The check in the application is covered by tests (valid, tampered, wrong key, missing, two keys).
-- The move to github.com/babuskaruska/ohm-bench is tested against a simulated GitHub, including its redirect, not yet against the renamed repository.
-- The fan watchdog, the sensor-loss rule and the start after a crash are covered by tests with simulated chips and a real watchdog process, not yet on real fans: the hand-back across processes on IT87xx and NCT67xx chips and on NVIDIA cards is tested tonight on the test PC.
-- Check my PC, the maintenance comparison and the hardware report were checked as off-screen renders and tests, not clicked through on screen.
-- Stability runs of 30 or 60 minutes, the calibration wizard with a real meter and alert actions that sleep or shut down the PC are still untested on real hardware, as in 1.0.0.
+Almost everything new in 1.1.0 is covered by automated tests and was checked as off-screen renders in every style, light and dark, at several window widths. Very little of it has run on real hardware yet:
+
+- **Game lab** has not measured a real game. The event session was started on the test PC without administrator rights (it reports that it needs them, as intended); frame rates, lows and the present mode have not been compared with PresentMon or CapFrameX, and the graphics kernel path for Vulkan and OpenGL is unverified.
+- **Multi-sensor curves and the curve tuner** ran only against simulated fans and temperatures, not on real fans.
+- **Desktop widgets and the sensor panel** were rendered and exercised off-screen; dragging, snapping, click-through, several monitors, display scaling and a real second screen are untested.
+- **The overview editor** (dragging modules) has not been tried with a mouse on screen.
+- **PCs on your network, pairing and the phone dashboard** have not been tried with two real PCs or a real phone; the QR code is tested against an independent decoder.
+- **Phone notifications** have not been sent to real ntfy, Discord or Home Assistant services, and the hourly CO₂ source has not been called from the application.
+- **Long history and the timeline** read the test PC's BIOS, microcode, drivers and drives, but have not yet run for weeks; the **PC doctor** read the test PC's Windows logs, but no real crash or USB power supply was tested.
+- The **cooling efficiency score** uses rough reference ranges that are not yet checked against real PCs.
 - As before: AMD processors, Radeon and Intel GPUs, boards other than the test PC's, embedded controllers, laptop batteries and USB devices are covered by tests but have not run on real hardware. The wall power figure is an estimate unless calibrated or read from a power supply that measures itself.
 
-If something reads wrong, use **Report a problem** in the ⋯ menu, or open an issue with the output of `tools/SensorDump`.
+If something reads wrong, use **Report a problem** in the ⋯ menu, or open an issue with the output of `tools/SensorDump`. To help verify your hardware, use ⋯ › Help verify your hardware.
 
 The README has full details and the verification status; the [roadmap](https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/ROADMAP.md) says what comes next.

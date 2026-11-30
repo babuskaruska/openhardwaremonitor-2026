@@ -3,14 +3,17 @@
 <h1 align="center">OHM Bench</h1>
 
 <p align="center">
-  <b>OHM Bench (formerly Open Hardware Monitor 2026): free open-source hardware monitor, stress test and energy cost tool for Windows.</b><br>
+  <b>OHM Bench (formerly Open Hardware Monitor 2026): free open-source hardware monitor, FPS counter, stress test and energy cost tool for Windows.</b><br>
   For Windows 11 and 10.
   It shows Intel and AMD Ryzen CPU temperatures, power and limits (PL1/PL2, PPT/TDC/EDC),
   NVIDIA, AMD Radeon and Intel GPUs, fan speeds and voltages on 400+ motherboards, memory
-  and NVMe drive health, network and battery. It runs CPU, memory, GPU and power
-  stability tests with certificates, benchmarks and an SSD speed test, shows what the
-  whole PC draws from the wall and what it costs to run (fixed, day/night or Nord Pool
-  exchange prices), controls fans and RGB lighting, and uses no WinRing0 driver.
+  and NVMe drive health, network and battery. It measures game frame rates and 1 % lows
+  without injecting anything, keeps a year of sensor history with a timeline of driver,
+  BIOS and hardware changes, explains crashes, and runs CPU, memory, GPU and power
+  stability tests with certificates. It shows what the whole PC draws from the wall and
+  what it costs to run (fixed, day/night or Nord Pool exchange prices), controls fans with
+  multi-sensor curves and a curve tuner, puts desktop widgets and a sensor panel on your
+  screens, watches the other PCs at home, and uses no WinRing0 driver.
 </p>
 
 <p align="center">
@@ -26,6 +29,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#features">Features</a> ·
+  <a href="#game-lab-fps-and-1--lows">Game lab</a> ·
   <a href="#stability-tests-and-benchmarks">Stability tests</a> ·
   <a href="#energy-and-electricity-cost">Energy and cost</a> ·
   <a href="#frequently-asked-questions">FAQ</a> ·
@@ -50,13 +54,17 @@ It is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor.o
 - understands **2026-era hardware**: hybrid Intel CPUs with P-cores and E-cores,
   NVMe drives, current NVIDIA GPUs and DDR5 memory;
 - has a new interface with fan control, RGB lighting, benchmark recording,
-  alerts, 24-hour history and a web dashboard for your phone;
+  alerts, a year of sensor history, desktop widgets, a sensor panel for a
+  second screen and a web dashboard you can install on your phone;
+- measures **games**: frame rate, frame times and 1 % lows the PresentMon way,
+  per game and session, with what held the frame rate back;
 - tests whether the PC is **stable** (processor, single cores, memory,
   graphics card, power) by checking every result, and gives a **certificate**
   for a passed 30- or 60-minute run;
 - learns in the background: **what the PC costs to run**, whether **cooling
-  gets worse** over the months, how long each **SSD** lasts at your pace, and
-  what **held the processor or graphics card back**;
+  gets worse** over the months, how long each **SSD** lasts at your pace,
+  what **held the processor or graphics card back**, and what changed after a
+  **BIOS or driver update** or before a **crash**;
 - says for **every reading whether it is measured, estimated or calibrated**,
   and lists what it reads, changes, keeps and sends under **Trust and
   privacy**.
@@ -95,7 +103,10 @@ and **Esc** goes back.
 | <img src="docs/images/lighting-dark.png" alt="RGB lighting page with live LED previews of motherboard, memory and fan lighting through OpenRGB" width="440"><br>**Lighting**: RGB effects through OpenRGB, with live LED previews (demo devices). | <img src="docs/images/fan-curve-dark.png" alt="Fan curve editor: GPU fan speed following the GPU core temperature" width="440"><br>**Fan curves**: drag the points. Hysteresis and a fail-safe are built in. |
 | <img src="docs/images/energy-dark.png" alt="Energy page: 224 W from the wall split into processor, graphics card, rest of PC and power supply losses; cost now, today, this month and all time; hourly energy bars with the exchange price; today's and tomorrow's electricity prices with the cheapest hours" width="440"><br>**Energy**: watts from the wall, kWh and cost, with exchange prices and the cheapest hours (sample data). | <img src="docs/images/health-dark.png" alt="Health page with per-part cooling verdicts, a band table and a weekly trend" width="440"><br>**Health**: cooling health, SSD wear forecasts and a throttling log (simulated data). |
 | <img src="docs/images/fans-dark.png" alt="Fans page with automatic, fixed speed and curve modes and Silent, Balanced and Performance profiles" width="440"><br>**Fans**: Automatic, Fixed speed or Curve for each fan, profiles, and one switch that hands every fan back to the hardware. | <img src="docs/images/web-dashboard.png" alt="Web dashboard showing CPU package temperature, power and VID, GPU temperature and active power limit chips" width="440"><br>**Web dashboard** for a phone or second screen. Active limits appear as chips (sample values). |
-| <img src="docs/images/settings-dark.png" alt="Settings page with a rail of categories, a search box and the General category" width="440"><br>**Settings** in 15 categories with search. | |
+| <img src="docs/images/gamelab-dark.png" alt="Game lab page: Cyberpunk 2077 at 84 FPS with 1 % low 61 and 0.1 % low 48, a frame time graph, a graphics card bound hint and a table of games with average FPS, 1 % lows and cost" width="440"><br>**Game lab**: FPS, frame times and 1 % lows, every session kept, and what held the frame rate back (sample data). | <img src="docs/images/timeline-dark.png" alt="Timeline: the graphics card runs 5 °C warmer at the same load since a driver update, the processor scores 8 % lower since a BIOS update, and unusual temperatures of the last day" width="440"><br>**Timeline**: BIOS, driver and hardware changes, tests and problems on one line, with what changed since (sample data). |
+| <img src="docs/images/thermal-map-dark.png" alt="Thermal map of a PC: processor, graphics card, memory, NVMe drives, chipset, power stage and power supply coloured by temperature against their limits, with fans and a parts list" width="440"><br>**Thermal map** on the Health page, every part coloured against its own limits (sample data). | <img src="docs/images/sensor-panel.png" alt="Sensor panel for a 1280 × 800 second screen with processor and graphics card temperature gauges, clocks, power and a GPU load graph" width="440"><br>**Sensor panel** for a small second screen: four ready-made panels and a designer (sample data). |
+| <img src="docs/images/widgets.png" alt="Desktop widgets on a wallpaper: processor, network and power cards in dark and light, without a background" width="440"><br>**Desktop widgets** with the readings you choose, on the desktop or on top (sample data). | <img src="docs/images/styles.png" alt="The overview in four styles: Bench light, Minimal, Professional and Ultra Dark with a violet accent" width="440"><br>**Styles and accents**: Bench, Minimal, Professional and Ultra Dark, seven accents, display profiles. |
+| <img src="docs/images/settings-dark.png" alt="Settings page with a rail of categories, a search box and the General category" width="440"><br>**Settings** in 17 categories with search. | <img src="docs/images/pcs-dark.png" alt="PCs on your network: three PCs with their processor and graphics card temperatures, power, cooling state and alerts, and one PC found on the network" width="440"><br>**PCs on your network**, paired with a code; a phone pairs by QR code (sample data). |
 
 The application screenshots are rendered off-screen from sample data (the
 computer is called GAMING-PC); they are not measurements of a real PC.
@@ -149,7 +160,13 @@ computer is called GAMING-PC); they are not measurements of a real PC.
   - Automatic, Fixed speed or a temperature **curve**;
   - Silent, Balanced and Performance profiles;
   - automatic fan detection and calibration, and a fail-safe;
-  - one switch that turns fan control off.
+  - one switch that turns fan control off;
+  - **curves from several sensors at once** (for example processor, graphics
+    card and an NVMe drive), combined by the highest, the average or a
+    weighting, with an offset and ramp times;
+  - a **curve tuner** that tests the PC under a load you start and proposes
+    the quietest curve that keeps your target temperature, which you can apply
+    or undo.
   - **fans stay safe when something goes wrong**: a watchdog hands the fans
     back to the hardware if OHM Bench is ended or freezes, a fan whose sensor
     disappears goes to full speed, and after a crash fans are handed back
@@ -158,6 +175,18 @@ computer is called GAMING-PC); they are not measurements of a real PC.
   and peripherals through [OpenRGB](https://openrgb.org). Effects include
   static, breathing and rainbow, and colours that follow a temperature or a
   load.
+
+**Games**
+- **Game lab** (⋯ › Game lab, or the overview while a game runs): frame rate,
+  frame times, 1 % and 0.1 % lows measured from Windows' own graphics events,
+  the PresentMon method, with nothing injected into the game. Each session is
+  kept per game with its temperatures, power, energy, cost and frames per
+  watt, and a **bottleneck hint** (graphics card, processor, heat or power
+  limit) with its evidence. See [Game lab](#game-lab-fps-and-1--lows).
+- The frame rate and 1 % low as the first line of the **in-game overlay**
+  (RivaTuner Statistics Server).
+- A **fan profile for games**: stronger cooling while a game runs, quiet at the
+  desktop, switched by itself (off until you turn it on).
 
 **Testing**
 - **Stability tests** on the Test page (Ctrl+6): processor, core by core (for
@@ -215,15 +244,53 @@ computer is called GAMING-PC); they are not measurements of a real PC.
 - **Cooling health**: learns over months how warm each part runs at each load
   and tells you when cooling gets worse (dust, dried thermal paste, a weaker
   fan or pump). See [Cooling health](#cooling-health).
-- **24-hour sensor history**, with a second sensor for comparison.
-- **Web dashboard and JSON API** for Home Assistant, Grafana or Rainmeter.
+- **Sensor history** for 24 hours on every sensor, and a **long history**
+  of up to a year for the important ones, with **same-load comparisons**
+  against a week, a month and a year ago. See
+  [Long history and the timeline](#long-history-and-the-timeline).
+- **Timeline**: BIOS, microcode, driver, Windows and hardware changes, tests,
+  maintenance and problems on one line, with findings in words such as "the
+  graphics card runs 5 °C warmer at the same load since the driver update",
+  always with the evidence.
+- **PC doctor** on the Health page: Windows crashes, unexpected restarts and
+  driver resets next to the temperatures and power of that moment; power
+  supply telemetry and rails; and what changed after a BIOS or driver
+  update. A shared pattern is shown as a correlation, never as proof.
+- **Cooling efficiency score** (0 to 100) for each cooled part, with the
+  evidence and how sure it is, and a **thermal map** of the PC
+  (Health › Map).
+- **Web dashboard and JSON API** for Home Assistant, Grafana or Rainmeter,
+  installable on a phone as an app.
+- **CO₂ estimate** of the electricity used, from yearly averages per country
+  or, if you allow it, the hourly figure for your country.
+
+**Desktop and display**
+- **Desktop widgets** (replacing the old gadget): processor, graphics card,
+  memory, drives, network, power and cost, or sensors you pick; three sizes,
+  dark, light or no background, snapping, click-through
+  (Ctrl+Alt+Shift+W) and hiding during full-screen games.
+- **Sensor panel** for a small second screen (7" 1024 × 600, 1280 × 800 or a
+  1920 × 480 bar): four ready-made panels, a **panel designer** with live
+  values, and import and export as `.ohmpanel` files. The panel never takes
+  the focus from a game.
+- **Customisable overview**: drag, hide and widen modules, pin favourite
+  sensors, a layout per window width, and **display profiles** (Standard,
+  Gaming, Troubleshooting, Everyday, Small screen).
+- **Styles and accents**: Bench, Minimal, Professional and Ultra Dark (true
+  black for OLED), and seven accent colours.
 
 **Integrations** (all off until you turn them on; see [Integrations](#integrations))
 - **Prometheus metrics** at `/metrics` for Grafana dashboards.
 - **MQTT with Home Assistant discovery**: every chosen sensor appears in Home
   Assistant by itself, grouped into a device per CPU, GPU, drive and board.
 - **In-game overlay** through RivaTuner Statistics Server: CPU and GPU
-  temperature, load and power on top of your games.
+  temperature, load and power on top of your games, with the frame rate and
+  1 % low from Game lab.
+- **PCs on your network**: every PC running OHM Bench at home on one page,
+  each paired once with a code; finding them on the network is optional.
+- **Phone notifications** through ntfy, Discord, Home Assistant or a webhook,
+  with a daily or weekly summary if you want one; rate limited, with no user
+  name, and the PC's name only if you allow it.
 - **CSV logging** of all or chosen sensors, one file per day, with units.
 
 **Built to be trusted**
@@ -237,7 +304,7 @@ computer is called GAMING-PC); they are not measurements of a real PC.
 - Crash reports and logs replace your user name and computer name with
   placeholders.
 - The web server listens on localhost only unless you allow other devices.
-- **Settings in 15 categories with search**, and **Reset to defaults** where
+- **Settings in 17 categories with search**, and **Reset to defaults** where
   it makes sense; your prices and passwords are never reset.
 - **Back up and restore** settings and everything learned in one file;
   updates keep it all, and every data file from 0.12 onwards is tested to
@@ -535,6 +602,39 @@ What made the difference:
   uncompressed inside the single file. That makes the file larger (about
   120 MB) but saves the memory and time spent unpacking it at every start.
 
+## Game lab: FPS and 1 % lows
+
+<img src="docs/images/gamelab-dark.png" alt="Game lab: the game being played with its frame rate, 1 % and 0.1 % lows, frame time and average, a frame time graph, a bottleneck hint, the table of games and the sessions of one game" width="900">
+
+Open it from ⋯ › **Game lab**, from the **Playing · 92 FPS** chip on the
+overview, or from the Game lab module that appears on the overview while a
+game runs (the **Gaming** display profile puts it right after the graphics
+card).
+
+- **How it measures:** a Windows event session (Event Tracing for Windows) on
+  the DXGI, Direct3D 9 and graphics kernel providers, the method PresentMon
+  uses. Nothing is injected into the game. It needs OHM Bench to run as administrator; without it the page says so.
+- **What counts as a game:** a full-screen or borderless window that draws at
+  least 20 frames a second, or a program you list. Browsers and video players
+  never count; Settings › Game lab has *Always games* and *Never games*.
+  At the desktop it costs a foreground-window check once a second.
+- **The figures:** frame rate now, average (frames over time), **1 % and
+  0.1 % lows** (1000 divided by the 99th and 99.9th percentile frame time, as
+  PresentMon's percentile and CapFrameX's P1), frame time, stability, frames
+  per watt of the PC and of the graphics card, energy and cost (with a price
+  on the Energy page), and the presentation (flip model, exclusive full
+  screen, V-Sync).
+- **Sessions** are kept per game for two years in `game-sessions.json`: time
+  played, averages and lows, temperatures, power and throttling, with a chart
+  of each session.
+- **Bottleneck hints** name what most likely held the frame rate back
+  (graphics card bound, processor bound, heat or a power limit) with the
+  evidence and a confidence; they are hints, not verdicts.
+- **Overlay and fans:** the first line of the RivaTuner overlay shows
+  `FPS 92  1% 61  10.9ms`, and a game fan profile can switch, for example,
+  to Performance 30 seconds after a game starts and back to Silent after it
+  ends (Settings › Game lab, off by default, needs fan control).
+
 ## Recording a benchmark
 
 Press **Record** in the top bar (or Ctrl+Shift+R, or **Start recording** in the
@@ -605,6 +705,23 @@ the arrow keys move the selected point. Any temperature sensor can be the
 source. A marker shows the current temperature and the resulting speed, and a
 shaded band marks speeds too slow to keep the fan turning.
 
+**Several sensors.** A curve can follow up to eight sensors, each with its own
+points, an offset and a weight: a case fan can react to the processor, the
+graphics card and an NVMe drive at once. The fan takes the highest of their
+speeds (or the average, or a weighted mix); an offset and ramp-up and
+ramp-down times are under **Options**. A sensor that disappears holds its last
+speed for a few seconds and is then left out, with a notice; if none is left,
+the fail-safe below takes over.
+
+**Find the quietest curve.** On a motherboard fan's card, **Find quietest
+curve** measures how the processor's temperature follows the fan at a steady
+load: it starts a moderate processor stress test (about 25 minutes), steps the
+fan down from full speed, fits a thermal model and proposes the quietest curve
+that holds your target temperature with a margin. Nothing is applied until
+you choose **Apply curve**, and the previous curve can be restored. The run
+stops at once and hands the fan back if a temperature runs away. Graphics
+card fans are not tuned.
+
 **Profiles.** Silent, Balanced and Performance each hold a setting for every
 fan. Switch profiles at the top of the Fans page or from the tray icon's
 **Fan profile** menu. **Save current settings as…** stores the current fan
@@ -620,8 +737,9 @@ How curves behave:
   point.
 - **Clamping:** the duty is always kept inside the range the hardware reports
   as valid, so a curve can never stop a fan the hardware does not allow to stop.
-- **Fail-safe:** if the temperature source stops reporting for 5 consecutive
-  updates, the fan is returned to automatic (hardware) control.
+- **Fail-safe:** if no source of a curve reports for 5 seconds, processor,
+  pump and case fans go to full speed and graphics card fans go back to the
+  driver, until a reading returns (see [docs/fan-safety.md](docs/fan-safety.md)).
 - **On exit, including after a crash**, every fan a curve was driving is
   handed back to automatic control.
 - Choosing **Automatic** or **Fixed speed** for the fan removes the curve.
@@ -663,6 +781,47 @@ Using it:
 Windows Dynamic Lighting devices are set up in Windows Settings; Settings ›
 Lighting has a shortcut there. OHM Bench does not control them
 yet, because Windows lets only packaged apps drive them in the background.
+
+## Desktop widgets and the sensor panel
+
+<img src="docs/images/sensor-panel.png" alt="Gaming sensor panel for a 1280 × 800 screen: processor and graphics card temperature gauges, clocks, power and a graphics load graph" width="720">
+
+**Desktop widgets** (Settings › Widgets and sensor panel, or ⋯ › Show desktop
+widgets) replace the gadget of earlier versions, whose sensors carry over.
+Each widget is a card for the processor, graphics card, memory, drives,
+network, power and cost, or sensors you pick, in three sizes, dark, light or
+without a background. Widgets live on the desktop under your windows, or on
+top; they snap to each other and to the screen edges, remember their place
+per monitor setup, can let clicks through (**Ctrl+Alt+Shift+W** toggles it),
+and hide while a game runs full screen.
+
+**Sensor panel** fills a small second screen (for example a 7" 1024 × 600
+display, a 1280 × 800 screen or a 1920 × 480 bar) with readings. Choose one
+of four ready-made panels (Minimal, Gaming, Technical, Wide) or make your own
+in the **panel designer**: drag readings, gauges, graphs, images and clocks
+onto a canvas with live values, with undo, alignment and colour thresholds.
+Panels are shared as `.ohmpanel` files, which are checked strictly on import.
+The panel never takes the focus from a game. Try it in a window first
+(Settings › Widgets and sensor panel › Choose the screen).
+
+## Overview layout, styles and display profiles
+
+<img src="docs/images/styles.png" alt="The overview in four styles: Bench, Minimal, Professional and Ultra Dark" width="900">
+
+- **Edit layout** (⋯ › Edit overview layout): drag modules into place, hide
+  them, make one span two columns, and pin favourite sensors into a module of
+  their own. Each window width (narrow, medium, wide) keeps its own layout.
+- **Display profiles** (⋯ › Display profile): **Standard**, **Gaming**
+  (graphics and processor first, the Game lab module while a game runs, Ultra
+  Dark with a violet accent), **Troubleshooting** (every module open, densely
+  set), **Everyday** (temperatures, load, power and storage) and **Small
+  screen** (compact strips with big figures).
+- **Styles** (Settings › Appearance): **Bench**, hairline modules on paper or
+  graphite; **Minimal**, fewer lines and more room; **Professional**, denser
+  with smaller type; **Ultra Dark**, a true black ground for OLED screens.
+  **Accents**: teal, blue, violet, amber, rose, green and graphite. The
+  accent colours normal readings; warm and hot keep their colours. Styles and
+  accents apply at the next start.
 
 ## Export for AI
 
@@ -775,7 +934,7 @@ public price list once or twice a day; nothing about the PC is sent.
 
 The figures are also ordinary sensors under **This PC** (*PC power (wall)*,
 *CPU*, *GPU*, *Rest*, *Power supply losses*, energy *Today* and *Total*), so
-the tray icon, the gadget, logging, the in-game overlay, Prometheus
+the tray icon, desktop widgets, the sensor panel, logging, the in-game overlay, Prometheus
 (`ohm_pc_power_watts`, `ohm_energy_kwh_total`) and MQTT can show them. In Home
 Assistant the energy sensors are published as kWh with `total_increasing`, so
 they can be added to the **Energy dashboard**. The full report is at
@@ -847,6 +1006,24 @@ kept for two years. Nothing leaves the PC. Settings › Cooling health turns
 learning off (what was learned is kept) or deletes everything learned. Export
 for AI includes a Cooling health section, and the web server offers the
 report at `/api/v1/cooling`.
+
+### Cooling efficiency and the thermal map
+
+<img src="docs/images/thermal-map-dark.png" alt="Thermal map: a schematic PC with the processor, graphics card, memory, two NVMe drives, chipset, power stage, SATA drive and power supply, each coloured by its temperature against its own limits, with fan speeds and a parts list" width="900">
+
+Each health module shows a **cooling efficiency score** from 0 to 100: how
+far above the room a part runs at heavy load for its power, against
+reference ranges for its class (a desktop processor, a high-end graphics card
+and so on). It needs at least an hour of heavy load over two days; until then
+it says it is still learning. The room comes from a room sensor if there is
+one, else from the idle readings of the same day, else an assumed 24 °C, and
+the confidence says which. The evidence and what could improve the score are
+in the module's details.
+
+**Health › Map** draws the PC as a schematic: processor, graphics card,
+memory, drives, chipset, power stage and power supply, each coloured against
+its own limits, with the fans and their speeds. Positions are typical, not
+your exact board, and fan directions are assumed.
 
 ### Drives, throttling and network data
 
@@ -937,6 +1114,58 @@ History is saved every 10 minutes as well as on exit, so a crash during a long
 run loses at most the last 10 minutes. A full day for 200 busy sensors takes
 about 6 MB in the settings file.
 
+Longer ranges (7 days, 30 days, 90 days and a year) come from the long
+history: see the next section.
+
+## Long history and the timeline
+
+<img src="docs/images/timeline-dark.png" alt="Timeline with what changed: the graphics card runs 5.1 °C warmer at the same load since a driver update, the processor's all-core score is 8 % lower since a BIOS update, and the processor ran warmer than usual at light load in the last day" width="900">
+
+**Long history.** The important sensors (processor and graphics card
+temperature, power and load, drive temperatures, fan speeds and the PC's
+power) are kept for 7, 30, 90 or 365 days (a year by default) in compact
+files in the `history` folder: every sample for a day, one-minute
+summaries for 30 days and 15-minute summaries for the rest. A year takes
+about 11 MB, and a storage limit (200 MB by default) removes the oldest
+first. Add or remove a sensor with **Record long-term** under its history
+chart; Settings › Logging and recording › Long sensor history sets the
+period, interval and limit.
+
+The history page then offers **7 d, 30 d, 90 d and 1 y**, and **Same load,
+compared with the past**: each load band now against a week, a month and a
+year ago, from steady minutes only.
+
+**Timeline** (⋯ › Timeline, or the Readings | Timeline switch on the history
+page): BIOS, microcode, graphics driver, Windows and hardware changes (a new
+graphics card, memory or drive is detected by itself), stability tests and
+benchmarks, maintenance, Windows hardware errors and crashes on one line,
+filtered by Changes, Problems, Tests and Care. **What changed** turns the
+history into sentences such as "the graphics card runs 5 °C warmer at the
+same load since the driver update on 9 Nov", only when there are readings on
+several days before and after at the same load, always with the figures and
+the limits. **Unusual lately** (also on the Health page) compares the last day
+with the 30 days before at the same load. Nothing here raises an alert.
+
+## PC doctor: crashes, power supply, BIOS and drivers
+
+On the Health page, below the cooling modules:
+
+- **Crashes and restarts:** blue screens with their stop code, unexpected
+  restarts, display driver resets and disk errors of the last 30 days from the
+  Windows logs, each with the temperatures, load and power just before it
+  (when OHM Bench was running then) and the program in front. A pattern shared by several crashes (for example
+  all under heavy graphics load above 450 W) is named with a confidence, never
+  as proof.
+- **Power supply:** for power supplies that report over USB (Corsair HXi/RMi,
+  MSI MEG Ai1300P) the load, efficiency, temperature and fan; otherwise the
+  +12 V, +5 V and +3.3 V rails from the motherboard, marked approximate. Rails
+  alone never make the power supply "faulty".
+- **BIOS and driver changes:** each change is recorded with the load-band
+  readings before it, and a few days later compared at the same load, with
+  benchmark results where there are any.
+
+These findings also go into the PC health report.
+
 ## Long runs and problem reports
 
 - **Updates:** once a day, OHM Bench checks GitHub for a newer
@@ -1013,6 +1242,31 @@ Security defaults:
 - JSON is generated with a real JSON writer, so sensor names cannot inject
   script. The dashboard is served with a strict Content Security Policy and
   only from a fixed list of embedded files.
+
+## Several PCs and your phone
+
+**PCs on your network** (⋯ › PCs on your network) shows every PC running OHM
+Bench at home with its processor and graphics card temperatures, power,
+cooling state, today's energy and alerts, refreshed every 5 seconds while the
+page is open. A PC is added with its address and a pairing code from its
+Settings › Integrations › **Pair a phone or PC**; nothing is shared until you
+pair. Each PC must allow connections from other devices (Settings ›
+Integrations › Web server). Announcing a PC and finding others on the network
+are two separate switches, both off by default; the pairing code is never
+announced. There is no HTTPS on the local web server, so pair only on a
+network you trust.
+
+**Your phone:** the same Pair dialog shows a **QR code**; open it with the
+phone's camera and the web dashboard opens with its access code. It can be
+installed as an app from the browser menu (Add to Home screen).
+
+**Phone notifications** (Settings › Alerts › Phone notifications) send chosen
+alerts through **ntfy**, **Discord**, **Home Assistant** (the companion app
+through the REST API, or an event entity over MQTT) or a **webhook**, with a
+note when a problem clears and an optional daily or weekly summary. Secrets
+are stored encrypted for your Windows account, messages carry no user name
+and the PC's name only if you allow it, and sending is rate limited. Details
+in [docs/phone-notifications.md](docs/phone-notifications.md).
 
 ## Integrations
 
@@ -1326,12 +1580,21 @@ was tested with no driver installed:
 | Energy: wall power estimate from the real CPU, RTX 3070, memory and drives (about 82 W idle at Base tier); Elering exchange prices for Estonia (192 quarter hours) | ✅ verified (no wall meter comparison yet) and unit tests |
 | Energy page, overview power readout, Settings › Energy; drive wear, throttling log and network data usage | ✅ verified (off-screen, light and dark, sample data) and unit tests |
 | Drive wear forecast, network data usage and throttling log over real weeks; Intel PL1/PL2 flags at idle | ⚠️ unit tests only so far |
+| Game lab: event session, frame math (lows as PresentMon and CapFrameX P1), game detection, sessions, bottleneck hints, overlay line, game fan profile | ✅ unit tests and off-screen renders; started on the test PC without administrator rights it reports that it needs them; ⚠️ not yet run in a real game or compared with PresentMon |
+| Long sensor history (storage format, crash recovery, pruning), timeline, What changed and Unusual lately | ✅ unit tests and off-screen renders; the test PC's BIOS, microcode, graphics driver and drives were read for the timeline; ⚠️ not yet run for weeks on real hardware |
+| PC doctor: crashes and restarts, power supply telemetry and rails, BIOS and driver changes | ✅ unit tests and off-screen renders; the test PC's Windows logs were read; ⚠️ no real crash or USB power supply tested |
+| Multi-sensor fan curves and the curve tuner | ✅ unit tests with simulated fans and temperatures, off-screen renders; ⚠️ not yet run on real fans |
+| Cooling efficiency score and thermal map | ✅ unit tests and off-screen renders; ⚠️ reference ranges not yet checked against real PCs |
+| Desktop widgets (and the move from the gadget), sensor panel and panel designer | ✅ unit tests, off-screen renders and an off-screen designer run; ⚠️ not yet tried on screen (dragging, snapping, click-through, several monitors, a real second screen) |
+| Overview layout editor, display profiles, four styles and seven accents | ✅ unit tests and off-screen renders in every style, light and dark, at 760, 1120 and 1600 pixels; ⚠️ dragging not yet tried with a mouse on screen |
+| PCs on your network, pairing, QR code, installable phone dashboard | ✅ unit tests (the QR code against an independent decoder) and web tests; ⚠️ not yet tried with two real PCs or a real phone |
+| Phone notifications (ntfy, Discord, Home Assistant, webhook) and the CO₂ estimate | ✅ unit tests with fake services; ⚠️ nothing sent to a real service yet; the hourly CO₂ source not yet called from the application |
 | ARM64 | ⚠️ untested |
 
 "Verified" means it was run on the test PC above; "off-screen" means the page
 was rendered by a test harness without opening a window; "unit tests" means
-automated tests only (1,767 tests in `tests/OpenHardwareMonitor.Tests`, all
-passing for 1.0.0). What comes next is in the [roadmap](ROADMAP.md).
+automated tests only (2,704 tests in `tests/OpenHardwareMonitor.Tests`, all
+passing for 1.1.0). What comes next is in the [roadmap](ROADMAP.md).
 
 Reports from other hardware are welcome. Please include the output of
 `tools/SensorDump`, or a report from ⋯ › Hardware report.

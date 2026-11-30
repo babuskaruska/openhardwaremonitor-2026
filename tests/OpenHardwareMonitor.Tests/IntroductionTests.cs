@@ -93,7 +93,7 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void HighlightsAreShortAndPlain() {
-      foreach (string version in new[] { "0.14.0", "0.15.0", "0.16.0", "0.17.0", "1.0.0", "1.0.1" }) {
+      foreach (string version in new[] { "0.14.0", "0.15.0", "0.16.0", "0.17.0", "1.0.0", "1.0.1", "1.1.0", "1.1.3" }) {
         IReadOnlyList<ReleaseHighlight> list = ReleaseHighlights.For(SemanticVersion.Parse(version));
         Assert.InRange(list.Count, 1, 8); // the What is new dialog shows up to eight without scrolling
         foreach (ReleaseHighlight highlight in list) {
@@ -115,6 +115,15 @@ namespace OpenHardwareMonitor.Tests {
       IReadOnlyList<ReleaseHighlight> minor = ReleaseHighlights.For(SemanticVersion.Parse("1.0.0"));
       Assert.DoesNotContain(minor, h => h.Title.Contains("OHM Bench"));
       Assert.Same(minor, ReleaseHighlights.For(SemanticVersion.Parse("1.0.2")));
+    }
+
+    [Fact]
+    public void Version110ListsTheNewAreas() {
+      IReadOnlyList<ReleaseHighlight> list = ReleaseHighlights.For(SemanticVersion.Parse("1.1.0"));
+      Assert.Equal(8, list.Count);
+      Assert.Contains(list, h => h.Title == "Game lab");
+      Assert.Same(list, ReleaseHighlights.For(SemanticVersion.Parse("1.1.2")));
+      Assert.NotSame(list, ReleaseHighlights.For(SemanticVersion.Parse("1.0.1")));
     }
   }
 }

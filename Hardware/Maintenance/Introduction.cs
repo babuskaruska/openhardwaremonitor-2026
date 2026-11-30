@@ -38,6 +38,32 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     private static readonly Dictionary<string, ReleaseHighlight[]> highlights =
       new Dictionary<string, ReleaseHighlight[]>(StringComparer.Ordinal) {
+        ["1.1"] = new[] {
+          new ReleaseHighlight("Game lab",
+            "Frame rate, frame times and 1 % lows the PresentMon way, with nothing injected. Each game " +
+            "session is kept with its temperatures, power, cost and what held it back."),
+          new ReleaseHighlight("A year of sensor history",
+            "Readings kept for up to a year in a few MB, compared at the same load with a week, a month or " +
+            "a year ago. A timeline lists updates, new parts and problems in words."),
+          new ReleaseHighlight("PC doctor",
+            "Crashes and sudden restarts next to the temperatures and power of that moment, power supply " +
+            "readings, and what changed after a BIOS or driver update."),
+          new ReleaseHighlight("Desktop widgets and a sensor panel",
+            "Widgets on the desktop with the readings you choose, and a full-screen panel for a small " +
+            "second screen: four ready-made panels and a designer for your own."),
+          new ReleaseHighlight("Your overview, your style",
+            "Drag, hide and widen modules, pick a display profile such as Gaming, and choose the Bench, " +
+            "Minimal, Professional or Ultra Dark style with one of seven accents."),
+          new ReleaseHighlight("Smarter fan curves",
+            "A curve can follow several sensors at once. The curve tuner tests your PC under load and " +
+            "suggests the quietest curve that holds your target temperature."),
+          new ReleaseHighlight("Cooling score and thermal map",
+            "A cooling efficiency score from 0 to 100 with the evidence behind it, and a map of the PC " +
+            "that shows where the heat is (Health, Map)."),
+          new ReleaseHighlight("Other PCs and your phone",
+            "Every PC on your network on one page, a phone paired by QR code with the dashboard as an " +
+            "app, and alerts through ntfy, Discord or Home Assistant if you want them.")
+        },
         ["1.0.1"] = new[] {
           new ReleaseHighlight("Now called OHM Bench",
             "Open Hardware Monitor 2026 is now OHM Bench. Your settings, data, fan curves and Start with " +
