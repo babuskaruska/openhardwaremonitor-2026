@@ -62,6 +62,12 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public HardwareType HardwareType { get; init; }
     /// <summary>True when the reading is approximate: a Super I/O rail depends on the board's resistor scaling.</summary>
     public bool Approximate { get; init; }
+    /// <summary>
+    /// For a processor or graphics card temperature: the chip's limit when
+    /// it is known (the processor's TjMax, the stress test's graphics core
+    /// limit), in °C; else null.
+    /// </summary>
+    public double? TemperatureLimit { get; init; }
 
     /// <summary>"+12V on Nuvoton NCT6798D".</summary>
     public string Source => SensorName + " on " + HardwareName;
@@ -227,9 +233,11 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         ISensor? s = Pick(h, type, names);
         if (s == null)
           return;
+        double? limit = signal == DoctorSignal.CpuTemperature ? TjMax(s)
+          : signal == DoctorSignal.GpuTemperature ? Stress.StressService.DefaultGpuTemperatureLimit : (double?)null;
         found[signal] = (new SignalBinding {
           Signal = signal, Identifier = s.Identifier.ToString(), SensorName = s.Name, HardwareName = h.Name,
-          HardwareType = h.HardwareType, Approximate = approximate
+          HardwareType = h.HardwareType, Approximate = approximate, TemperatureLimit = limit
         }, s);
       }
       // The power supply's own telemetry first: its rails are measured, the board's are scaled estimates.
@@ -273,6 +281,20 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         Take(DoctorSignal.CpuVoltage, h, SensorType.Voltage, CpuVoltages, true);
       }
       return new List<(SignalBinding, ISensor)>(found.Values);
+    }
+
+    /// <summary>The processor temperature's TjMax parameter, when it has a plausible one.</summary>
+    internal static double? TjMax(ISensor sensor) {
+      try {
+        foreach (IParameter parameter in sensor.Parameters) {
+          if (!parameter.Name.TrimStart().StartsWith("TjMax", StringComparison.OrdinalIgnoreCase))
+            continue;
+          float value = parameter.Value;
+          return float.IsFinite(value) && value >= 60 && value <= 130 ? value : (double?)null;
+        }
+      } catch (Exception) {
+      }
+      return null;
     }
 
     private static void Flatten(IHardware hardware, List<IHardware> all) {

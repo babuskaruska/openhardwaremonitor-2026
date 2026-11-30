@@ -138,8 +138,28 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public const double HighSystemPower = 300;
     /// <summary>Without power supply telemetry: processor plus graphics card at or above this is high, W.</summary>
     public const double HighComponentPower = 250;
+    /// <summary>A processor temperature at or above its TjMax is hot; without a TjMax, at or above this.</summary>
+    public const double CpuLimitWithoutTjMax = 95;
+    /// <summary>Only when nothing is known about the sensor (not even that it is a processor's): hot from here, °C.</summary>
     public const double HotCpu = 90;
+    /// <summary>The same for a graphics card temperature; a known graphics card uses the stress test's core limit.</summary>
     public const double HotGpu = 85;
+
+    /// <summary>The temperature at which a processor temperature counts as hot (see the constants above).</summary>
+    public static double CpuHotLimit(SignalBinding? binding) {
+      if (binding?.TemperatureLimit is double limit && double.IsFinite(limit))
+        return limit;
+      return binding != null && binding.HardwareType == HardwareType.CPU ? CpuLimitWithoutTjMax : HotCpu;
+    }
+
+    /// <summary>The temperature at which a graphics card temperature counts as hot.</summary>
+    public static double GpuHotLimit(SignalBinding? binding) {
+      if (binding?.TemperatureLimit is double limit && double.IsFinite(limit))
+        return limit;
+      return binding != null && (binding.HardwareType == HardwareType.GpuNvidia ||
+        binding.HardwareType == HardwareType.GpuAti || binding.HardwareType == HardwareType.GpuIntel)
+        ? Stress.StressService.DefaultGpuTemperatureLimit : HotGpu;
+    }
     /// <summary>The span before the last reading that describes "just before", minutes.</summary>
     public const double WindowMinutes = 3;
     /// <summary>
@@ -402,7 +422,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
       }
       bool heavyCpu = cpuLoad != null && cpuLoad.Mean >= CrashThresholds.HeavyLoad;
       bool heavyGpu = gpuLoad != null && gpuLoad.Mean >= CrashThresholds.HeavyLoad;
-      bool hot = (cpuTemp != null && cpuTemp.Max >= CrashThresholds.HotCpu) || (gpuTemp != null && gpuTemp.Max >= CrashThresholds.HotGpu);
+      bool hot = (cpuTemp != null && cpuTemp.Max >= CrashThresholds.CpuHotLimit(history.Binding(DoctorSignal.CpuTemperature))) ||
+        (gpuTemp != null && gpuTemp.Max >= CrashThresholds.GpuHotLimit(history.Binding(DoctorSignal.GpuTemperature)));
       bool idle = (cpuLoad != null || gpuLoad != null) && (cpuLoad == null || cpuLoad.Mean < CrashThresholds.IdleLoad) &&
         (gpuLoad == null || gpuLoad.Mean < CrashThresholds.IdleLoad) && !high;
       return new IncidentContext {
@@ -484,7 +505,7 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
         case CrashPattern.HeavyHighPower:
           return ("under heavy load" + watts, "a power supply or stability issue under load is possible");
         case CrashPattern.Hot:
-          return ("with the processor or graphics card near its temperature limit", "overheating is possible");
+          return ("with the processor or graphics card at its temperature limit", "overheating is possible");
         case CrashPattern.Idle:
           return ("at idle or light load",
             "load does not seem to be the trigger; drivers, memory settings or power-saving states are more likely than the power supply");
