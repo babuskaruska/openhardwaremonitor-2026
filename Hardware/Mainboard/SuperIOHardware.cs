@@ -98,10 +98,10 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
               case ControlMode.Undefined:
                 return;
               case ControlMode.Default:
-                superIO.SetControl(index, null);
+                WriteControl(index, null);
                 break;
               case ControlMode.Software:
-                superIO.SetControl(index, (byte)(cc.SoftwareValue * 2.55));
+                WriteControl(index, (byte)(cc.SoftwareValue * 2.55));
                 break;
               default:
                 return;
@@ -109,17 +109,17 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
           };
           control.SoftwareControlValueChanged += (cc) => {
             if (cc.ControlMode == ControlMode.Software)
-              superIO.SetControl(index, (byte)(cc.SoftwareValue * 2.55));
+              WriteControl(index, (byte)(cc.SoftwareValue * 2.55));
           };
 
           switch (control.ControlMode) {
             case ControlMode.Undefined:
               break;
             case ControlMode.Default:
-              superIO.SetControl(index, null);
+              WriteControl(index, null);
               break;
             case ControlMode.Software:
-              superIO.SetControl(index, (byte)(control.SoftwareValue * 2.55));
+              WriteControl(index, (byte)(control.SoftwareValue * 2.55));
               break;
             default:
               break;
@@ -227,8 +227,87 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       return superIO.GetReport();
     }
 
+    // The chips' SetControl waits only 10 ms for the bus lock shared with
+    // other monitoring programs and then drops the write without a word,
+    // while the control already remembers the new duty - so a dropped write
+    // (even the one to full speed of a fail-safe) was never written again.
+    private const int WriteWaitMilliseconds = 250;
+    private const int FanRestoreWaitMilliseconds = 2000;
+    private readonly Dictionary<int, byte?> pendingControls = new Dictionary<int, byte?>();
+
+    /// <summary>
+    /// Writes a fan's duty (null: back to automatic), waiting for the bus
+    /// lock; a write that still cannot get it is kept and written at the
+    /// next update.
+    /// </summary>
+    private void WriteControl(int index, byte? value, int waitMilliseconds = WriteWaitMilliseconds) {
+      lock (pendingControls) {
+        if (!Ring0.WaitIsaBusMutex(waitMilliseconds)) {
+          pendingControls[index] = value;
+          return;
+        }
+        try {
+          pendingControls.Remove(index);
+          superIO.SetControl(index, value);
+        } finally {
+          Ring0.ReleaseIsaBusMutex();
+        }
+      }
+    }
+
+    private void WritePendingControls() {
+      KeyValuePair<int, byte?>[] waiting;
+      lock (pendingControls) {
+        if (pendingControls.Count == 0)
+          return;
+        waiting = new KeyValuePair<int, byte?>[pendingControls.Count];
+        ((ICollection<KeyValuePair<int, byte?>>)pendingControls).CopyTo(waiting, 0);
+      }
+      foreach (KeyValuePair<int, byte?> pair in waiting)
+        WriteControl(pair.Key, pair.Value);
+    }
+
+    // The chips skip an update without a word when the bus lock shared with
+    // other monitoring programs is busy, and their readings then stay what
+    // they were. For a moment that is right; but a program that keeps the
+    // lock for long left temperatures frozen, and a fan curve following one
+    // went on trusting it. After this long without the bus, temperatures and
+    // fan speeds are no reading, which the curves answer with their fail-safe.
+    internal const double StaleSeconds = 10;
+    private DateTime? busBusySince;
+    private bool readingsStale;
+
+    private bool UpdateChip() {
+      if (!Ring0.WaitIsaBusMutex(10)) {
+        DateTime now = MonotonicTime.Now;
+        busBusySince ??= now;
+        return (now - busBusySince.Value).TotalSeconds < StaleSeconds;
+      }
+      try {
+        busBusySince = null;
+        superIO.Update();
+        return true;
+      } finally {
+        Ring0.ReleaseIsaBusMutex();
+      }
+    }
+
     public override void Update() {
-      superIO.Update();
+      WritePendingControls();
+      if (!UpdateChip()) {
+        if (!readingsStale) {
+          readingsStale = true;
+          Maintenance.ApplicationLog.Warning(Name + ": another program has held the hardware bus for " +
+            StaleSeconds.ToString("0", CultureInfo.InvariantCulture) +
+            " s; its temperatures and fan speeds show no reading until the bus is free again.");
+        }
+        foreach (Sensor sensor in temperatures)
+          sensor.Value = null;
+        foreach (Sensor sensor in fans)
+          sensor.Value = null;
+        return;
+      }
+      readingsStale = false;
 
       foreach (Sensor sensor in voltages) {
         float? value = readVoltage(sensor.Index);
@@ -289,7 +368,7 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
     public override void Close() {
       foreach (Sensor sensor in controls) {
         // restore all controls back to default
-        superIO.SetControl(sensor.Index, null);
+        WriteControl(sensor.Index, null, FanRestoreWaitMilliseconds);
       }
       mutex?.Close();
       base.Close();

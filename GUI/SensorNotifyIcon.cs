@@ -205,7 +205,15 @@ namespace OpenHardwareMonitor.GUI {
         case SensorType.Factor:
           return string.Format("{0:F1}", sensor.Value);
       }
-      return "-";
+      // Every other type (throughput, small data, current, energy, ...) used
+      // to show "-" and an empty tooltip value. Two or three characters fit.
+      float? reading = sensor.Value;
+      if (!reading.HasValue || !float.IsFinite(reading.Value))
+        return "-";
+      float magnitude = Math.Abs(reading.Value);
+      if (magnitude >= 1000)
+        return string.Format("{0:F1}", 1e-3f * reading.Value);
+      return string.Format(magnitude < 10 ? "{0:F1}" : "{0:F0}", reading.Value);
     }
 
     private Icon CreateTransparentIcon() {
@@ -323,6 +331,10 @@ namespace OpenHardwareMonitor.GUI {
         case SensorType.Power: format = "\n{0}: {1:F0} W"; break;
         case SensorType.Data: format = "\n{0}: {1:F0} GB"; break;
         case SensorType.Factor: format = "\n{0}: {1:F3}"; break;
+        default:
+          string unit = SensorTypeInfo.Unit(sensor.SensorType);
+          format = "\n{0}: {1:F1}" + (unit.Length > 0 ? " " + unit : "");
+          break;
       }
       string formattedValue = string.Format(format, sensor.Name, sensor.Value);
 

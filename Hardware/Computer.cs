@@ -106,6 +106,50 @@ namespace OpenHardwareMonitor.Hardware {
         // when the application exits. Close returns at once otherwise.
         open = true;
       }
+      RememberDevices();
+    }
+
+    private string drivesSeen, networkSeen;
+
+    private void RememberDevices() {
+      try {
+        drivesSeen = HDD.HarddriveGroup.Signature();
+        networkSeen = Network.NetworkGroup.Signature();
+      } catch (Exception) {
+        // Only costs the detection of devices plugged in later.
+      }
+    }
+
+    /// <summary>
+    /// Looks for drives and network adapters again when their set changed
+    /// since the hardware was opened or last looked at; they used to be
+    /// found once, so a drive or adapter plugged in later only showed after
+    /// a restart. Call under the same lock as updates. True when something
+    /// was added or removed.
+    /// </summary>
+    public bool RescanDevices() {
+      if (!open)
+        return false;
+      bool changed = false;
+      if (hddEnabled && !Maintenance.SafeMode.IsGroupSkipped("Drives")) {
+        string now = HDD.HarddriveGroup.Signature();
+        if (drivesSeen != null && now != drivesSeen) {
+          RemoveType<HDD.HarddriveGroup>();
+          Add(new HDD.HarddriveGroup(new SynchronizedSettings(settings)));
+          changed = true;
+        }
+        drivesSeen = now;
+      }
+      if (networkEnabled && !Maintenance.SafeMode.IsGroupSkipped("Network")) {
+        string now = Network.NetworkGroup.Signature();
+        if (networkSeen != null && now != networkSeen) {
+          RemoveType<Network.NetworkGroup>();
+          Add(new Network.NetworkGroup(new SynchronizedSettings(settings)));
+          changed = true;
+        }
+        networkSeen = now;
+      }
+      return changed;
     }
 
     private readonly List<(string Name, long Milliseconds)> timings =
@@ -291,6 +335,7 @@ namespace OpenHardwareMonitor.Hardware {
       lock (timings)
         timings.Clear();
       AddGroups();
+      RememberDevices();
     }
 
     public bool MainboardEnabled {

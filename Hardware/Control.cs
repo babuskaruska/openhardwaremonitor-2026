@@ -39,6 +39,9 @@ namespace OpenHardwareMonitor.Hardware {
       {
         this.softwareValue = 0;
       }
+      // A damaged or hand-edited value must never reach the chip: "NaN"
+      // would be written as duty 0, a value above 100 would wrap around.
+      this.softwareValue = Limit(this.softwareValue);
       int mode;
       if (!int.TryParse(settings.GetValue(
           new Identifier(identifier, "mode").ToString(),
@@ -77,6 +80,18 @@ namespace OpenHardwareMonitor.Hardware {
       heldSoftware = true;
       mode = ControlMode.Default;
       ControlModeChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Writes the current manual duty to the hardware again. A write can be
+    /// lost without the control knowing (a graphics driver that refuses it,
+    /// a chip whose register bank could not be selected, another program
+    /// that overwrote it), and the control only writes when the value changes.
+    /// </summary>
+    internal void Reassert() {
+      if (mode != ControlMode.Software || !FanControlSettings.IsEnabled(settings))
+        return;
+      SoftwareControlValueChanged?.Invoke(this);
     }
 
     /// <summary>Applies a fixed speed held by a fan safety pause again (when fan control is on).</summary>
@@ -142,9 +157,20 @@ namespace OpenHardwareMonitor.Hardware {
       }
     }
 
+    /// <summary>Within the control's range; full speed for a value that is no number.</summary>
+    private float Limit(float value) {
+      // A driver that reports a maximum below its minimum: the minimum wins
+      // (as the fan code does everywhere else), never a lower duty.
+      float maximum = Math.Max(maxSoftwareValue, minSoftwareValue);
+      if (float.IsNaN(value))
+        return maximum;
+      return Math.Min(Math.Max(value, minSoftwareValue), maximum);
+    }
+
     public void SetSoftware(float value) {
       if (!FanControlSettings.IsEnabled(settings))
         return;
+      value = Limit(value);
       heldSoftware = false;
       if (mode != ControlMode.Software) {
         // Store the value before switching mode. The mode change applies

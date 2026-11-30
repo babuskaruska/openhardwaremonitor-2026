@@ -211,6 +211,10 @@ namespace OpenHardwareMonitor.Hardware.Lighting.OpenRgb {
           Task.Delay(timeout, cancellationToken)).ConfigureAwait(false);
         if (finished != request.Completion.Task) {
           cancellationToken.ThrowIfCancellationRequested();
+          // The request may still fail later (the connection drops): seen
+          // here, so it is not reported as an unobserved background error.
+          _ = request.Completion.Task.ContinueWith(t => _ = t.Exception,
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
           if (nullOnTimeout)
             return null;
           throw new TimeoutException("The OpenRGB SDK server did not answer in time.");

@@ -131,12 +131,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AlertActions chosen = new AlertActions(sound, program.Text, arguments.Text, power);
       bool newProgram = chosen.ProgramPath != null &&
         (chosen.ProgramPath != rule.Actions.ProgramPath || chosen.ProgramArguments != rule.Actions.ProgramArguments);
+      // Also a program that is there but was never confirmed on this PC (it
+      // came with a restored backup or an edited settings file): it runs
+      // with this application's rights, so it is shown and asked about once.
+      if (chosen.ProgramPath != null && !newProgram &&
+        !OpenHardwareMonitor.Hardware.Alerts.AlertProgramApproval.MayRun(chosen.ProgramPath, chosen.ProgramArguments))
+        newProgram = true;
       if (newProgram) {
         string command = "“" + chosen.ProgramPath + "”" +
           (chosen.ProgramArguments != null ? " " + chosen.ProgramArguments : "");
         if (!ConfirmProgram(this, command))
           return;
       }
+      if (chosen.ProgramPath != null)
+        OpenHardwareMonitor.Hardware.Alerts.AlertProgramApproval.Approve(chosen.ProgramPath, chosen.ProgramArguments);
       Result = rule.WithActions(chosen);
       DialogResult = DialogResult.OK;
       Close();

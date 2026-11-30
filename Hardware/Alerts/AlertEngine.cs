@@ -461,8 +461,14 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
 
       EventHandler<AlertRecord>? handler = AlertRaised;
       if (raised != null && handler != null)
-        foreach (AlertRecord record in raised)
-          handler(this, record);
+        foreach (AlertRecord record in raised) {
+          // One listener that fails on one alert must not swallow the others.
+          try {
+            handler(this, record);
+          } catch (Exception ex) {
+            Maintenance.ApplicationLog.Warning("An alert could not be delivered: " + ex.Message);
+          }
+        }
     }
 
     private void EvaluateCondition(AlertWatch watch, DateTime now) {
@@ -488,6 +494,9 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
           state.Pending = true;
           state.PendingSince = now;
         }
+        // A clock set back must not hold the alert until it catches up.
+        if (state.PendingSince > now)
+          state.PendingSince = now;
         if (now - state.PendingSince < watch.Duration)
           return;
         state.Pending = false;
@@ -507,6 +516,8 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
         state.Escalating = true;
         state.EscalatingSince = now;
       }
+      if (state.EscalatingSince > now)
+        state.EscalatingSince = now;
       if (now - state.EscalatingSince < watch.Duration)
         return;
       state.Escalating = false;
@@ -530,7 +541,8 @@ namespace OpenHardwareMonitor.Hardware.Alerts {
     }
 
     private bool TakeNotification(AlertState state, DateTime now, bool force) {
-      if (!force && state.HasNotified && now - state.LastNotified < cooldown)
+      // (A last notification "in the future" is a clock that was set back.)
+      if (!force && state.HasNotified && state.LastNotified <= now && now - state.LastNotified < cooldown)
         return false;
       state.HasNotified = true;
       state.LastNotified = now;

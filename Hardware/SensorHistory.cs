@@ -289,6 +289,8 @@ namespace OpenHardwareMonitor.Hardware {
     private const string Version2Prefix = "2:";
     private const byte Version2 = 2;
     private const int MaximumStoredSamples = 10000000;
+    // A day of one sensor is a few hundred kilobytes; this is far above it.
+    private const int MaximumUnpackedBytes = 64 * 1024 * 1024;
 
     /// <summary>
     /// Readings are stored rounded to about the precision the interface shows
@@ -420,7 +422,15 @@ namespace OpenHardwareMonitor.Hardware {
       using (MemoryStream memory = new MemoryStream(data))
       using (GZipStream gzip = new GZipStream(memory, CompressionMode.Decompress))
       using (MemoryStream output = new MemoryStream()) {
-        gzip.CopyTo(output);
+        // Bounded: a damaged or crafted value (it comes from the settings
+        // file, or a restored backup) must not unpack to gigabytes.
+        byte[] chunk = new byte[81920];
+        int read;
+        while ((read = gzip.Read(chunk, 0, chunk.Length)) > 0) {
+          if (output.Length + read > MaximumUnpackedBytes)
+            return;
+          output.Write(chunk, 0, read);
+        }
         payload = output.ToArray();
       }
 
@@ -429,7 +439,8 @@ namespace OpenHardwareMonitor.Hardware {
         return;
       int decimals = reader.ReadByte();
       ulong count = reader.ReadVarint();
-      if (decimals > 9 || count > MaximumStoredSamples)
+      // (Every sample takes at least two bytes: a time and a value.)
+      if (decimals > 9 || count > MaximumStoredSamples || count > (ulong)payload.Length)
         return;
       double scale = Math.Pow(10, decimals);
 

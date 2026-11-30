@@ -277,14 +277,23 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
       return ebx == 0x68747541 && ecx == 0x444D4163;
     }
 
+    [ThreadStatic]
+    private static ulong[]? msrInput;
+    [ThreadStatic]
+    private static ulong[]? msrOutput;
+
     public bool ReadMsr(uint index, out uint eax, out uint edx) {
       eax = 0;
       edx = 0;
       if (msrModule == null)
         return false;
 
-      ulong[] input = { index };
-      ulong[] output = new ulong[1];
+      // Per thread and reused: this runs several times per core on every
+      // update, and two fresh arrays each time were steady garbage.
+      ulong[] input = msrInput ??= new ulong[1];
+      ulong[] output = msrOutput ??= new ulong[1];
+      input[0] = index;
+      output[0] = 0;
       if (!msrModule.Execute(ReadMsrFunction, input, output, out _))
         return false;
 

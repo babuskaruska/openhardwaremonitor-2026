@@ -226,28 +226,32 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       if (!io.WaitIsaBusMutex(10))
         return;
 
-      if (value.HasValue) {
-        SaveDefaultFanPwmControl(index);
-        if (fanPrimaryControlModeRegister.Length > 0) {
-          WriteByte(0, fanPrimaryControlModeRegister[index], (byte)(fanPrimaryControlValue[index] & ReadByte(0, fanPrimaryControlModeRegister[index])));
-          if (fanSecondaryControlModeRegister.Length > 0) {
-            if (fanSecondaryControlModeRegister[index] != fanPrimaryControlModeRegister[index]) {
-              WriteByte(0, fanSecondaryControlModeRegister[index], (byte)(fanSecondaryControlValue[index] & ReadByte(0, fanSecondaryControlModeRegister[index])));
-            }
+      // In a finally: a failed port access must not leave the bus lock held,
+      // which would shut every other monitoring program out for good.
+      try {
+        if (value.HasValue) {
+          SaveDefaultFanPwmControl(index);
+          if (fanPrimaryControlModeRegister.Length > 0) {
+            WriteByte(0, fanPrimaryControlModeRegister[index], (byte)(fanPrimaryControlValue[index] & ReadByte(0, fanPrimaryControlModeRegister[index])));
+            if (fanSecondaryControlModeRegister.Length > 0) {
+              if (fanSecondaryControlModeRegister[index] != fanPrimaryControlModeRegister[index]) {
+                WriteByte(0, fanSecondaryControlModeRegister[index], (byte)(fanSecondaryControlValue[index] & ReadByte(0, fanSecondaryControlModeRegister[index])));
+              }
 
-            if (fanTertiaryControlModeRegister.Length > 0 && fanTertiaryControlModeRegister[index] != fanSecondaryControlModeRegister[index]) {
-              WriteByte(0, fanTertiaryControlModeRegister[index], (byte)(fanTertiaryControlValue[index] & ReadByte(0, fanTertiaryControlModeRegister[index])));
+              if (fanTertiaryControlModeRegister.Length > 0 && fanTertiaryControlModeRegister[index] != fanSecondaryControlModeRegister[index]) {
+                WriteByte(0, fanTertiaryControlModeRegister[index], (byte)(fanTertiaryControlValue[index] & ReadByte(0, fanTertiaryControlModeRegister[index])));
+              }
             }
           }
+
+          // set output value
+          WriteByte(0, fanPwmRegister[index], value.Value);
+        } else {
+          RestoreDefaultFanPwmControl(index);
         }
-
-        // set output value
-        WriteByte(0, fanPwmRegister[index], value.Value);
-      } else {
-        RestoreDefaultFanPwmControl(index);
+      } finally {
+        io.ReleaseIsaBusMutex();
       }
-
-      io.ReleaseIsaBusMutex();
     }
 
     private void SaveDefaultFanPwmControl(int index) { //added to save initial control values
@@ -311,89 +315,93 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       if (!io.WaitIsaBusMutex(10))
         return;
 
-      for (int i = 0; i < Voltages.Length; i++) {
-        if (voltageRegister[i] != VOLTAGE_VBAT_REG) {
-          // two special VCore measurement modes for W83627THF
-          float fValue;
-          if ((Chip == Chip.W83627HF || Chip == Chip.W83627THF || Chip == Chip.W83687THF) && i == 0) {
-            byte vrmConfiguration = ReadByte(0, 0x18);
-            int value = ReadByte(voltageBank[i], voltageRegister[i]);
-            if ((vrmConfiguration & 0x01) == 0)
-              fValue = 0.016f * value; // VRM8 formula
+      // In a finally: a failed port access must not leave the bus lock held,
+      // which would shut every other monitoring program out for good.
+      try {
+        for (int i = 0; i < Voltages.Length; i++) {
+          if (voltageRegister[i] != VOLTAGE_VBAT_REG) {
+            // two special VCore measurement modes for W83627THF
+            float fValue;
+            if ((Chip == Chip.W83627HF || Chip == Chip.W83627THF || Chip == Chip.W83687THF) && i == 0) {
+              byte vrmConfiguration = ReadByte(0, 0x18);
+              int value = ReadByte(voltageBank[i], voltageRegister[i]);
+              if ((vrmConfiguration & 0x01) == 0)
+                fValue = 0.016f * value; // VRM8 formula
+              else
+                fValue = (0.00488f * value) + 0.69f; // VRM9 formula
+            } else {
+              int value = ReadByte(voltageBank[i], voltageRegister[i]);
+              fValue = voltageGain * value;
+            }
+
+            if (fValue > 0)
+              Voltages[i] = fValue;
             else
-              fValue = (0.00488f * value) + 0.69f; // VRM9 formula
+              Voltages[i] = null;
           } else {
-            int value = ReadByte(voltageBank[i], voltageRegister[i]);
-            fValue = voltageGain * value;
-          }
-
-          if (fValue > 0)
-            Voltages[i] = fValue;
-          else
-            Voltages[i] = null;
-        } else {
-          // Battery voltage
-          bool valid = (ReadByte(0, 0x5D) & 0x01) > 0;
-          if (valid) {
-            Voltages[i] = voltageGain * ReadByte(5, VOLTAGE_VBAT_REG);
-          } else {
-            Voltages[i] = null;
+            // Battery voltage
+            bool valid = (ReadByte(0, 0x5D) & 0x01) > 0;
+            if (valid) {
+              Voltages[i] = voltageGain * ReadByte(5, VOLTAGE_VBAT_REG);
+            } else {
+              Voltages[i] = null;
+            }
           }
         }
-      }
 
-      for (int i = 0; i < Temperatures.Length; i++) {
-        int value = (sbyte)ReadByte(TEMPERATURE_BANK[i], TEMPERATURE_REG[i]) << 1;
-        if (TEMPERATURE_BANK[i] > 0)
-          value |= ReadByte(TEMPERATURE_BANK[i], (byte)(TEMPERATURE_REG[i] + 1)) >> 7;
+        for (int i = 0; i < Temperatures.Length; i++) {
+          int value = (sbyte)ReadByte(TEMPERATURE_BANK[i], TEMPERATURE_REG[i]) << 1;
+          if (TEMPERATURE_BANK[i] > 0)
+            value |= ReadByte(TEMPERATURE_BANK[i], (byte)(TEMPERATURE_REG[i] + 1)) >> 7;
 
-        float temperature = value / 2.0f;
-        if (temperature is <= 125 and >= -55 && !peciTemperature[i]) {
-          Temperatures[i] = temperature;
-        } else {
-          Temperatures[i] = null;
-        }
-      }
-
-      ulong bits = 0;
-      foreach (byte t in FAN_BIT_REG)
-        bits = (bits << 8) | ReadByte(0, t);
-
-      ulong newBits = bits;
-      for (int i = 0; i < Fans.Length; i++) {
-        int count = ReadByte(FAN_TACHO_BANK[i], FAN_TACHO_REG[i]);
-
-        // assemble fan divisor
-        int divisorBits = (int)(
-          (((bits >> FAN_DIV_BIT2[i]) & 1) << 2) |
-          (((bits >> FAN_DIV_BIT1[i]) & 1) << 1) |
-          ((bits >> FAN_DIV_BIT0[i]) & 1));
-
-        int divisor = 1 << divisorBits;
-
-        Fans[i] = count < 0xff ? 1.35e6f / (count * divisor) : 0;
-
-        switch (count) {
-          // update fan divisor
-          case > 192 when divisorBits < 7:
-            divisorBits++;
-            break;
-          case < 96 when divisorBits > 0:
-            divisorBits--;
-            break;
+          float temperature = value / 2.0f;
+          if (temperature is <= 125 and >= -55 && !peciTemperature[i]) {
+            Temperatures[i] = temperature;
+          } else {
+            Temperatures[i] = null;
+          }
         }
 
-        newBits = SetBit(newBits, FAN_DIV_BIT2[i], (divisorBits >> 2) & 1);
-        newBits = SetBit(newBits, FAN_DIV_BIT1[i], (divisorBits >> 1) & 1);
-        newBits = SetBit(newBits, FAN_DIV_BIT0[i], divisorBits & 1);
-      }
+        ulong bits = 0;
+        foreach (byte t in FAN_BIT_REG)
+          bits = (bits << 8) | ReadByte(0, t);
 
-      for (int i = 0; i < Controls.Length; i++) {
-        byte value = ReadByte(0, fanPwmRegister[i]);
-        Controls[i] = (float)Math.Round(value * 100.0f / 0xFF);
-      }
+        ulong newBits = bits;
+        for (int i = 0; i < Fans.Length; i++) {
+          int count = ReadByte(FAN_TACHO_BANK[i], FAN_TACHO_REG[i]);
 
-      io.ReleaseIsaBusMutex();
+          // assemble fan divisor
+          int divisorBits = (int)(
+            (((bits >> FAN_DIV_BIT2[i]) & 1) << 2) |
+            (((bits >> FAN_DIV_BIT1[i]) & 1) << 1) |
+            ((bits >> FAN_DIV_BIT0[i]) & 1));
+
+          int divisor = 1 << divisorBits;
+
+          Fans[i] = count < 0xff ? 1.35e6f / (count * divisor) : 0;
+
+          switch (count) {
+            // update fan divisor
+            case > 192 when divisorBits < 7:
+              divisorBits++;
+              break;
+            case < 96 when divisorBits > 0:
+              divisorBits--;
+              break;
+          }
+
+          newBits = SetBit(newBits, FAN_DIV_BIT2[i], (divisorBits >> 2) & 1);
+          newBits = SetBit(newBits, FAN_DIV_BIT1[i], (divisorBits >> 1) & 1);
+          newBits = SetBit(newBits, FAN_DIV_BIT0[i], divisorBits & 1);
+        }
+
+        for (int i = 0; i < Controls.Length; i++) {
+          byte value = ReadByte(0, fanPwmRegister[i]);
+          Controls[i] = (float)Math.Round(value * 100.0f / 0xFF);
+        }
+      } finally {
+        io.ReleaseIsaBusMutex();
+      }
     }
 
     /// <inheritdoc />
@@ -414,39 +422,44 @@ namespace OpenHardwareMonitor.Hardware.LPC {
       if (!io.WaitIsaBusMutex(100))
         return r.ToString();
 
-      r.AppendLine("Hardware Monitor Registers");
-      r.AppendLine();
-      r.AppendLine("      00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F");
-      r.AppendLine();
-      for (int i = 0; i <= 0x7; i++) {
-        r.Append(" ");
-        r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture));
-        r.Append("  ");
-        for (int j = 0; j <= 0xF; j++) {
-          r.Append(" ");
-          r.Append(ReadByte(0, (byte)((i << 4) | j)).ToString("X2", CultureInfo.InvariantCulture));
-        }
-
+      // In a finally: a failed port access must not leave the bus lock held,
+      // which would shut every other monitoring program out for good.
+      try {
+        r.AppendLine("Hardware Monitor Registers");
         r.AppendLine();
-      }
-
-      for (int k = 1; k <= 15; k++) {
-        r.AppendLine("Bank " + k);
-        for (int i = 0x5; i < 0x6; i++) {
+        r.AppendLine("      00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F");
+        r.AppendLine();
+        for (int i = 0; i <= 0x7; i++) {
           r.Append(" ");
           r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture));
           r.Append("  ");
           for (int j = 0; j <= 0xF; j++) {
             r.Append(" ");
-            r.Append(ReadByte((byte)k, (byte)((i << 4) | j)).ToString("X2", CultureInfo.InvariantCulture));
+            r.Append(ReadByte(0, (byte)((i << 4) | j)).ToString("X2", CultureInfo.InvariantCulture));
           }
 
           r.AppendLine();
         }
-      }
 
-      r.AppendLine();
-      io.ReleaseIsaBusMutex();
+        for (int k = 1; k <= 15; k++) {
+          r.AppendLine("Bank " + k);
+          for (int i = 0x5; i < 0x6; i++) {
+            r.Append(" ");
+            r.Append((i << 4).ToString("X2", CultureInfo.InvariantCulture));
+            r.Append("  ");
+            for (int j = 0; j <= 0xF; j++) {
+              r.Append(" ");
+              r.Append(ReadByte((byte)k, (byte)((i << 4) | j)).ToString("X2", CultureInfo.InvariantCulture));
+            }
+
+            r.AppendLine();
+          }
+        }
+
+        r.AppendLine();
+      } finally {
+        io.ReleaseIsaBusMutex();
+      }
       return r.ToString();
     }
 

@@ -280,11 +280,14 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       get { return layouts.Keys; }
     }
 
+    // One instance: this is asked for on every update.
+    private static readonly SmuPerCoreLayout graniteRidgePerCore =
+      new SmuPerCoreLayout(power: 301, voltage: 317, temperature: 333, frequency: 349);
+
     public static SmuPerCoreLayout? GetPerCoreLayout(uint version) {
       switch (version) {
         case 0x00621202:
-          return new SmuPerCoreLayout(power: 301, voltage: 317, temperature: 333,
-            frequency: 349);
+          return graniteRidgePerCore;
         default:
           return null;
       }

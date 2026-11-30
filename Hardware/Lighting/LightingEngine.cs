@@ -68,6 +68,7 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
       public RgbColor[] Current { get; }
       public RgbColor[] Sent { get; }
       public bool HasSent { get; set; }
+      public bool SendFailed { get; set; }
       public EffectState State { get; } = new EffectState();
     }
 
@@ -391,9 +392,13 @@ namespace OpenHardwareMonitor.Hardware.Lighting {
           backend.SendColors(device, frame.Current);
           frame.Current.CopyTo(frame.Sent, 0);
           frame.HasSent = true;
+          frame.SendFailed = false;
           UpdatesSent++;
         } catch (Exception ex) {
-          ApplicationLog.Warning("Sending colours to " + device.Name + " failed.", ex);
+          // Once per failure, not once per frame: an animation retries many times a second.
+          if (!frame.SendFailed)
+            ApplicationLog.Warning("Sending colours to " + device.Name + " failed.", ex);
+          frame.SendFailed = true;
         }
       }
       FramesRendered++;

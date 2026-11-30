@@ -125,9 +125,12 @@ namespace OpenHardwareMonitor.Hardware {
         public UIntPtr Mask;
         [MarshalAs(UnmanagedType.U2)]
         public ushort Group;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3, 
-          ArraySubType = UnmanagedType.U2)]
-        public ushort[] Reserved;
+        // Three plain fields, not a marshalled array: the array made the
+        // structure non-blittable, so every call (twice per core on every
+        // update) copied it and allocated an array for the previous value.
+        public ushort Reserved0;
+        public ushort Reserved1;
+        public ushort Reserved2;
       }
 
       [DllImport(KERNEL, CallingConvention = CallingConvention.Winapi)]

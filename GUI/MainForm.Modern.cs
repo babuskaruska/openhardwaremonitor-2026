@@ -145,7 +145,30 @@ namespace OpenHardwareMonitor.GUI {
     /// Each part is guarded on its own: a failing alert rule must not stop
     /// fan curves, and the other way round.
     /// </summary>
+    // When to look for added or removed drives and network adapters (a tick
+    // count; 0: nothing pending). Set when Windows reports a device change,
+    // a few seconds ahead so the device has settled.
+    private long deviceRescanDue;
+
+    private void RequestDeviceRescan() {
+      System.Threading.Volatile.Write(ref deviceRescanDue, Environment.TickCount64 + 3000);
+    }
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs e) {
+      RequestDeviceRescan();
+    }
+
+    private void RescanDevicesIfDue() {
+      long due = System.Threading.Volatile.Read(ref deviceRescanDue);
+      if (due == 0 || Environment.TickCount64 < due)
+        return;
+      System.Threading.Volatile.Write(ref deviceRescanDue, 0);
+      if (computer.RescanDevices())
+        Hardware.Maintenance.ApplicationLog.Info("Drives or network adapters changed; they were detected again.");
+    }
+
     private void PollOnSensorThread() {
+      try { RescanDevicesIfDue(); } catch (Exception ex) { NonFatalErrors.Report("Device detection", ex); }
       try { fanSafety?.BeforeFanUpdate(); } catch (Exception ex) { NonFatalErrors.Report("Fan watchdog", ex); }
       try { fanCurves.Update(); } catch (Exception ex) { NonFatalErrors.Report("Fan curves", ex); }
       try { fanSafety?.AfterFanUpdate(poller.IntervalMilliseconds); } catch (Exception ex) { NonFatalErrors.Report("Fan watchdog", ex); }

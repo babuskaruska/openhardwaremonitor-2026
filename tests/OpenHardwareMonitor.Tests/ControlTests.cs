@@ -128,5 +128,23 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(ControlMode.Software, reloaded.ControlMode);
       Assert.Equal(55f, reloaded.SoftwareValue);
     }
+
+    /// <summary>
+    /// A duty that is no number, or outside the control's range, never
+    /// reaches the hardware: the chips cast it to a byte, where NaN becomes
+    /// 0 (fan stopped) and a value above 100 wraps around.
+    /// </summary>
+    [Fact]
+    public void SoftwareValueStaysInRange() {
+      MemorySettings settings = new MemorySettings();
+      List<float> applied = new List<float>();
+      Control control = Create(settings, applied);
+
+      control.SetSoftware(float.NaN);
+      control.SetSoftware(250);
+      control.SetSoftware(-5);
+
+      Assert.Equal(new[] { 100f, 30f }, applied);
+    }
   }
 }

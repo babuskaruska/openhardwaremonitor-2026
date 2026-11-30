@@ -291,6 +291,9 @@ namespace OpenHardwareMonitor.Hardware.Remote {
       } catch (Exception ex) when (ex is HttpRequestException || ex is IOException ||
         ex is InvalidOperationException || ex is UriFormatException) {
         result = new RemoteFetchResult { Error = "The connection failed." };
+      } catch (Exception) {
+        // Anything else must not leave this PC marked as being asked for good.
+        result = new RemoteFetchResult { Error = "The connection failed." };
       }
 
       DateTime now = clock();

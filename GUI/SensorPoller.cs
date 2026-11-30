@@ -166,9 +166,17 @@ namespace OpenHardwareMonitor.GUI {
         lock (Sync) {
           try {
             computer.Accept(visitor);
-            afterUpdate();
           } catch (Exception ex) {
             // One failing device must never stop every sensor updating.
+            LastError = ex;
+            LogUpdateError(ex);
+          }
+          // On its own: the visitor rethrows a device's error after the walk,
+          // and that must not skip fan curves, the fan watchdog's heartbeat,
+          // alerts and recording, which all run here.
+          try {
+            afterUpdate();
+          } catch (Exception ex) {
             LastError = ex;
             LogUpdateError(ex);
           }

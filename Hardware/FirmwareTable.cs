@@ -60,12 +60,20 @@ namespace OpenHardwareMonitor.Hardware {
       } catch (DllNotFoundException) { return null; } 
         catch (EntryPointNotFoundException) { return null; }
 
-      IntPtr nativeBuffer = Marshal.AllocHGlobal(size);
-      NativeMethods.EnumSystemFirmwareTables(
-        provider, nativeBuffer, size);
+      // No tables (or the call failed): nothing to list. A size of zero or
+      // below used to go on into the allocation.
+      if (size <= 0)
+        return new string[0];
+
       byte[] buffer = new byte[size];
-      Marshal.Copy(nativeBuffer, buffer, 0, size);
-      Marshal.FreeHGlobal(nativeBuffer);
+      IntPtr nativeBuffer = Marshal.AllocHGlobal(size);
+      try {
+        NativeMethods.EnumSystemFirmwareTables(
+          provider, nativeBuffer, size);
+        Marshal.Copy(nativeBuffer, buffer, 0, size);
+      } finally {
+        Marshal.FreeHGlobal(nativeBuffer);
+      }
 
       string[] result = new string[size / 4];
       for (int i = 0; i < result.Length; i++) 

@@ -390,6 +390,11 @@ namespace OpenHardwareMonitor.GUI {
       // made every sensor option above wait for the first update to release
       // the hardware lock, which delayed the window by several seconds.
       StartSensorPolling();
+      WatchShowSignal();
+      System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
+      FormClosed += delegate {
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+      };
 
       // Make sure the settings are saved when the user logs off
       Microsoft.Win32.SystemEvents.SessionEnded += delegate {
@@ -569,6 +574,8 @@ namespace OpenHardwareMonitor.GUI {
 
       ApplyMinimumSize(); // MainForm.Pages.cs
       this.Bounds = newBounds;
+      if (settings.GetValue("mainForm.Maximized", false) && WindowState == FormWindowState.Normal)
+        WindowState = FormWindowState.Maximized;
     }
     
     private void MainForm_FormClosed(object sender, FormClosedEventArgs e) {
@@ -750,6 +757,14 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     protected override void WndProc(ref Message m) {
+      // A device arrived or left (a USB drive, a network adapter): the
+      // sensor thread looks for drives and adapters again.
+      const int WM_DEVICECHANGE = 0x0219;
+      if (m.Msg == WM_DEVICECHANGE) {
+        long what = m.WParam.ToInt64();
+        if (what == 0x0007 || what == 0x8000 || what == 0x8004)   // nodes changed, arrival, removal
+          RequestDeviceRescan();
+      }
       // While the window is dragged or resized, hold animations so nothing
       // competes with the move; they land where they belong afterwards.
       const int WM_ENTERSIZEMOVE = 0x0231;
@@ -864,12 +879,16 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void MainForm_MoveOrResize(object sender, EventArgs e) {
-      if (WindowState != FormWindowState.Minimized) {
+      // Only the normal bounds: saving the maximized ones brought the window
+      // back as an oversized normal window hanging 8 pixels off the screen.
+      if (WindowState == FormWindowState.Normal) {
         settings.SetValue("mainForm.Location.X", Bounds.X);
         settings.SetValue("mainForm.Location.Y", Bounds.Y);
         settings.SetValue("mainForm.Width", Bounds.Width);
         settings.SetValue("mainForm.Height", Bounds.Height);
       }
+      if (WindowState != FormWindowState.Minimized)
+        settings.SetValue("mainForm.Maximized", WindowState == FormWindowState.Maximized);
     }
 
     private void resetClick(object sender, EventArgs e) {

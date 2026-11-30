@@ -75,10 +75,11 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     public static bool operator ==(Identifier id1, Identifier id2) {
-      if (id1.Equals(null))
-        return id2.Equals(null);
-      else
-        return id1.Equals(id2);
+      // By reference first: calling Equals on a null identifier threw, so
+      // "identifier == null" crashed exactly when it was true.
+      if (ReferenceEquals(id1, null))
+        return ReferenceEquals(id2, null);
+      return id1.Equals(id2);
     }
 
     public static bool operator !=(Identifier id1, Identifier id2) {
@@ -86,14 +87,14 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     public static bool operator <(Identifier id1, Identifier id2) {
-      if (id1 == null)
-        return id2 != null;
+      if (ReferenceEquals(id1, null))
+        return !ReferenceEquals(id2, null);
       else 
         return (id1.CompareTo(id2) < 0);
     }
 
     public static bool operator >(Identifier id1, Identifier id2) {
-      if (id1 == null)
+      if (ReferenceEquals(id1, null))
         return false;
       else 
         return (id1.CompareTo(id2) > 0);

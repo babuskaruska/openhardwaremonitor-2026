@@ -149,10 +149,14 @@ namespace OpenHardwareMonitor.Hardware {
       public bool FailedSafe;
       public bool FailedSafeAtFullSpeed;
       public IControl? DrivenControl;
+      // When the duty was last written again although it had not changed (see ReassertSeconds).
+      public DateTime? ReassertedUtc;
       public DateTime? HotSinceUtc;
       public bool Overheated;
       // The processor source of a multi-source curve missing too long (see GuardLostCpuSource).
       public bool CpuSourceLost;
+      // The last update of this fan threw (logged once until it works again).
+      public bool UpdateFailed;
     }
 
     public FanCurveController(IComputer computer, ISettings settings) {
@@ -309,67 +313,86 @@ namespace OpenHardwareMonitor.Hardware {
         }
 
         foreach (KeyValuePair<string, Entry> pair in entries) {
-          if (!index.TryGet(pair.Key, out ISensor? controlSensor) || controlSensor == null)
-            continue;
-          IControl? control = controlSensor.Control;
-          if (control == null)
-            continue;
+          // One fan whose write fails must not leave the fans after it without an update.
+          try {
+            if (!index.TryGet(pair.Key, out ISensor? controlSensor) || controlSensor == null)
+              continue;
+            IControl? control = controlSensor.Control;
+            if (control == null)
+              continue;
 
-          Entry entry = pair.Value;
-          if ((session != null && session.IsBusy(pair.Key)) ||
-            (curveTuner != null && curveTuner.IsBusy(pair.Key))) {
-            // Detection or the curve tuner owns this fan for now; start afresh when it hands back.
-            entry.Runtime.Reset();
+            Entry entry = pair.Value;
+            Reassert(entry, control);
+            if ((session != null && session.IsBusy(pair.Key)) ||
+              (curveTuner != null && curveTuner.IsBusy(pair.Key))) {
+              // Detection or the curve tuner owns this fan for now; start afresh when it hands back.
+              entry.Runtime.Reset();
+              entry.MissingTicks = 0;
+              entry.MissingSinceUtc = null;
+              continue;
+            }
+
+            DateTime now = Clock();
+            // A clock set back must not delay the fail-safes until it catches
+            // up: their timers start again at the new time.
+            if (entry.MissingSinceUtc > now)
+              entry.MissingSinceUtc = now;
+            if (entry.HotSinceUtc > now)
+              entry.HotSinceUtc = now;
+            for (int i = 0; i < entry.SourceMissingSinceUtc.Length; i++)
+              if (entry.SourceMissingSinceUtc[i] > now)
+                entry.SourceMissingSinceUtc[i] = now;
+            int valid = ReadSources(pair.Key, entry, controlSensor, now);
+            if (valid == 0) {
+              GuardLostSource(pair.Key, entry, controlSensor, control);
+              continue;
+            }
+
+            if (entry.FailedSafe) {
+              Maintenance.ApplicationLog.Info("Fan curve resumed: " + pair.Key +
+                " follows " + SourceList(entry) + " again.");
+              RaiseSource(SourceRecovered, pair.Key, controlSensor, entry, entry.FailedSafeAtFullSpeed);
+            }
             entry.MissingTicks = 0;
             entry.MissingSinceUtc = null;
+            entry.FailedSafe = false;
+            entry.FailedSafeAtFullSpeed = false;
+
+            if (GuardLostCpuSource(pair.Key, entry, controlSensor, control, now))
+              continue;
+
+            if (GuardRunaway(pair.Key, entry, control))
+              continue;
+
+            float? combined = entry.Runtime.Next(entry.Curve, entry.Temperatures, entry.SourceDropped,
+              (now - DateTime.UnixEpoch).TotalSeconds);
+            if (!combined.HasValue) {
+              GuardLostSource(pair.Key, entry, controlSensor, control);
+              continue;
+            }
+            float duty = combined.Value;
+            FanCalibration? calibration = Store.GetCalibration(pair.Key);
+            // Turning under this curve since the last update: the running minimum
+            // is enough. Otherwise the fan may be stopped and needs its start duty.
+            bool running = entry.DrivenControl != null &&
+              control.ControlMode == ControlMode.Software && calibration != null &&
+              control.SoftwareValue > 0 && control.SoftwareValue >= calibration.MinRunningDuty;
+            duty = FanDutyLimits.Clamp(duty, control.MinSoftwareValue,
+              control.MaxSoftwareValue, calibration, running);
+
+            // Only write when something changes; every write is a driver call.
+            if (control.ControlMode != ControlMode.Software ||
+              Math.Abs(control.SoftwareValue - duty) >= 1f)
+              control.SetSoftware(duty);
+
+            entry.DrivenControl = control;
+          } catch (Exception ex) {
+            if (!pair.Value.UpdateFailed)
+              Maintenance.ApplicationLog.Warning("Fan curve: updating " + pair.Key + " failed: " + ex.Message);
+            pair.Value.UpdateFailed = true;
             continue;
           }
-
-          DateTime now = Clock();
-          int valid = ReadSources(pair.Key, entry, controlSensor, now);
-          if (valid == 0) {
-            GuardLostSource(pair.Key, entry, controlSensor, control);
-            continue;
-          }
-
-          if (entry.FailedSafe) {
-            Maintenance.ApplicationLog.Info("Fan curve resumed: " + pair.Key +
-              " follows " + SourceList(entry) + " again.");
-            RaiseSource(SourceRecovered, pair.Key, controlSensor, entry, entry.FailedSafeAtFullSpeed);
-          }
-          entry.MissingTicks = 0;
-          entry.MissingSinceUtc = null;
-          entry.FailedSafe = false;
-          entry.FailedSafeAtFullSpeed = false;
-
-          if (GuardLostCpuSource(pair.Key, entry, controlSensor, control, now))
-            continue;
-
-          if (GuardRunaway(pair.Key, entry, control))
-            continue;
-
-          float? combined = entry.Runtime.Next(entry.Curve, entry.Temperatures, entry.SourceDropped,
-            (now - DateTime.UnixEpoch).TotalSeconds);
-          if (!combined.HasValue) {
-            GuardLostSource(pair.Key, entry, controlSensor, control);
-            continue;
-          }
-          float duty = combined.Value;
-          FanCalibration? calibration = Store.GetCalibration(pair.Key);
-          // Turning under this curve since the last update: the running minimum
-          // is enough. Otherwise the fan may be stopped and needs its start duty.
-          bool running = entry.DrivenControl != null &&
-            control.ControlMode == ControlMode.Software && calibration != null &&
-            control.SoftwareValue > 0 && control.SoftwareValue >= calibration.MinRunningDuty;
-          duty = FanDutyLimits.Clamp(duty, control.MinSoftwareValue,
-            control.MaxSoftwareValue, calibration, running);
-
-          // Only write when something changes; every write is a driver call.
-          if (control.ControlMode != ControlMode.Software ||
-            Math.Abs(control.SoftwareValue - duty) >= 1f)
-            control.SetSoftware(duty);
-
-          entry.DrivenControl = control;
+          pair.Value.UpdateFailed = false;
         }
       }
     }
@@ -379,6 +402,27 @@ namespace OpenHardwareMonitor.Hardware {
     /// automatic control rather than full speed: graphics card fans, whose
     /// driver reads the card's own temperature.
     /// </summary>
+    /// <summary>
+    /// A fan a curve drives gets its duty written again this often even when
+    /// it did not change, so a write the hardware dropped does not stay lost.
+    /// </summary>
+    public const double ReassertSeconds = 30;
+
+    private void Reassert(Entry entry, IControl control) {
+      if (!ReferenceEquals(entry.DrivenControl, control) || control.ControlMode != ControlMode.Software ||
+        control is not Control real)
+        return;
+      DateTime now = Clock();
+      if (!entry.ReassertedUtc.HasValue || entry.ReassertedUtc > now) {
+        entry.ReassertedUtc = now;
+        return;
+      }
+      if ((now - entry.ReassertedUtc.Value).TotalSeconds < ReassertSeconds)
+        return;
+      entry.ReassertedUtc = now;
+      real.Reassert();
+    }
+
     internal static bool LostSourceGoesAutomatic(ISensor controlSensor) {
       HardwareType? type = null;
       try {

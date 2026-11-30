@@ -196,6 +196,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly Timer? timer;
     private int busy;
+    internal const int MaxFailedReads = 5;
+    private int failedReads;
     private volatile string? reason;
 
     /// <param name="interval">How often to check; <see cref="Timeout.InfiniteTimeSpan"/> leaves it to <see cref="Check"/> (tests).</param>
@@ -225,6 +227,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         return;
       try {
         StressReading r = sensors.Read();
+        failedReads = 0;
         string? text = safety.Check(new SafetySample {
           CpuTemperature = float.IsNaN(r.CpuTemperature) ? null : r.CpuTemperature,
           GpuTemperature = float.IsNaN(r.GpuTemperature) ? null : r.GpuTemperature,
@@ -239,7 +242,16 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           }
         }
       } catch (Exception) {
-        // A sensor that cannot be read this second is checked again the next.
+        // A sensor that cannot be read this second is checked again the next;
+        // one that cannot be read at all leaves nothing watching, so stop.
+        if (++failedReads >= MaxFailedReads && reason == null) {
+          reason = Tr("The benchmark was stopped for safety.") + " " +
+            Tr("Stopped: the processor temperature could no longer be read.");
+          try {
+            stop.Cancel();
+          } catch (ObjectDisposedException) {
+          }
+        }
       } finally {
         Volatile.Write(ref busy, 0);
       }

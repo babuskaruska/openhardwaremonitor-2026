@@ -20,7 +20,10 @@ using OpenHardwareMonitor.Collections;
 namespace OpenHardwareMonitor.Hardware.HDD {
   internal abstract class AbstractHarddrive : Hardware, IHardwareSpecs, IDriveCapacity {
 
-    private const int UPDATE_DIVIDER = 30; // update only every 30s
+    // SMART data is read every 30 seconds. By time, not by count: counting
+    // updates read the drive four times as often at a 250 ms interval.
+    private const long UpdateIntervalMilliseconds = 30000;
+    private long nextUpdateTicks = long.MinValue;
 
     // array of all harddrive types, matching type is searched in this order
     private static Type[] hddTypes = {       
@@ -38,7 +41,6 @@ namespace OpenHardwareMonitor.Hardware.HDD {
 
     private readonly IntPtr handle;
     private readonly int index;
-    private int count;
 
     private IList<SmartAttribute> smartAttributes;
     private IDictionary<SmartAttribute, Sensor> sensors;
@@ -61,7 +63,6 @@ namespace OpenHardwareMonitor.Hardware.HDD {
         smart.EnableSmart(handle, index);
 
       this.index = index;
-      this.count = 0;
 
       this.smartAttributes = new List<SmartAttribute>(smartAttributes);
 
@@ -254,7 +255,9 @@ namespace OpenHardwareMonitor.Hardware.HDD {
 
     public override void Update() {
       activityMeter?.Update();
-      if (count == 0) {
+      long now = Environment.TickCount64;
+      if (now >= nextUpdateTicks) {
+        nextUpdateTicks = now + UpdateIntervalMilliseconds - 1000;
         if (handle != smart.InvalidHandle) {
           DriveAttributeValue[] values = smart.ReadSmartData(handle, index);
 
@@ -291,9 +294,6 @@ namespace OpenHardwareMonitor.Hardware.HDD {
           }
         }
       }
-
-      count++; 
-      count %= UPDATE_DIVIDER; 
     }
 
     public override string GetReport() {

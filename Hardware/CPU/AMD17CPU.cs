@@ -207,7 +207,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         }
         if (energyUnit > 0 && zen.TryReadMsr(ZenDecoding.MsrPkgEnergyStat, out ulong energy)) {
           lastPackageEnergy = (uint)energy;
-          lastPackageTime = DateTime.UtcNow;
+          lastPackageTime = MonotonicTime.Now;
           ActivateSensor(packagePower);
         }
       }
@@ -334,8 +334,10 @@ namespace OpenHardwareMonitor.Hardware.CPU {
 
     private void UpdateSmnSensors() {
       AmdFamily17Module module = zen!;
-      if (!Ring0.WaitPciBusMutex(10))
+      if (!Ring0.WaitPciBusMutex(10)) {
+        TemperatureReadFailed();
         return;
+      }
       uint tctlRaw = 0, tfn = 0, corePlane = 0, socPlane = 0;
       bool tctlValid, tfnValid = false, coreValid = false, socValid = false;
       if (ccdRaw.Length != ccdLayout.Count) {
@@ -355,6 +357,10 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         Ring0.ReleasePciBusMutex();
       }
 
+      if (!tctlValid)
+        TemperatureReadFailed();
+      else
+        temperatureFailingSince = null;
       if (tctlValid) {
         float tctl = ZenDecoding.DecodeTctl(tctlRaw);
         if (tctlTemperature != null) {
@@ -405,10 +411,33 @@ namespace OpenHardwareMonitor.Hardware.CPU {
       }
     }
 
+    // A failed read (the bus lock held by another monitoring program, or
+    // the register not answering) used to leave the temperatures at their
+    // last value for good, and a fan curve following the processor went on
+    // trusting it. A short miss keeps the value; after this long they are
+    // no reading, which the curves answer with their fail-safe.
+    internal const double StaleTemperatureSeconds = 10;
+    private DateTime? temperatureFailingSince;
+
+    private void TemperatureReadFailed() {
+      DateTime now = MonotonicTime.Now;
+      temperatureFailingSince ??= now;
+      if ((now - temperatureFailingSince.Value).TotalSeconds < StaleTemperatureSeconds)
+        return;
+      packageTemperature.Value = null;
+      if (tctlTemperature != null)
+        tctlTemperature.Value = null;
+      ccdMaxTemperature.Value = null;
+      ccdAverageTemperature.Value = null;
+      foreach (Sensor? sensor in ccdTemperatures)
+        if (sensor != null)
+          sensor.Value = null;
+    }
+
     private void UpdatePackagePower() {
       if (energyUnit <= 0 || !zen!.TryReadMsr(ZenDecoding.MsrPkgEnergyStat, out ulong raw))
         return;
-      DateTime now = DateTime.UtcNow;
+      DateTime now = MonotonicTime.Now;
       double seconds = (now - lastPackageTime).TotalSeconds;
       if (seconds < 0.01)
         return;
@@ -437,13 +466,13 @@ namespace OpenHardwareMonitor.Hardware.CPU {
           ulong energy = 0;
           coreEnergyValid[core] = energyUnit > 0 &&
             module.TryReadMsr(ZenDecoding.MsrCoreEnergyStat, out energy);
-          coreEnergyTime[core] = DateTime.UtcNow;
+          coreEnergyTime[core] = MonotonicTime.Now;
           coreEnergy[core] = (uint)energy;
           corePstateValid[core] = module.TryReadMsr(ZenDecoding.MsrHardwarePstateStatus,
             out ulong pstate);
           corePstate[core] = (uint)pstate;
         }
-        counterTime[core][thread] = DateTime.UtcNow;
+        counterTime[core][thread] = MonotonicTime.Now;
         countersValid[core][thread] =
           module.TryReadMsr(ZenDecoding.MsrMperfReadOnly, out mperf[core][thread]) &
           module.TryReadMsr(ZenDecoding.MsrAperfReadOnly, out aperf[core][thread]);

@@ -379,15 +379,22 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       if (NVAPI.NvAPI_GPU_GetThermalSettingsRaw == null) {
         NvGPUThermalSettings settings = GetThermalSettings();
         foreach (Sensor sensor in temperatures)
-          sensor.Value = settings.Sensor[sensor.Index].CurrentTemp;
+          sensor.Value = sensor.Index < settings.Count
+            ? settings.Sensor[sensor.Index].CurrentTemp : (float?)null;
         return;
       }
       IntPtr data = PrepareQuery(ThermalSize, NVAPI.GPU_THERMAL_SETTINGS_VER,
         NVAPI.MAX_THERMAL_SENSORS_PER_GPU);
-      // As before, a failed query reads as zeroes.
+      // A failed query (the driver restarting or being updated) is no
+      // reading. It used to read as 0 °C, which a fan curve following this
+      // sensor took for a cold card and answered with its lowest speed; with
+      // no reading the curve's fail-safe hands the fan back to the card.
       if (NVAPI.NvAPI_GPU_GetThermalSettingsRaw(handle, (int)NvThermalTarget.ALL, data)
-        != NvStatus.OK)
-        PrepareQuery(ThermalSize, 0);
+        != NvStatus.OK) {
+        foreach (Sensor sensor in temperatures)
+          sensor.Value = null;
+        return;
+      }
       foreach (Sensor sensor in temperatures)
         sensor.Value = (uint)Marshal.ReadInt32(queryBuffer,
           ThermalSensors + sensor.Index * SensorSize + SensorCurrentTemp);
@@ -496,11 +503,12 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
           PrepareQuery(MemorySize, NVAPI.DISPLAY_DRIVER_MEMORY_INFO_VER)) == NvStatus.OK) {
         uint totalMemory = (uint)Marshal.ReadInt32(queryBuffer, MemoryValues);
         uint freeMemory = (uint)Marshal.ReadInt32(queryBuffer, MemoryValues + 4 * 4);
-        float usedMemory = Math.Max(totalMemory - freeMemory, 0);
+        // (Unsigned: free above total would wrap around to four million MB.)
+        float usedMemory = freeMemory < totalMemory ? totalMemory - freeMemory : 0;
         memoryFree.Value = (float)freeMemory/ 1024;
         memoryAvail.Value = (float)totalMemory/ 1024;
         memoryUsed.Value = usedMemory/ 1024;
-        memoryLoad.Value = 100f * usedMemory / totalMemory;
+        memoryLoad.Value = totalMemory > 0 ? 100f * usedMemory / totalMemory : (float?)null;
         ActivateSensor(memoryAvail);
         ActivateSensor(memoryUsed);
         ActivateSensor(memoryFree);
@@ -513,6 +521,10 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
         {
           power.Value = powerValue * 0.001f;
           ActivateSensor(power);
+        } else {
+          // No reading rather than the last one: the energy totals add up
+          // whatever this sensor shows.
+          power.Value = null;
         }
       }
 

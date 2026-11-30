@@ -231,9 +231,11 @@ namespace OpenHardwareMonitor.Hardware {
         }
 
         this.currentValue = value;
-        if (minValue > value || !minValue.HasValue)
+        // A NaN kept as the minimum or maximum would never be replaced:
+        // every comparison with it is false.
+        if (minValue > value || !minValue.HasValue || float.IsNaN(minValue.Value))
           minValue = value;
-        if (maxValue < value || !maxValue.HasValue)
+        if (maxValue < value || !maxValue.HasValue || float.IsNaN(maxValue.Value))
           maxValue = value;
       }
     }

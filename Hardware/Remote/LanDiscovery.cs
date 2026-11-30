@@ -178,10 +178,11 @@ namespace OpenHardwareMonitor.Hardware.Remote {
       Func<DiscoveryPacket?>? source;
       lock (sync)
         source = announcement;
-      DiscoveryPacket? packet = source?.Invoke();
-      if (packet == null)
-        return;
       try {
+        // Inside the guard: nothing may escape a timer callback.
+        DiscoveryPacket? packet = source?.Invoke();
+        if (packet == null)
+          return;
         using (UdpClient client = new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true }) {
           byte[] bytes = packet.ToBytes();
           client.Send(bytes, bytes.Length, new IPEndPoint(IPAddress.Broadcast, Port));
@@ -189,6 +190,8 @@ namespace OpenHardwareMonitor.Hardware.Remote {
       } catch (SocketException) {
         // No network; the next round tries again.
       } catch (ObjectDisposedException) {
+      } catch (Exception) {
+        // The same: the next round tries again.
       }
     }
 
@@ -241,10 +244,16 @@ namespace OpenHardwareMonitor.Hardware.Remote {
               return;
           if (ex is ObjectDisposedException)
             return;
+          // A socket that fails every time must not spin a processor core.
+          await Task.Delay(250).ConfigureAwait(false);
           continue;
         }
-        if (Receive(result.Buffer, result.RemoteEndPoint, DateTime.UtcNow))
-          FoundChanged?.Invoke(this, EventArgs.Empty);
+        try {
+          if (Receive(result.Buffer, result.RemoteEndPoint, DateTime.UtcNow))
+            FoundChanged?.Invoke(this, EventArgs.Empty);
+        } catch (Exception) {
+          // A listener that fails must not end the search for other PCs.
+        }
       }
     }
 

@@ -72,13 +72,16 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     private readonly Sensor? usedSpace;
     private readonly DriveActivityMeter? activityMeter;
 
-    private int updateCounter;
-
     /// <summary>
     /// Health data changes slowly and each query round-trips to the drive,
-    /// so it is polled every N updates rather than every tick.
+    /// so it is polled every 30 seconds rather than every tick. By time, not
+    /// by count: counting updates polled the drive four times as often at a
+    /// 250 ms interval (and during fan detection, which runs at 500 ms).
     /// </summary>
-    private const int UpdateDivider = 30;
+    private const long HealthIntervalMilliseconds = 30000;
+    private const long UsedSpaceIntervalMilliseconds = 5000;
+    private long nextHealthTicks = long.MinValue;
+    private long nextUsedSpaceTicks = long.MinValue;
 
     private NVMeDrive(NVMeDevice device, string name, string firmwareRevision,
       int index, string[] logicalDrives, ulong capacityBytes, ISettings settings)
@@ -240,14 +243,18 @@ namespace OpenHardwareMonitor.Hardware.HDD {
     }
 
     public override void Update() {
-      UpdateUsedSpace();
+      long now = Environment.TickCount64;
+      // Three volume queries per drive letter: not on every tick.
+      if (now >= nextUsedSpaceTicks) {
+        nextUsedSpaceTicks = now + UsedSpaceIntervalMilliseconds;
+        UpdateUsedSpace();
+      }
       activityMeter?.Update();
 
-      if (updateCounter > 0) {
-        updateCounter--;
+      // (A second early: the tick of the next half minute must not just miss it.)
+      if (now < nextHealthTicks)
         return;
-      }
-      updateCounter = UpdateDivider;
+      nextHealthTicks = now + HealthIntervalMilliseconds - 1000;
 
       byte[]? log = device.TryReadHealthLog();
       if (log == null)

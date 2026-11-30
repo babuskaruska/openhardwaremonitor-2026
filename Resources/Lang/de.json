@@ -78,6 +78,8 @@
     "Automatic ({0})": "Automatisch ({0})",
     "Automatic": "Automatisch",
     "A sensor that is no longer available": "Ein Sensor, der nicht mehr verfügbar ist",
+    "Alert program not approved": "Warnungsprogramm nicht freigegeben",
+    "{0} was not started: this program was not approved in OHM Bench. Open the alert rule and save its actions again to approve it.": "{0} wurde nicht gestartet: Dieses Programm wurde in OHM Bench nicht freigegeben. Öffnen Sie die Warnregel und speichern Sie ihre Aktionen erneut, um es freizugeben.",
     "Alert program did not start": "Warnungsprogramm wurde nicht gestartet",
     "A sound, or sleep or shut down after a countdown, when a built-in alert fires. None set.": "Ein Ton oder Energiesparmodus bzw. Herunterfahren nach einem Countdown, wenn eine integrierte Warnung ausgelöst wird. Nichts festgelegt.",
     "{0} rules have actions. Sleep and shut down wait 60 seconds so you can cancel.": {

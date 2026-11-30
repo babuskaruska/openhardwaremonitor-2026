@@ -79,6 +79,28 @@ namespace OpenHardwareMonitor.GUI {
         });
     }
 
+    private System.Threading.RegisteredWaitHandle? showSignalWait;
+
+    /// <summary>
+    /// Shows the window when a second copy of the application is started
+    /// (Program.ShowSignal): otherwise double-clicking the shortcut while
+    /// the window is in the tray looks as if nothing happened.
+    /// </summary>
+    private void WatchShowSignal() {
+      System.Threading.EventWaitHandle? signal = Program.ShowSignal;
+      if (signal == null)
+        return;
+      showSignalWait = System.Threading.ThreadPool.RegisterWaitForSingleObject(signal, delegate {
+        try {
+          if (!IsDisposed && IsHandleCreated)
+            BeginInvoke((Action)BringWindowForward);
+        } catch (Exception) {
+          // The window is closing.
+        }
+      }, null, System.Threading.Timeout.Infinite, false);
+      FormClosed += delegate { showSignalWait?.Unregister(null); };
+    }
+
     private void BringWindowForward() {
       if (!Visible)
         Visible = true;

@@ -47,6 +47,22 @@ namespace OpenHardwareMonitor.Hardware.HDD {
       }
     }
 
+    /// <summary>
+    /// The fixed and removable volumes present now, as one text: when it
+    /// changes, a drive was plugged in or removed and the drives are looked
+    /// for again (Computer.RescanDevices).
+    /// </summary>
+    internal static string Signature() {
+      StringBuilder text = new StringBuilder();
+      try {
+        foreach (System.IO.DriveInfo drive in System.IO.DriveInfo.GetDrives())
+          if (drive.DriveType == System.IO.DriveType.Fixed || drive.DriveType == System.IO.DriveType.Removable)
+            text.Append(drive.Name).Append(';');
+      } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) {
+      }
+      return text.ToString();
+    }
+
     public IHardware[] Hardware {
       get {
         return hardware.ToArray();

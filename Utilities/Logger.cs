@@ -250,7 +250,9 @@ namespace OpenHardwareMonitor.Utilities {
     public void Log() {
       var now = DateTime.Now;
 
-      if (lastLoggedTime + LoggingInterval - new TimeSpan(5000000) > now)
+      // A clock set back (the end of daylight saving time) must not pause
+      // logging until the clock catches up.
+      if (now >= lastLoggedTime && lastLoggedTime + LoggingInterval - new TimeSpan(5000000) > now)
         return;
 
       try {

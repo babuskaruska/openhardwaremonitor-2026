@@ -233,7 +233,8 @@ namespace OpenHardwareMonitor {
           return value;
       }
       int parsedValue;
-      return int.TryParse(str, out parsedValue) ? parsedValue : value;
+      return int.TryParse(str, NumberStyles.Integer, CultureInfo.InvariantCulture,
+        out parsedValue) ? parsedValue : value;
     }
 
     public void SetValue(string name, float value) {

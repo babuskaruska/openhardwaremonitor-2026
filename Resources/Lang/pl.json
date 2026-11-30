@@ -81,6 +81,8 @@
     "Automatic ({0})": "Automatycznie ({0})",
     "Automatic": "Automatycznie",
     "A sensor that is no longer available": "Czujnik, który nie jest już dostępny",
+    "Alert program not approved": "Program alertu niezatwierdzony",
+    "{0} was not started: this program was not approved in OHM Bench. Open the alert rule and save its actions again to approve it.": "{0} nie został uruchomiony: ten program nie został zatwierdzony w OHM Bench. Otwórz regułę alertu i zapisz ponownie jej akcje, aby go zatwierdzić.",
     "Alert program did not start": "Program alertu nie uruchomił się",
     "A sound, or sleep or shut down after a countdown, when a built-in alert fires. None set.": "Dźwięk albo uśpienie lub zamknięcie systemu po odliczaniu, gdy zadziała wbudowany alert. Nie ustawiono.",
     "{0} rules have actions. Sleep and shut down wait 60 seconds so you can cancel.": {

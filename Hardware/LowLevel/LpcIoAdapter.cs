@@ -102,17 +102,24 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
       }
     }
 
+    private readonly ulong[] readInput = new ulong[1];
+    private readonly ulong[] readOutput = new ulong[1];
+    private readonly ulong[] writeInput = new ulong[2];
+
     public bool TryReadPort(uint port, out byte value) {
       value = 0xFF;
       if (port > 0xFFFF)
         return false;
 
-      ulong[] output = new ulong[1];
+      // Buffers kept under the lock: a chip update is hundreds of port
+      // reads, and three fresh arrays for each were steady garbage.
       lock (sync) {
-        if (!Route((int)port, ReadPortFunction, new ulong[] { port }, output))
+        readInput[0] = port;
+        readOutput[0] = 0;
+        if (!Route((int)port, ReadPortFunction, readInput, readOutput))
           return false;
+        value = (byte)readOutput[0];
       }
-      value = (byte)output[0];
       return true;
     }
 
@@ -121,8 +128,9 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
         return false;
 
       lock (sync) {
-        return Route((int)port, WritePortFunction,
-          new ulong[] { port, value }, NoData);
+        writeInput[0] = port;
+        writeInput[1] = value;
+        return Route((int)port, WritePortFunction, writeInput, NoData);
       }
     }
 

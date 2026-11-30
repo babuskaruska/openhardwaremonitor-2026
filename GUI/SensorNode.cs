@@ -33,7 +33,7 @@ namespace OpenHardwareMonitor.GUI {
           case SensorType.TimeSpan:
             return SensorTypeInfo.FormatDuration(value.Value);
           case SensorType.Limit:
-            return value >= 0.5f ? "Active" : "No";
+            return value >= 0.5f ? Tr("Active") : Tr("No");
           case SensorType.Throughput:
             if (value < 1)
               return string.Format("{0:F1} KB/s", value * 0x400);

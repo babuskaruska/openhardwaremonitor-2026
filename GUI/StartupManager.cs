@@ -254,7 +254,10 @@ namespace OpenHardwareMonitor.GUI {
       } catch (IOException) { }
       try {
         root.DeleteFolder(TaskFolderName, 0);
-      } catch (IOException) { }
+      } catch (IOException) {
+      } catch (COMException) {
+        // The folder is not empty (another task in it) or already gone; the task itself is removed.
+      }
     }
 
     private void CreateRegistryRun() {
@@ -284,10 +287,18 @@ namespace OpenHardwareMonitor.GUI {
         if (startup != value) {
           if (isAvailable) {
             if (scheduler != null) {
-              if (value)
-                CreateSchedulerTask();
-              else
-                DeleteSchedulerTask();
+              // Task Scheduler reports a refusal as a COM, access or file
+              // error; the caller only expects InvalidOperationException and
+              // anything else used to end in the crash dialog.
+              try {
+                if (value)
+                  CreateSchedulerTask();
+                else
+                  DeleteSchedulerTask();
+              } catch (Exception ex) when (ex is COMException || ex is UnauthorizedAccessException ||
+                ex is IOException || ex is InvalidCastException || ex is ArgumentException) {
+                throw new InvalidOperationException(ex.Message, ex);
+              }
               startup = value;
             } else {
               try {

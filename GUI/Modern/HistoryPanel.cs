@@ -261,8 +261,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
         }
         return (a, b);
       }).ContinueWith(task => {
-        if (IsDisposed || !IsHandleCreated)
+        // Without a window to show it in (its handle is being recreated),
+        // the query still counts as finished: otherwise the flag stayed set
+        // and the long range never loaded again until a restart.
+        if (IsDisposed || !IsHandleCreated) {
+          queryRunning = false;
+          queryPending = true;
           return;
+        }
         try {
           BeginInvoke((Action)(() => {
             queryRunning = false;
@@ -278,6 +284,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           }));
         } catch (InvalidOperationException) {
           // The window closed meanwhile.
+          queryRunning = false;
+          queryPending = true;
         }
       }, System.Threading.Tasks.TaskScheduler.Default);
     }

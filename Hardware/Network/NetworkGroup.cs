@@ -75,6 +75,24 @@ namespace OpenHardwareMonitor.Hardware.Network {
       return set;
     }
 
+    /// <summary>
+    /// The network adapters present now (not their state), as one text:
+    /// when it changes, an adapter was added or removed and they are looked
+    /// for again (Computer.RescanDevices).
+    /// </summary>
+    internal static string Signature() {
+      List<string> ids = new List<string>();
+      try {
+        foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
+          if (nic.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
+            nic.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
+            ids.Add(nic.Id);
+      } catch (NetworkInformationException) {
+      }
+      ids.Sort(StringComparer.Ordinal);
+      return string.Join(";", ids);
+    }
+
     public IHardware[] Hardware {
       get { return hardware.ToArray(); }
     }

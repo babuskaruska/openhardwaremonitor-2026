@@ -43,6 +43,10 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
       // another monitoring program reading the chip does not make it fail.
       if (!Ring0.WaitIsaBusMutex(RestoreMutexMilliseconds))
         return FanRestoreResult.Failed;
+      // A manual duty still waiting for the bus must not be written after
+      // the fan has been handed back.
+      lock (pendingControls)
+        pendingControls.Remove(index);
       try {
         if (defaults != null && record.State.Length > 0 &&
           defaults.LoadSavedDefault(index, record.State)) {

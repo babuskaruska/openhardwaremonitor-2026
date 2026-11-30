@@ -668,6 +668,10 @@ namespace OpenHardwareMonitor.Hardware.ATI {
       return false;
     }
 
+    private const long PmLogStaleMilliseconds = 10000;
+    private ulong pmLogStamp;
+    private long pmLogStampTicks;
+
     private bool ReadPMLog() {
       pmLogFresh = false;
       od8Valid = false;
@@ -675,6 +679,18 @@ namespace OpenHardwareMonitor.Hardware.ATI {
         ulong updated = (ulong)Marshal.ReadInt64(pmLogAddress, ADL2.PMLogDataLastUpdated);
         uint rate = (uint)Marshal.ReadInt32(pmLogAddress, ADL2.PMLogDataSampleRate);
         pmLogFresh = AmdSensorData.IsLogFresh(updated, rate, DateTime.Now);
+        // The stamp only has to be plausible to pass that check (within two
+        // days: its clock is the driver's). A log the driver stopped writing
+        // kept passing it, and its last temperatures with it. So the stamp
+        // must also keep moving: unchanged for this long, the log is stale
+        // and the direct query below (or no reading) takes over.
+        long now = Environment.TickCount64;
+        if (updated != pmLogStamp) {
+          pmLogStamp = updated;
+          pmLogStampTicks = now;
+        } else if (now - pmLogStampTicks > Math.Max(PmLogStaleMilliseconds, 5L * rate)) {
+          pmLogFresh = false;
+        }
       }
       if (od8Buffer != IntPtr.Zero) {
         Marshal.WriteInt32(od8Buffer, 0, ADL2.PMLogDataOutputSize);

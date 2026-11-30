@@ -51,7 +51,10 @@ namespace OpenHardwareMonitor.Hardware {
         if (!float.TryParse(settings.GetValue(Identifier.ToString(), "0"),
           NumberStyles.Float,
           CultureInfo.InvariantCulture,
-          out this.value))
+          out this.value) || !float.IsFinite(this.value))
+          // (Also "NaN" and "Infinity", which parse: a parameter is an
+          // offset, a resistor or TjMax, and every reading built on it would
+          // be no number.)
           this.value = description.DefaultValue;
       }
     }

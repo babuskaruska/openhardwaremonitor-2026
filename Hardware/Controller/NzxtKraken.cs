@@ -319,13 +319,13 @@ namespace OpenHardwareMonitor.Hardware.Controller {
       bool fanManual = fanControl.ControlMode == ControlMode.Software;
       pumpDuty.Value = pumpManual ? pumpControl.SoftwareValue : null;
       fanDuty.Value = fanManual ? fanControl.SoftwareValue : null;
-      if ((!pumpManual && !fanManual) || DateTime.UtcNow - lastWrite < RepeatInterval)
+      if ((!pumpManual && !fanManual) || MonotonicTime.Now - lastWrite < RepeatInterval)
         return;
       if (fanManual)
         SetDuty(stream, FanChannel, fanControl.SoftwareValue);
       if (pumpManual)
         SetDuty(stream, PumpChannel, pumpControl.SoftwareValue);
-      lastWrite = DateTime.UtcNow;
+      lastWrite = MonotonicTime.Now;
     }
 
     private void SetDuty(HidStream stream, byte channel, float value) {

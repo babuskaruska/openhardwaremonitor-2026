@@ -131,6 +131,10 @@ namespace OpenHardwareMonitor.Hardware.CPU {
         if (Ring0.RdmsrTx(IA32_TEMPERATURE_TARGET, out eax,
           out edx, cpuid[i][0].Affinity)) {
           result[i] = (eax >> 16) & 0xFF;
+          // A register that reads as zero (some virtual machines) is no TjMax:
+          // every temperature would come out negative.
+          if (result[i] < 40)
+            result[i] = 100;
         } else {
           result[i] = 100;
         }
@@ -415,7 +419,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
             if (!Ring0.Rdmsr(energyStatusMSRs[i], out eax, out edx))
               continue;
 
-            lastEnergyTime[i] = DateTime.UtcNow;
+            lastEnergyTime[i] = MonotonicTime.Now;
             lastEnergyConsumed[i] = eax;
             powerSensors[i] = new Sensor(powerSensorLabels[i], i,
               SensorType.Power, this, settings);
@@ -427,7 +431,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
             platformPower = new Sensor("CPU Platform", energyStatusMSRs.Length + 3,
               SensorType.Power, this, settings);
             lastPlatformEnergy = eax;
-            lastPlatformTime = DateTime.UtcNow;
+            lastPlatformTime = MonotonicTime.Now;
           }
         }
 
@@ -686,7 +690,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
 
       if (platformPower != null &&
         Ring0.Rdmsr(MSR_PLATFORM_ENERGY_STATUS, out uint platformEnergy, out _)) {
-        DateTime now = DateTime.UtcNow;
+        DateTime now = MonotonicTime.Now;
         float seconds = (float)(now - lastPlatformTime).TotalSeconds;
         if (seconds >= 0.01) {
           uint delta = unchecked(platformEnergy - lastPlatformEnergy);
@@ -723,7 +727,7 @@ namespace OpenHardwareMonitor.Hardware.CPU {
           if (!Ring0.Rdmsr(energyStatusMSRs[sensor.Index], out eax, out edx))
             continue;
 
-          DateTime time = DateTime.UtcNow;
+          DateTime time = MonotonicTime.Now;
           uint energyConsumed = eax;
           float deltaTime =
             (float)(time - lastEnergyTime[sensor.Index]).TotalSeconds;

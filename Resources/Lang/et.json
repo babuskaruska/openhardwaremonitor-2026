@@ -78,6 +78,8 @@
     "Automatic ({0})": "Automaatne ({0})",
     "Automatic": "Automaatne",
     "A sensor that is no longer available": "Andur, mis pole enam saadaval",
+    "Alert program not approved": "Hoiatuse programm pole kinnitatud",
+    "{0} was not started: this program was not approved in OHM Bench. Open the alert rule and save its actions again to approve it.": "{0} ei käivitatud: seda programmi pole OHM Benchis kinnitatud. Ava hoiatusreegel ja salvesta selle toimingud uuesti, et see kinnitada.",
     "Alert program did not start": "Hoiatuse programm ei käivitunud",
     "A sound, or sleep or shut down after a countdown, when a built-in alert fires. None set.": "Heli või pärast loendust unerežiim või väljalülitus, kui sisseehitatud hoiatus käivitub. Pole määratud.",
     "{0} rules have actions. Sleep and shut down wait 60 seconds so you can cancel.": {

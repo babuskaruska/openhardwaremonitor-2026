@@ -83,8 +83,10 @@ namespace OpenHardwareMonitor {
         // instance to finish closing instead of giving up straight away.
         if (!createdNew && !WaitForPreviousInstance(args, mutex)) {
           ApplicationLog.Info("Another instance is already running, so this one exits.");
+          SignalRunningInstance();
           return;
         }
+        CreateShowSignal();
         LogStart();
         // Test switches for the fan watchdog (--debug-freeze-...); off unless given.
         FanSafetyDebug.Configure(FanSafetyDebug.Parse(args), DateTime.UtcNow);
@@ -134,6 +136,35 @@ namespace OpenHardwareMonitor {
     // Set when the application ends because of an error, so the exit is not
     // counted as clean.
     private static volatile bool crashed;
+
+    private const string ShowSignalName = @"Local\OpenHardwareMonitor.ShowWindow";
+
+    /// <summary>
+    /// Set by a second copy that was started while this one runs (usually
+    /// from the shortcut, while the window sits in the tray): the main window
+    /// shows itself. Null when the signal could not be created.
+    /// </summary>
+    internal static EventWaitHandle ShowSignal { get; private set; }
+
+    private static void CreateShowSignal() {
+      try {
+        ShowSignal = new EventWaitHandle(false, EventResetMode.AutoReset,
+          ShowSignalName + AppDataPaths.InstanceSuffix);
+      } catch (Exception) {
+        // Without it a second start exits without a word, as before.
+      }
+    }
+
+    private static void SignalRunningInstance() {
+      try {
+        if (EventWaitHandle.TryOpenExisting(ShowSignalName + AppDataPaths.InstanceSuffix,
+          out EventWaitHandle signal))
+          using (signal)
+            signal.Set();
+      } catch (Exception) {
+        // The running copy has other rights or is just closing.
+      }
+    }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int virtualKey);

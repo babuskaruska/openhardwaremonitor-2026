@@ -49,11 +49,25 @@ namespace OpenHardwareMonitor.Hardware {
       settings.SetValue(PairingKey(controlIdentifier), pairing.Serialize());
     }
 
+    // Asked for every curve-driven fan on every update: the parsed value is
+    // kept until the saved text changes, instead of being split and parsed
+    // again each second.
+    private readonly Dictionary<string, (string Key, string Text, FanCalibration? Parsed)> calibrations =
+      new Dictionary<string, (string, string, FanCalibration?)>(StringComparer.Ordinal);
+
     public FanCalibration? GetCalibration(string controlIdentifier) {
-      string key = CalibrationKey(controlIdentifier);
-      return settings.Contains(key) &&
-        FanCalibration.TryParse(settings.GetValue(key, ""), out FanCalibration? calibration)
-        ? calibration : null;
+      lock (calibrations) {
+        string key = calibrations.TryGetValue(controlIdentifier, out var cached)
+          ? cached.Key : CalibrationKey(controlIdentifier);
+        string text = settings.GetValue(key, "") ?? "";
+        if (cached.Key != null && cached.Text == text)
+          return cached.Parsed;
+        FanCalibration? calibration = null;
+        if (text.Length > 0)
+          FanCalibration.TryParse(text, out calibration);
+        calibrations[controlIdentifier] = (key, text, calibration);
+        return calibration;
+      }
     }
 
     public void SetCalibration(string controlIdentifier, FanCalibration calibration) {
