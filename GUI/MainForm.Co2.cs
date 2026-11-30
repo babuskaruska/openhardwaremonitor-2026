@@ -88,7 +88,7 @@ namespace OpenHardwareMonitor.GUI {
       Co2Service co2 = service.Co2;
       Co2Factor factor = Co2Factors.For(co2.Country);
       string average = TrF("{0}: {1} g CO₂e per kWh in {2} ({3}, life-cycle).",
-        factor.Country == "WORLD" ? Tr("The world average") : factor.Name,
+        factor.Country == "WORLD" ? Tr("The world average") : factor.DisplayName,
         factor.GramsPerKWh.ToString("0", CultureInfo.CurrentCulture),
         factor.Year.ToString(CultureInfo.InvariantCulture), Co2Factors.Source);
       if (co2.Mode != Co2Mode.Hourly)
@@ -108,10 +108,10 @@ namespace OpenHardwareMonitor.GUI {
         string chosen = Chosen();
         Co2Factor? f = Co2Factors.Find(chosen);
         if (f != null)
-          return f.Name;
+          return f.DisplayName;
         string auto = energy?.Co2.Country ?? "";
         Co2Factor resolved = Co2Factors.For(auto);
-        return TrF("Automatic ({0})", resolved.Country == "WORLD" ? Tr("world average") : resolved.Name);
+        return TrF("Automatic ({0})", resolved.Country == "WORLD" ? Tr("world average") : resolved.DisplayName);
       }
       return EnergyMenuPicker(Label,
         () => {
@@ -120,9 +120,9 @@ namespace OpenHardwareMonitor.GUI {
           items.Add((Tr("Automatic"), "", current.Length == 0 || Co2Factors.Find(current) == null));
           List<Co2Factor> sorted = new List<Co2Factor>(Co2Factors.All);
           sorted.RemoveAll(f => f.Country == "EU");
-          sorted.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCulture));
+          sorted.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.CurrentCulture));
           foreach (Co2Factor f in sorted)
-            items.Add((f.Name, f.Country, f.Country == current));
+            items.Add((f.DisplayName, f.Country, f.Country == current));
           return items.ToArray();
         },
         value => {

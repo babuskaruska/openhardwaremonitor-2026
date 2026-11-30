@@ -109,19 +109,19 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// <summary>What is off, in words, for the banner: "fan control, lighting, ...".</summary>
     public static string DescribeOff() {
       List<string> parts = new List<string> {
-        "fan control", "lighting", "integrations (MQTT, overlay, web server)", "stress tests"
+        Tr("fan control"), Tr("lighting"), Tr("integrations (MQTT, overlay, web server)"), Tr("stress tests")
       };
       if (skippedGroups.Length > 0)
-        parts.Add("reading the " + string.Join(", ", skippedGroups).ToLowerInvariant());
-      return string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
+        parts.Add(TrF("reading the {0}", string.Join(", ", skippedGroups).ToLowerInvariant()));
+      return TrF("{0} and {1}", string.Join(", ", parts.Take(parts.Count - 1)), parts[parts.Count - 1]);
     }
 
     /// <summary>Why, in words, for the banner.</summary>
     public static string DescribeReason() {
       switch (Reason) {
-        case SafeModeReason.CommandLine: return "Started in safe mode (--safe)";
-        case SafeModeReason.ShiftKey: return "Started in safe mode (Shift was held)";
-        default: return "Started in safe mode after repeated problems";
+        case SafeModeReason.CommandLine: return Tr("Started in safe mode (--safe)");
+        case SafeModeReason.ShiftKey: return Tr("Started in safe mode (Shift was held)");
+        default: return Tr("Started in safe mode after repeated problems");
       }
     }
   }

@@ -19,6 +19,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Threading;
 using OpenHardwareMonitor.Hardware.Maintenance;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
 
@@ -68,7 +69,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
     private Thread? thread;
     private volatile bool stopping;
     private MqttPublisherState state = MqttPublisherState.Stopped;
-    private string status = "Off.";
+    private string status = Tr("Off.");
     private string? lastLoggedError;
     // Other messages (phone notifications as Home Assistant events), sent by the worker.
     private readonly ConcurrentQueue<(string Topic, byte[] Payload, bool Retain)> extras =
@@ -185,7 +186,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
       TimeSpan backoff = options.MinBackoff;
       string where = options.Connection.Describe();
       while (!stopping) {
-        SetStatus(MqttPublisherState.Connecting, "Connecting to " + where + "…");
+        SetStatus(MqttPublisherState.Connecting, TrF("Connecting to {0}…", where));
         MqttClient client = new MqttClient(ConnectionWithWill());
         try {
           client.Connect();
@@ -197,7 +198,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
           }
           backoff = options.MinBackoff;
           lastLoggedError = null;
-          SetStatus(MqttPublisherState.Connected, "Connected to " + where + ".");
+          SetStatus(MqttPublisherState.Connected, TrF("Connected to {0}.", where));
           ApplicationLog.Info("MQTT: connected to " + where + ".");
           Serve(client);
           if (stopping) {
@@ -210,13 +211,16 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
           client.Dispose();
           if (stopping)
             break;
-          string reason = Describe(ex);
+          // English for the log, the app's language for the status line.
+          string reason;
+          using (Translations.Scope(Catalog.English))
+            reason = Describe(ex);
           if (!IsNetworkFailure(ex) && reason != lastLoggedError)
             ApplicationLog.Error("MQTT publishing failed unexpectedly.", ex);
           TimeSpan wait = backoff + TimeSpan.FromMilliseconds(
             jitter.Next(0, (int)Math.Max(1, backoff.TotalMilliseconds / 4)));
-          SetStatus(MqttPublisherState.Waiting, "Not connected to " + where + ": " + reason +
-            " Retrying in " + Math.Ceiling(wait.TotalSeconds).ToString(CultureInfo.InvariantCulture) + " s.");
+          SetStatus(MqttPublisherState.Waiting, TrF("Not connected to {0}: {1} Retrying in {2} s.", where, Describe(ex),
+            Math.Ceiling(wait.TotalSeconds).ToString(CultureInfo.InvariantCulture)));
           if (reason != lastLoggedError) {
             lastLoggedError = reason;
             ApplicationLog.Warning("MQTT: " + where + ": " + reason);
@@ -228,7 +232,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
           client.Dispose();
         }
       }
-      SetStatus(MqttPublisherState.Stopped, "Off.");
+      SetStatus(MqttPublisherState.Stopped, Tr("Off."));
     }
 
     /// <summary>Publishes snapshots as they arrive until stopped or broken.</summary>
@@ -323,8 +327,8 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
         case MqttConnectException refused:
           return refused.Message;
         case AuthenticationException:
-          return "The TLS handshake failed (" + Innermost(ex).Message.TrimEnd('.') +
-            "). Check that the broker's certificate is trusted by Windows and matches the address.";
+          return TrF("The TLS handshake failed ({0}). Check that the broker's certificate is trusted by Windows and matches the address.",
+            Innermost(ex).Message.TrimEnd('.'));
         case SocketException socket:
           return DescribeSocket(socket);
         case IOException io when io.InnerException is SocketException inner:
@@ -332,7 +336,7 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
         case TimeoutException:
           return ex.Message;
         case MqttProtocolException:
-          return "The broker sent something unexpected (" + ex.Message.TrimEnd('.') + ").";
+          return TrF("The broker sent something unexpected ({0}).", ex.Message.TrimEnd('.'));
         default:
           return ex.Message;
       }
@@ -341,18 +345,18 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
     private static string DescribeSocket(SocketException socket) {
       switch (socket.SocketErrorCode) {
         case SocketError.ConnectionRefused:
-          return "Nothing is listening at that address and port.";
+          return Tr("Nothing is listening at that address and port.");
         case SocketError.HostNotFound:
         case SocketError.NoData:
-          return "The broker's host name could not be found.";
+          return Tr("The broker's host name could not be found.");
         case SocketError.TimedOut:
-          return "The broker did not answer in time.";
+          return Tr("The broker did not answer in time.");
         case SocketError.ConnectionReset:
         case SocketError.ConnectionAborted:
-          return "The broker closed the connection.";
+          return Tr("The broker closed the connection.");
         case SocketError.NetworkUnreachable:
         case SocketError.HostUnreachable:
-          return "The broker's network cannot be reached.";
+          return Tr("The broker's network cannot be reached.");
         default:
           return socket.Message;
       }
@@ -379,8 +383,8 @@ namespace OpenHardwareMonitor.Hardware.Integrations.Mqtt {
         client.Connect();
         client.Ping();
         client.Disconnect();
-        return (true, "Connected to " + connection.Describe() +
-          (string.IsNullOrEmpty(connection.Username) ? "." : " and signed in."));
+        return (true, string.IsNullOrEmpty(connection.Username) ? TrF("Connected to {0}.", connection.Describe())
+          : TrF("Connected to {0} and signed in.", connection.Describe()));
       } catch (Exception ex) {
         return (false, Describe(ex));
       } finally {

@@ -90,12 +90,11 @@ namespace OpenHardwareMonitor.Hardware {
         return seconds.ToString("F0", c) + " s";
       double minutes = System.Math.Floor(seconds / 60.0);
       if (minutes < 60)
-        return minutes.ToString("F0", c) + " min";
+        return TrF("{0} min", minutes.ToString("F0", c));
       double hours = System.Math.Floor(minutes / 60);
       if (hours >= 100)
-        return hours.ToString("N0", c) + " h";
-      return hours.ToString("F0", c) + "h " +
-        (minutes - hours * 60).ToString("00", c) + "m";
+        return TrF("{0} h", hours.ToString("N0", c));
+      return TrF("{0}h {1}m", hours.ToString("F0", c), (minutes - hours * 60).ToString("00", c));
     }
 
     /// <summary>The name of a group of sensors of this type, for headings.</summary>

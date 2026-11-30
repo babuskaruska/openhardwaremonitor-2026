@@ -272,7 +272,7 @@ namespace OpenHardwareMonitor.Hardware.Energy {
         SpotArea[] all = Energy.SpotAreas.All;
         (string, string)[] list = new (string, string)[all.Length];
         for (int i = 0; i < all.Length; i++)
-          list[i] = (all[i].Code, all[i].Name);
+          list[i] = (all[i].Code, Tr(all[i].Name));   // the names are English in EnergySettings.cs
         return list;
       }
     }

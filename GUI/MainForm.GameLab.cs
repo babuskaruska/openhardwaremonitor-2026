@@ -192,7 +192,7 @@ namespace OpenHardwareMonitor.GUI {
         void Apply() {
           if (form.IsDisposed)
             return;
-          ApplicationLog.Info("Game lab: fan profile " + FanProfileStore.DisplayName(kind) + " (game profile switch).");
+          ApplicationLog.Info("Game lab: fan profile " + kind + " (game profile switch).");
           form.FanService.ApplyProfile(kind);
         }
         if (!UiThread.Redirect(Apply))

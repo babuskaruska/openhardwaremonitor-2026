@@ -46,3 +46,113 @@ Hardware/Health/DriveWearReport.cs	Good
 Hardware/Health/DriveWearReport.cs	Watch
 Hardware/Health/DriveWearReport.cs	Worse
 Hardware/Health/DriveWearReport.cs	Learning
+Hardware/Energy/Co2Factors.cs	Austria
+Hardware/Energy/Co2Factors.cs	Bosnia and Herzegovina
+Hardware/Energy/Co2Factors.cs	Belgium
+Hardware/Energy/Co2Factors.cs	Bulgaria
+Hardware/Energy/Co2Factors.cs	Switzerland
+Hardware/Energy/Co2Factors.cs	Cyprus
+Hardware/Energy/Co2Factors.cs	Czechia
+Hardware/Energy/Co2Factors.cs	Germany
+Hardware/Energy/Co2Factors.cs	Denmark
+Hardware/Energy/Co2Factors.cs	Estonia
+Hardware/Energy/Co2Factors.cs	Spain
+Hardware/Energy/Co2Factors.cs	Finland
+Hardware/Energy/Co2Factors.cs	France
+Hardware/Energy/Co2Factors.cs	United Kingdom
+Hardware/Energy/Co2Factors.cs	Georgia
+Hardware/Energy/Co2Factors.cs	Greece
+Hardware/Energy/Co2Factors.cs	Croatia
+Hardware/Energy/Co2Factors.cs	Hungary
+Hardware/Energy/Co2Factors.cs	Ireland
+Hardware/Energy/Co2Factors.cs	Iceland
+Hardware/Energy/Co2Factors.cs	Italy
+Hardware/Energy/Co2Factors.cs	Lithuania
+Hardware/Energy/Co2Factors.cs	Luxembourg
+Hardware/Energy/Co2Factors.cs	Latvia
+Hardware/Energy/Co2Factors.cs	Moldova
+Hardware/Energy/Co2Factors.cs	Montenegro
+Hardware/Energy/Co2Factors.cs	North Macedonia
+Hardware/Energy/Co2Factors.cs	Malta
+Hardware/Energy/Co2Factors.cs	Netherlands
+Hardware/Energy/Co2Factors.cs	Norway
+Hardware/Energy/Co2Factors.cs	Poland
+Hardware/Energy/Co2Factors.cs	Portugal
+Hardware/Energy/Co2Factors.cs	Romania
+Hardware/Energy/Co2Factors.cs	Serbia
+Hardware/Energy/Co2Factors.cs	Sweden
+Hardware/Energy/Co2Factors.cs	Slovenia
+Hardware/Energy/Co2Factors.cs	Slovakia
+Hardware/Energy/Co2Factors.cs	Turkey
+Hardware/Energy/Co2Factors.cs	Ukraine
+Hardware/Energy/Co2Factors.cs	United States
+Hardware/Energy/Co2Factors.cs	Canada
+Hardware/Energy/Co2Factors.cs	Mexico
+Hardware/Energy/Co2Factors.cs	Brazil
+Hardware/Energy/Co2Factors.cs	Argentina
+Hardware/Energy/Co2Factors.cs	Chile
+Hardware/Energy/Co2Factors.cs	Australia
+Hardware/Energy/Co2Factors.cs	New Zealand
+Hardware/Energy/Co2Factors.cs	Japan
+Hardware/Energy/Co2Factors.cs	South Korea
+Hardware/Energy/Co2Factors.cs	Taiwan
+Hardware/Energy/Co2Factors.cs	China
+Hardware/Energy/Co2Factors.cs	India
+Hardware/Energy/Co2Factors.cs	Singapore
+Hardware/Energy/Co2Factors.cs	South Africa
+Hardware/Energy/Co2Factors.cs	the European Union
+Hardware/Energy/Co2Factors.cs	the world
+Hardware/Energy/EnergySettings.cs	Estonia
+Hardware/Energy/EnergySettings.cs	Latvia
+Hardware/Energy/EnergySettings.cs	Lithuania
+Hardware/Energy/EnergySettings.cs	Finland
+Hardware/Energy/EnergySettings.cs	Sweden 1 (Luleå)
+Hardware/Energy/EnergySettings.cs	Sweden 2 (Sundsvall)
+Hardware/Energy/EnergySettings.cs	Sweden 3 (Stockholm)
+Hardware/Energy/EnergySettings.cs	Sweden 4 (Malmö)
+Hardware/Energy/EnergySettings.cs	Norway 1 (Oslo)
+Hardware/Energy/EnergySettings.cs	Norway 2 (Kristiansand)
+Hardware/Energy/EnergySettings.cs	Norway 3 (Trondheim)
+Hardware/Energy/EnergySettings.cs	Norway 4 (Tromsø)
+Hardware/Energy/EnergySettings.cs	Norway 5 (Bergen)
+Hardware/Energy/EnergySettings.cs	Denmark West
+Hardware/Energy/EnergySettings.cs	Denmark East
+Hardware/Energy/EnergySettings.cs	Germany and Luxembourg
+Hardware/Energy/EnergySettings.cs	Austria
+Hardware/Energy/EnergySettings.cs	Netherlands
+Hardware/Energy/EnergySettings.cs	Belgium
+Hardware/Energy/EnergySettings.cs	France
+Hardware/Energy/EnergySettings.cs	Poland
+Hardware/Energy/EnergySettings.cs	Czechia
+Hardware/Energy/EnergySettings.cs	Slovakia
+Hardware/Energy/EnergySettings.cs	Hungary
+Hardware/Energy/EnergySettings.cs	Slovenia
+Hardware/Energy/EnergySettings.cs	Croatia
+Hardware/Energy/EnergySettings.cs	Romania
+Hardware/Energy/EnergySettings.cs	Bulgaria
+Hardware/Energy/EnergySettings.cs	Greece
+Hardware/Energy/EnergySettings.cs	Switzerland
+Hardware/Energy/EnergySettings.cs	Spain
+Hardware/Energy/EnergySettings.cs	Portugal
+Hardware/Energy/EnergySettings.cs	Italy North
+Hardware/Energy/EnergySettings.cs	Italy Centre-North
+Hardware/Energy/EnergySettings.cs	Italy Centre-South
+Hardware/Energy/EnergySettings.cs	Italy South
+Hardware/Energy/EnergySettings.cs	Italy Sicily
+Hardware/Energy/EnergySettings.cs	Italy Sardinia
+Hardware/Energy/EnergySettings.cs	Serbia
+Hardware/GameLab/GameSessionRecorder.cs	Exclusive full screen
+Hardware/GameLab/GameSessionRecorder.cs	Flip model
+Hardware/GameLab/GameSessionRecorder.cs	Copy (composed)
+Hardware/Maintenance/UpdateSignature.cs	The update is not signed by OHM Bench. It was not installed.
+Hardware/Maintenance/UpdateChecker.cs	No release has been published yet.
+Hardware/Maintenance/UpdateChecker.cs	GitHub is limiting requests from this network. The next check will try again.
+Hardware/Maintenance/UpdateChecker.cs	GitHub could not be reached. Check the internet connection.
+Hardware/Maintenance/UpdateChecker.cs	The answer from GitHub was unexpectedly large.
+Hardware/Maintenance/UpdateChecker.cs	The answer from GitHub could not be read.
+Hardware/Maintenance/UpdateChecker.cs	The latest release has no version tag.
+Hardware/Notifications/NotificationPayloads.cs	The ntfy topic is missing or has characters other than letters, digits, - and _.
+Hardware/Notifications/NotificationPayloads.cs	Home Assistant over MQTT is sent on the MQTT connection.
+Hardware/Notifications/NotificationPayloads.cs	The notify service is a name such as mobile_app_pixel_8: letters, digits and _.
+Hardware/Notifications/NotificationPayloads.cs	Home Assistant needs a long-lived access token (your profile › Security).
+Hardware/Notifications/NotificationDispatcher.cs	Not set up.

@@ -420,13 +420,36 @@ namespace OpenHardwareMonitor.GUI {
       // Until the page is opened, the tab keeps a lamp for the result (none after a stop by hand).
       navigation.SetTabMark(seen || status.Outcome == StressOutcome.Cancelled ? -1 : index, mark);
       if (!seen && status.Outcome != StressOutcome.Cancelled)
-        systemTray.ShowNotification(TrF("Test {0}", TestText.OutcomeTitle(status.Outcome).ToLowerInvariant()),
+        systemTray.ShowNotification(NotificationTitle(status.Outcome),
           headline.Replace(TestText.Space, " "),
           status.Outcome == StressOutcome.Passed ? ToolTipIcon.Info : ToolTipIcon.Warning, () => {
             if (!Visible || WindowState == FormWindowState.Minimized)
               SysTrayHideShow();
             ShowTestPage();
           });
+    }
+
+    /// <summary>"Test passed": the title of the notification when a test ends.</summary>
+    private static string NotificationTitle(StressOutcome outcome) {
+      switch (outcome) {
+        case StressOutcome.Running: return Tr("Test running");
+        case StressOutcome.Passed: return Tr("Test passed");
+        case StressOutcome.Failed: return Tr("Test failed");
+        case StressOutcome.StoppedForSafety: return Tr("Test stopped for safety");
+        case StressOutcome.CouldNotRun: return Tr("Test could not run");
+        default: return Tr("Test stopped");
+      }
+    }
+
+    /// <summary>"the memory test at 4:10 of 20:00", inside the closing question.</summary>
+    private static string RunningTest(StressKind kind, string elapsed, string duration) {
+      switch (kind) {
+        case StressKind.CpuCoreCycle: return TrF("the core by core test at {0} of {1}", elapsed, duration);
+        case StressKind.Memory: return TrF("the memory test at {0} of {1}", elapsed, duration);
+        case StressKind.Gpu: return TrF("the graphics card test at {0} of {1}", elapsed, duration);
+        case StressKind.Power: return TrF("the power test at {0} of {1}", elapsed, duration);
+        default: return TrF("the processor test at {0} of {1}", elapsed, duration);
+      }
     }
 
     /// <summary>
@@ -437,7 +460,7 @@ namespace OpenHardwareMonitor.GUI {
       StressService? service = stress;
       if (service != null && service.IsRunning && e.CloseReason == CloseReason.UserClosing && !restartingAsAdministrator) {
         StressStatus? status = service.Status;
-        string what = status != null ? TrF("the {0} test at {1} of {2}", TestText.KindTitle(status.Options.Kind).ToLowerInvariant(),
+        string what = status != null ? RunningTest(status.Options.Kind,
           TestText.Clock(status.Elapsed), TestText.Clock(status.Options.Duration)) : Tr("the running test");
         if (!ModernMessage.Confirm(this, Tr("A test is running"),
           TrF("Closing OHM Bench stops {0}. A stopped run gives no result and no certificate.", what),

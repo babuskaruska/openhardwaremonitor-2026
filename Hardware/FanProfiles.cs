@@ -107,8 +107,14 @@ namespace OpenHardwareMonitor.Hardware {
       FanProfileKind.Silent, FanProfileKind.Balanced, FanProfileKind.Performance
     };
 
+    /// <summary>The profile's name as shown; settings keys use the enum name.</summary>
     public static string DisplayName(FanProfileKind kind) {
-      return kind.ToString();
+      switch (kind) {
+        case FanProfileKind.Silent: return Tr("Silent");
+        case FanProfileKind.Balanced: return Tr("Balanced");
+        case FanProfileKind.Performance: return Tr("Performance");
+        default: return kind.ToString();
+      }
     }
 
     private static string Key(FanProfileKind kind, string controlIdentifier) {

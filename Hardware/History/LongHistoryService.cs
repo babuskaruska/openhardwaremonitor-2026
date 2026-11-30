@@ -797,7 +797,7 @@ namespace OpenHardwareMonitor.Hardware.History {
       };
       List<string> limits = new List<string>();
       if (info == null) {
-        limits.Add("This sensor is not recorded in the long history.");
+        limits.Add(Tr("This sensor is not recorded in the long history."));
         result.Limits = limits;
         return result;
       }
@@ -805,20 +805,23 @@ namespace OpenHardwareMonitor.Hardware.History {
       List<HistoryAnalysis.Banded>? now = ReadBanded(info, nowFrom, nowUtc, HistoryTier.Minute);
       List<HistoryAnalysis.Banded>? past = ReadBanded(info, pastFrom, pastTo, pastTier);
       if (now == null || past == null) {
-        limits.Add("The load this sensor depends on was not recorded, so readings cannot be matched by load.");
+        limits.Add(Tr("The load this sensor depends on was not recorded, so readings cannot be matched by load."));
         result.Limits = limits;
         return result;
       }
       result.Bands = HistoryAnalysis.Compare(now, nowFrom, nowUtc, HistoryTier.Minute, past, pastFrom, pastTo, pastTier);
       if (info.Load == null)
-        limits.Add("No load is known for this sensor, so every reading counts as one band.");
+        limits.Add(Tr("No load is known for this sensor, so every reading counts as one band."));
       if (pastTier == HistoryTier.Quarter)
-        limits.Add("Readings from then are kept as 15-minute averages, so short loads blur into the band around them.");
+        limits.Add(Tr("Readings from then are kept as 15-minute averages, so short loads blur into the band around them."));
       if (info.SensorType == SensorType.Temperature)
-        limits.Add("Room temperature is not taken into account: a warmer or colder room moves every reading.");
+        limits.Add(RoomLimit);
       result.Limits = limits;
       return result;
     }
+
+    /// <summary>The limit of a temperature comparison that the room is not counted, as shown.</summary>
+    public static string RoomLimit => Tr("Room temperature is not taken into account: a warmer or colder room moves every reading.");
 
     /// <summary>The comparison with a week, a month and a year ago.</summary>
     public IReadOnlyList<PastComparison> CompareWithPast(string sensor) {

@@ -60,7 +60,7 @@ namespace OpenHardwareMonitor.GUI {
     private int energyTrendCount, energyTrendNext;
 
     // The overview's line about today, from the report once a minute.
-    private string? energyCaption;
+    private string? energyCaption, energyCaptionInline;
     private DateTime energyCaptionUtc = DateTime.MinValue;
 
     /// <summary>Called from InitializePages, before sensor polling starts.</summary>
@@ -243,20 +243,29 @@ namespace OpenHardwareMonitor.GUI {
       if (EnergyLoaded && (now - energyCaptionUtc).Duration() > TimeSpan.FromMinutes(1)) {
         energyCaptionUtc = now;
         try {
-          energyCaption = OverviewCaption(service.Report());
+          EnergyReport report = service.Report();
+          energyCaption = OverviewCaption(report, false);
+          energyCaptionInline = OverviewCaption(report, true);
         } catch (Exception ex) {
           NonFatalErrors.Report("Energy", ex);
           energyCaption = null;
+          energyCaptionInline = null;
         }
       }
       return energyCaption;
     }
 
-    private static string? OverviewCaption(EnergyReport report) {
+    /// <summary>"today 0.4 kWh", after another part of a sentence; with <see cref="EnergyTodayCaption"/>.</summary>
+    private string? EnergyTodayInline(EnergyService service) {
+      EnergyTodayCaption(service);
+      return energyCaptionInline;
+    }
+
+    private static string? OverviewCaption(EnergyReport report, bool inline) {
       EnergyPeriod? today = report.Today;
       if (today == null)
         return null;
-      string text = TrF("Today {0}", EnergyText.Energy(today.KWh));
+      string text = inline ? TrF("today {0}", EnergyText.Energy(today.KWh)) : TrF("Today {0}", EnergyText.Energy(today.KWh));
       if (report.PriceMode != PriceMode.None && today.Cost is double cost)
         text += "  ·  " + EnergyText.Money(cost, report.CurrencySymbol, report.CurrencyCode);
       return text;
@@ -656,8 +665,8 @@ namespace OpenHardwareMonitor.GUI {
       if (!EnergyLoaded)
         return Tr("Starting.");
       string now = double.IsNaN(energyShown) ? Tr("No power reading yet") : TrF("{0} from the wall", EnergyText.Watts(energyShown));
-      string? today = EnergyTodayCaption(service);
-      return now + (today != null ? "  ·  " + today.Substring(0, 1).ToLowerInvariant() + today.Substring(1) : "") + ".";
+      string? today = EnergyTodayInline(service);
+      return now + (today != null ? "  ·  " + today : "") + ".";
     }
   }
 }

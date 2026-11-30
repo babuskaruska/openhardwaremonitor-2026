@@ -653,3 +653,8 @@ Hardware/History/ProblemFinder.cs	drive wear history
 Hardware/Lighting/OpenRgb/OpenRgbClient.cs	OHM Bench
 Hardware/Stress/Benchmarks.cs	benchmark history
 Hardware/Stress/StressService.cs	Certificates
+Hardware/History/TimelineEvent.cs	not installed
+Hardware/History/TimelineEvent.cs	 GB usable
+Hardware/History/TimelineEvent.cs	 modules
+Hardware/History/TimelineEvent.cs	 module
+GUI/Modern/SensorText.cs	Probe thermometer
