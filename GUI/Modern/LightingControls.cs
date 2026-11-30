@@ -149,7 +149,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// with one click or drag. Brightness is a separate slider, so a 2-D pad
   /// is all an LED colour needs - simpler than a full colour dialog.
   /// </summary>
-  internal sealed class HueSaturationPad : ModernControl {
+  internal sealed class HueSaturationPad : ModernControl, IUiCacheOwner {
 
     private Bitmap? cache;
     private float hue, saturation = 1;
@@ -188,6 +188,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void OnSizeChanged(EventArgs e) {
       base.OnSizeChanged(e);
+      cache?.Dispose();
+      cache = null;
+    }
+
+    void IUiCacheOwner.ReleaseCaches() {
       cache?.Dispose();
       cache = null;
     }

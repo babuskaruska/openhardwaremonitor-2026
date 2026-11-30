@@ -150,7 +150,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// rendered once into a cached bitmap, a changing value repaints only its
   /// own region, and everything outside that region is skipped while drawing.
   /// </summary>
-  public sealed class SensorCard : Control {
+  public sealed class SensorCard : Control, IUiCacheOwner {
 
     private const string DetailsText = "DETAILS";
     private const string OpenHistoryText = "OPEN HISTORY";
@@ -602,6 +602,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private void DiscardChrome() {
       chrome?.Dispose();
       chrome = null;
+    }
+
+    void IUiCacheOwner.ReleaseCaches() {
+      DiscardChrome();
     }
 
     protected override void OnDpiChangedAfterParent(EventArgs e) {

@@ -51,5 +51,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       return pen;
     }
+
+    /// <summary>
+    /// Disposes every cached brush and pen, for when the window has been
+    /// hidden a while (MainForm.TrayLight.cs). Call between paints only.
+    /// </summary>
+    public static void Clear() {
+      foreach (SolidBrush brush in brushes.Values)
+        brush.Dispose();
+      foreach (Pen pen in pens.Values)
+        pen.Dispose();
+      brushes.Clear();
+      pens.Clear();
+    }
   }
 }

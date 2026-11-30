@@ -111,7 +111,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// theme change, or when the time window moves on by a pixel column; hovering
   /// copies the bitmaps, draws the text in the invalid area and the crosshair.
   /// </summary>
-  public sealed class HistoryChart : Control {
+  public sealed class HistoryChart : Control, IUiCacheOwner {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
@@ -365,6 +365,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         plotLayer = null;
       }
       base.Dispose(disposing);
+    }
+
+    void IUiCacheOwner.ReleaseCaches() {
+      background?.Dispose();
+      background = null;
+      plotLayer?.Dispose();
+      plotLayer = null;
+      texts.Clear();
+      cacheValid = false;
     }
 
     private static Bitmap Reuse(Bitmap? bitmap, int width, int height, PixelFormat format) {
