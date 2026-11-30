@@ -67,6 +67,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public bool Hidden { get; set; }
       /// <summary>Spans two columns where there are two.</summary>
       public bool Wide { get; set; }
+      /// <summary>What a click on the module opens, for modules other features add; null opens the sensor list.</summary>
+      public Action? Open { get; set; }
     }
 
     private readonly struct CardMove {
@@ -408,7 +410,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (card.Expanded)
           host.ScrollControlIntoView(card);
       };
-      card.MoreInfoClicked += delegate { DetailsRequested?.Invoke(this, slot.Target); };
+      card.MoreInfoClicked += delegate {
+        if (slot.Open != null)
+          slot.Open();
+        else
+          DetailsRequested?.Invoke(this, slot.Target);
+      };
       card.TrendClicked += delegate {
         ISensor? sensor = card.Model.TrendSensor;
         if (sensor != null)

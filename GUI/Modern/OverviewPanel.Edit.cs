@@ -254,10 +254,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (!present)
           continue;
         Add(null, module.Build, Array.Empty<IHardware>, false, module.Key);
-        if (module.Open != null) {
-          Action open = module.Open;
-          slots[slots.Count - 1].Card.MoreInfoClicked += delegate { open(); };
-        }
+        slots[slots.Count - 1].Open = module.Open;
       }
     }
 
@@ -569,6 +566,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (!slot.Hidden)
         Refresh(slot);
       SaveLayout();
+      UpdateCardVisibility();
       ApplyCompactPolicy();
       slot.Card.Invalidate();
       LayoutCards(true);
