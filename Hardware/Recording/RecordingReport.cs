@@ -369,7 +369,7 @@ namespace OpenHardwareMonitor.Hardware.Recording {
       bool gpu = IsGpu(limit.HardwareType);
       bool[] mask = gpu ? a.GpuLoad : a.CpuLoad;
       double share = s.LoadCount > 0 ? s.LoadAverage : s.Average;
-      switch (limit.Name) {
+      switch (limit.DefaultName) {   // the driver's name: the user may have renamed the sensor
         case "GPU Thermal Slowdown": {
           RecordedSensor? temperature = OnSameHardware(a, limit, SensorType.Temperature, "GPU Core");
           (double low, double high) = RangeWhileActive(temperature, limit, mask);

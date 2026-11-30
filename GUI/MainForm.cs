@@ -413,6 +413,7 @@ namespace OpenHardwareMonitor.GUI {
         SaveConfiguration();
         if (runWebServer.Value) 
           server.Quit();
+        Program.SessionEndedCleanly();
       };
     }
 

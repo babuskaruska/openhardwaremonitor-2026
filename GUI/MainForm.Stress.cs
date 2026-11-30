@@ -207,7 +207,7 @@ namespace OpenHardwareMonitor.GUI {
           foreach (ISensor sensor in hardware.Sensors) {
             if (sensor.SensorType != SensorType.Load)
               continue;
-            Match m = Regex.Match(sensor.Name, @"^(P-Core|E-Core|CPU Core) #(\d+)$");
+            Match m = Regex.Match(sensor.DefaultName, @"^(P-Core|E-Core|CPU Core) #(\d+)$");
             if (m.Success)
               cores[sensor.Index] = m.Groups[1].Value == "P-Core" ? "P" : m.Groups[1].Value == "E-Core" ? "E" : "";
           }

@@ -107,6 +107,7 @@ namespace OpenHardwareMonitor {
         // Crash-loop detection and safe mode (--safe, Shift held, or
         // repeated problems), before any hardware or integration starts.
         SessionMarker session = BeginSession(args);
+        currentSession = session;
 
         // Both of these must precede creating any window. DPI awareness is
         // declared here rather than in the manifest so the WinForms runtime
@@ -136,6 +137,20 @@ namespace OpenHardwareMonitor {
     // Set when the application ends because of an error, so the exit is not
     // counted as clean.
     private static volatile bool crashed;
+
+    private static SessionMarker currentSession;
+
+    /// <summary>
+    /// Windows is shutting down or signing out. The process may be ended
+    /// before Main gets to mark the exit clean, and a restart or two (after
+    /// Windows updates, a driver installation) would then count as crashes
+    /// and start the next session in safe mode. Called once everything is
+    /// closed and saved.
+    /// </summary>
+    internal static void SessionEndedCleanly() {
+      if (!crashed)
+        currentSession?.EndClean();
+    }
 
     private const string ShowSignalName = @"Local\OpenHardwareMonitor.ShowWindow";
 

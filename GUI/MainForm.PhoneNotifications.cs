@@ -134,7 +134,7 @@ namespace OpenHardwareMonitor.GUI {
         if (record.Kind != AlertKind.Raised || record.Time.UtcDateTime < since)
           continue;
         raised++;
-        latest = record.DisplayTitle;
+        latest ??= record.DisplayTitle;   // the list is newest first
       }
       double? kWh = null, cost = null, co2 = null;
       string? symbol = null;

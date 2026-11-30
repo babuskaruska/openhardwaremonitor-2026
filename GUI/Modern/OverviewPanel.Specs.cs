@@ -115,10 +115,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>One row per core: clock, temperature, load and VID side by side.</summary>
     private void AddCoreTable(List<SpecGroup> groups, List<ISensor> sensors, string prefix) {
       List<string> cores = sensors.Where(s => IsCoreSensor(s) && s.SensorType == SensorType.Load)
-        .Select(s => s.Name).Distinct().ToList();
+        .Select(s => s.DefaultName).Distinct().ToList();
       if (cores.Count == 0)
         cores = sensors.Where(s => IsCoreSensor(s) && s.SensorType == SensorType.Clock)
-          .Select(s => s.Name).Distinct().ToList();
+          .Select(s => s.DefaultName).Distinct().ToList();
       if (cores.Count == 0)
         return;
       bool clocks = sensors.Any(s => IsCoreSensor(s) && s.SensorType == SensorType.Clock);
