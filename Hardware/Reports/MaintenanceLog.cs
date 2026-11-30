@@ -145,7 +145,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
     [JsonIgnore]
     public MaintenanceRecord? Latest => Records.Count > 0 ? Records[Records.Count - 1] : null;
 
-    private static readonly JsonSerializerOptions Options = CreateOptions();
+    // Made on first use: most sessions never read or write the file.
+    private static readonly Lazy<JsonSerializerOptions> Options = new Lazy<JsonSerializerOptions>(CreateOptions);
 
     private static JsonSerializerOptions CreateOptions() {
       JsonSerializerOptions options = new JsonSerializerOptions {
@@ -163,12 +164,12 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         Records.RemoveAt(0);
     }
 
-    public byte[] ToJson() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
+    public byte[] ToJson() => JsonSerializer.SerializeToUtf8Bytes(this, Options.Value);
 
     public static MaintenanceLog Parse(byte[] json) {
       MaintenanceLog? log;
       try {
-        log = JsonSerializer.Deserialize<MaintenanceLog>(json, Options);
+        log = JsonSerializer.Deserialize<MaintenanceLog>(json, Options.Value);
       } catch (JsonException ex) {
         throw new FormatException("The maintenance file is damaged: " + ex.Message, ex);
       } catch (NotSupportedException ex) {
