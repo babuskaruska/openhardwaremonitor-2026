@@ -107,3 +107,73 @@ GUI/MainForm.SensorCustomization.cs	Average
 GUI/MainForm.SensorCustomization.cs	EST
 GUI/MainForm.SensorCustomization.cs	CAL
 GUI/MainForm.Resilience.cs
+GUI/Modern/Theme.cs	Segoe UI Variable Text
+GUI/Modern/Theme.cs	Segoe UI
+GUI/Modern/Theme.cs	Segoe UI Variable Text Semibold
+GUI/Modern/Theme.cs	Segoe UI Semibold
+GUI/Modern/Theme.cs	Bahnschrift SemiLight
+GUI/Modern/Theme.cs	Bahnschrift
+GUI/Modern/Theme.cs	Segoe UI Variable Display Semibold
+GUI/Modern/Theme.cs	Segoe UI Variable Display Semib
+GUI/Modern/Theme.cs	Bahnschrift SemiBold SemiConden
+GUI/Modern/Theme.cs	Bahnschrift SemiBold SemiCondensed
+GUI/Modern/Theme.cs	Bahnschrift SemiBold
+GUI/Modern/Theme.cs	Cascadia Mono
+GUI/Modern/Theme.cs	Consolas
+GUI/Modern/Theme.cs	Courier New
+GUI/Modern/Theme.cs	Explorer
+GUI/Modern/Dialogs.cs	OHM Bench
+GUI/Modern/NavigationBar.cs	OHM Bench
+GUI/Modern/OverviewPanel.Devices.cs	Charge Level
+GUI/Modern/OverviewPanel.Devices.cs	Charge Rate
+GUI/Modern/OverviewPanel.Devices.cs	Data Downloaded
+GUI/Modern/OverviewPanel.Devices.cs	Data Uploaded
+GUI/Modern/OverviewPanel.Devices.cs	Designed Capacity
+GUI/Modern/OverviewPanel.Devices.cs	Discharge Rate
+GUI/Modern/OverviewPanel.Devices.cs	Download Speed
+GUI/Modern/OverviewPanel.Devices.cs	Efficiency
+GUI/Modern/OverviewPanel.Devices.cs	Fully-Charged Capacity
+GUI/Modern/OverviewPanel.Devices.cs	Input
+GUI/Modern/OverviewPanel.Devices.cs	Network Utilization
+GUI/Modern/OverviewPanel.Devices.cs	Output
+GUI/Modern/OverviewPanel.Devices.cs	Remaining Time
+GUI/Modern/OverviewPanel.Devices.cs	Upload Speed
+GUI/Modern/OverviewPanel.Devices.cs	Voltage
+GUI/Modern/OverviewPanel.Devices.cs	Wear Level
+GUI/Modern/OverviewPanel.Specs.cs	CPU Core
+GUI/Modern/OverviewPanel.cs	0 RPM
+GUI/Modern/OverviewPanel.cs	Available Memory
+GUI/Modern/OverviewPanel.cs	Available Spare
+GUI/Modern/OverviewPanel.cs	CPU Package
+GUI/Modern/OverviewPanel.cs	CPU Total
+GUI/Modern/OverviewPanel.cs	D3D Dedicated Memory Total
+GUI/Modern/OverviewPanel.cs	D3D Dedicated Memory Used
+GUI/Modern/OverviewPanel.cs	D3D Shared Memory Total
+GUI/Modern/OverviewPanel.cs	D3D Shared Memory Used
+GUI/Modern/OverviewPanel.cs	GPU Core
+GUI/Modern/OverviewPanel.cs	GPU Memory Total
+GUI/Modern/OverviewPanel.cs	GPU Memory Used
+GUI/Modern/OverviewPanel.cs	Memory
+GUI/Modern/OverviewPanel.cs	Microarchitecture
+GUI/Modern/OverviewPanel.cs	Remaining Life
+GUI/Modern/OverviewPanel.cs	Used Memory
+GUI/Modern/OverviewPanel.cs	Used Space
+GUI/Modern/OverviewPanel.cs	Virtual Memory
+GUI/Modern/SettingsSearch.cs
+GUI/Modern/PcsPanel.cs	OHM Bench
+GUI/Modern/PcsPanel.cs	Critical
+GUI/Modern/PcsPanel.cs	Warning
+GUI/Modern/ReportSheets.cs	Key readings
+GUI/Modern/ReportSheets.cs	Logged sensors
+GUI/Modern/ReportSheets.cs	All sensors
+GUI/Modern/ReportSheets.cs	This part could not be collected: 
+GUI/Modern/ReportSheets.cs	1 KB
+GUI/Modern/AlertRulesDialog.cs	1 min
+GUI/Modern/AlertRulesDialog.cs	5 min
+GUI/Modern/AlertActionsDialog.cs	None
+GUI/Modern/AlertActionsDialog.cs	Chime
+GUI/Modern/AlertActionsDialog.cs	Warning
+GUI/Modern/AlertActionsDialog.cs	Critical
+GUI/Modern/AlertActionsDialog.cs	Nothing
+GUI/Modern/AlertActionsDialog.cs	Sleep
+GUI/Modern/AlertActionsDialog.cs	Shut down

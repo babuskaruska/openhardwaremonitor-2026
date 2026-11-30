@@ -102,8 +102,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
       header = new PageHeader {
         Dock = DockStyle.Top,
-        Title = "Settings",
-        Subtitle = "Changes apply immediately unless noted."
+        Title = Tr("Settings"),
+        Subtitle = Tr("Changes apply immediately unless noted.")
       };
       scroller = new BufferedScrollPanel { Dock = DockStyle.Fill, AutoScroll = true, TabIndex = 3 };
       scroller.Resize += delegate { LayoutSections(); };
@@ -416,11 +416,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       if (IsSearching) {
         string query = (search?.Text ?? "").Trim();
-        categoryHeader!.Set(total == 0 ? "No results" : "Search results",
+        categoryHeader!.Set(total == 0 ? Tr("No results") : Tr("Search results"),
           total == 0
-            ? "Nothing matches “" + query + "”. Try a shorter word, or one such as fan, tray, price or backup."
-            : (total == 1 ? "1 setting matches" : total.ToString(CultureInfo.CurrentCulture) + " settings match") +
-              " “" + query + "”. Each one works right here; its category is named above it.",
+            ? TrF("Nothing matches “{0}”. Try a shorter word, or one such as fan, tray, price or backup.", query)
+            : string.Format(CultureInfo.CurrentCulture, TrNFormat(total,
+              "{0} setting matches “{1}”. Each one works right here; its category is named above it.",
+              "{0} settings match “{1}”. Each one works right here; its category is named above it."), total, query),
           false);
       } else if (selected != null) {
         categoryHeader!.Set(selected.Title, selected.Description, selected.Reset != null);

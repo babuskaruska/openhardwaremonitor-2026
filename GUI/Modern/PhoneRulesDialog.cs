@@ -24,7 +24,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly HashSet<string> excluded;
 
     public PhoneRulesDialog(Theme theme, NotificationSettings settings)
-      : base(theme, "Alerts on the phone", "Which alerts are sent. Every alert still shows on this PC.") {
+      : base(theme, Tr("Alerts on the phone"), Tr("Which alerts are sent. Every alert still shows on this PC.")) {
       excluded = settings.ExcludedRules;
       ClientSize = new Size(Px(600), Px(640));
       MinimumSize = new Size(Px(460), Px(400));

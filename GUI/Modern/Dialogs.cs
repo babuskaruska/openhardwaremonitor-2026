@@ -108,7 +108,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class AboutDialog : ModernDialog {
 
     public AboutDialog(Theme theme)
-      : base(theme, "About", "") {
+      : base(theme, Tr("About"), "") {
       ClientSize = new Size(Px(560), Px(700));
       MinimumSize = new Size(Px(460), Px(440));
       Header.Visible = false;
@@ -116,7 +116,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SettingsPanel sheet = new SettingsPanel { Theme = theme, ShowHeader = false };
       SettingsSection version = sheet.AddSection("Version");
       version.AddInfo("Sensor access", () => HardwareAccess.Tier == AccessTier.Deep
-        ? "Full, through " + HardwareAccess.BackendName + "." : "Basic.");
+        ? TrF("Full, through {0}.", HardwareAccess.BackendName) : Tr("Basic."));
       version.AddButton("Release notes", "Every version and what changed.", "Open",
         () => ShellLauncher.OpenUrl(UpdateChecker.ReleasesPageUrl));
 
@@ -166,7 +166,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             TextFormatFlags.NoPadding);
           TextRenderer.DrawText(g, Application.ProductVersion.Split('+')[0], version,
             new Point((int)x, (int)(mark.Y + name.Height - 2 * s)), theme.Text, TextFormatFlags.NoPadding);
-          TextRenderer.DrawText(g, "VERSION  ·  .NET " + Environment.Version.ToString(3), caption,
+          TextRenderer.DrawText(g, TrF("VERSION  ·  .NET {0}", Environment.Version.ToString(3)), caption,
             new Point((int)x, (int)(mark.Y + name.Height + version.Height - 4 * s)), theme.TextTertiary,
             TextFormatFlags.NoPadding);
         }
@@ -183,7 +183,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string url = "";
 
     public WebServerDialog(Theme theme, HttpServer server)
-      : base(theme, "Web server", "A live dashboard and JSON API at this address.") {
+      : base(theme, Tr("Web server"), Tr("A live dashboard and JSON API at this address.")) {
       this.server = server;
       localAddress = GetLocalAddress();
       ClientSize = new Size(Px(600), Px(470));
@@ -195,8 +195,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       connection.AddEditor("Port", "A number from 1024 to 65535. Takes effect when the server restarts.", port);
       connection.AddInfo("Link", () => url);
       connection.AddInfo("Who can connect", () => server.AllowRemoteConnections
-        ? "Anyone on your network who has this link. The port must also be allowed through the firewall."
-        : "Only this computer. Allow connections from other devices in Settings › Integrations › Web server to share it.");
+        ? Tr("Anyone on your network who has this link. The port must also be allowed through the firewall.")
+        : Tr("Only this computer. Allow connections from other devices in Settings › Integrations › Web server to share it."));
       connection.AddButton("Use the link", null, "Copy", () => {
         try {
           Clipboard.SetText(url);
@@ -259,7 +259,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <param name="runLocked">Runs the changes under the hardware lock, so
     /// the sensor thread never reads a half-applied set.</param>
     public ParametersDialog(Theme theme, ISensor sensor, Action<Action> runLocked)
-      : base(theme, "Parameters", sensor.Hardware.Name + "  ·  " + sensor.Name) {
+      : base(theme, Tr("Parameters"), sensor.Hardware.Name + "  ·  " + sensor.Name) {
       this.runLocked = runLocked;
       ClientSize = new Size(Px(620), Px(520));
       MinimumSize = new Size(Px(480), Px(360));
@@ -271,8 +271,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           LogicalWidth = 110,
           Text = parameter.Value.ToString("0.####", CultureInfo.CurrentCulture)
         };
-        string description = parameter.Description +
-          "  Default: " + parameter.DefaultValue.ToString("0.####", CultureInfo.CurrentCulture) + ".";
+        string description = parameter.Description + "  " +
+          TrF("Default: {0}.", parameter.DefaultValue.ToString("0.####", CultureInfo.CurrentCulture));
         section.AddEditor(parameter.Name, description, field);
         fields.Add((parameter, field));
       }
@@ -294,8 +294,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<(IParameter, float)> values = new List<(IParameter, float)>();
       foreach ((IParameter parameter, ModernTextField field) in fields) {
         if (!float.TryParse(field.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out float value)) {
-          ModernMessage.Show(this, "Parameters", "\u201c" + field.Text + "\u201d is not a number (" +
-            parameter.Name + ").", "Not saved", Severity.Warm);
+          ModernMessage.Show(this, Tr("Parameters"), TrF("\u201c{0}\u201d is not a number ({1}).", field.Text,
+            parameter.Name), Tr("Not saved"), Severity.Warm);
           field.Focus();
           return false;
         }
@@ -317,7 +317,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class ReportDialog : ModernDialog {
 
     public ReportDialog(Theme theme, string report)
-      : base(theme, "Technical report", "Every detected device and its raw data, for bug reports and forums.") {
+      : base(theme, Tr("Technical report"), Tr("Every detected device and its raw data, for bug reports and forums.")) {
       ClientSize = new Size(Px(820), Px(640));
       MinimumSize = new Size(Px(520), Px(400));
 
@@ -384,7 +384,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public FanCurveDialog(Theme theme, ISensor control, FanCurve? existing, FanCurve? starting,
       Func<IReadOnlyList<ISensor>> temperatures, Func<string, string?> describeSource)
-      : base(theme, "Fan curve", control.Hardware.Name + "  ·  " + control.Name) {
+      : base(theme, Tr("Fan curve"), control.Hardware.Name + "  ·  " + control.Name) {
       ClientSize = new Size(Px(680), Px(560));
       MinimumSize = new Size(Px(520), Px(460));
       useCurve = existing != null;
@@ -392,7 +392,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       hasStart = curve != null;
 
       Panel body = new Panel { BackColor = theme.Background, Padding = new Padding(Px(24), Px(4), Px(24), Px(12)) };
-      SettingsSection section = new SettingsSection("Control", null) { Theme = theme, Dock = DockStyle.Top };
+      SettingsSection section = new SettingsSection(Tr("Control"), null) { Theme = theme, Dock = DockStyle.Top };
       body.Resize += delegate {
         section.Height = section.MeasureHeight(body.ClientSize.Width - body.Padding.Horizontal);
       };
@@ -429,8 +429,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AddButton("Save", ButtonKind.Primary, () => {
         Curve = useCurve ? editor.BuildCurve() : null;
         if (useCurve && Curve == null) {
-          ModernMessage.Show(this, "Fan curve",
-            "The curve needs a temperature source and at least two points.", "Not saved",
+          ModernMessage.Show(this, Tr("Fan curve"),
+            Tr("The curve needs a temperature source and at least two points."), Tr("Not saved"),
             Severity.Warm);
           return;
         }
@@ -456,21 +456,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Choice choice = Choice.Cancel;
 
     public UpdateDialog(Theme theme, ReleaseInfo update, string runningVersion)
-      : base(theme, "Install version " + update.Version,
-        "From the official release on GitHub. You have version " + runningVersion + ".") {
+      : base(theme, TrF("Install version {0}", update.Version),
+        TrF("From the official release on GitHub. You have version {0}.", runningVersion)) {
       ClientSize = new Size(Px(640), Px(600));
       MinimumSize = new Size(Px(520), Px(560));
 
       SettingsPanel sheet = new SettingsPanel { Theme = theme, ShowHeader = false };
       SettingsSection details = sheet.AddSection("What happens");
-      details.AddInfo("Source", () => "github.com/" + UpdateChecker.Repository + ", release " +
-        update.Tag + ". OHM Bench downloads only from this address.");
-      details.AddInfo("Check", () => "The file is compared with the release's SHA-256 " +
-        "checksums. If it differs in any way, nothing is installed.");
-      details.AddInfo("Safety net", () => "Your current version is kept until the new one has " +
-        "run for a minute. If the new one fails to start, the current one comes back by itself.");
-      details.AddInfo("While it restarts", () => "Fans are on automatic control for a few " +
-        "seconds. Your settings, history and profiles stay as they are.");
+      details.AddInfo("Source", () => TrF("{0}, release {1}. OHM Bench downloads only from this address.",
+        "github.com/" + UpdateChecker.Repository, update.Tag));
+      details.AddInfo("Check", () => Tr("The file is compared with the release's SHA-256 " +
+        "checksums. If it differs in any way, nothing is installed."));
+      details.AddInfo("Safety net", () => Tr("Your current version is kept until the new one has " +
+        "run for a minute. If the new one fails to start, the current one comes back by itself."));
+      details.AddInfo("While it restarts", () => Tr("Fans are on automatic control for a few " +
+        "seconds. Your settings, history and profiles stay as they are."));
       details.AddButton("What is new", null, "Release page", () => {
         choice = Choice.ReleasePage;
         DialogResult = DialogResult.OK;

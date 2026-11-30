@@ -30,7 +30,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
     private const string AppName = "OHM Bench";
-    private const string ExportText = "Export for AI";
+    private static string ExportText => Tr("Export for AI");
     private const int ExportTarget = 100, MoreTarget = 101, RecordTarget = 102;
 
     private string[] tabs = Array.Empty<string>();
@@ -287,7 +287,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       float export = TextRenderer.MeasureText(ExportText, buttonFont!, Size.Empty, Flags).Width + S(28);
       float time = TextRenderer.MeasureText("0:00:00", timeFont!, Size.Empty, Flags).Width;
       float record = compact ? S(8) + S(8) + time + S(28)
-        : S(8) + S(8) + TextRenderer.MeasureText("Stop", buttonFont!, Size.Empty, Flags).Width + S(10) + time + S(28);
+        : S(8) + S(8) + TextRenderer.MeasureText(Tr("Stop"), buttonFont!, Size.Empty, Flags).Width + S(10) + time + S(28);
       return S(Theme.PageMargin) + more + S(8) + export + S(8) + record;
     }
 
@@ -426,7 +426,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // figure type.
       bool recording = recordingTime != null;
       bool saving = recording && recordingTime!.EndsWith("…", StringComparison.Ordinal);
-      string label = !recording ? "Record" : saving ? recordingTime! : "Stop";
+      string label = !recording ? Tr("Record") : saving ? recordingTime! : Tr("Stop");
       if (compactRecord && !saving)
         label = "";
       Size labelSize = label.Length == 0 ? Size.Empty : TextRenderer.MeasureText(label, buttonFont!, Size.Empty, Flags);
@@ -490,8 +490,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       moreHover.Set(overMore ? 1 : 0);
       recordHover.Set(overRecord ? 1 : 0);
       Cursor = tab >= 0 || overExport || overMore || overRecord ? Cursors.Hand : Cursors.Default;
-      string? want = overMore ? "More (F10)"
-        : overRecord && compactRecord ? (recordingTime != null ? "Stop recording (Ctrl+Shift+R)" : "Record (Ctrl+Shift+R)")
+      string? want = overMore ? Tr("More (F10)")
+        : overRecord && compactRecord ? (recordingTime != null ? Tr("Stop recording (Ctrl+Shift+R)") : Tr("Record (Ctrl+Shift+R)"))
         : null;
       if (want != tipText) {
         tipText = want;
@@ -564,7 +564,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       public override string? Name {
-        get { return "Pages"; }
+        get { return Tr("Pages"); }
       }
 
       public override int GetChildCount() {
@@ -601,9 +601,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (index < bar.tabs.Length)
             return bar.tabs[index];
           switch (Button) {
-            case 0: return bar.recordingTime != null ? "Stop recording" : "Record";
+            case 0: return bar.recordingTime != null ? Tr("Stop recording") : Tr("Record");
             case 1: return ExportText;
-            default: return "More";
+            default: return Tr("More");
           }
         }
       }
@@ -611,10 +611,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       public override string? KeyboardShortcut {
         get {
           if (index < bar.tabs.Length)
-            return index < 9 ? "Ctrl+" + (index + 1).ToString(CultureInfo.InvariantCulture) : null;
+            return index < 9 ? TrF("Ctrl+{0}", (index + 1).ToString(CultureInfo.InvariantCulture)) : null;
           switch (Button) {
-            case 0: return "Ctrl+Shift+R";
-            case 1: return "Ctrl+E";
+            case 0: return Tr("Ctrl+Shift+R");
+            case 1: return Tr("Ctrl+E");
             default: return "F10";
           }
         }
@@ -653,7 +653,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       public override string DefaultAction {
-        get { return index < bar.tabs.Length ? "Open" : "Press"; }
+        get { return index < bar.tabs.Length ? Tr("Open") : Tr("Press"); }
       }
 
       public override void DoDefaultAction() {

@@ -134,7 +134,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public AccentPicker() {
       AccessibleRole = AccessibleRole.List;
-      AccessibleName = "Accent";
+      AccessibleName = Tr("Accent");
     }
 
     protected override int Count {

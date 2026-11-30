@@ -53,7 +53,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private AlertPowerAction power;
 
     public AlertActionsDialog(Theme theme, CustomAlertRule rule, string ruleTitle)
-      : base(theme, "Alert actions", ruleTitle) {
+      : base(theme, Tr("Alert actions"), ruleTitle) {
       this.rule = rule;
       sound = rule.Actions.Sound;
       power = rule.Actions.Power;
@@ -82,8 +82,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       run.AddButton("Choose the program", null, "Browse…", Browse);
       run.AddEditor("Arguments", "Optional.", arguments);
       if (rule.Actions.ProgramUnreadable)
-        run.AddInfo("Not used", () => "A program set by another Windows user or on another PC was ignored. " +
-          "Choose it again to use it.");
+        run.AddInfo("Not used", () => Tr("A program set by another Windows user or on another PC was ignored. " +
+          "Choose it again to use it."));
 
       SettingsSection remove = sheet.AddSection("Rule", null);
       remove.AddButton("Remove this rule", "The rule and its actions are deleted.", "Remove", () => {
@@ -105,15 +105,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Asks before a new program is stored; replaceable for renders.</summary>
     internal Func<IWin32Window, string, bool> ConfirmProgram { get; set; } = (owner, command) =>
-      ModernMessage.Confirm(owner, "Run this program when the alert fires?",
-        "OHM Bench will start\n\n" + command + "\n\neach time this alert starts. It runs with the same " +
-        "rights as OHM Bench, which may be administrator rights. Only choose a program you trust.",
-        "Run it");
+      ModernMessage.Confirm(owner, Tr("Run this program when the alert fires?"),
+        TrF("OHM Bench will start\n\n{0}\n\neach time this alert starts. It runs with the same " +
+        "rights as OHM Bench, which may be administrator rights. Only choose a program you trust.", command),
+        Tr("Run it"));
 
     private void Browse() {
       using (OpenFileDialog dialog = new OpenFileDialog {
-        Title = "Choose a program",
-        Filter = "Programs and scripts|*.exe;*.bat;*.cmd;*.ps1;*.vbs;*.js|All files|*.*",
+        Title = Tr("Choose a program"),
+        Filter = Tr("Programs and scripts|*.exe;*.bat;*.cmd;*.ps1;*.vbs;*.js|All files|*.*"),
         CheckFileExists = true
       }) {
         try {
@@ -155,7 +155,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly Dictionary<string, AlertActions> chosen = new Dictionary<string, AlertActions>();
 
     public BuiltInAlertActionsDialog(Theme theme, AlertEngine engine)
-      : base(theme, "Built-in alert actions", "A sound, or sleep or shut down, when a built-in alert fires.") {
+      : base(theme, Tr("Built-in alert actions"), Tr("A sound, or sleep or shut down, when a built-in alert fires.")) {
       this.engine = engine;
       ClientSize = new Size(Px(640), Px(680));
       MinimumSize = new Size(Px(480), Px(420));
@@ -165,7 +165,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         "Once when an alert starts, and not again until it has cleared and the notification wait has passed. " +
         "Sleep and shut down wait 60 seconds, so you can cancel. To run a program, add a rule of your own under " +
         "Custom rules.");
-      intro.AddInfo("Pausing notifications", () => "Silences the sounds. Sleep and shut down still happen.");
+      intro.AddInfo("Pausing notifications", () => Tr("Silences the sounds. Sleep and shut down still happen."));
       foreach (AlertRuleInfo info in AlertEngine.BuiltInRules) {
         string id = info.Id;
         chosen[id] = engine.GetBuiltInActions(id);
@@ -200,8 +200,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private readonly SettingsPanel sheet;
 
     public PowerCountdownDialog(Theme theme, PowerCountdown countdown, string reason, Func<DateTime>? clock = null)
-      : base(theme, countdown.Action == AlertPowerAction.Sleep ? "Going to sleep" : "Shutting down",
-          "Because of an alert: " + reason) {
+      : base(theme, countdown.Action == AlertPowerAction.Sleep ? Tr("Going to sleep") : Tr("Shutting down"),
+          TrF("Because of an alert: {0}", reason)) {
       this.countdown = countdown;
       this.clock = clock ?? (() => DateTime.UtcNow);
       TopMost = true;

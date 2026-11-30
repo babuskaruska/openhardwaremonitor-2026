@@ -44,7 +44,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
       TabStop = true;
-      AccessibleName = "Settings categories";
+      AccessibleName = Tr("Settings categories");
       AccessibleRole = AccessibleRole.List;
       indicator = new AnimatedValue(this, Motion.Short, Easing.Spring);
     }
@@ -365,7 +365,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       public override string DefaultAction {
-        get { return "Open"; }
+        get { return Tr("Open"); }
       }
 
       public override void DoDefaultAction() {
@@ -395,7 +395,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       // while it has the cursor or text, which also keeps renders honest.
       box = new SearchTextBox {
         BorderStyle = BorderStyle.None,
-        AccessibleName = "Search settings",
+        AccessibleName = Tr("Search settings"),
         TabIndex = 0,
         Visible = false
       };
@@ -418,7 +418,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Cursor = Cursors.IBeam;
       TabStop = true;
       AccessibleRole = AccessibleRole.Grouping;
-      AccessibleName = "Search settings";
+      AccessibleName = Tr("Search settings");
     }
 
     public event EventHandler? SearchChanged;
@@ -536,11 +536,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
         new RectangleF(S(11), (Height - glyph) / 2f, glyph, glyph), Theme.TextTertiary);
       if (!box.Visible) {
         // Placeholder, with the shortcut on the right.
-        string hint = "CTRL+F";
+        string hint = Tr("CTRL+F");
         Size hintSize = TextRenderer.MeasureText(hint, HintFont, Size.Empty, TextFlags);
         int hintLeft = Width - (int)S(10) - hintSize.Width;
         bool showHint = hintLeft > S(140);
-        TextRenderer.DrawText(g, "Search settings", RegularFont,
+        TextRenderer.DrawText(g, Tr("Search settings"), RegularFont,
           new Rectangle((int)S(34), 0, Math.Max(10, (showHint ? hintLeft : Width) - (int)S(40)), Height),
           Theme.TextTertiary, TextFlags | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         if (showHint)
@@ -592,11 +592,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       this.panel = panel;
       Cursor = Cursors.Hand;
       AccessibleRole = AccessibleRole.ButtonDropDown;
-      AccessibleName = "Settings category";
+      AccessibleName = Tr("Settings category");
     }
 
     private string Caption {
-      get { return panel.IsSearching ? "All categories" : panel.SelectedCategory?.Title ?? "Settings"; }
+      get { return panel.IsSearching ? Tr("All categories") : panel.SelectedCategory?.Title ?? Tr("Settings"); }
     }
 
     protected override void OnPaint(PaintEventArgs e) {
@@ -686,7 +686,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       SetStyle(ControlStyles.Selectable, false);
       TabStop = false;
-      reset = new ModernButton { Text = "Reset to defaults", Kind = ButtonKind.Subtle, Visible = false };
+      reset = new ModernButton { Text = Tr("Reset to defaults"), Kind = ButtonKind.Subtle, Visible = false };
       reset.Click += delegate { ResetClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(reset);
       AccessibleRole = AccessibleRole.Grouping;
@@ -711,7 +711,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       AccessibleName = title;
       AccessibleDescription = description;
       reset.Visible = canReset;
-      reset.AccessibleName = "Reset " + title + " to defaults";
+      reset.AccessibleName = TrF("Reset {0} to defaults", title);
       PerformLayout();
       Invalidate();
     }
@@ -793,7 +793,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
       SetStyle(ControlStyles.Selectable, false);
       TabStop = false;
-      action = new ModernButton { Text = "Restart now", Kind = ButtonKind.Primary };
+      action = new ModernButton { Text = Tr("Restart now"), Kind = ButtonKind.Primary };
       action.Click += delegate { ActionClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(action);
       AccessibleRole = AccessibleRole.Alert;

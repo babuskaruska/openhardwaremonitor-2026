@@ -119,8 +119,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       header = new PageHeader {
         Dock = DockStyle.Top,
-        Title = "Fans",
-        Subtitle = "Choose how each fan is driven. Fans always return to automatic control when OHM Bench exits."
+        Title = Tr("Fans"),
+        Subtitle = Tr("Choose how each fan is driven. Fans always return to automatic control when OHM Bench exits.")
       };
       toolbar = new FansToolbar { Dock = DockStyle.Top, Visible = false };
       toolbar.ProfileSelected += OnProfileSelected;
@@ -175,7 +175,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       bool enabled = host.FanControlEnabled;
       header.Note = enabled ? host.AccessNote
-        : "Fan control is off. Every fan follows the motherboard and graphics driver; nothing is changed.";
+        : Tr("Fan control is off. Every fan follows the motherboard and graphics driver; nothing is changed.");
       header.Invalidate();
       FanTuningProgress? progress = host.TuningProgress;
       toolbar.Sync(host.ActiveProfile, progress?.IsRunning == true, cards.Count > 0, enabled);
@@ -205,7 +205,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       scroller.ResumeLayout(false);
       header.EmptyMessage = cards.Count == 0
-        ? "No controllable fans were found. Graphics card fans need administrator rights; motherboard fans also need PawnIO."
+        ? Tr("No controllable fans were found. Graphics card fans need administrator rights; motherboard fans also need PawnIO.")
         : null;
       LayoutCards(false);
     }
@@ -220,21 +220,24 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (controls.Count == 0 || host.TuningProgress?.IsRunning == true)
         return;
       bool calibrates = controls.Any(host.CanCalibrate);
-      string subject = controls.Count == 1 ? controls[0].Name : "each fan in turn";
+      bool single = controls.Count == 1;
       string text = calibrates
-        ? "The speed of " + subject + " will change for one to two minutes" +
-          (controls.Count > 1 ? " per fan" : "") + ", to find its speed sensor and the " +
-          "slowest speed it keeps turning at. A motherboard fan may stop for a few seconds."
-        : "The speed of " + subject + " will change for about 15 seconds" +
-          (controls.Count > 1 ? " per fan" : "") + ", to find its speed sensor.";
-      text += "\n\nAfterwards each fan returns to its previous setting. If a processor or " +
+        ? (single
+          ? TrF("The speed of {0} will change for one to two minutes, to find its speed sensor and the " +
+            "slowest speed it keeps turning at. A motherboard fan may stop for a few seconds.", controls[0].Name)
+          : Tr("The speed of each fan in turn will change for one to two minutes per fan, to find its speed " +
+            "sensor and the slowest speed it keeps turning at. A motherboard fan may stop for a few seconds."))
+        : (single
+          ? TrF("The speed of {0} will change for about 15 seconds, to find its speed sensor.", controls[0].Name)
+          : Tr("The speed of each fan in turn will change for about 15 seconds per fan, to find its speed sensor."));
+      text += "\n\n" + Tr("Afterwards each fan returns to its previous setting. If a processor or " +
         "graphics temperature passes 80 °C, or anything unexpected happens, the fan goes " +
-        "back to automatic control at once. You can cancel at any time." +
-        "\n\nFor accurate results, close demanding programs first.";
-      if (!Ask(text, "Detect and calibrate fans", "Start"))
+        "back to automatic control at once. You can cancel at any time.") +
+        "\n\n" + Tr("For accurate results, close demanding programs first.");
+      if (!Ask(text, Tr("Detect and calibrate fans"), Tr("Start")))
         return;
       if (!host.StartTuning(controls))
-        ModernMessage.Show(FindForm(), "Detect and calibrate fans", "Fan detection is already running.");
+        ModernMessage.Show(FindForm(), Tr("Detect and calibrate fans"), Tr("Fan detection is already running."));
       UpdateValues();
     }
 
@@ -259,8 +262,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void OnProfileSelected(object? sender, FanProfileKind profile) {
       if (host.TuningProgress?.IsRunning == true &&
-        !Ask("Switching profiles stops fan detection. The fan being tested returns to automatic " +
-          "control first.", "Fan profile", "Switch profile")) {
+        !Ask(Tr("Switching profiles stops fan detection. The fan being tested returns to automatic " +
+          "control first."), Tr("Fan profile"), Tr("Switch profile"))) {
         UpdateValues();
         return;
       }
@@ -271,8 +274,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void OnFanControlSwitched(object? sender, bool enabled) {
       if (!enabled && host.TuningProgress?.IsRunning == true &&
-        !Ask("Turning fan control off stops fan detection. The fan being tested returns to " +
-          "automatic control first.", "Fan control", "Turn off")) {
+        !Ask(Tr("Turning fan control off stops fan detection. The fan being tested returns to " +
+          "automatic control first."), Tr("Fan control"), Tr("Turn off"))) {
         UpdateValues();
         return;
       }
@@ -283,7 +286,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void OnSaveProfile(object? sender, FanProfileKind profile) {
       host.SaveProfile(profile);
-      toolbar.Status = "Saved as " + FanProfileStore.DisplayName(profile) + ".";
+      toolbar.Status = TrF("Saved as {0}.", FanProfileStore.DisplayName(profile));
       UpdateValues();
     }
 
@@ -370,17 +373,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public FansToolbar() {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-      enabledSwitch = new ToggleSwitch { AccessibleName = "Fan control" };
+      enabledSwitch = new ToggleSwitch { AccessibleName = Tr("Fan control") };
       enabledSwitch.CheckedChanged += delegate {
         if (!syncing)
           SwitchChanged?.Invoke(this, enabledSwitch.Checked);
       };
       profiles = new SegmentedControl {
         Items = FanProfileStore.All.Select(FanProfileStore.DisplayName).ToArray(),
-        AccessibleName = "Fan profile"
+        AccessibleName = Tr("Fan profile")
       };
-      save = new ModernButton { Text = "Save current settings as…", Kind = ButtonKind.Subtle };
-      detectAll = new ModernButton { Text = "Detect and calibrate all", Kind = ButtonKind.Secondary };
+      save = new ModernButton { Text = Tr("Save current settings as…"), Kind = ButtonKind.Subtle };
+      detectAll = new ModernButton { Text = Tr("Detect and calibrate all"), Kind = ButtonKind.Secondary };
 
       profiles.SelectedIndexChanged += delegate {
         if (!syncing && profiles.SelectedIndex >= 0)
@@ -435,7 +438,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       } finally {
         syncing = false;
       }
-      string text = detecting ? "Cancel detection" : "Detect and calibrate all";
+      string text = detecting ? Tr("Cancel detection") : Tr("Detect and calibrate all");
       if (detectAll.Text != text) {
         detectAll.Text = text;
         PerformLayout();
@@ -470,14 +473,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int LabelWidth {
       get {
         EnsureFonts();
-        return TextRenderer.MeasureText("Profile", labelFont!, Size.Empty, Flags).Width;
+        return TextRenderer.MeasureText(Tr("Profile"), labelFont!, Size.Empty, Flags).Width;
       }
     }
 
     private int SwitchLabelWidth {
       get {
         EnsureFonts();
-        return TextRenderer.MeasureText("Fan control", labelFont!, Size.Empty, Flags).Width;
+        return TextRenderer.MeasureText(Tr("Fan control"), labelFont!, Size.Empty, Flags).Width;
       }
     }
 
@@ -527,11 +530,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Graphics g = e.Graphics;
       g.Clear(theme.Background);
       int margin = (int)S(Theme.PageMargin);
-      TextRenderer.DrawText(g, "Fan control", labelFont!,
+      TextRenderer.DrawText(g, Tr("Fan control"), labelFont!,
         new Rectangle(margin, enabledSwitch.Top - (int)S(10), SwitchLabelWidth,
           enabledSwitch.Height + (int)S(20)), theme.Text,
         Flags | TextFormatFlags.VerticalCenter);
-      TextRenderer.DrawText(g, "Profile", labelFont!,
+      TextRenderer.DrawText(g, Tr("Profile"), labelFont!,
         new Rectangle(profileLabelX, profiles.Top, LabelWidth, profiles.Height),
         profiles.Enabled ? theme.TextSecondary : theme.TextTertiary,
         Flags | TextFormatFlags.VerticalCenter);
@@ -585,12 +588,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
         ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
-      mode = new SegmentedControl { Items = new[] { "Automatic", "Fixed speed", "Curve" } };
-      slider = new ModernSlider { AccessibleName = "Fixed speed" };
+      mode = new SegmentedControl { Items = new[] { Tr("Automatic"), Tr("Fixed speed"), Tr("Curve") } };
+      slider = new ModernSlider { AccessibleName = Tr("Fixed speed") };
       editor = new FanCurveEditor { Visible = false, TemperatureSensors = host.GetTemperatureSensors, ResolveSensor = resolve };
       detect = new ModernButton { Kind = ButtonKind.Subtle };
-      tune = new ModernButton { Kind = ButtonKind.Subtle, Text = "Find quietest curve",
-        AccessibleDescription = "Opens the fan curve tuner. Nothing changes until you start it." };
+      tune = new ModernButton { Kind = ButtonKind.Subtle, Text = Tr("Find quietest curve"),
+        AccessibleDescription = Tr("Opens the fan curve tuner. Nothing changes until you start it.") };
 
       IControl hardwareControl = control.Control;
       slider.Minimum = hardwareControl.MinSoftwareValue;
@@ -718,7 +721,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case FanMode.Curve:
           FanCurve? curve = host.GetCurve(control) ?? rememberedCurve ?? host.CreateDefaultCurve(control);
           if (curve == null)
-            notice = "No temperature sensor is available for a curve.";
+            notice = Tr("No temperature sensor is available for a curve.");
           else
             host.SetCurve(control, curve);
           break;
@@ -768,8 +771,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           }
         }
 
-        string label = tuningState == FanTuningState.Active ? "Cancel"
-          : calibrates ? "Detect and calibrate" : "Detect speed sensor";
+        string label = tuningState == FanTuningState.Active ? Tr("Cancel")
+          : calibrates ? Tr("Detect and calibrate") : Tr("Detect speed sensor");
         if (detect.Text != label) {
           detect.Text = label;
           detect.Kind = tuningState == FanTuningState.Active ? ButtonKind.Secondary : ButtonKind.Subtle;
@@ -830,15 +833,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (pairing == null) {
         ISensor? guess = GuessSpeedSensor();
         return guess != null
-          ? "Speed sensor: " + guess.Name + " (guessed, not detected yet)"
-          : "Speed sensor: not detected yet";
+          ? TrF("Speed sensor: {0} (guessed, not detected yet)", guess.Name)
+          : Tr("Speed sensor: not detected yet");
       }
       if (pairing.SpeedSensorIdentifier == null)
-        return "No speed sensor responded to this fan";
+        return Tr("No speed sensor responded to this fan");
       ISensor? sensor = resolve(pairing.SpeedSensorIdentifier);
-      string certainty = pairing.Confidence == FanPairingConfidence.High ? "detected"
-        : pairing.Confidence == FanPairingConfidence.Medium ? "detected, fairly sure" : "uncertain";
-      return "Speed sensor: " + (sensor?.Name ?? "not reporting now") + " (" + certainty + ")";
+      string certainty = pairing.Confidence == FanPairingConfidence.High ? Tr("detected")
+        : pairing.Confidence == FanPairingConfidence.Medium ? Tr("detected, fairly sure") : Tr("uncertain");
+      return TrF("Speed sensor: {0} ({1})", sensor?.Name ?? Tr("not reporting now"), certainty);
     }
 
     private (string Text, bool Warning) CalibrationText() {
@@ -846,14 +849,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (result != null && result.Outcome != FanTuningOutcome.Completed)
         return (result.Message, true);
       if (!host.CanCalibrate(control))
-        return ("The graphics driver sets this fan's minimum speed", false);
+        return (Tr("The graphics driver sets this fan's minimum speed"), false);
       FanCalibration? calibration = host.GetCalibration(control);
       if (calibration == null)
-        return ("Minimum speed not calibrated yet", false);
+        return (Tr("Minimum speed not calibrated yet"), false);
       if (!calibration.Stops)
-        return (string.Format(CultureInfo.CurrentCulture,
+        return (TrF(
           "Keeps turning at every speed, down to {0:0} %", calibration.MinRunningDuty), false);
-      return (string.Format(CultureInfo.CurrentCulture,
+      return (TrF(
         "Keeps turning down to {0:0} %, starts at {1:0} %",
         calibration.MinRunningDuty, calibration.StartDuty), false);
     }
@@ -895,7 +898,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       RectangleF badge = new RectangleF(pad, pad + S(3), iconSize, S(18));
       using (GraphicsPath path = Theme.RoundedRect(badge, S(Theme.RadiusSmall)))
         g.DrawPath(PaintCache.Pen(theme.BorderStrong, Math.Max(1f, S(1))), path);
-      TextRenderer.DrawText(g, "FAN", strongFont!, Rectangle.Round(badge), theme.TextSecondary,
+      TextRenderer.DrawText(g, Tr("FAN"), strongFont!, Rectangle.Round(badge), theme.TextSecondary,
         Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
       float textX = pad + iconSize + S(10);
@@ -913,8 +916,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string rpm = speed?.Value != null
         ? speed.Value.Value.ToString("N0", CultureInfo.CurrentCulture) + " RPM" : "–";
       string output = control.Value.HasValue
-        ? "Output " + control.Value.Value.ToString("0", CultureInfo.CurrentCulture) + " %"
-        : "Output managed by hardware";
+        ? TrF("Output {0} %", control.Value.Value.ToString("0", CultureInfo.CurrentCulture))
+        : Tr("Output managed by hardware");
       Rectangle right = new Rectangle((int)(Width - pad - rightWidth), (int)(pad - S(4)),
         (int)rightWidth, bigFont!.Height);
       TextRenderer.DrawText(g, rpm, bigFont, right, theme.Text,
@@ -931,8 +934,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       } else if (shownMode == FanMode.Automatic) {
         TextRenderer.DrawText(g, control.Hardware.HardwareType == HardwareType.GpuNvidia ||
           control.Hardware.HardwareType == HardwareType.GpuAti
-            ? "The graphics driver controls this fan."
-            : "The motherboard controls this fan using its own settings.",
+            ? Tr("The graphics driver controls this fan.")
+            : Tr("The motherboard controls this fan using its own settings."),
           labelFont, rowText, theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
       } else if (shownMode == FanMode.Fixed) {
         TextRenderer.DrawText(g, slider.Value.ToString("0", CultureInfo.CurrentCulture) + " %",
@@ -959,11 +962,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Flags | TextFormatFlags.EndEllipsis);
         List<string> details = new List<string>();
         if (current.Duty.HasValue)
-          details.Add("Duty " + current.Duty.Value.ToString("0", CultureInfo.CurrentCulture) + " %");
+          details.Add(TrF("Duty {0} %", current.Duty.Value.ToString("0", CultureInfo.CurrentCulture)));
         if (current.Rpm.HasValue)
           details.Add(current.Rpm.Value.ToString("N0", CultureInfo.CurrentCulture) + " RPM");
         if (current.FanCount > 1)
-          details.Add(string.Format(CultureInfo.CurrentCulture, "Fan {0} of {1}",
+          details.Add(TrF("Fan {0} of {1}",
             current.FanIndex + 1, current.FanCount));
         TextRenderer.DrawText(g, string.Join("  ·  ", details), labelFont, second,
           theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
@@ -981,9 +984,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       if (tuningState == FanTuningState.Waiting) {
-        TextRenderer.DrawText(g, "Waiting for its turn", strongFont, first, theme.Text,
+        TextRenderer.DrawText(g, Tr("Waiting for its turn"), strongFont, first, theme.Text,
           Flags | TextFormatFlags.EndEllipsis);
-        TextRenderer.DrawText(g, "Another fan is being detected", labelFont, second,
+        TextRenderer.DrawText(g, Tr("Another fan is being detected"), labelFont, second,
           theme.TextSecondary, Flags | TextFormatFlags.EndEllipsis);
         return;
       }

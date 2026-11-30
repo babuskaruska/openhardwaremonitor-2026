@@ -46,20 +46,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private static string Detail(string what) {
       switch (what) {
-        case "Settings": return "Every setting, with fan curves and profiles, alert rules and lighting profiles.";
-        case "Cooling health": return "What was learned about your temperatures, and the baseline.";
-        case "Energy history": return "Hours, days and months of energy use.";
-        case "Electricity prices": return "Downloaded exchange prices.";
-        case "Drive wear": return "Daily writes and health counters of each SSD.";
-        case "Network data usage": return "Downloads and uploads per day.";
-        case "Throttling log": return "When the processor or graphics card was held back.";
-        case "Game sessions": return "Frame rate, temperatures, power and cost of each game session.";
-        case "Benchmark results": return "Your quick benchmark scores.";
-        case "Stability test history": return "Every stability test run, with its result and any hardware errors.";
-        case "Test certificates": return "Certificates of passed stability tests.";
-        case "Timeline": return "Hardware changes, tests and problems over time.";
-        case "Sensor history": return "Up to a year of chosen sensors.";
-        case "Sensor panels": return "The panels you designed, with their images.";
+        case "Settings": return Tr("Every setting, with fan curves and profiles, alert rules and lighting profiles.");
+        case "Cooling health": return Tr("What was learned about your temperatures, and the baseline.");
+        case "Energy history": return Tr("Hours, days and months of energy use.");
+        case "Electricity prices": return Tr("Downloaded exchange prices.");
+        case "Drive wear": return Tr("Daily writes and health counters of each SSD.");
+        case "Network data usage": return Tr("Downloads and uploads per day.");
+        case "Throttling log": return Tr("When the processor or graphics card was held back.");
+        case "Game sessions": return Tr("Frame rate, temperatures, power and cost of each game session.");
+        case "Benchmark results": return Tr("Your quick benchmark scores.");
+        case "Stability test history": return Tr("Every stability test run, with its result and any hardware errors.");
+        case "Test certificates": return Tr("Certificates of passed stability tests.");
+        case "Timeline": return Tr("Hardware changes, tests and problems over time.");
+        case "Sensor history": return Tr("Up to a year of chosen sensors.");
+        case "Sensor panels": return Tr("The panels you designed, with their images.");
       }
       return "";
     }
@@ -84,8 +84,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         (int count, long size) = kinds[what];
         string text = Detail(what);
         if (count > 1)
-          text = count.ToString(CultureInfo.CurrentCulture) + " files. " + text;
-        items.Add(new FactList.Item(what, text.Trim(), null, sizes != null ? FormatSize(size) : null));
+          text = TrN(count, "{0} file.", "{0} files.") + " " + text;
+        items.Add(new FactList.Item(Tr(what), text.Trim(), null, sizes != null ? FormatSize(size) : null));
       }
       return items;
     }
@@ -104,18 +104,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
       return (bytes / (1024.0 * 1024)).ToString("0.0", CultureInfo.CurrentCulture) + " MB";
     }
 
-    private const string PasswordNote = "The settings include the secrets you saved: the MQTT password, the phone " +
+    private static string PasswordNote => Tr("The settings include the secrets you saved: the MQTT password, the phone " +
       "notification addresses and tokens, and the codes of the PCs you paired with. They are encrypted and only " +
       "work for this Windows account on this PC; elsewhere you enter them again. This PC's own pairing code is stored " +
-      "unencrypted.";
+      "unencrypted.");
 
     /// <summary>Before saving a backup: what goes in it.</summary>
     public static MessageSheet BackupSheet(Theme theme, IReadOnlyList<string> names) {
-      MessageSheet sheet = new MessageSheet(theme, "Back up settings and learned data",
-        "A .zip file you can keep, or take to a new Windows installation and restore there. Logs, crash " +
-        "reports and PawnIO modules are left out.");
+      MessageSheet sheet = new MessageSheet(theme, Tr("Back up settings and learned data"),
+        Tr("A .zip file you can keep, or take to a new Windows installation and restore there. Logs, crash " +
+        "reports and PawnIO modules are left out."));
       sheet.Facts(Facts(names));
-      sheet.Paragraph(PasswordNote + " Anyone with the file can read your settings, so keep it like any personal file.");
+      sheet.Paragraph(PasswordNote + " " + Tr("Anyone with the file can read your settings, so keep it like any personal file."));
       return sheet;
     }
 
@@ -128,12 +128,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       includeHistory = false;
       using (MessageSheet sheet = BackupSheet(theme, names)) {
         if (historyBytes > 0)
-          sheet.Paragraph("The sensor history (" + FormatSize(historyBytes) + ") is left out to keep the file small. " +
-            "Take it too to keep the comparisons with the past on a new installation.");
-        sheet.Button("Choose where to save…", ButtonKind.Primary, DialogResult.OK);
+          sheet.Paragraph(TrF("The sensor history ({0}) is left out to keep the file small. " +
+            "Take it too to keep the comparisons with the past on a new installation.", FormatSize(historyBytes)));
+        sheet.Button(Tr("Choose where to save…"), ButtonKind.Primary, DialogResult.OK);
         if (historyBytes > 0)
-          sheet.Button("With the sensor history…", ButtonKind.Secondary, DialogResult.Yes);
-        sheet.Button("Cancel", ButtonKind.Secondary, DialogResult.Cancel);
+          sheet.Button(Tr("With the sensor history…"), ButtonKind.Secondary, DialogResult.Yes);
+        sheet.Button(Tr("Cancel"), ButtonKind.Secondary, DialogResult.Cancel);
         DialogResult answer = sheet.Ask(owner);
         includeHistory = answer == DialogResult.Yes;
         return answer == DialogResult.OK || answer == DialogResult.Yes;
@@ -142,8 +142,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static bool ConfirmBackup(IWin32Window owner, Theme theme, IReadOnlyList<string> names) {
       using (MessageSheet sheet = BackupSheet(theme, names)) {
-        sheet.Button("Choose where to save…", ButtonKind.Primary, DialogResult.OK)
-          .Button("Cancel", ButtonKind.Secondary, DialogResult.Cancel);
+        sheet.Button(Tr("Choose where to save…"), ButtonKind.Primary, DialogResult.OK)
+          .Button(Tr("Cancel"), ButtonKind.Secondary, DialogResult.Cancel);
         return sheet.Ask(owner) == DialogResult.OK;
       }
     }
@@ -151,12 +151,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>Before restoring: what the backup holds, what it replaces, and that a copy is kept.</summary>
     public static MessageSheet RestoreSheet(Theme theme, DataBackupManifest manifest, IReadOnlyList<string> replaced,
       string runningVersion) {
-      string made = manifest.Created == DateTimeOffset.MinValue ? "" :
-        " from " + manifest.Created.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) + " at " +
-        manifest.Created.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
-      MessageSheet sheet = new MessageSheet(theme, "Restore this backup?",
-        "A backup" + made + (manifest.AppVersion.Length > 0 ? ", made with version " + manifest.AppVersion : "") +
-        ". OHM Bench restarts to put it in place.");
+      string intro;
+      bool hasVersion = manifest.AppVersion.Length > 0;
+      if (manifest.Created == DateTimeOffset.MinValue) {
+        intro = hasVersion
+          ? TrF("A backup, made with version {0}. OHM Bench restarts to put it in place.", manifest.AppVersion)
+          : Tr("A backup. OHM Bench restarts to put it in place.");
+      } else {
+        string day = manifest.Created.ToLocalTime().ToString("d", CultureInfo.CurrentCulture);
+        string time = manifest.Created.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+        intro = hasVersion
+          ? TrF("A backup from {0} at {1}, made with version {2}. OHM Bench restarts to put it in place.",
+            day, time, manifest.AppVersion)
+          : TrF("A backup from {0} at {1}. OHM Bench restarts to put it in place.", day, time);
+      }
+      MessageSheet sheet = new MessageSheet(theme, Tr("Restore this backup?"), intro);
       Dictionary<string, long> sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
       List<string> names = new List<string>();
       foreach (DataBackupFile file in manifest.Files) {
@@ -165,15 +174,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
       sheet.Facts(Facts(names, sizes));
       int count = replaced.Count;
-      sheet.Lamp(count == 0 ? "Nothing replaced" : "Replaced", count == 0 ? Severity.Normal : Severity.Warm,
+      sheet.Lamp(count == 0 ? Tr("Nothing replaced") : Tr("Replaced"), count == 0 ? Severity.Normal : Severity.Warm,
         count == 0
-          ? "None of these exist here yet, so nothing is replaced."
-          : (count == 1 ? "1 file here is" : count.ToString(CultureInfo.CurrentCulture) + " files here are") +
-            " replaced. They are kept first, in Backups in the data folder, so you can go back. Everything not in " +
-            "the backup stays as it is.", false);
+          ? Tr("None of these exist here yet, so nothing is replaced.")
+          : TrN(count, "{0} file here is replaced. They are kept first, in Backups in the data folder, so you can go " +
+            "back. Everything not in the backup stays as it is.",
+            "{0} files here are replaced. They are kept first, in Backups in the data folder, so you can go back. " +
+            "Everything not in the backup stays as it is."), false);
       if (IsNewer(manifest.AppVersion, runningVersion))
-        sheet.Lamp("Newer", Severity.Warm, "The backup comes from a newer version (" + manifest.AppVersion +
-          "). Data this version cannot read is kept aside rather than lost; updating first is better.", false);
+        sheet.Lamp(Tr("Newer"), Severity.Warm, TrF("The backup comes from a newer version ({0}). Data this " +
+          "version cannot read is kept aside rather than lost; updating first is better.", manifest.AppVersion), false);
       sheet.Paragraph(PasswordNote);
       return sheet;
     }
@@ -181,8 +191,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static bool ConfirmRestore(IWin32Window owner, Theme theme, DataBackupManifest manifest,
       IReadOnlyList<string> replaced, string runningVersion) {
       using (MessageSheet sheet = RestoreSheet(theme, manifest, replaced, runningVersion)) {
-        sheet.Button("Restore and restart", ButtonKind.Primary, DialogResult.OK)
-          .Button("Cancel", ButtonKind.Secondary, DialogResult.Cancel);
+        sheet.Button(Tr("Restore and restart"), ButtonKind.Primary, DialogResult.OK)
+          .Button(Tr("Cancel"), ButtonKind.Secondary, DialogResult.Cancel);
         return sheet.Ask(owner) == DialogResult.OK;
       }
     }

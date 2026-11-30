@@ -29,25 +29,25 @@ namespace OpenHardwareMonitor.GUI.Modern {
       SensorQuality quality = sensor.Quality;
       if (quality != SensorQuality.Good) {
         warning = true;
-        if ((quality & SensorQuality.OutOfRange) != 0) return "RANGE";
-        if ((quality & SensorQuality.Stuck) != 0) return "STUCK";
-        if ((quality & SensorQuality.Unstable) != 0) return "JUMPS";
-        return "GAPS";
+        if ((quality & SensorQuality.OutOfRange) != 0) return Tr("RANGE");
+        if ((quality & SensorQuality.Stuck) != 0) return Tr("STUCK");
+        if ((quality & SensorQuality.Unstable) != 0) return Tr("JUMPS");
+        return Tr("GAPS");
       }
       switch (sensor.Source) {
-        case SensorSource.Estimated: return "EST";
-        case SensorSource.Calibrated: return "CAL";
+        case SensorSource.Estimated: return Tr("EST");
+        case SensorSource.Calibrated: return Tr("CAL");
         default: return null;
       }
     }
 
     public static string SourceName(SensorSource source) {
       switch (source) {
-        case SensorSource.Computed: return "Computed";
-        case SensorSource.Estimated: return "Estimated";
-        case SensorSource.Calibrated: return "Calibrated";
-        case SensorSource.NoReading: return "No reading";
-        default: return "Measured";
+        case SensorSource.Computed: return Tr("Computed");
+        case SensorSource.Estimated: return Tr("Estimated");
+        case SensorSource.Calibrated: return Tr("Calibrated");
+        case SensorSource.NoReading: return Tr("No reading");
+        default: return Tr("Measured");
       }
     }
 
@@ -57,18 +57,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (source == SensorSource.Calibrated) {
         SensorCorrection c = sensor.Correction;
         if (!c.IsNone) {
-          string text = "Calibrated: your correction " + Correction(c, sensor.SensorType, units) + " is applied";
-          if (c.CalibratedUtc.HasValue)
-            text += ", found on " + Date(c.CalibratedUtc.Value) +
-              (c.Method != null ? " with a " + c.Method.ToLowerInvariant() : "");
-          return text + ".";
+          string correction = Correction(c, sensor.SensorType, units);
+          if (!c.CalibratedUtc.HasValue)
+            return TrF("Calibrated: your correction {0} is applied.", correction);
+          string date = Date(c.CalibratedUtc.Value);
+          return c.Method != null
+            ? TrF("Calibrated: your correction {0} is applied, found on {1} with a {2}.", correction, date,
+              c.Method.ToLowerInvariant())
+            : TrF("Calibrated: your correction {0} is applied, found on {1}.", correction, date);
         }
         // The energy estimate scaled to a wall meter: the engine's own words.
       }
       string? detail = sensor.SourceDetail;
       if (detail != null)
         return detail;
-      return source == SensorSource.Measured ? "Measured: read directly from the hardware sensor." :
+      return source == SensorSource.Measured ? Tr("Measured: read directly from the hardware sensor.") :
         SourceName(source) + ".";
     }
 
@@ -80,7 +83,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       List<string> lines = new List<string>(4);
       string original = sensor.DefaultName;
       if (original != null && original != sensor.Name)
-        lines.Add("Hardware name: " + original);
+        lines.Add(TrF("Hardware name: {0}", original));
       SensorSource source = sensor.Source;
       if (source != SensorSource.Measured && source != SensorSource.NoReading)
         lines.Add(SourceSentence(sensor, units));
@@ -88,7 +91,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (reason != null)
         lines.Add(reason);
       if (source == SensorSource.Calibrated && !sensor.Correction.IsNone && sensor.RawValue.HasValue)
-        lines.Add("Before your correction: " + format(sensor.RawValue));
+        lines.Add(TrF("Before your correction: {0}", format(sensor.RawValue)));
       return lines.Count == 0 ? null : string.Join("\n", lines);
     }
 
@@ -104,7 +107,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (offset != 0)
         text += (text.Length > 0 ? " " : "") + (offset < 0 ? "− " : "+ ") +
           Math.Abs(offset).ToString("0.##", culture) + (unit.Length > 0 ? " " + unit : "");
-      return text.Length > 0 ? text : "none";
+      return text.Length > 0 ? text : Tr("none");
     }
 
     public static string Date(DateTime utc) {
