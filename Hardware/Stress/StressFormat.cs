@@ -150,6 +150,12 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     /// <summary>A short Markdown section for the Export for AI; null when nothing was ever run.</summary>
     public static string? ToMarkdown(StressService service) {
+      // Export for AI stays English whatever the interface language.
+      using (OpenHardwareMonitor.Localization.Translations.Scope(OpenHardwareMonitor.Localization.Catalog.English))
+        return Markdown(service);
+    }
+
+    private static string? Markdown(StressService service) {
       CultureInfo c = CultureInfo.InvariantCulture;
       IReadOnlyList<BenchmarkResult> benchmarks = service.BenchmarkHistory;
       IReadOnlyList<DriveBenchmarkResult> drives = service.DriveBenchmarkHistory;

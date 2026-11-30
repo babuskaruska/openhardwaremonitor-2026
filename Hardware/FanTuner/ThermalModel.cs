@@ -216,7 +216,7 @@ namespace OpenHardwareMonitor.Hardware {
     private bool hasPower;
 
     public string Name {
-      get { return "Thermal resistance R = R0 + k / airflow"; }
+      get { return Tr("Thermal resistance R = R0 + k / airflow"); }
     }
 
     public double RmsError { get; private set; }
@@ -245,7 +245,7 @@ namespace OpenHardwareMonitor.Hardware {
         throw new ArgumentNullException(observations == null ? nameof(observations) : nameof(airflow));
       List<ThermalObservation> usable = observations.Where(o => float.IsFinite(o.SteadyTemperature)).ToList();
       if (usable.Count < 2) {
-        problem = "At least two steps are needed to tell how the temperature depends on the fan speed.";
+        problem = Tr("At least two steps are needed to tell how the temperature depends on the fan speed.");
         return false;
       }
       hasPower = usable.All(o => o.PowerWatts.HasValue && o.PowerWatts.Value > 1);
@@ -270,7 +270,7 @@ namespace OpenHardwareMonitor.Hardware {
       }
       double det = sw * sxx - sx * sx;
       if (Math.Abs(det) < 1e-9 * Math.Max(1, sw * sxx)) {
-        problem = "The steps ran the fan at too similar speeds to tell their effect apart.";
+        problem = Tr("The steps ran the fan at too similar speeds to tell their effect apart.");
         return false;
       }
       b = (sw * sxy - sx * sy) / det;
@@ -280,7 +280,7 @@ namespace OpenHardwareMonitor.Hardware {
         // does not measurably matter; say so rather than invent a slope.
         b = 0;
         c = sy / sw;
-        problem = "The temperature did not measurably fall at higher fan speeds.";
+        problem = Tr("The temperature did not measurably fall at higher fan speeds.");
       }
       double se = 0;
       for (int i = 0; i < usable.Count; i++) {

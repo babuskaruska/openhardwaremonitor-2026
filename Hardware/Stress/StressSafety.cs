@@ -122,18 +122,18 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
       string? reason = Over(s.CpuTemperature, cpuLimit, ref cpuOverSince, now, CpuTemperatureHold);
       if (reason != null)
-        return "Stopped: the processor reached " + reason + " °C (limit " + cpuLimit.ToString("0", c) + " °C).";
+        return TrF("Stopped: the processor reached {0} °C (limit {1} °C).", reason, cpuLimit.ToString("0", c));
       reason = Over(s.GpuTemperature, gpuLimit, ref gpuOverSince, now, TemperatureHold);
       if (reason != null)
-        return "Stopped: the graphics card reached " + reason + " °C (limit " + gpuLimit.ToString("0", c) + " °C).";
+        return TrF("Stopped: the graphics card reached {0} °C (limit {1} °C).", reason, gpuLimit.ToString("0", c));
       reason = Over(s.GpuHotSpot, hotSpotLimit, ref hotSpotOverSince, now, TemperatureHold);
       if (reason != null)
-        return "Stopped: the graphics card's hot spot reached " + reason + " °C (limit " + hotSpotLimit.ToString("0", c) + " °C).";
+        return TrF("Stopped: the graphics card's hot spot reached {0} °C (limit {1} °C).", reason, hotSpotLimit.ToString("0", c));
 
       if (watchCpu && Lost(s.CpuTemperature, ref cpuSeen, ref cpuLostSince, now))
-        return "Stopped: the processor temperature could no longer be read.";
+        return Tr("Stopped: the processor temperature could no longer be read.");
       if (watchGpu && Lost(s.GpuTemperature, ref gpuSeen, ref gpuLostSince, now))
-        return "Stopped: the graphics card temperature could no longer be read.";
+        return Tr("Stopped: the graphics card temperature could no longer be read.");
 
       foreach (FanReading fan in s.Fans) {
         if (fan.IsGpu ? !watchGpu : !watchCpu)
@@ -146,7 +146,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           state.StoppedSince ??= now;
           if (now - state.StoppedSince.Value >= FanHold) {
             fans[fan.Id] = state;
-            return "Stopped: the fan \"" + fan.Name + "\" stopped while it was cooling under load.";
+            return TrF("Stopped: the fan \"{0}\" stopped while it was cooling under load.", fan.Name);
           }
         } else if (rpm >= StoppedRpm) {
           state.StoppedSince = null;
@@ -232,7 +232,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           Fans = r.SafetyFans
         }, now);
         if (text != null && reason == null) {
-          reason = "The benchmark was stopped for safety. " + text;
+          reason = Tr("The benchmark was stopped for safety.") + " " + text;
           try {
             stop.Cancel();
           } catch (ObjectDisposedException) {

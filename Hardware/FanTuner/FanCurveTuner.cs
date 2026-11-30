@@ -338,7 +338,7 @@ namespace OpenHardwareMonitor.Hardware {
     private bool loadStarted;
     private FanTunerPhase phase = FanTunerPhase.Waiting;
     private FanTunerOutcome outcome = FanTunerOutcome.Running;
-    private string message = "Waiting for the next sensor update";
+    private string message = Tr("Waiting for the next sensor update");
     private double startSeconds, phaseStart, lastFitAt = double.NegativeInfinity;
     private int stepIndex = -1;
     private float? commanded;
@@ -453,21 +453,21 @@ namespace OpenHardwareMonitor.Hardware {
       try {
         TickCore();
       } catch (Exception ex) {
-        Abort(FanTunerOutcome.Failed, "Stopped because of an error: " + ex.Message +
-          " The fan has its previous setting back.");
+        Abort(FanTunerOutcome.Failed, TrF("Stopped because of an error: {0} The fan has its previous setting back.",
+          ex.Message));
       }
       progress = BuildProgress();
     }
 
     /// <summary>Stops now; the fan gets its previous setting back. Call under the hardware lock.</summary>
     public void Cancel() {
-      Abort(FanTunerOutcome.Cancelled, "Cancelled. The fan has its previous setting back.");
+      Abort(FanTunerOutcome.Cancelled, Tr("Cancelled. The fan has its previous setting back."));
       progress = BuildProgress();
     }
 
     /// <summary>For application exit or fan control turned off: stops now and gives the fan back.</summary>
     public void Release() {
-      Abort(FanTunerOutcome.ApplicationExit, "Stopped because fan control was released.");
+      Abort(FanTunerOutcome.ApplicationExit, Tr("Stopped because fan control was released."));
       progress = BuildProgress();
     }
 
@@ -483,13 +483,13 @@ namespace OpenHardwareMonitor.Hardware {
         started = true;
         startSeconds = now;
         if (!Valid(sample.Source)) {
-          Abort(FanTunerOutcome.Failed, "The temperature to keep cannot be read, so overheating " +
-            "could not be noticed. Nothing was changed.");
+          Abort(FanTunerOutcome.Failed, Tr("The temperature to keep cannot be read, so overheating " +
+            "could not be noticed. Nothing was changed."));
           return;
         }
         string? hot = NearLimit(sample, startCheck: true);
         if (hot != null) {
-          Abort(FanTunerOutcome.SafetyStop, "Not started: " + hot + " Try again when the PC is cooler.");
+          Abort(FanTunerOutcome.SafetyStop, TrF("Not started: {0} Try again when the PC is cooler.", hot));
           return;
         }
         idleTemperature = sample.Source;
@@ -498,14 +498,15 @@ namespace OpenHardwareMonitor.Hardware {
         previousValue = control.SoftwareValue;
         if (load != null) {
           if (!load.Start(out string? problem)) {
-            Abort(FanTunerOutcome.Failed, "The test load could not start" +
-              (string.IsNullOrEmpty(problem) ? "." : ": " + problem) + " Nothing was changed.");
+            Abort(FanTunerOutcome.Failed, string.IsNullOrEmpty(problem)
+              ? Tr("The test load could not start. Nothing was changed.")
+              : TrF("The test load could not start: {0} Nothing was changed.", problem));
             return;
           }
           loadStarted = true;
         }
         BeginPhase(FanTunerPhase.Baseline, now);
-        message = load != null ? "Load running; watching your current setting" : "Watching your current setting under your load";
+        message = load != null ? Tr("Load running; watching your current setting") : Tr("Watching your current setting under your load");
         return;
       }
 
@@ -513,7 +514,7 @@ namespace OpenHardwareMonitor.Hardware {
       if (!Valid(sample.Source)) {
         missingSince ??= now;
         if (now - missingSince.Value >= options.MissingSeconds) {
-          Abort(FanTunerOutcome.SafetyStop, "Stopped: the temperature to keep could no longer be read.");
+          Abort(FanTunerOutcome.SafetyStop, Tr("Stopped: the temperature to keep could no longer be read."));
           return;
         }
       } else {
@@ -521,14 +522,14 @@ namespace OpenHardwareMonitor.Hardware {
       }
       string? gone = SafetyTemperatureMissing(sample, now);
       if (gone != null) {
-        Abort(FanTunerOutcome.SafetyStop, "Stopped: " + gone + " could no longer be read, so overheating " +
-          "could not be noticed. The fan has its previous setting back.");
+        Abort(FanTunerOutcome.SafetyStop, TrF("Stopped: {0} could no longer be read, so overheating " +
+          "could not be noticed. The fan has its previous setting back.", gone));
         return;
       }
       string? near = NearLimit(sample, startCheck: false);
       if (near != null) {
         if (++nearLimitTicks >= 2) {
-          Abort(FanTunerOutcome.SafetyStop, "Stopped for safety: " + near);
+          Abort(FanTunerOutcome.SafetyStop, TrF("Stopped for safety: {0}", near));
           return;
         }
       } else {
@@ -536,22 +537,23 @@ namespace OpenHardwareMonitor.Hardware {
       }
       if (loadStarted && load != null && !load.IsRunning) {
         string reason = load.StopReason ?? "";
-        Abort(FanTunerOutcome.SafetyStop, "Stopped: the test load ended by itself" +
-          (reason.Length > 0 ? " (" + reason + ")." : "."));
+        Abort(FanTunerOutcome.SafetyStop, reason.Length > 0
+          ? TrF("Stopped: the test load ended by itself ({0}).", reason)
+          : Tr("Stopped: the test load ended by itself."));
         return;
       }
       if (phase == FanTunerPhase.Stepping && commanded.HasValue) {
         if (control.ControlMode != ControlMode.Software ||
           Math.Abs(control.SoftwareValue - commanded.Value) > 0.5f) {
-          Abort(FanTunerOutcome.Interrupted, "Stopped: something else changed the fan, " +
-            "so it was left as that set it.");
+          Abort(FanTunerOutcome.Interrupted, Tr("Stopped: something else changed the fan, " +
+            "so it was left as that set it."));
           return;
         }
         if (sample.Rpm.HasValue && sample.Rpm.Value < options.StallRpm) {
           stallSince ??= now;
           if (now - stallSince.Value >= options.StallSeconds) {
             Abort(FanTunerOutcome.SafetyStop, string.Format(culture,
-              "Stopped for safety: the fan stopped at {0:0} %.", commanded.Value));
+              Tr("Stopped for safety: the fan stopped at {0:0} %."), commanded.Value));
             return;
           }
         } else {
@@ -560,11 +562,11 @@ namespace OpenHardwareMonitor.Hardware {
       }
       if (now - startSeconds > options.MaxSeconds) {
         if (observations.Count(o => !o.IsBaseline) >= 2) {
-          message = "Time is up; planning with the steps measured so far";
+          message = Tr("Time is up; planning with the steps measured so far");
           Complete(now);
         } else {
-          Abort(FanTunerOutcome.TimedOut, "Stopped: the run took longer than its time budget. " +
-            "The fan has its previous setting back.");
+          Abort(FanTunerOutcome.TimedOut, Tr("Stopped: the run took longer than its time budget. " +
+            "The fan has its previous setting back."));
         }
         return;
       }
@@ -609,8 +611,8 @@ namespace OpenHardwareMonitor.Hardware {
     /// </summary>
     private string? SafetyTemperatureMissing(FanTunerSample s, double now) {
       float?[] values = { s.Cpu, s.Gpu, s.GpuHotSpot };
-      string[] names = { "the processor temperature", "the graphics card temperature",
-        "the graphics card's hot spot temperature" };
+      string[] names = { Tr("the processor temperature"), Tr("the graphics card temperature"),
+        Tr("the graphics card's hot spot temperature") };
       string? gone = null;
       for (int i = 0; i < values.Length; i++) {
         if (Valid(values[i])) {
@@ -637,11 +639,11 @@ namespace OpenHardwareMonitor.Hardware {
       // A run does not start within 5 °C more of a limit.
       double margin = options.NearLimitMargin + (startCheck ? 5 : 0);
       if (Valid(s.Cpu) && s.Cpu!.Value >= options.CpuLimit - margin)
-        return string.Format(c, "the processor reached {0:0} °C, near its {1:0} °C limit.", s.Cpu.Value, options.CpuLimit);
+        return string.Format(c, Tr("the processor reached {0:0} °C, near its {1:0} °C limit."), s.Cpu.Value, options.CpuLimit);
       if (Valid(s.Gpu) && s.Gpu!.Value >= options.GpuLimit - margin)
-        return string.Format(c, "the graphics card reached {0:0} °C, near its {1:0} °C limit.", s.Gpu.Value, options.GpuLimit);
+        return string.Format(c, Tr("the graphics card reached {0:0} °C, near its {1:0} °C limit."), s.Gpu.Value, options.GpuLimit);
       if (Valid(s.GpuHotSpot) && s.GpuHotSpot!.Value >= options.GpuHotSpotLimit - margin)
-        return string.Format(c, "the graphics card's hot spot reached {0:0} °C, near its {1:0} °C limit.",
+        return string.Format(c, Tr("the graphics card's hot spot reached {0:0} °C, near its {1:0} °C limit."),
           s.GpuHotSpot.Value, options.GpuHotSpotLimit);
       // Above the target only counts once the tuner drives the fan: the
       // user's own setting may well run hotter than the target they want.
@@ -651,7 +653,7 @@ namespace OpenHardwareMonitor.Hardware {
       float above = (float.IsFinite(baseline) ? Math.Max(options.TargetTemperature, baseline) : options.TargetTemperature) +
         options.AbortAboveTarget;
       if (!startCheck && phase == FanTunerPhase.Stepping && Valid(s.Source) && s.Source!.Value >= above)
-        return string.Format(c, "the temperature reached {0:0} °C, {1:0} °C above the target.",
+        return string.Format(c, Tr("the temperature reached {0:0} °C, {1:0} °C above the target."),
           s.Source.Value, s.Source.Value - options.TargetTemperature);
       return null;
     }
@@ -675,7 +677,7 @@ namespace OpenHardwareMonitor.Hardware {
       commanded = duty;
       stallSince = null;
       control.SetSoftware(duty);
-      message = string.Format(CultureInfo.CurrentCulture, "Step {0} of {1}: fan at {2:0} %",
+      message = string.Format(CultureInfo.CurrentCulture, Tr("Step {0} of {1}: fan at {2:0} %"),
         index + 1, duties.Length, duty);
     }
 
@@ -817,8 +819,8 @@ namespace OpenHardwareMonitor.Hardware {
         fitted = model.Fit(data, out problem);
       }
       if (!fitted || (problem != null && steps.Count < 2)) {
-        Finish(FanTunerOutcome.Failed, "No curve could be proposed: " + (problem ?? "the model did not fit.") +
-          " The fan has its previous setting back.", null, before, null, now);
+        Finish(FanTunerOutcome.Failed, TrF("No curve could be proposed: {0} The fan has its previous setting back.",
+          problem ?? Tr("the model did not fit.")), null, before, null, now);
         return;
       }
 
@@ -829,25 +831,25 @@ namespace OpenHardwareMonitor.Hardware {
       if (problem != null)
         notes.Insert(0, problem);
       if (steps.Any(o => !o.Settled))
-        notes.Add("Some steps had not fully settled; their end temperatures are estimated from the trend.");
+        notes.Add(Tr("Some steps had not fully settled; their end temperatures are estimated from the trend."));
 
       FanTunerPrediction? beforePredicted = null;
       if (PreviousWasCurve && currentCurve != null) {
         FanCurveSource primary = currentCurve.Sources.FirstOrDefault(s => s.Identifier == SourceIdentifier) ??
           currentCurve.Sources[0];
-        beforePredicted = FanCurvePlanner.Predict("Your curve (model)", t => primary.Evaluate(t), model, map, power);
+        beforePredicted = FanCurvePlanner.Predict(Tr("Your curve (model)"), t => primary.Evaluate(t), model, map, power);
       } else if (previousMode == ControlMode.Software) {
         float fixedDuty = previousValue;
-        beforePredicted = FanCurvePlanner.Predict("Your fixed speed (model)", _ => fixedDuty, model, map, power);
+        beforePredicted = FanCurvePlanner.Predict(Tr("Your fixed speed (model)"), _ => fixedDuty, model, map, power);
       }
 
       FanCurvePlan final = new FanCurvePlan(plan.Curve, plan.RequiredDuty, plan.Target, plan.Margin,
         plan.TargetReachable, plan.After, notes);
       CultureInfo c = CultureInfo.CurrentCulture;
       string text = plan.TargetReachable
-        ? string.Format(c, "Proposed: {0:0} % holds {1:0} °C under this load (predicted {2:0.#} °C).",
+        ? string.Format(c, Tr("Proposed: {0:0} % holds {1:0} °C under this load (predicted {2:0.#} °C)."),
           plan.RequiredDuty, plan.Target, plan.After.Temperature)
-        : string.Format(c, "The target of {0:0} °C cannot be held under this load even at full speed.", plan.Target);
+        : string.Format(c, Tr("The target of {0:0} °C cannot be held under this load even at full speed."), plan.Target);
       Finish(FanTunerOutcome.Completed, text, final, before, beforePredicted, now);
     }
 
@@ -874,10 +876,10 @@ namespace OpenHardwareMonitor.Hardware {
 
     private string BeforeLabel() {
       if (currentCurve != null)
-        return "Your curve";
+        return Tr("Your curve");
       if (previousMode == ControlMode.Software)
-        return string.Format(CultureInfo.CurrentCulture, "Your fixed speed ({0:0} %)", previousValue);
-      return "Automatic (motherboard)";
+        return string.Format(CultureInfo.CurrentCulture, Tr("Your fixed speed ({0:0} %)"), previousValue);
+      return Tr("Automatic (motherboard)");
     }
 
     private void Finish(FanTunerOutcome final, string text, FanCurvePlan? plan, FanTunerPrediction? before,
@@ -886,7 +888,7 @@ namespace OpenHardwareMonitor.Hardware {
       message = text;
       result = new FanTunerResult(final, text, ControlIdentifier, FanName, SourceIdentifier,
         options.TargetTemperature, observations.ToArray(), plan, plan != null ? model : null, before,
-        beforePredicted, idleTemperature, started ? now - startSeconds : 0, load?.Description ?? "Your own load");
+        beforePredicted, idleTemperature, started ? now - startSeconds : 0, load?.Description ?? Tr("Your own load"));
       try {
         Maintenance.ApplicationLog.Info("Fan curve tuner, " + ControlIdentifier + ": " + final + ". " + text);
       } catch (Exception) {

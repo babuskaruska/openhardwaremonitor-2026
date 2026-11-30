@@ -53,12 +53,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public string Describe(MemoryPattern pattern) {
       CultureInfo c = CultureInfo.InvariantCulture;
       var sb = new StringBuilder();
-      sb.Append("Memory error at ").Append((ByteOffset / (1024.0 * 1024.0)).ToString("#,0.0", c))
-        .Append(" MiB into the tested memory (").Append(Name(pattern)).Append("): wrote 0x")
-        .Append(Expected.ToString("X16", c)).Append(", read 0x").Append(Actual.ToString("X16", c)).Append(" (");
       ulong bits = BadBits;
       int count = BitOperations.PopCount(bits);
-      sb.Append(count == 1 ? "bit " : "bits ");
       int shown = 0;
       for (int b = 0; b < 64 && shown < 6; b++) {
         if ((bits & (1UL << b)) == 0)
@@ -68,19 +64,22 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         sb.Append(b.ToString(c));
         shown++;
       }
-      if (count > shown)
-        sb.Append(" and ").Append((count - shown).ToString(c)).Append(" more");
-      sb.Append(" wrong).");
-      return sb.ToString();
+      string list = sb.ToString();
+      string wrong = count == 1 ? TrF("bit {0}", list)
+        : count > shown ? TrF("bits {0} and {1} more", list, (count - shown).ToString(c))
+        : TrF("bits {0}", list);
+      return TrF("Memory error at {0} MiB into the tested memory ({1}): wrote 0x{2}, read 0x{3} ({4} wrong).",
+        (ByteOffset / (1024.0 * 1024.0)).ToString("#,0.0", c), Name(pattern), Expected.ToString("X16", c),
+        Actual.ToString("X16", c), wrong);
     }
 
     public static string Name(MemoryPattern pattern) {
       switch (pattern) {
-        case MemoryPattern.WalkingOnes: return "walking ones";
-        case MemoryPattern.WalkingZeros: return "walking zeros";
-        case MemoryPattern.Random: return "random data";
-        case MemoryPattern.MovingInversions: return "moving inversions";
-        default: return "address in address";
+        case MemoryPattern.WalkingOnes: return Tr("walking ones");
+        case MemoryPattern.WalkingZeros: return Tr("walking zeros");
+        case MemoryPattern.Random: return Tr("random data");
+        case MemoryPattern.MovingInversions: return Tr("moving inversions");
+        default: return Tr("address in address");
       }
     }
   }
@@ -335,17 +334,17 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public void Run() {
       (long total, long available) = PhysicalMemory.Read();
       if (available <= 0) {
-        run.CouldNotRun("The amount of free memory could not be read.");
+        run.CouldNotRun(Tr("The amount of free memory could not be read."));
         return;
       }
       long target = TargetBytesOverride ?? TargetBytes(available, run.Options.MemoryShare);
       long got = Allocate(target);
       if (got < MinimumBytes) {
-        run.CouldNotRun("Not enough free memory to test (" + FormatBytes(got) + " could be reserved).");
+        run.CouldNotRun(TrF("Not enough free memory to test ({0} could be reserved).", FormatBytes(got)));
         return;
       }
       if (got < target)
-        run.Info("Windows gave " + FormatBytes(got) + " of the " + FormatBytes(target) + " asked for; the test uses that.");
+        run.Info(TrF("Windows gave {0} of the {1} asked for; the test uses that.", FormatBytes(got), FormatBytes(target)));
       int threads = Math.Max(1, Math.Min(run.Options.Threads ?? Environment.ProcessorCount, Environment.ProcessorCount));
       var segments = Segments();
       var perThread = new List<(IntPtr, int, long)>[threads];
@@ -353,8 +352,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         perThread[t] = new List<(IntPtr, int, long)>();
       for (int i = 0; i < segments.Count; i++)
         perThread[i % threads].Add(segments[i]);
-      Detail = FormatBytes(got) + " in " + blocks.Count.ToString(CultureInfo.InvariantCulture) + " blocks, " +
-        threads.ToString(CultureInfo.InvariantCulture) + " threads";
+      Detail = TrF("{0} in {1} blocks, {2} threads", FormatBytes(got), blocks.Count.ToString(CultureInfo.InvariantCulture),
+        threads.ToString(CultureInfo.InvariantCulture));
 
       var workers = new List<Thread>();
       run.EngineReady();
@@ -434,8 +433,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       for (int i = 0; i < errors.Count; i++) {
         string message = errors[i].Describe(pattern);
         if (i == 0 && bad > errors.Count)
-          message += " " + bad.ToString("#,0", CultureInfo.InvariantCulture) + " wrong words in this 64 MiB.";
-        run.Error(message);
+          message += " " + TrF("{0} wrong words in this 64 MiB.", bad.ToString("#,0", CultureInfo.InvariantCulture));
+        run.MemoryError(message);
         if (run.Options.StopOnError)
           return;
       }

@@ -140,6 +140,17 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         RequestStop(StressOutcome.Failed, message);
     }
 
+    /// <summary>A memory error (main or video memory): an <see cref="Error"/> kept as the run's first memory error.</summary>
+    public void MemoryError(string message, int? logical = null) {
+      Interlocked.CompareExchange(ref firstMemoryError, message, null);
+      Error(message, logical);
+    }
+
+    private string? firstMemoryError;
+
+    /// <summary>The first memory error's message, or null.</summary>
+    public string? FirstMemoryError => Volatile.Read(ref firstMemoryError);
+
     /// <summary>A Windows hardware error record. Always fails the run (it does not have to stop).</summary>
     public void Whea(string message, int? logical) {
       int? core = null;

@@ -242,22 +242,22 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// <summary>The whole benchmark. <paramref name="gpu"/> measures GFLOPS (null to skip).</summary>
     public BenchmarkResult Run(IProgress<string>? progress, CancellationToken cancellation, Func<(double? Gflops, string? Name)>? gpu,
       string cpuName, string appVersion) {
-      progress?.Report("Processor, one thread");
+      progress?.Report(Tr("Processor, one thread"));
       double single = Score(CpuRate(1, cancellation));
       cancellation.ThrowIfCancellationRequested();
-      progress?.Report("Processor, all " + Threads.ToString(System.Globalization.CultureInfo.InvariantCulture) + " threads");
+      progress?.Report(TrN(Threads, "Processor, all {0} threads", "Processor, all {0} threads"));
       double multi = Score(CpuRate(Threads, cancellation));
       cancellation.ThrowIfCancellationRequested();
-      progress?.Report("Memory bandwidth");
+      progress?.Report(Tr("Memory bandwidth"));
       (double read, double write, double copy) = MemoryBandwidth(cancellation);
       cancellation.ThrowIfCancellationRequested();
-      progress?.Report("Memory latency");
+      progress?.Report(Tr("Memory latency"));
       double latency = MemoryLatency(cancellation);
       cancellation.ThrowIfCancellationRequested();
       double? gflops = null;
       string? gpuName = null;
       if (gpu != null) {
-        progress?.Report("Graphics card compute");
+        progress?.Report(Tr("Graphics card compute"));
         (gflops, gpuName) = gpu();
       }
       cancellation.ThrowIfCancellationRequested();

@@ -76,21 +76,26 @@ namespace OpenHardwareMonitor.Hardware.Health {
         double resistance = (t - a) / n / meanPower;
         double change = resistance / baseline.Resistance - 1;
         CultureInfo c = CultureInfo.InvariantCulture;
-        string how = Math.Abs(change) < 0.05 ? "about as warm per watt as"
-          : (change > 0 ? (change * 100).ToString("0", c) + " % hotter per watt than"
-            : (-change * 100).ToString("0", c) + " % cooler per watt than");
-        lines.Add("Compared with cooling health's learned baseline, the " + Lower(component.Name) + " ran " + how +
-          " normal under heavy load: " + resistance.ToString("0.000", c) + " °C/W above room temperature at " +
-          meanPower.ToString("0", c) + " W, against " + baseline.Resistance.ToString("0.000", c) + " °C/W at " +
-          baseline.MeanPower.ToString("0", c) + " W." +
-          (change >= CoolingThresholds.ResistanceWatch && Math.Abs(meanPower / baseline.MeanPower - 1) < 0.3
-            ? " If this persists, check for dust and the fans." : ""));
+        object[] args = { Lower(component.Name), resistance.ToString("0.000", c), meanPower.ToString("0", c),
+          baseline.Resistance.ToString("0.000", c), baseline.MeanPower.ToString("0", c),
+          (Math.Abs(change) * 100).ToString("0", c) };
+        string line = Math.Abs(change) < 0.05
+          ? TrF("Compared with cooling health's learned baseline, the {0} ran about as warm per watt as normal under " +
+            "heavy load: {1} °C/W above room temperature at {2} W, against {3} °C/W at {4} W.", args)
+          : change > 0
+            ? TrF("Compared with cooling health's learned baseline, the {0} ran {5} % hotter per watt than normal under " +
+              "heavy load: {1} °C/W above room temperature at {2} W, against {3} °C/W at {4} W.", args)
+            : TrF("Compared with cooling health's learned baseline, the {0} ran {5} % cooler per watt than normal under " +
+              "heavy load: {1} °C/W above room temperature at {2} W, against {3} °C/W at {4} W.", args);
+        if (change >= CoolingThresholds.ResistanceWatch && Math.Abs(meanPower / baseline.MeanPower - 1) < 0.3)
+          line += " " + Tr("If this persists, check for dust and the fans.");
+        lines.Add(line);
       }
       return lines;
     }
 
     private static string Lower(string name) {
-      return name == "Processor" ? "processor" : name == "Graphics card" ? "graphics card" : name;
+      return name == Tr("Processor") ? Tr("processor") : name == Tr("Graphics card") ? Tr("graphics card") : name;
     }
 
     private static RecordedSensor? Find(SensorRecording recording, string identifier) {

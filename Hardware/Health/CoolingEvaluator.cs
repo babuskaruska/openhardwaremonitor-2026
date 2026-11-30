@@ -319,10 +319,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
           ComponentId = c.Id, ComponentName = c.Name, ComponentKind = c.Kind,
           Kind = CoolingFindingKind.Note, Verdict = CoolingVerdict.Good,
           Metric = CoolingMetric.TemperatureRise, Band = LoadBand.Idle, Reference = CoolingReference.Absolute,
-          Title = "Room temperature unknown",
-          Message = "This PC has no motherboard sensor for the room temperature, so " + c.Name +
+          Title = Tr("Room temperature unknown"),
+          Message = TrF("This PC has no motherboard sensor for the room temperature, so {0}" +
             " is compared with absolute temperatures and wider margins. A hot summer can look like " +
-            "slightly worse cooling."
+            "slightly worse cooling.", c.Name)
         });
       SortFindings(findings);
 
@@ -348,8 +348,8 @@ namespace OpenHardwareMonitor.Hardware.Health {
           Ready = ready,
           BaselineStart = c.BaselineStart,
           FromUser = c.BaselineFromUser,
-          Text = ready ? "Baseline complete" : Math.Max(0, bestDays).ToString(CultureInfo.InvariantCulture) +
-            " of " + CoolingThresholds.BaselineDays.ToString(CultureInfo.InvariantCulture) + " days"
+          Text = ready ? Tr("Baseline complete") : TrF("{0} of {1} days", Math.Max(0, bestDays).ToString(CultureInfo.InvariantCulture),
+            CoolingThresholds.BaselineDays.ToString(CultureInfo.InvariantCulture))
         }
       };
       result.Summary = Summarize(result, bands);
@@ -595,10 +595,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
         if (!double.IsNaN(basePower) && !double.IsNaN(recentPower) &&
           recentPower > basePower * 1.3 && recentPower - basePower >= 5) {
           findings.Add(Finding(c, CoolingFindingKind.Note, CoolingVerdict.Good, CoolingMetric.TemperatureRise,
-            band, reference, c.Name + " uses more power at idle",
-            c.Name + " draws more power at idle than " + Ref(c) + " (" + Watts(basePower) + " → " +
-            Watts(recentPower) + "), so its idle temperature is not compared. A changed power plan or " +
-            "background work can cause this.", basePower, recentPower, recentPower - basePower, "W", j));
+            band, reference, TrF("{0} uses more power at idle", c.Name),
+            TrF("{0} draws more power at idle than {1} ({2} → {3}), so its idle temperature is not compared. " +
+              "A changed power plan or background work can cause this.", c.Name, Ref(c), Watts(basePower),
+              Watts(recentPower)), basePower, recentPower, recentPower - basePower, "W", j));
           return true;
         }
       }
@@ -608,34 +608,45 @@ namespace OpenHardwareMonitor.Hardware.Health {
         CoolingFindingKind kind = j.Verdict == CoolingVerdict.Worse ? CoolingFindingKind.Worse : CoolingFindingKind.Watch;
         string title, message;
         if (reference == CoolingReference.Absolute) {
-          title = c.Name + " idles " + Delta(j.Change) + " warmer";
-          message = c.Name + " idles at " + Temp(j.Recent) + ", " + Delta(j.Change) + " warmer than " + Ref(c) +
-            " (" + Temp(j.Baseline) + "). Room temperature is unknown on this PC, so a warm room can cause " +
-            "this too. " + Causes(c.Kind);
+          title = TrF("{0} idles {1} warmer", c.Name, Delta(j.Change));
+          message = TrF("{0} idles at {1}, {2} warmer than {3} ({4}). Room temperature is unknown on this PC, " +
+            "so a warm room can cause this too. {5}", c.Name, Temp(j.Recent), Delta(j.Change), Ref(c),
+            Temp(j.Baseline), Causes(c.Kind));
         } else {
-          string over = reference == CoolingReference.Ambient ? "above room temperature" : "above your other components";
-          string overShort = reference == CoolingReference.Ambient ? "over room" : "above the others";
-          title = band == LoadBand.Idle
-            ? c.Name + " idles " + Delta(j.Change) + " warmer"
-            : c.Name + " runs " + Delta(j.Change) + " warmer in " + bandText + " use";
-          message = (band == LoadBand.Idle ? c.Name + " idles " : c.Name + " runs ") + Delta(j.Change) +
-            " warmer " + over + (band == LoadBand.Idle ? "" : " in " + bandText + " use") + " than " + Ref(c) +
-            " (baseline " + Delta(j.Baseline) + " " + overShort + ", now " + Delta(j.Recent) + "). " +
-            (reference == CoolingReference.OtherComponents
-              ? "Room temperature is unknown on this PC, so it is compared with the other components instead. "
-              : "") + Causes(c.Kind);
+          bool ambient = reference == CoolingReference.Ambient;
+          bool idle = band == LoadBand.Idle;
+          title = idle
+            ? TrF("{0} idles {1} warmer", c.Name, Delta(j.Change))
+            : TrF("{0} runs {1} warmer in {2} use", c.Name, Delta(j.Change), bandText);
+          object[] args = { c.Name, Delta(j.Change), Ref(c), Delta(j.Baseline), Delta(j.Recent), Causes(c.Kind), bandText };
+          if (idle)
+            message = ambient
+              ? TrF("{0} idles {1} warmer above room temperature than {2} (baseline {3} over room, now {4}). {5}", args)
+              : TrF("{0} idles {1} warmer above your other components than {2} (baseline {3} above the others, " +
+                "now {4}). Room temperature is unknown on this PC, so it is compared with the other components " +
+                "instead. {5}", args);
+          else
+            message = ambient
+              ? TrF("{0} runs {1} warmer above room temperature in {6} use than {2} (baseline {3} over room, " +
+                "now {4}). {5}", args)
+              : TrF("{0} runs {1} warmer above your other components in {6} use than {2} (baseline {3} above the " +
+                "others, now {4}). Room temperature is unknown on this PC, so it is compared with the other " +
+                "components instead. {5}", args);
         }
         findings.Add(Finding(c, kind, j.Verdict, CoolingMetric.TemperatureRise, band, reference, title, message,
           j.Baseline, j.Recent, j.Change, "°C", j));
         if (j.Verdict > verdict)
           verdict = j.Verdict;
       } else if (j.Better && band == LoadBand.Idle) {
-        string over = reference == CoolingReference.Ambient ? " above room temperature"
-          : reference == CoolingReference.OtherComponents ? " relative to your other components" : "";
+        object[] args = { c.Name, Delta(-j.Change), Ref(c), Delta(j.Baseline), Delta(j.Recent) };
+        string message = reference == CoolingReference.Ambient
+          ? TrF("{0} idles {1} cooler above room temperature than {2} (baseline {3}, now {4}).", args)
+          : reference == CoolingReference.OtherComponents
+            ? TrF("{0} idles {1} cooler relative to your other components than {2} (baseline {3}, now {4}).", args)
+            : TrF("{0} idles {1} cooler than {2} (baseline {3}, now {4}).", args);
         findings.Add(Finding(c, CoolingFindingKind.Better, CoolingVerdict.Good, CoolingMetric.TemperatureRise,
-          band, reference, c.Name + " idles " + Delta(-j.Change) + " cooler",
-          c.Name + " idles " + Delta(-j.Change) + " cooler" + over + " than " + Ref(c) + " (baseline " +
-          Delta(j.Baseline) + ", now " + Delta(j.Recent) + ").", j.Baseline, j.Recent, j.Change, "°C", j));
+          band, reference, TrF("{0} idles {1} cooler", c.Name, Delta(-j.Change)),
+          message, j.Baseline, j.Recent, j.Change, "°C", j));
       }
       return true;
     }
@@ -741,10 +752,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
         string percent = Percent(j.Change);
         findings.Add(Finding(c, j.Verdict == CoolingVerdict.Worse ? CoolingFindingKind.Worse : CoolingFindingKind.Watch,
           j.Verdict, CoolingMetric.ThermalResistance, band, reference,
-          c.Name + ": " + percent + " hotter per watt under " + BandText(band) + " load",
-          "Under " + BandText(band) + " load " + c.Name + " now runs " + percent + " hotter per watt than " + Ref(c) +
-          " (" + PerWatt(j.Baseline) + " → " + PerWatt(j.Recent) + " over idle, at about " + Watts(recentPower) +
-          "). " + Causes(c.Kind), j.Baseline, j.Recent, j.Change, "°C/W", j));
+          TrF("{0}: {1} hotter per watt under {2} load", c.Name, percent, BandText(band)),
+          TrF("Under {0} load {1} now runs {2} hotter per watt than {3} ({4} → {5} over idle, at about {6}). {7}",
+            BandText(band), c.Name, percent, Ref(c), PerWatt(j.Baseline), PerWatt(j.Recent), Watts(recentPower),
+            Causes(c.Kind)), j.Baseline, j.Recent, j.Change, "°C/W", j));
         if (j.Verdict > verdict)
           verdict = j.Verdict;
       }
@@ -777,11 +788,11 @@ namespace OpenHardwareMonitor.Hardware.Health {
       if (j.Verdict >= CoolingVerdict.Watch) {
         findings.Add(Finding(c, j.Verdict == CoolingVerdict.Worse ? CoolingFindingKind.Worse : CoolingFindingKind.Watch,
           j.Verdict, CoolingMetric.HotSpotGap, band, CoolingReference.Absolute,
-          "Hot spot gap grew " + Delta(j.Change),
-          "The hot spot of the " + c.Name + " now runs " + Delta(j.Recent) + " above the core under " +
-          BandText(band) + " load, " + Delta(j.Change) + " more than " + Ref(c) + " (" + Delta(j.Baseline) +
-          " → " + Delta(j.Recent) + "). A growing gap usually means the thermal paste is drying out or " +
-          "being pumped out.", j.Baseline, j.Recent, j.Change, "°C", j));
+          TrF("Hot spot gap grew {0}", Delta(j.Change)),
+          TrF("The hot spot of the {0} now runs {1} above the core under {2} load, {3} more than {4} ({5} → {1}). " +
+            "A growing gap usually means the thermal paste is drying out or being pumped out.", c.Name,
+            Delta(j.Recent), BandText(band), Delta(j.Change), Ref(c), Delta(j.Baseline)),
+          j.Baseline, j.Recent, j.Change, "°C", j));
         if (j.Verdict > verdict)
           verdict = j.Verdict;
       }
@@ -836,11 +847,11 @@ namespace OpenHardwareMonitor.Hardware.Health {
       if (j.Verdict >= CoolingVerdict.Watch) {
         string fan = c.FanName;
         findings.Add(Finding(c, CoolingFindingKind.Watch, CoolingVerdict.Watch, CoolingMetric.FanSpeedAtTemperature,
-          band, CoolingReference.Absolute, fan + " works " + Percent(j.Change) + " harder",
-          "The " + fan + " spins " + Percent(j.Change) + " faster than " + Ref(c) + " at the same temperature (" +
-          Rpm(j.Baseline) + " → " + Rpm(j.Recent) + " in " + BandText(band) + " use). The cooler needs more " +
-          "airflow to hold the same temperature, typically because of dust, a clogged filter or a weakening " +
-          "pump. A changed fan curve does the same.", j.Baseline, j.Recent, j.Change, "RPM", j));
+          band, CoolingReference.Absolute, TrF("{0} works {1} harder", fan, Percent(j.Change)),
+          TrF("The {0} spins {1} faster than {2} at the same temperature ({3} → {4} in {5} use). The cooler needs " +
+            "more airflow to hold the same temperature, typically because of dust, a clogged filter or a weakening " +
+            "pump. A changed fan curve does the same.", fan, Percent(j.Change), Ref(c), Rpm(j.Baseline),
+            Rpm(j.Recent), BandText(band)), j.Baseline, j.Recent, j.Change, "RPM", j));
         if (verdict < CoolingVerdict.Watch)
           verdict = CoolingVerdict.Watch;
       }
@@ -874,10 +885,10 @@ namespace OpenHardwareMonitor.Hardware.Health {
         double change = now / before - 1;
         string fan = c.FanName;
         findings.Add(Finding(c, CoolingFindingKind.Watch, CoolingVerdict.Watch, CoolingMetric.FanSpeedAtDuty,
-          band, CoolingReference.Absolute, fan + " " + Percent(-change) + " slower",
-          "The " + fan + " turns " + Percent(-change) + " slower than " + Ref(c) + " at the same fan setting (" +
-          Rpm(before) + " → " + Rpm(now) + " at about " + baseDuty.ToString("0", CultureInfo.InvariantCulture) +
-          " %). A worn bearing or something touching the blades can cause this.", before, now, change, "RPM", j));
+          band, CoolingReference.Absolute, TrF("{0} {1} slower", fan, Percent(-change)),
+          TrF("The {0} turns {1} slower than {2} at the same fan setting ({3} → {4} at about {5} %). A worn " +
+            "bearing or something touching the blades can cause this.", fan, Percent(-change), Ref(c), Rpm(before),
+            Rpm(now), baseDuty.ToString("0", CultureInfo.InvariantCulture)), before, now, change, "RPM", j));
         if (verdict < CoolingVerdict.Watch)
           verdict = CoolingVerdict.Watch;
       }
@@ -914,19 +925,25 @@ namespace OpenHardwareMonitor.Hardware.Health {
       double change = now - prior;
       if (Math.Abs(change) < 2)
         return;
-      string direction = change < 0 ? "cooler" : "warmer";
-      string over = before.Reference == CoolingReference.Ambient ? " above room temperature"
-        : before.Reference == CoolingReference.OtherComponents ? " relative to your other components" : "";
+      string amount = Delta(Math.Abs(change));
+      bool cooler = change < 0;
+      string what = before.Reference == CoolingReference.Ambient
+          ? (cooler ? TrF("{0} cooler above room temperature", amount) : TrF("{0} warmer above room temperature", amount))
+        : before.Reference == CoolingReference.OtherComponents
+          ? (cooler ? TrF("{0} cooler relative to your other components", amount)
+            : TrF("{0} warmer relative to your other components", amount))
+        : (cooler ? TrF("{0} cooler", amount) : TrF("{0} warmer", amount));
       string note = string.IsNullOrWhiteSpace(reset.Note) ? "" : " (" + reset.Note!.Trim() + ")";
       findings.Add(new CoolingFinding {
         ComponentId = c.Id, ComponentName = c.Name, ComponentKind = c.Kind,
         Kind = CoolingFindingKind.AfterBaselineReset,
         Verdict = CoolingVerdict.Good,
         Metric = CoolingMetric.TemperatureRise, Band = LoadBand.Idle, Reference = before.Reference,
-        Title = Delta(Math.Abs(change)) + " " + direction + " since " + DateText(reset.LocalDate),
-        Message = "Since the new baseline on " + DateText(reset.LocalDate) + note + ", " + c.Name + " idles " +
-          Delta(Math.Abs(change)) + " " + direction + over + " (before " + (before.Reference == CoolingReference.Absolute
-            ? Temp(prior) : Delta(prior)) + ", now " + (before.Reference == CoolingReference.Absolute ? Temp(now) : Delta(now)) + ").",
+        Title = cooler ? TrF("{0} cooler since {1}", amount, DateText(reset.LocalDate))
+          : TrF("{0} warmer since {1}", amount, DateText(reset.LocalDate)),
+        Message = TrF("Since the new baseline on {0}{1}, {2} idles {3} (before {4}, now {5}).", DateText(reset.LocalDate),
+          note, c.Name, what, before.Reference == CoolingReference.Absolute ? Temp(prior) : Delta(prior),
+          before.Reference == CoolingReference.Absolute ? Temp(now) : Delta(now)),
         BaselineValue = prior, RecentValue = now, Change = change, Unit = "°C",
         DaysAffected = after.Count, DaysCompared = after.Count, Since = reset.LocalDate
       });
@@ -1114,13 +1131,13 @@ namespace OpenHardwareMonitor.Hardware.Health {
         return c.Findings[0].Title + ".";
       if (c.Verdict == CoolingVerdict.Learning)
         return c.Learning.Ready
-          ? "Baseline complete; waiting for more recent days to compare."
-          : "Learning how warm it runs: " + c.Learning.Text + ".";
+          ? Tr("Baseline complete; waiting for more recent days to compare.")
+          : TrF("Learning how warm it runs: {0}.", c.Learning.Text);
       CoolingBandHealth idle = bands[(int)LoadBand.Idle];
       if (!double.IsNaN(idle.RecentRise) && idle.Reference == CoolingReference.Ambient)
-        return "Cooling as good as " + Ref(c.Learning.FromUser, c.Learning.BaselineStart) + " (idles " +
-          Delta(idle.RecentRise) + " above room temperature).";
-      return "Cooling as good as " + Ref(c.Learning.FromUser, c.Learning.BaselineStart) + ".";
+        return TrF("Cooling as good as {0} (idles {1} above room temperature).",
+          Ref(c.Learning.FromUser, c.Learning.BaselineStart), Delta(idle.RecentRise));
+      return TrF("Cooling as good as {0}.", Ref(c.Learning.FromUser, c.Learning.BaselineStart));
     }
 
     // ---- text -------------------------------------------------------------------
@@ -1142,19 +1159,20 @@ namespace OpenHardwareMonitor.Hardware.Health {
     }
 
     private static string Ref(bool fromUser, DateTime start) {
-      return fromUser ? "after your new baseline of " + DateText(start) : "in your first week";
+      return fromUser ? TrF("after your new baseline of {0}", DateText(start)) : Tr("in your first week");
     }
 
     private static string DateText(DateTime date) {
-      return date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+      OpenHardwareMonitor.Localization.Catalog language = OpenHardwareMonitor.Localization.Translations.Current;
+      return date.ToString("d MMM yyyy", language.IsSource ? CultureInfo.InvariantCulture : language.Culture);
     }
 
     private static string BandText(LoadBand band) {
       switch (band) {
-        case LoadBand.Idle: return "idle";
-        case LoadBand.Light: return "light";
-        case LoadBand.Medium: return "medium";
-        default: return "heavy";
+        case LoadBand.Idle: return Tr("idle");
+        case LoadBand.Light: return Tr("light");
+        case LoadBand.Medium: return Tr("medium");
+        default: return Tr("heavy");
       }
     }
 
@@ -1190,17 +1208,17 @@ namespace OpenHardwareMonitor.Hardware.Health {
     private static string Causes(CoolingComponentKind kind) {
       switch (kind) {
         case CoolingComponentKind.Cpu:
-          return "Common causes: dust in the cooler or filters, a slower fan or pump, or dried thermal paste.";
+          return Tr("Common causes: dust in the cooler or filters, a slower fan or pump, or dried thermal paste.");
         case CoolingComponentKind.Gpu:
-          return "Common causes: dust in the graphics card's heatsink, a worn fan, or dried thermal paste or pads.";
+          return Tr("Common causes: dust in the graphics card's heatsink, a worn fan, or dried thermal paste or pads.");
         case CoolingComponentKind.Drive:
-          return "Common causes: less airflow over the drive, or a heatsink that lost contact.";
+          return Tr("Common causes: less airflow over the drive, or a heatsink that lost contact.");
         case CoolingComponentKind.Vrm:
-          return "Common causes: less airflow over the motherboard, dust on the VRM heatsink, or a slower case fan.";
+          return Tr("Common causes: less airflow over the motherboard, dust on the VRM heatsink, or a slower case fan.");
         case CoolingComponentKind.Chipset:
-          return "Common causes: less airflow in the case, or dust on the chipset heatsink.";
+          return Tr("Common causes: less airflow in the case, or dust on the chipset heatsink.");
         default:
-          return "Common causes: less airflow in the case.";
+          return Tr("Common causes: less airflow in the case.");
       }
     }
   }

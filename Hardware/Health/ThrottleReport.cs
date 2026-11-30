@@ -228,24 +228,24 @@ namespace OpenHardwareMonitor.Hardware.Health {
     /// <summary>"slowed by heat", "power-limited", "current-limited".</summary>
     public static string Verb(ThrottleReason reason) {
       switch (reason) {
-        case ThrottleReason.Thermal: return "slowed by heat";
-        case ThrottleReason.Power: return "power-limited";
-        case ThrottleReason.Current: return "current-limited";
-        case ThrottleReason.Prochot: return "slowed by the board (PROCHOT)";
-        case ThrottleReason.Hardware: return "slowed by the board (hardware slowdown)";
-        default: return "limited";
+        case ThrottleReason.Thermal: return Tr("slowed by heat");
+        case ThrottleReason.Power: return Tr("power-limited");
+        case ThrottleReason.Current: return Tr("current-limited");
+        case ThrottleReason.Prochot: return Tr("slowed by the board (PROCHOT)");
+        case ThrottleReason.Hardware: return Tr("slowed by the board (hardware slowdown)");
+        default: return Tr("limited");
       }
     }
 
     /// <summary>"heat", "power limit", "current limit".</summary>
     public static string Noun(ThrottleReason reason) {
       switch (reason) {
-        case ThrottleReason.Thermal: return "heat";
-        case ThrottleReason.Power: return "power limit";
-        case ThrottleReason.Current: return "current limit";
+        case ThrottleReason.Thermal: return Tr("heat");
+        case ThrottleReason.Power: return Tr("power limit");
+        case ThrottleReason.Current: return Tr("current limit");
         case ThrottleReason.Prochot: return "PROCHOT";
-        case ThrottleReason.Hardware: return "hardware slowdown";
-        default: return "other limit";
+        case ThrottleReason.Hardware: return Tr("hardware slowdown");
+        default: return Tr("other limit");
       }
     }
 
@@ -267,13 +267,13 @@ namespace OpenHardwareMonitor.Hardware.Health {
 
     /// <summary>"CPU power-limited 4 min (PL1) during 'game.exe'".</summary>
     public static string Sentence(ThrottleSummary s) {
-      string text = DeviceName(s.Device) + " " + Verb(s.Reason) + " " + Duration(s.Seconds);
+      string text = TrF("{0} {1} {2}", DeviceName(s.Device), Verb(s.Reason), Duration(s.Seconds));
       if (s.Reason == ThrottleReason.Other && s.Detail != null)
-        text = DeviceName(s.Device) + " limited by \"" + s.Detail + "\" " + Duration(s.Seconds);
+        text = TrF("{0} limited by \"{1}\" {2}", DeviceName(s.Device), s.Detail, Duration(s.Seconds));
       else if (s.Detail != null)
         text += " (" + s.Detail + ")";
       if (s.TopApp != null)
-        text += " during '" + s.TopApp + "'";
+        text = TrF("{0} during '{1}'", text, s.TopApp);
       return text;
     }
 
@@ -281,17 +281,17 @@ namespace OpenHardwareMonitor.Hardware.Health {
     public static string Explain(ThrottleReason reason) {
       switch (reason) {
         case ThrottleReason.Thermal:
-          return "The chip reached its temperature limit and lowered its clocks. Dust, dried thermal paste or a weak fan are the usual causes.";
+          return Tr("The chip reached its temperature limit and lowered its clocks. Dust, dried thermal paste or a weak fan are the usual causes.");
         case ThrottleReason.Power:
-          return "The chip ran at its power limit. This is designed behaviour under full load, not a fault.";
+          return Tr("The chip ran at its power limit. This is designed behaviour under full load, not a fault.");
         case ThrottleReason.Current:
-          return "The chip reached a current limit of its power supply circuit. Normal under heavy load.";
+          return Tr("The chip reached a current limit of its power supply circuit. Normal under heavy load.");
         case ThrottleReason.Prochot:
-          return "The motherboard asked the processor to slow down, usually because its voltage regulators got hot.";
+          return Tr("The motherboard asked the processor to slow down, usually because its voltage regulators got hot.");
         case ThrottleReason.Hardware:
-          return "The graphics card slowed itself on a hardware signal: its power connectors or the board.";
+          return Tr("The graphics card slowed itself on a hardware signal: its power connectors or the board.");
         default:
-          return "A limit flag of the driver was on.";
+          return Tr("A limit flag of the driver was on.");
       }
     }
   }

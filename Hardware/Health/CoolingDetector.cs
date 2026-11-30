@@ -124,7 +124,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
           continue;
         ComponentBinding cpu = new ComponentBinding("cpu:" + temperature.Identifier, CoolingComponentKind.Cpu,
           temperature) {
-          Name = "Processor",
+          Name = Tr("Processor"),
           HardwareName = hardware.Name,
           Load = load,
           Power = power
@@ -151,7 +151,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
         ISensor? fan = First(hardware, SensorType.Fan);
         ComponentBinding gpu = new ComponentBinding("gpu:" + temperature.Identifier, CoolingComponentKind.Gpu,
           temperature) {
-          Name = gpuCount > 1 ? hardware.Name : "Graphics card",
+          Name = gpuCount > 1 ? hardware.Name : Tr("Graphics card"),
           HardwareName = hardware.Name,
           Secondary = Pick(hardware, SensorType.Temperature, GpuHotSpots),
           Load = load,
@@ -172,7 +172,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
           if (n.Contains("vrm") || (n.Contains("mos") && !n.Contains("soc"))) {
             if (!Contains(components, CoolingComponentKind.Vrm))
               components.Add(new ComponentBinding("vrm:" + sensor.Identifier, CoolingComponentKind.Vrm, sensor) {
-                Name = "Power stage (VRM)",
+                Name = Tr("Power stage (VRM)"),
                 HardwareName = hardware.Name,
                 Load = cpuLoad,
                 Power = cpuPower
@@ -183,7 +183,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
             if (!Contains(components, CoolingComponentKind.Chipset))
               components.Add(new ComponentBinding("chipset:" + sensor.Identifier, CoolingComponentKind.Chipset,
                 sensor) {
-                Name = "Chipset",
+                Name = Tr("Chipset"),
                 HardwareName = hardware.Name,
                 Load = cpuLoad,
                 ExtraLoad = gpuLoad
@@ -220,7 +220,7 @@ namespace OpenHardwareMonitor.Hardware.Health {
             continue;
           components.Add(new ComponentBinding("memory:" + sensor.Identifier, CoolingComponentKind.Memory,
             sensor) {
-            Name = "Memory " + sensor.Name,
+            Name = TrF("Memory {0}", sensor.Name),
             HardwareName = hardware.Name,
             Load = cpuLoad,
             ExtraLoad = gpuLoad
