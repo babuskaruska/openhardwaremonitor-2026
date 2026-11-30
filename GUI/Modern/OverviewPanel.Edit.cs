@@ -155,6 +155,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       CancelDrag();
       editing = false;
       editBar.Visible = false;
+      DisposeEditFonts();
       foreach (CardSlot slot in slots) {
         slot.Card.Overlay = null;
         slot.Card.Enabled = true;
@@ -396,9 +397,32 @@ namespace OpenHardwareMonitor.GUI.Modern {
         visibility.Width, visibility.Height);
     }
 
+    private const string ChooseText = "Choose readings…";
+
+    /// <summary>On the favourites module, left of the other buttons.</summary>
     private Rectangle ChooseButton(SensorCard card) {
-      int height = S(28), pad = S(8);
-      return new Rectangle(pad, card.Height - pad - height, S(150), height);
+      EnsureEditFonts();
+      Rectangle left = CanWiden ? WidthButton(card) : VisibilityButton(card);
+      int width = TextRenderer.MeasureText(ChooseText, editButtonFont!, Size.Empty, TextFormatFlags.NoPadding).Width + S(20);
+      return new Rectangle(left.Left - S(6) - width, left.Top, width, left.Height);
+    }
+
+    private Font? editCaptionFont, editButtonFont;
+    private int editFontDpi;
+
+    private void EnsureEditFonts() {
+      if (editCaptionFont != null && editFontDpi == DeviceDpi)
+        return;
+      DisposeEditFonts();
+      editFontDpi = DeviceDpi;
+      editCaptionFont = Theme.CaptionFont(DeviceDpi, 8f);
+      editButtonFont = Theme.CreateFont(Theme.SemiboldFamily, 9f, FontStyle.Regular, DeviceDpi);
+    }
+
+    private void DisposeEditFonts() {
+      editCaptionFont?.Dispose();
+      editButtonFont?.Dispose();
+      editCaptionFont = editButtonFont = null;
     }
 
     /// <summary>Wide needs two columns; with one, the width button is not offered.</summary>
@@ -417,47 +441,69 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private void DrawEditOverlay(Graphics g, CardSlot slot) {
+      EnsureEditFonts();
       SensorCard card = slot.Card;
       SmoothingMode smoothing = g.SmoothingMode;
       g.SmoothingMode = SmoothingMode.AntiAlias;
       float line = Math.Max(1f, S(1));
-      if (slot.Hidden) {
+      bool lifted = dragging && slot == dragSlot;
+      if (slot.Hidden)
         g.FillRectangle(PaintCache.Brush(Color.FromArgb(170, theme.Background)), card.ClientRectangle);
-        using (Font caption = Theme.CaptionFont(DeviceDpi, 8f)) {
-          string text = Theme.Caption("Hidden");
-          Size size = TextRenderer.MeasureText(text, caption, Size.Empty, TextFormatFlags.NoPadding);
-          Rectangle chip = new Rectangle(S(16), S(14), size.Width + S(12), size.Height + S(6));
-          using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
-            g.FillPath(PaintCache.Brush(theme.Surface), path);
-            g.DrawPath(PaintCache.Pen(theme.BorderStrong, line), path);
-          }
-          TextRenderer.DrawText(g, text, caption, new Point(chip.X + S(6), chip.Y + S(3)),
-            theme.TextSecondary, TextFormatFlags.NoPadding);
+      // A firmer frame and a grip say the module can be picked up; the one in
+      // hand is framed in ink.
+      RectangleF frame = new RectangleF(0.5f, 0.5f, card.Width - 1f, card.Height - 1f);
+      using (GraphicsPath path = Theme.RoundedRect(frame, S(Theme.RadiusModule))) {
+        if (lifted) {
+          g.DrawPath(PaintCache.Pen(theme.Text, Math.Max(1f, S(1.5f))), path);
+        } else {
+          using (Pen dashed = new Pen(theme.BorderStrong, Math.Max(1f, S(1.25f))) { DashPattern = new[] { 4f, 3f } })
+            g.DrawPath(dashed, path);
         }
       }
-      // A firmer frame and a grip say the module can be picked up.
-      RectangleF frame = new RectangleF(0.5f, 0.5f, card.Width - 1f, card.Height - 1f);
-      using (GraphicsPath path = Theme.RoundedRect(frame, S(Theme.RadiusModule)))
-      using (Pen dashed = new Pen(theme.BorderStrong, Math.Max(1f, S(1.25f))) { DashPattern = new[] { 4f, 3f } })
-        g.DrawPath(dashed, path);
-      float gx = card.Width / 2f - S(9), gy = S(6);
-      for (int row = 0; row < 2; row++)
-        for (int column = 0; column < 4; column++)
-          g.FillEllipse(PaintCache.Brush(theme.TextTertiary), gx + column * S(5), gy + row * S(4), S(2), S(2));
 
-      DrawIconButton(g, VisibilityButton(card), false, pressedSlot == slot && pressedButton == 1,
+      // The buttons sit on a strip of the module's surface over its Details toggle.
+      Rectangle visibility = VisibilityButton(card);
+      int left = CanWiden ? WidthButton(card).Left : visibility.Left;
+      bool choose = slot.Key == ModuleKeys.Favorites && !slot.Hidden;
+      if (choose)
+        left = ChooseButton(card).Left;
+      string? hiddenText = slot.Hidden ? Theme.Caption("Hidden") : null;
+      Size hiddenSize = hiddenText == null ? Size.Empty
+        : TextRenderer.MeasureText(hiddenText, editCaptionFont!, Size.Empty, TextFormatFlags.NoPadding);
+      if (hiddenText != null)
+        left -= hiddenSize.Width + S(12) + S(8);
+      g.FillRectangle(PaintCache.Brush(slot.Hidden ? Theme.Blend(theme.Surface, theme.Background, 0.66f) : theme.Surface),
+        left - S(6), S(3), visibility.Right + S(4) - (left - S(6)), visibility.Height + S(10));
+      // The grip, centred, unless the buttons reach the middle of a narrow module.
+      float gx = card.Width / 2f - S(9), gy = S(6);
+      if (gx + S(20) < left - S(6))
+        for (int row = 0; row < 2; row++)
+          for (int column = 0; column < 4; column++)
+            g.FillEllipse(PaintCache.Brush(theme.TextTertiary), gx + column * S(5), gy + row * S(4), S(2), S(2));
+      if (hiddenText != null) {
+        Rectangle chip = new Rectangle(left, visibility.Top + (visibility.Height - hiddenSize.Height - S(6)) / 2,
+          hiddenSize.Width + S(12), hiddenSize.Height + S(6));
+        using (GraphicsPath path = Theme.RoundedRect(chip, S(Theme.RadiusSmall))) {
+          g.FillPath(PaintCache.Brush(theme.Surface), path);
+          g.DrawPath(PaintCache.Pen(theme.BorderStrong, line), path);
+        }
+        TextRenderer.DrawText(g, hiddenText, editCaptionFont!, new Point(chip.X + S(6), chip.Y + S(3)),
+          theme.TextSecondary, TextFormatFlags.NoPadding);
+      }
+
+      DrawIconButton(g, visibility, false, pressedSlot == slot && pressedButton == 1,
         (gr, r, ink) => DrawEye(gr, r, ink, slot.Hidden));
       if (CanWiden)
         DrawIconButton(g, WidthButton(card), slot.Wide, pressedSlot == slot && pressedButton == 2, DrawWidth);
-      if (slot.Key == ModuleKeys.Favorites && !slot.Hidden) {
-        Rectangle choose = ChooseButton(card);
-        using (GraphicsPath path = Theme.RoundedRect(choose, S(Theme.RadiusControl))) {
+      if (choose) {
+        Rectangle button = ChooseButton(card);
+        if (pressedSlot == slot && pressedButton == 3)
+          button.Inflate(-S(1), -S(1));
+        using (GraphicsPath path = Theme.RoundedRect(button, S(Theme.RadiusControl)))
           g.FillPath(PaintCache.Brush(theme.Accent), path);
-        }
-        using (Font font = Theme.CreateFont(Theme.SemiboldFamily, 9f, FontStyle.Regular, DeviceDpi))
-          TextRenderer.DrawText(g, "Choose readings…", font, choose, theme.OnAccent,
-            TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
-            TextFormatFlags.SingleLine);
+        TextRenderer.DrawText(g, ChooseText, editButtonFont!, button, theme.OnAccent,
+          TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+          TextFormatFlags.SingleLine);
       }
       g.SmoothingMode = smoothing;
     }
@@ -584,6 +630,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         dropIndex = slots.IndexOf(dragSlot);
         moves.Remove(dragSlot.Card);
         dragSlot.Card.BringToFront();
+        dragSlot.Card.Invalidate();
         placeholderShown = dragSlot.Card.Bounds;
         placeholderTarget = placeholderShown;
         placeholderStart = double.NaN;
@@ -633,6 +680,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       CardSlot dropped = dragSlot;
       bool moved = dragging;
+      dropped.Card.Invalidate();
       int to = dropIndex;
       dragSlot = null;
       dragging = false;
@@ -803,10 +851,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
         CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : "");
     }
 
-    /// <summary>"GPU Core · NVIDIA GeForce RTX 4070" shortened to the part a row has room for.</summary>
-    private static string FavoriteLabel(ISensor sensor) {
-      string hardware = CleanName(sensor.Hardware.Name);
-      return sensor.Name + "  ·  " + hardware;
+    /// <summary>
+    /// The sensor's name, with its hardware only when another favourite has
+    /// the same name ("Temperature · DIMM #1"), so rows stay short.
+    /// </summary>
+    private string FavoriteLabel(ISensor sensor) {
+      foreach (ISensor other in favoriteSensors)
+        if (other != sensor && other.Name == sensor.Name)
+          return sensor.Name + "  ·  " + ModuleLabel(CleanName(sensor.Hardware.Name));
+      return sensor.Name;
     }
 
     private CardModel BuildFavorites() {
@@ -829,7 +882,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         model.HeroDecimals = temperature ? 0 : Math.Min(2, SensorTypeInfo.Decimals(first.SensorType));
         model.HeroValue = "–";
         model.HeroUnit = temperature ? TemperatureUnitText : SensorTypeInfo.Unit(first.SensorType);
-        model.HeroLabel = FavoriteLabel(first) + SourceSuffix(first);
+        model.HeroLabel = first.Name + "  ·  " + ModuleLabel(CleanName(first.Hardware.Name)) + SourceSuffix(first);
         model.HeroSeverity = Severity.Normal;
         model.Trend = Trend(first);
         model.TrendSensor = first;
