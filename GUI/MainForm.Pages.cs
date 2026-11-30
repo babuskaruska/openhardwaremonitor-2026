@@ -87,6 +87,7 @@ namespace OpenHardwareMonitor.GUI {
       InitializeStress(); // MainForm.Stress.cs: the Test page
       InitializeExtras(); // MainForm.Extras.cs: drive wear, data usage, throttling
       InitializeIntroduction(); // MainForm.Welcome.cs
+      InitializeCommunity(); // MainForm.Community.cs: verify hardware, Check my PC, maintenance, lighter tray
 
       SuspendLayout();
       Controls.Add(fansPage);
@@ -176,6 +177,7 @@ namespace OpenHardwareMonitor.GUI {
       menu.Items.Add(new ToolStripMenuItem("Save technical report…", null,
         delegate { saveReportMenuItem_Click(this, EventArgs.Empty); }));
       AddReportMenuItems(menu); // MainForm.Reports.cs
+      AddCommunityMenuItems(menu); // MainForm.Community.cs
       menu.Items.Add(new ToolStripMenuItem("Reset minimum and maximum values", null,
         delegate { resetMinMaxMenuItem_Click(this, EventArgs.Empty); }));
       menu.Items.Add(new ToolStripSeparator());

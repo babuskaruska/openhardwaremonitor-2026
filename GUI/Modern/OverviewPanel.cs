@@ -96,6 +96,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       header.ChipClicked += delegate { AlertsRequested?.Invoke(this, EventArgs.Empty); };
       header.CoolingClicked += delegate { CoolingRequested?.Invoke(this, EventArgs.Empty); };
       header.PowerClicked += delegate { PowerRequested?.Invoke(this, EventArgs.Empty); };
+      header.CheckClicked += delegate { CheckRequested?.Invoke(this, EventArgs.Empty); };
 
       host = new BufferedPanel { Dock = DockStyle.Fill, AutoScroll = true };
       host.Resize += delegate { LayoutCards(false); };
@@ -955,7 +956,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
   }
 
   /// <summary>Title, access state and the two actions above the cards.</summary>
-  internal sealed partial class OverviewHeader : Control {
+  internal sealed partial class OverviewHeader : Control, IUiCacheOwner {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding |
       TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
@@ -967,7 +968,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private Theme theme = Theme.Current;
     private Rectangle detailsBounds, exportBounds, chipBounds, coolingBounds;
     private readonly AnimatedValue detailsHover, exportHover;
-    private int pressed; // 0 none, 1 details, 2 export, 3 chip, 4 cooling, 5 power
+    private int pressed; // 0 none, 1 details, 2 export, 3 chip, 4 cooling, 5 power, 6 check
     private double entranceStart = double.NaN;
     private int fontDpi;
     private Font? titleFont, subtitleFont, chipFont, buttonFont;
@@ -1097,6 +1098,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         foreach (Font? font in new[] { titleFont, subtitleFont, chipFont, buttonFont })
           font?.Dispose();
         DisposePowerFonts();
+        DisposeCheckFont();
       }
       base.Dispose(disposing);
     }
@@ -1224,8 +1226,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         right = details.Left - S(10);
       }
 
-      // The PC's power, right-aligned on the title block (OverviewPanel.Power.cs).
-      DrawPower(g, right, S(17) + (1 - enter) * S(10), titleFont.Height + S(6) + rowHeight + S(8), leftExtent);
+      // The PC's power, right-aligned on the title block (OverviewPanel.Power.cs),
+      // with Check my PC to its left (OverviewPanel.Check.cs). The power
+      // readout drops its caption before the button shortens.
+      float checkWidth = CheckReserve(g);
+      float powerLeft = DrawPower(g, right, S(17) + (1 - enter) * S(10), titleFont.Height + S(6) + rowHeight + S(8),
+        leftExtent + checkWidth);
+      DrawCheck(g, powerLeft, buttonY, buttonHeight, leftExtent);
 
       if (enter < 1) {
         using (SolidBrush veil = new SolidBrush(
@@ -1240,10 +1247,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       bool overExport = exportBounds.Contains(e.Location);
       bool overChip = chipBounds.Contains(e.Location) || coolingBounds.Contains(e.Location);
       bool overPower = powerBounds.Contains(e.Location);
+      bool overCheck = checkBounds.Contains(e.Location);
       detailsHover.Set(overDetails ? 1 : 0);
       exportHover.Set(overExport ? 1 : 0);
       SetPowerHover(overPower);
-      Cursor = overDetails || overExport || overChip || overPower ? Cursors.Hand : Cursors.Default;
+      SetCheckHover(overCheck);
+      Cursor = overDetails || overExport || overChip || overPower || overCheck ? Cursors.Hand : Cursors.Default;
     }
 
     protected override void OnMouseLeave(EventArgs e) {
@@ -1251,6 +1260,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       detailsHover.Set(0);
       exportHover.Set(0);
       SetPowerHover(false);
+      SetCheckHover(false);
       pressed = 0;
       Cursor = Cursors.Default;
       Invalidate();
@@ -1264,7 +1274,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         : exportBounds.Contains(e.Location) ? 2
         : chipBounds.Contains(e.Location) ? 3
         : coolingBounds.Contains(e.Location) ? 4
-        : powerBounds.Contains(e.Location) ? 5 : 0;
+        : powerBounds.Contains(e.Location) ? 5
+        : checkBounds.Contains(e.Location) ? 6 : 0;
       Invalidate();
     }
 
@@ -1285,6 +1296,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         CoolingClicked?.Invoke(this, EventArgs.Empty);
       else if (was == 5 && powerBounds.Contains(e.Location))
         PowerClicked?.Invoke(this, EventArgs.Empty);
+      else if (was == 6 && checkBounds.Contains(e.Location))
+        CheckClicked?.Invoke(this, EventArgs.Empty);
     }
   }
 }
