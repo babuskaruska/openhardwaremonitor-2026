@@ -210,7 +210,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     /// <summary>A growing one-a-second series; views share the array (values are only appended).</summary>
     private sealed class SeriesBuffer {
-      private float[] values = new float[600];
+      private volatile float[] values = new float[600];
       private int count;
 
       public SeriesBuffer(string id, string label, string unit) {
@@ -224,13 +224,23 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       public string Unit { get; }
 
       public void Add(float v) {
-        if (count == values.Length)
-          Array.Resize(ref values, values.Length * 2);
-        values[count] = v;
+        float[] array = values;
+        if (count == array.Length) {
+          Array.Resize(ref array, array.Length * 2);
+          values = array;
+        }
+        array[count] = v;
         Volatile.Write(ref count, count + 1);
       }
 
-      public IReadOnlyList<float> View() => new FloatView(values, Volatile.Read(ref count));
+      // The count first, then the array: the page reads this while the test
+      // adds samples. The other way round, a sample added in between that
+      // made the array grow left the view with the old, shorter array and
+      // the new count, and drawing the chart ran past its end.
+      public IReadOnlyList<float> View() {
+        int n = Volatile.Read(ref count);
+        return new FloatView(values, n);
+      }
 
       public (double Max, double Average) Stats() {
         double max = double.NaN, sum = 0;

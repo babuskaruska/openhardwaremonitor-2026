@@ -391,6 +391,19 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (!d.IsPresent)
           continue;
         bool counters = false;
+        // What to say first: for a drive that needs attention, why it does.
+        // The forecast used to lead, so a drive flagged for media errors read
+        // "Learning how much you write" under "keep an eye on it".
+        string? reason = null;
+        foreach (DriveFindingKind wanted in new[] { DriveFindingKind.Worse, DriveFindingKind.Watch }) {
+          foreach (DriveWearFinding f in d.Findings)
+            if (f.Kind == wanted) {
+              reason = f.Message;
+              break;
+            }
+          if (reason != null)
+            break;
+        }
         HealthItem item = new HealthItem {
           Area = "Drives",
           Name = d.Name,
@@ -400,8 +413,10 @@ namespace OpenHardwareMonitor.Hardware.Reports {
             DriveWearVerdict.Worse => HealthVerdict.Problem,
             _ => HealthVerdict.NotEnoughData
           },
-          Headline = d.Forecast.Length > 0 ? d.Forecast : TrF("Health counters of {0}.", d.Name)
+          Headline = reason ?? (d.Forecast.Length > 0 ? d.Forecast : TrF("Health counters of {0}.", d.Name))
         };
+        if (reason != null && d.Forecast.Length > 0)
+          item.Evidence.Add(d.Forecast);
         if (!double.IsNaN(d.LifeRemaining))
           item.Evidence.Add(TrF("The drive's own wear indicator: {0} % of its rated life left.", d.LifeRemaining.ToString("0", C)));
         if (!double.IsNaN(d.WrittenGigabytes))
@@ -415,7 +430,7 @@ namespace OpenHardwareMonitor.Hardware.Reports {
         if (!double.IsNaN(d.Spare) && !double.IsNaN(d.SpareThreshold))
           item.Evidence.Add(TrF("Spare blocks: {0} % (the drive warns below {1} %).", d.Spare.ToString("0", C), d.SpareThreshold.ToString("0", C)));
         foreach (DriveWearFinding f in d.Findings)
-          if (f.Kind == DriveFindingKind.Watch || f.Kind == DriveFindingKind.Worse)
+          if ((f.Kind == DriveFindingKind.Watch || f.Kind == DriveFindingKind.Worse) && f.Message != reason)
             item.Evidence.Add(f.Message);
         // Errors and spare blocks are the drive's own counters; the life forecast needs days of writing pace.
         bool worseFromCounters = item.Verdict == HealthVerdict.Problem && counters && d.MediaErrors > 0;

@@ -194,7 +194,11 @@ namespace OpenHardwareMonitor.Hardware.Stress {
           reference[i] = b[i];
           run.Error(TrF("Wrong result on {0} while preparing the test.", topology.Cores[coreA].Label), topology.Cores[coreA].Threads[0].Index);
         } else {
-          run.Error(Tr("Three cores gave three different results while preparing the test: the processor is not stable."));
+          string unstable = Tr("Three cores gave three different results while preparing the test: the processor is not stable.");
+          run.Error(unstable);
+          // With "stop at the first error" off, the error alone ends nothing:
+          // the test then waited two minutes and said it "did not get ready".
+          run.RequestStop(StressOutcome.Failed, unstable);
           return false;
         }
       }

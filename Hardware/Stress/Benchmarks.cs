@@ -128,7 +128,18 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     private double Parallel(int threads, long slice, CancellationToken cancellation, Action<long, long> body) {
       long passes = 0;
       long stopAt = 0;
-      using var start = new Barrier(threads + 1);
+      var watch = new Stopwatch();
+      // The measuring time is set while every thread still waits at the
+      // second gate. Set after it, by this thread, it came too late for the
+      // worker that opened the gate: that one runs straight on, found no
+      // time set and left without a single pass (0 GB/s with one thread,
+      // too little with many).
+      using var start = new Barrier(threads + 1, gate => {
+        if (gate.CurrentPhaseNumber == 1) {
+          watch.Start();
+          Volatile.Write(ref stopAt, Environment.TickCount64 + (long)MemoryPhase.TotalMilliseconds);
+        }
+      });
       var workers = new Thread[threads];
       for (int t = 0; t < threads; t++) {
         long offset = slice * t;
@@ -145,8 +156,6 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       }
       start.SignalAndWait();
       start.SignalAndWait();
-      var watch = Stopwatch.StartNew();
-      Volatile.Write(ref stopAt, Environment.TickCount64 + (long)MemoryPhase.TotalMilliseconds);
       foreach (Thread w in workers)
         w.Join();
       double seconds = watch.Elapsed.TotalSeconds;
