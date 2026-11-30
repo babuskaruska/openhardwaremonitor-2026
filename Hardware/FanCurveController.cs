@@ -36,6 +36,12 @@ namespace OpenHardwareMonitor.Hardware {
   ///     to full speed. <see cref="SourceLost"/> tells the window once; when
   ///     the sensor reports again the curve takes over and
   ///     <see cref="SourceRecovered"/> says so.
+  ///  2b. A source of a multi-source curve that stops reporting while others
+  ///     still do is left out of the combination, but the duty it last asked
+  ///     for stays a floor while it is missing. When that source is the
+  ///     curve's processor (package) temperature and it has been missing for
+  ///     <see cref="LostCpuSourceSeconds"/> seconds, the fan goes to the same
+  ///     safe duty as in 2 until it reports again.
   ///  3. If the temperature a curve follows runs away - a processor within
   ///     <see cref="CpuRunawayMargin"/> °C of its TjMax, a graphics card at
   ///     <see cref="GpuRunawayCelsius"/> °C (hot spot and memory
@@ -61,6 +67,13 @@ namespace OpenHardwareMonitor.Hardware {
 
     /// <summary>And in at least this many updates, so a single slow update is not a loss.</summary>
     public const int LostSourceTicks = 2;
+
+    /// <summary>
+    /// How long the processor (package) source of a multi-source curve may be
+    /// missing while other sources report before the fan goes to a safe duty
+    /// anyway, as if every source were lost.
+    /// </summary>
+    public const double LostCpuSourceSeconds = 30;
 
     /// <summary>Degrees below TjMax at which a processor temperature counts as running away.</summary>
     public const float CpuRunawayMargin = 3;
@@ -138,6 +151,8 @@ namespace OpenHardwareMonitor.Hardware {
       public IControl? DrivenControl;
       public DateTime? HotSinceUtc;
       public bool Overheated;
+      // The processor source of a multi-source curve missing too long (see GuardLostCpuSource).
+      public bool CpuSourceLost;
     }
 
     public FanCurveController(IComputer computer, ISettings settings) {
@@ -327,6 +342,9 @@ namespace OpenHardwareMonitor.Hardware {
           entry.FailedSafe = false;
           entry.FailedSafeAtFullSpeed = false;
 
+          if (GuardLostCpuSource(pair.Key, entry, controlSensor, control, now))
+            continue;
+
           if (GuardRunaway(pair.Key, entry, control))
             continue;
 
@@ -389,6 +407,7 @@ namespace OpenHardwareMonitor.Hardware {
         return;
 
       entry.FailedSafe = true;
+      entry.CpuSourceLost = false;
       entry.Runtime.Reset();
       entry.HotSinceUtc = null;
       entry.Overheated = false;
@@ -408,6 +427,103 @@ namespace OpenHardwareMonitor.Hardware {
           (entry.Curve.IsMultiSource ? " all stopped reporting." : " stopped reporting."));
       }
       RaiseSource(SourceLost, id, controlSensor, entry, entry.FailedSafeAtFullSpeed);
+    }
+
+    /// <summary>
+    /// The processor rule of a multi-source curve: while its processor
+    /// (package) source is missing the other sources drive the fan, never
+    /// below the lost source's last duty (see <see cref="FanCurveRuntime"/>);
+    /// once it has been missing for <see cref="LostCpuSourceSeconds"/>
+    /// seconds (and <see cref="LostSourceTicks"/> updates), the fan goes to
+    /// the same safe duty as when every source is lost, until it reports
+    /// again. True while the fan is held there. Under the lock.
+    /// </summary>
+    private bool GuardLostCpuSource(string id, Entry entry, ISensor controlSensor, IControl control, DateTime now) {
+      int cpu = PrimaryCpuSource(entry);
+      DateTime? since = cpu >= 0 ? entry.SourceMissingSinceUtc[cpu] : null;
+      bool lost = cpu >= 0 && !entry.Temperatures[cpu].HasValue && since.HasValue &&
+        entry.SourceMissingTicks[cpu] >= LostSourceTicks && (now - since.Value).TotalSeconds >= LostCpuSourceSeconds;
+      bool automatic = LostSourceGoesAutomatic(controlSensor);
+      if (!lost) {
+        if (entry.CpuSourceLost) {
+          entry.CpuSourceLost = false;
+          Maintenance.ApplicationLog.Info("Fan curve resumed: " + id + " follows its curve again; the processor " +
+            "temperature reports again.");
+          RaiseSource(SourceRecovered, id, controlSensor, entry, !automatic);
+        }
+        return false;
+      }
+      if (!entry.CpuSourceLost) {
+        entry.CpuSourceLost = true;
+        entry.HotSinceUtc = null;
+        entry.Overheated = false;
+        Maintenance.ApplicationLog.Warning("Fan curve fail-safe: " + id + (automatic
+          ? " returned to automatic control because " : " went to full speed because ") +
+          entry.Curve.Sources[cpu].Identifier + ", its processor temperature, stopped reporting for " +
+          LostCpuSourceSeconds.ToString("0", CultureInfo.InvariantCulture) + " seconds.");
+        if (automatic) {
+          control.SetDefault();
+          entry.DrivenControl = null;
+        }
+        EventHandler<FanSourceLostEventArgs>? handler = SourceLost;
+        if (handler != null) {
+          try {
+            handler(this, new FanSourceLostEventArgs(id, controlSensor.Name ?? id, entry.Curve.Sources[cpu].Identifier,
+              SourceNames(entry, cpu), !automatic));
+          } catch (Exception ex) {
+            Maintenance.ApplicationLog.Warning("A fan safety notice failed: " + ex.Message);
+          }
+        }
+      }
+      // Keep it at full speed (written again only if something changed it).
+      if (!automatic &&
+        (control.ControlMode != ControlMode.Software || control.SoftwareValue < control.MaxSoftwareValue - 0.5f)) {
+        control.SetSoftware(control.MaxSoftwareValue);
+        entry.DrivenControl = control;
+      }
+      return true;
+    }
+
+    /// <summary>
+    /// The index of the processor temperature a multi-source curve follows
+    /// (the package or Tctl reading when it follows several), or -1; a
+    /// single-source curve has the plain fail-safe.
+    /// </summary>
+    private static int PrimaryCpuSource(Entry entry) {
+      IReadOnlyList<FanCurveSource> sources = entry.Curve.Sources;
+      if (sources.Count < 2)
+        return -1;
+      int first = -1;
+      for (int i = 0; i < sources.Count; i++) {
+        if (!IsCpuTemperature(entry.SourceSensors[i], sources[i].Identifier))
+          continue;
+        string name = entry.SourceSensors[i]?.Name ?? "";
+        if (name.IndexOf("package", StringComparison.OrdinalIgnoreCase) >= 0 ||
+          name.IndexOf("tctl", StringComparison.OrdinalIgnoreCase) >= 0)
+          return i;
+        if (first < 0)
+          first = i;
+      }
+      return first;
+    }
+
+    /// <summary>A processor temperature, from its hardware or, when that is unknown (or the sensor is gone), its identifier.</summary>
+    internal static bool IsCpuTemperature(ISensor? sensor, string identifier) {
+      HardwareType? type = null;
+      if (sensor != null) {
+        if (sensor.SensorType != SensorType.Temperature)
+          return false;
+        try {
+          type = sensor.Hardware?.HardwareType;
+        } catch (Exception) {
+        }
+      }
+      if (type.HasValue)
+        return type == HardwareType.CPU;
+      string root = identifier.TrimStart('/');
+      int slash = root.IndexOf('/');
+      return slash > 0 && root.Substring(0, slash).EndsWith("cpu", StringComparison.OrdinalIgnoreCase) &&
+        identifier.IndexOf("/temperature/", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     private void RaiseSource(EventHandler<FanSourceLostEventArgs>? handler, string id, ISensor controlSensor,
@@ -469,8 +585,9 @@ namespace OpenHardwareMonitor.Hardware {
     /// and applies the per-source loss rule: a source of a multi-source curve
     /// that gives no usable value for <see cref="LostSourceSeconds"/> and
     /// <see cref="LostSourceTicks"/> updates while another source still
-    /// reports is dropped (left out) until it reports again; until then it
-    /// keeps the duty it last asked for. Returns how many sources report.
+    /// reports is dropped (left out) until it reports again; while it is
+    /// missing, the duty it last asked for stays a floor (see
+    /// <see cref="FanCurveRuntime.Next"/>). Returns how many sources report.
     /// Under the lock.
     /// </summary>
     private int ReadSources(string id, Entry entry, ISensor controlSensor, DateTime now) {
@@ -510,7 +627,8 @@ namespace OpenHardwareMonitor.Hardware {
           continue;
         entry.SourceDropped[i] = true;
         Maintenance.ApplicationLog.Warning("Fan curve source lost: " + id + " leaves out " +
-          sources[i].Identifier + ", which stopped reporting, and follows its other sources.");
+          sources[i].Identifier + ", which stopped reporting, and follows its other sources, never below the duty " +
+          "the lost one last asked for.");
         EventHandler<FanSourceLostEventArgs>? handler = SourceIgnored;
         if (handler != null) {
           try {
@@ -668,6 +786,7 @@ namespace OpenHardwareMonitor.Hardware {
           entry.Overheated = false;
           entry.FailedSafe = false;
           entry.FailedSafeAtFullSpeed = false;
+          entry.CpuSourceLost = false;
           entry.MissingTicks = 0;
           entry.MissingSinceUtc = null;
           if (control == null)

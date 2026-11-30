@@ -137,15 +137,31 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
-    public void RuntimeHoldsAMissingSourceUntilItIsDroppedAndGivesNullWithNone() {
+    public void RuntimeKeepsAMissingSourcesLastDutyAsAFloorAndGivesNullWithNone() {
       FanCurve curve = CpuGpu();
       FanCurveRuntime runtime = new FanCurveRuntime();
       Assert.Equal(75f, runtime.Next(curve, new float?[] { 60, 65 }, null, 0)!.Value, 3);
       // The GPU (the hot one) misses a reading: its last duty holds.
       Assert.Equal(75f, runtime.Next(curve, new float?[] { 60, null }, new[] { false, false }, 1)!.Value, 3);
-      // Dropped: left out.
-      Assert.Equal(60f, runtime.Next(curve, new float?[] { 60, null }, new[] { false, true }, 2)!.Value, 3);
-      Assert.Null(runtime.Next(curve, new float?[] { null, null }, new[] { true, true }, 3));
+      // Dropped: still a floor, the fan is never lowered by a lost source.
+      Assert.Equal(75f, runtime.Next(curve, new float?[] { 60, null }, new[] { false, true }, 2)!.Value, 3);
+      // A floor, not a cap: the fan still rises with the sources that report.
+      Assert.Equal(90f, runtime.Next(curve, new float?[] { 75, null }, new[] { false, true }, 3)!.Value, 3);
+      Assert.Null(runtime.Next(curve, new float?[] { null, null }, new[] { true, true }, 4));
+    }
+
+    [Fact]
+    public void TheFloorAlsoHoldsForAveragedCurvesAndAheadOfTheRampUp() {
+      // Average of CPU 60 % and GPU 75 % is 67.5 %; the GPU lost leaves the CPU's 60 %, floored at 75 %.
+      FanCurveRuntime average = new FanCurveRuntime();
+      FanCurve averaged = CpuGpu(FanCurveCombine.Average);
+      Assert.Equal(67.5f, average.Next(averaged, new float?[] { 60, 65 }, null, 0)!.Value, 3);
+      Assert.Equal(75f, average.Next(averaged, new float?[] { 60, null }, new[] { false, true }, 1)!.Value, 3);
+      // A slow ramp-up does not delay the floor.
+      FanCurveRuntime ramped = new FanCurveRuntime();
+      FanCurve slow = CpuGpu(FanCurveCombine.Average, rampUp: 30);
+      Assert.Equal(67.5f, ramped.Next(slow, new float?[] { 60, 65 }, null, 0)!.Value, 3);
+      Assert.Equal(75f, ramped.Next(slow, new float?[] { 60, null }, new[] { false, false }, 1)!.Value, 3);
     }
 
     // ---- settings text and backward compatibility -------------------------------------
@@ -330,30 +346,83 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
-    public void ALostSourceIsIgnoredWhileAnotherReports() {
+    public void ALostSourceIsLeftOutButItsLastDutyStaysAFloor() {
       Rig rig = Make();
-      rig.Drive.Value = 55;
+      rig.Drive.Value = 45;   // -> 55 %
       Tick(rig.Controller, 2);
-      Assert.Equal(75f, rig.Fan.SoftwareValue, 0);
+      Assert.Equal(55f, rig.Fan.SoftwareValue, 0);
 
       rig.Drive.Value = null;
       Tick(rig.Controller, 4);
       // Not dropped yet: the drive's last duty holds, the fan is not lowered by a gap.
-      Assert.Equal(75f, rig.Fan.SoftwareValue, 0);
+      Assert.Equal(55f, rig.Fan.SoftwareValue, 0);
       Tick(rig.Controller, 2);
-      // Dropped: the fan follows the board alone, no fail-safe.
-      Assert.Equal(45f, rig.Fan.SoftwareValue, 0);
+      // Dropped and announced, no fail-safe; the board alone asks 45 %, the floor keeps 55 %.
       FanSourceLostEventArgs notice = Assert.Single(rig.Ignored);
       Assert.Equal("Drive", notice.SourceName);
       Assert.False(notice.FullSpeed);
       Assert.Empty(rig.Lost);
+      Assert.Equal(55f, rig.Fan.SoftwareValue, 0);
 
-      Tick(rig.Controller, 5);
+      Tick(rig.Controller, 60);
       Assert.Single(rig.Ignored);   // told once
+      Assert.Equal(55f, rig.Fan.SoftwareValue, 0);   // a drive is not the processor: no full speed
 
-      rig.Drive.Value = 55;
+      // The fan still rises with the board.
+      rig.Board.Value = 70;   // -> 65 %
       Tick(rig.Controller, 1);
-      Assert.Equal(75f, rig.Fan.SoftwareValue, 0);
+      Assert.Equal(65f, rig.Fan.SoftwareValue, 0);
+
+      rig.Board.Value = 50;
+      rig.Drive.Value = 35;   // back: 35 %; the board asks 45 %
+      Tick(rig.Controller, 1);
+      Assert.Equal(45f, rig.Fan.SoftwareValue, 0);
+    }
+
+    [Fact]
+    public void AProcessorSourceMissingThirtySecondsSendsTheFanToFullSpeed() {
+      Rig rig = new Rig();
+      rig.Fan = new SimulatedFan("a", 22, 38);
+      FanTestComputer computer = new FanTestComputer();
+      SafetySensor cpu = new SafetySensor("/intelcpu/0/temperature/0", SensorType.Temperature, null) {
+        Value = 50, Name = "CPU Package"
+      };
+      rig.Board = new SafetySensor("/lpc/t/0", SensorType.Temperature, null) { Value = 40, Name = "Board" };
+      SafetySensor control = new SafetySensor("/sim/c/a", SensorType.Control,
+        new FakeRestorableHardware(HardwareType.SuperIO), rig.Fan) { Name = "CPU fan" };
+      computer.Sensors.Add(cpu);
+      computer.Sensors.Add(rig.Board);
+      computer.Sensors.Add(control);
+      FanCurveController controller = new FanCurveController(computer, new FanTestSettings()) { Clock = () => now };
+      controller.SetCurve(control, new FanCurve(new[] {
+        new FanCurveSource("/lpc/t/0", new[] { new FanCurvePoint(30, 25), new FanCurvePoint(80, 75) }),
+        new FanCurveSource("/intelcpu/0/temperature/0", new[] { new FanCurvePoint(30, 25), new FanCurvePoint(90, 85) })
+      }, 0));
+      List<FanSourceLostEventArgs> lost = new List<FanSourceLostEventArgs>();
+      List<FanSourceLostEventArgs> back = new List<FanSourceLostEventArgs>();
+      controller.SourceLost += (s, e) => lost.Add(e);
+      controller.SourceRecovered += (s, e) => back.Add(e);
+
+      Tick(controller, 2);
+      Assert.Equal(45f, rig.Fan.SoftwareValue, 0);   // CPU 50 °C -> 45 %, board 40 °C -> 35 %
+      cpu.Value = null;
+      Tick(controller, 29);
+      // Left out after 5 s, its 45 % kept as a floor; the board alone would ask 35 %.
+      Assert.Equal(45f, rig.Fan.SoftwareValue, 0);
+      Assert.Empty(lost);
+      Tick(controller, 2);
+      Assert.Equal(100f, rig.Fan.SoftwareValue);
+      FanSourceLostEventArgs notice = Assert.Single(lost);
+      Assert.True(notice.FullSpeed);
+      Assert.Equal("/intelcpu/0/temperature/0", notice.SourceIdentifier);
+      Tick(controller, 10);
+      Assert.Equal(100f, rig.Fan.SoftwareValue);
+      Assert.Single(lost);   // told once
+
+      cpu.Value = 50;
+      Tick(controller, 1);
+      Assert.Equal(45f, rig.Fan.SoftwareValue, 0);
+      Assert.Single(back);
     }
 
     [Fact]
