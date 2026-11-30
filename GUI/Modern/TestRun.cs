@@ -195,9 +195,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (HasCoreGrid) {
         Rectangle b = gridBounds;
         Rule(g, b.Top - S(12), pad, right);
-        Write(g, Theme.Caption("Cores"), CaptionFont, new Point(b.Left, b.Top), Theme.TextTertiary);
+        Write(g, Theme.Caption(Tr("Cores")), CaptionFont, new Point(b.Left, b.Top), Theme.TextTertiary);
         // Legend on the right, in the order a core goes through.
-        (string Text, int State)[] legend = { ("Waiting", 0), ("Testing", 2), ("Done", 1), ("Failed", 3) };
+        (string Text, int State)[] legend = { (Tr("Waiting"), 0), (Tr("Testing"), 2), (Tr("Done"), 1), (Tr("Failed"), 3) };
         int x = right;
         for (int i = legend.Length - 1; i >= 0; i--) {
           string text = Theme.Caption(legend[i].Text);
@@ -219,7 +219,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (!live && Status != null && Status.Elapsed > TimeSpan.Zero)
           total = Status.Elapsed.TotalSeconds;
         for (int i = 0; i < chartCells.Count && i < groups.Count; i++)
-          TestPaint.RunChart(g, Theme, chartCells[i], TestText.GroupTitle(groups[i].Group) + (live ? "" : "  ·  peak"),
+          TestPaint.RunChart(g, Theme, chartCells[i], TestText.GroupTitle(groups[i].Group) + (live ? "" : "  ·  " + Tr("peak")),
             groups[i].Series, groups[i].Group == "temp" ? TemperatureLimit(groups[i].Series) : null, total,
             Environment.Fahrenheit, CaptionFont, AxisFont, SmallFont, SF(1), live);
       }
@@ -227,18 +227,21 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Rectangle e = eventsBounds;
       Rule(g, e.Top - S(12), pad, right);
       int count = Status?.Events.Count ?? 0;
-      Write(g, Theme.Caption(count == 0 ? "Events" : "Events  ·  " + count.ToString(CultureInfo.CurrentCulture)),
+      Write(g, Theme.Caption(count == 0 ? Tr("Events") : Tr("Events") + "  ·  " + count.ToString(CultureInfo.CurrentCulture)),
         CaptionFont, new Point(e.Left, e.Top), Theme.TextTertiary);
       int y = e.Top + CaptionFont.Height + S(8);
       if (count == 0 || Status == null) {
-        Write(g, live ? "Nothing to report so far: no errors, no throttling, every limit clear."
-          : "Nothing happened along the way: no errors, no throttling, every limit clear.", SmallFont,
+        Write(g, live ? Tr("Nothing to report so far: no errors, no throttling, every limit clear.")
+          : Tr("Nothing happened along the way: no errors, no throttling, every limit clear."), SmallFont,
           new Rectangle(e.Left, y, e.Width, SmallFont.Height), Theme.TextTertiary);
         return;
       }
       int rowHeight = Math.Max(SmallFont.Height, CaptionFont.Height) + S(10);
       int timeWidth = Measure("0:00:00", SmallFont).Width + S(12);
-      int kindWidth = Measure("THROTTLE", CaptionFont).Width + S(26);
+      int kindWidth = 0;
+      foreach (string kind in new[] { "error", "whea", "whea-device", "warning", "safety", "throttle", "note" })
+        kindWidth = Math.Max(kindWidth, Measure(Theme.Caption(TestText.EventCaption(kind)), CaptionFont).Width);
+      kindWidth += S(26);
       // Newest first while running; in order of time in the result.
       for (int i = 0; i < eventRows; i++) {
         StressEvent ev = live ? Status.Events[count - 1 - i] : Status.Events[i];
@@ -258,8 +261,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           Theme.TextSecondary);
       }
       if (count > eventRows)
-        Write(g, "+ " + TestText.Count(count - eventRows, "earlier event", "earlier events") +
-          (live ? "" : " (all of them are in the certificate and the log)"), SmallFont,
+        Write(g, "+ " + TrN(count - eventRows, "{0:N0}\u00A0earlier event", "{0:N0}\u00A0earlier events") +
+          (live ? "" : " " + Tr("(all of them are in the certificate and the log)")), SmallFont,
           new Rectangle(e.Left, y + eventRows * rowHeight, e.Width, SmallFont.Height), Theme.TextTertiary);
     }
 
@@ -301,8 +304,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string? clockSignature, tileSignature, sectionSignature;
 
     public TestLiveCard() {
-      AccessibleName = "Test running";
-      stopButton = new ModernButton { Kind = ButtonKind.Primary, Text = "Stop test", AccessibleDescription = "Esc" };
+      AccessibleName = Tr("Test running");
+      stopButton = new ModernButton { Kind = ButtonKind.Primary, Text = Tr("Stop test"), AccessibleDescription = Tr("Esc") };
       stopButton.Click += delegate { StopClicked?.Invoke(this, EventArgs.Empty); };
       Controls.Add(stopButton);
       throughput = new Odometer(this) { InvalidateRegion = () => Rectangle.Inflate(throughputBounds, S(4), S(4)) };
@@ -315,7 +318,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return !stopButton.Enabled; }
       set {
         stopButton.Enabled = !value;
-        stopButton.Text = value ? "Stopping…" : "Stop test";
+        stopButton.Text = value ? Tr("Stopping…") : Tr("Stop test");
         layoutWidth = -1;
         Invalidate();
       }
@@ -325,7 +328,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private static string? LiveText(StressStatus status) {
       string? text = !string.IsNullOrWhiteSpace(status.Message) ? status.Message : status.Detail;
       if (string.IsNullOrWhiteSpace(text))
-        return status.Phase == "preparing" ? "Preparing the test…" : null;
+        return status.Phase == "preparing" ? Tr("Preparing the test…") : null;
       return text;
     }
 
@@ -338,8 +341,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Environment = environment;
       TrackCores(status);
       throughput.Set(TestText.Throughput(status.Throughput), (float)status.Throughput);
-      AccessibleDescription = TestText.KindTitle(status.Options.Kind) + ", " + TestText.Clock(status.Elapsed) +
-        " of " + TestText.Clock(status.Options.Duration) + ", " + TestText.Count(status.Errors, "error", "errors");
+      AccessibleDescription = TestText.KindTitle(status.Options.Kind) + ", " +
+        TrF("{0} of {1}", TestText.Clock(status.Elapsed), TestText.Clock(status.Options.Duration)) + ", " +
+        TrN(status.Errors, "{0:N0}\u00A0error", "{0:N0}\u00A0errors");
       if (Changed(ShapeSignature(MaxEvents) + "|" + status.Options.Kind + "|" + status.Options.Duration + "|" +
         (LiveText(status) != null) + "|" + status.ThroughputUnit)) {
         clockSignature = tileSignature = sectionSignature = null;
@@ -371,7 +375,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Rectangle stopRect = new Rectangle(width - pad - Math.Max(stop.Width, S(112)), pad - S(2), Math.Max(stop.Width, S(112)), stop.Height);
       if (stopButton.Bounds != stopRect)
         stopButton.Bounds = stopRect;
-      Size hint = Measure("ESC", CaptionFont);
+      Size hint = Measure(Tr("ESC"), CaptionFont);
       stopHintBounds = new Rectangle(stopRect.Left - S(10) - hint.Width, stopRect.Top + (stopRect.Height - hint.Height) / 2,
         hint.Width, hint.Height);
       int y = pad + Math.Max(HeadHeight, stop.Height) + S(20);
@@ -416,17 +420,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string title = TestText.KindTitle(s.Options.Kind) +
         (TestText.UsesIntensity(s.Options.Kind) ? "  ·  " + TestText.IntensityTitle(s.Options.Intensity) : "");
       Write(g, title, TitleFont, new Rectangle(titleX, pad - S(2), titleWidth, TitleFont.Height), Theme.Text);
-      List<string> parts = new List<string> { "Started " + s.StartedUtc.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) };
+      List<string> parts = new List<string> { TrF("Started {0}", s.StartedUtc.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)) };
       if (TestText.UsesCpu(s.Options.Kind) && Environment.CpuInstructionSet.Length > 0 && s.Options.Kind != StressKind.Memory)
         parts.Add(Environment.CpuInstructionSet);
       if (s.Options.Kind == StressKind.Memory)
-        parts.Add(TestText.Percent(s.Options.MemoryShare) + " of free memory");
+        parts.Add(TrF("{0} of free memory", TestText.Percent(s.Options.MemoryShare)));
       if (TestText.UsesGpu(s.Options.Kind) && s.Options.GpuAdapter < Environment.GpuAdapters.Count)
         parts.Add(Environment.GpuAdapters[s.Options.GpuAdapter].Name);
-      parts.Add(s.Options.StopOnError ? "Stops at the first error" : "Counts every error");
+      parts.Add(s.Options.StopOnError ? Tr("Stops at the first error") : Tr("Counts every error"));
       Write(g, EnergyText.Caption(string.Join("  ·  ", parts)), CaptionFont,
         new Rectangle(titleX, pad - S(2) + TitleFont.Height + S(2), titleWidth, CaptionFont.Height), Theme.TextTertiary);
-      Write(g, "ESC", CaptionFont, stopHintBounds.Location, Theme.TextTertiary);
+      Write(g, Tr("ESC"), CaptionFont, stopHintBounds.Location, Theme.TextTertiary);
 
       // The ring of ticks; the clock inside.
       // Sixty ticks, like the bezel of a stopwatch, whatever the length.
@@ -437,11 +441,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Font clockFont = clock.Length > 5 || ringBounds.Width < S(170) ? ClockSmallFont : ClockFont;
       Size clockSize = Measure(clock, clockFont);
       int cy = ringBounds.Top + ringBounds.Height / 2 - clockSize.Height / 2 - S(2);
-      Write(g, Theme.Caption("Elapsed"), CaptionFont, new Rectangle(ringBounds.Left, cy - CaptionFont.Height - S(2),
+      Write(g, Theme.Caption(Tr("Elapsed")), CaptionFont, new Rectangle(ringBounds.Left, cy - CaptionFont.Height - S(2),
         ringBounds.Width, CaptionFont.Height), Theme.TextTertiary, TextFormatFlags.HorizontalCenter);
       Write(g, clock, clockFont, new Rectangle(ringBounds.Left, cy, ringBounds.Width, clockSize.Height), Theme.Text,
         TextFormatFlags.HorizontalCenter);
-      Write(g, Theme.Caption("of " + TestText.Clock(s.Options.Duration)), CaptionFont,
+      Write(g, Theme.Caption(TrF("of {0}", TestText.Clock(s.Options.Duration))), CaptionFont,
         new Rectangle(ringBounds.Left, cy + clockSize.Height + S(2), ringBounds.Width, CaptionFont.Height),
         Theme.TextTertiary, TextFormatFlags.HorizontalCenter);
 
@@ -449,10 +453,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TimeSpan left = s.Options.Duration - s.Elapsed;
       if (left < TimeSpan.Zero)
         left = TimeSpan.Zero;
-      TestPaint.Figure(g, Theme, tiles[0], "Remaining", TestText.Clock(left), "", Theme.Text, CaptionFont, TileFont,
-        TileUnitFont, SF(1), "Ends at " + (DateTime.Now + left).ToString("HH:mm", CultureInfo.InvariantCulture), SmallFont);
+      TestPaint.Figure(g, Theme, tiles[0], Tr("Remaining"), TestText.Clock(left), "", Theme.Text, CaptionFont, TileFont,
+        TileUnitFont, SF(1), TrF("Ends at {0}", (DateTime.Now + left).ToString("HH:mm", CultureInfo.InvariantCulture)), SmallFont);
 
-      Write(g, Theme.Caption("Verified work"), CaptionFont, new Point(tiles[1].Left, tiles[1].Top), Theme.TextTertiary);
+      Write(g, Theme.Caption(Tr("Verified work")), CaptionFont, new Point(tiles[1].Left, tiles[1].Top), Theme.TextTertiary);
       Point origin = new Point(throughputBounds.Left, throughputBounds.Top);
       throughput.Draw(g, TileFont, origin, s.Throughput > 0 ? Theme.Text : Theme.TextTertiary, Theme.Surface);
       if (s.ThroughputUnit.Length > 0) {
@@ -461,16 +465,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
         Write(g, s.ThroughputUnit, TileUnitFont, new Point((int)(origin.X + width + S(4)),
           (int)Math.Round(baseline - Theme.Ascent(TileUnitFont))), Theme.TextTertiary);
       }
-      Write(g, "Checked a second", SmallFont, new Rectangle(tiles[1].Left, throughputBounds.Bottom + S(4), tiles[1].Width,
+      Write(g, Tr("Checked a second"), SmallFont, new Rectangle(tiles[1].Left, throughputBounds.Bottom + S(4), tiles[1].Width,
         SmallFont.Height), Theme.TextTertiary);
 
       Color errorColor = s.Errors > 0 ? Theme.Hot : Theme.Signal;
-      TestPaint.Figure(g, Theme, tiles[2], "Errors", s.Errors.ToString("N0", CultureInfo.CurrentCulture), "", errorColor,
-        CaptionFont, TileFont, TileUnitFont, SF(1), s.Errors > 0 ? "Wrong results found" : "Every result checked", SmallFont,
+      TestPaint.Figure(g, Theme, tiles[2], Tr("Errors"), s.Errors.ToString("N0", CultureInfo.CurrentCulture), "", errorColor,
+        CaptionFont, TileFont, TileUnitFont, SF(1), s.Errors > 0 ? Tr("Wrong results found") : Tr("Every result checked"), SmallFont,
         s.Errors > 0 ? TestPaint.ToneText(Theme, TestTone.Hot) : null);
       Color wheaColor = s.WheaErrors > 0 ? Theme.Hot : Theme.Signal;
-      TestPaint.Figure(g, Theme, tiles[3], "Hardware errors", s.WheaErrors.ToString("N0", CultureInfo.CurrentCulture), "",
-        wheaColor, CaptionFont, TileFont, TileUnitFont, SF(1), "Reported by Windows (WHEA)", SmallFont,
+      TestPaint.Figure(g, Theme, tiles[3], Tr("Hardware errors"), s.WheaErrors.ToString("N0", CultureInfo.CurrentCulture), "",
+        wheaColor, CaptionFont, TileFont, TileUnitFont, SF(1), Tr("Reported by Windows (WHEA)"), SmallFont,
         s.WheaErrors > 0 ? TestPaint.ToneText(Theme, TestTone.Hot) : null);
 
       if (LiveText(s) is string text && messageBounds.Height > 0)
@@ -497,28 +501,28 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private StressCertificate? certificate;
     private Rectangle lampBounds, headlineBounds, adviceBounds, figuresBounds, certificateHeadBounds, certificateNoteBounds;
 
-    private const string CertificateNote = "Kept as an image to share and a web page that carries the checksum. Verify, " +
+    private static string CertificateNote => Tr("Kept as an image to share and a web page that carries the checksum. Verify, " +
       "in the list of certificates, tells whether a saved copy was edited. It shows that this PC passed this run; it is " +
-      "not a proof of who ran it.";
+      "not a proof of who ran it.");
     private readonly List<(Rectangle Bounds, string Caption, string Number, string Unit, TestTone Tone, string? Detail)> figures =
       new List<(Rectangle, string, string, string, TestTone, string?)>();
     private string headline = "", advice = "";
 
     public TestResultCard() {
       AccessibleRole = AccessibleRole.Grouping;
-      newButton = new ModernButton { Kind = ButtonKind.Primary, Text = "New test" };
+      newButton = new ModernButton { Kind = ButtonKind.Primary, Text = Tr("New test") };
       newButton.Click += delegate { NewTestClicked?.Invoke(this, EventArgs.Empty); };
-      againButton = new ModernButton { Text = "Run again" };
+      againButton = new ModernButton { Text = Tr("Run again") };
       againButton.Click += delegate { RunAgainClicked?.Invoke(this, EventArgs.Empty); };
       certificateView = new CertificateView { Visible = false };
       certificateView.Clicked += delegate {
         if (certificate != null)
           CertificateAction?.Invoke(this, (certificate, "open"));
       };
-      saveButton = new ModernButton { Text = "Save image…", Visible = false };
-      copyButton = new ModernButton { Text = "Copy image", Visible = false };
-      htmlButton = new ModernButton { Text = "Open HTML", Visible = false };
-      folderButton = new ModernButton { Text = "Open folder", Kind = ButtonKind.Subtle, Visible = false };
+      saveButton = new ModernButton { Text = Tr("Save image…"), Visible = false };
+      copyButton = new ModernButton { Text = Tr("Copy image"), Visible = false };
+      htmlButton = new ModernButton { Text = Tr("Open HTML"), Visible = false };
+      folderButton = new ModernButton { Text = Tr("Open folder"), Kind = ButtonKind.Subtle, Visible = false };
       saveButton.Click += delegate { Raise("save"); };
       copyButton.Click += delegate { Raise("copy"); };
       htmlButton.Click += delegate { Raise("html"); };
@@ -565,7 +569,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       headline = TestText.ResultHeadline(status, environment.CoreKinds);
       advice = TestText.ResultAdvice(status) ?? "";
       if (cert == null && status.Outcome == StressOutcome.Passed && TestText.EarnsCertificate(status.Options.Duration))
-        advice = "Stable at these settings. The certificate is being written; it appears below and in the list of certificates.";
+        advice = Tr("Stable at these settings. The certificate is being written; it appears below and in the list of certificates.");
       certificateView.Certificate = cert;
       certificateView.Visible = cert != null;
       foreach (ModernButton b in new[] { saveButton, copyButton, folderButton })
@@ -584,14 +588,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
       void Add(string caption, string number, string unit, TestTone tone, string? detail = null) {
         figures.Add((Rectangle.Empty, caption, number, unit, tone, detail));
       }
-      Add("Ran", TestText.Clock(s.Elapsed), "", TestTone.Neutral, "of " + TestText.Length(s.Options.Duration));
-      Add("Errors", s.Errors.ToString("N0", CultureInfo.CurrentCulture), "", s.Errors > 0 ? TestTone.Hot : TestTone.Good);
-      Add("Hardware errors", s.WheaErrors.ToString("N0", CultureInfo.CurrentCulture), "",
+      Add(Tr("Ran"), TestText.Clock(s.Elapsed), "", TestTone.Neutral, TrF("of {0}", TestText.Length(s.Options.Duration)));
+      Add(Tr("Errors"), s.Errors.ToString("N0", CultureInfo.CurrentCulture), "", s.Errors > 0 ? TestTone.Hot : TestTone.Good);
+      Add(Tr("Hardware errors"), s.WheaErrors.ToString("N0", CultureInfo.CurrentCulture), "",
         s.WheaErrors > 0 ? TestTone.Hot : TestTone.Good, "WHEA");
       foreach ((string id, string caption, bool peak) in new[] {
-        ("cpu-temp", "Processor peak", true), ("cpu-power", "Processor power", false),
-        ("gpu-temp", "Graphics peak", true), ("gpu-hotspot", "Hot spot peak", true),
-        ("gpu-power", "Graphics power", false), ("cpu-clock", "Processor clock", false) }) {
+        ("cpu-temp", Tr("Processor peak"), true), ("cpu-power", Tr("Processor power"), false),
+        ("gpu-temp", Tr("Graphics peak"), true), ("gpu-hotspot", Tr("Hot spot peak"), true),
+        ("gpu-power", Tr("Graphics power"), false), ("cpu-clock", Tr("Processor clock"), false) }) {
         StressSeries? series = s.Series.Count > 0 ? FindSeries(s, id) : null;
         if (series == null || figures.Count >= 7)
           continue;
@@ -611,8 +615,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
             : s.Options.GpuTemperatureLimit ?? Environment.GpuLimitDefault;
           tone = value >= limit ? TestTone.Hot : value >= limit - 10 ? TestTone.Warm : TestTone.Neutral;
         }
-        Add(caption, number, unit, tone, peak ? "average " + TestText.Reading(stats.Average, series.Unit, Environment.Fahrenheit)
-          : "peak " + TestText.Reading(stats.Max, series.Unit, Environment.Fahrenheit));
+        Add(caption, number, unit, tone, peak ? TrF("average {0}", TestText.Reading(stats.Average, series.Unit, Environment.Fahrenheit))
+          : TrF("peak {0}", TestText.Reading(stats.Max, series.Unit, Environment.Fahrenheit)));
       }
     }
 
@@ -722,7 +726,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int titleWidth = againButton.Left - S(12) - titleX;
       Write(g, TestText.Summary(s.Options), TitleFont, new Rectangle(titleX, pad - S(2), titleWidth, TitleFont.Height), Theme.Text);
       DateTime ended = (s.StartedUtc + s.Elapsed).ToLocalTime();
-      Write(g, EnergyText.Caption("Result  ·  " + TestText.DateTimeText(ended)), CaptionFont,
+      Write(g, EnergyText.Caption(Tr("Result") + "  ·  " + TestText.DateTimeText(ended)), CaptionFont,
         new Rectangle(titleX, pad - S(2) + TitleFont.Height + S(2), titleWidth, CaptionFont.Height), Theme.TextTertiary);
 
       TestTone tone = TestText.OutcomeTone(s.Outcome);
@@ -740,8 +744,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (certificate != null) {
         Rectangle h = certificateHeadBounds;
         Rule(g, h.Top - S(14), pad, Width - pad);
-        Write(g, "Certificate", TitleFont, new Rectangle(h.Left, h.Top - S(2), h.Width, TitleFont.Height), Theme.Text);
-        Write(g, EnergyText.Caption("Saved on this PC  ·  ID " + certificate.Id + "  ·  the checksum shows whether the file was edited"),
+        Write(g, Tr("Certificate"), TitleFont, new Rectangle(h.Left, h.Top - S(2), h.Width, TitleFont.Height), Theme.Text);
+        Write(g, EnergyText.Caption(TrF("Saved on this PC  ·  ID {0}  ·  the checksum shows whether the file was edited", certificate.Id)),
           CaptionFont, new Rectangle(h.Left, h.Top - S(2) + TitleFont.Height + S(2), h.Width, CaptionFont.Height), Theme.TextTertiary);
         if (certificateNoteBounds.Height > 0)
           Wrap(g, CertificateNote, BodyFont, certificateNoteBounds, Theme.TextSecondary);

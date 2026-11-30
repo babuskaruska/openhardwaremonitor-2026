@@ -65,9 +65,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       unavailableCard = new HealthMessageCard {
         Visible = false,
-        Title = "Stability tests are not available in this build",
-        Body = "This copy of OHM Bench was built without the test engine, so stability tests, " +
-          "benchmarks and storage speed cannot run. Certificates issued earlier are still listed below."
+        Title = Tr("Stability tests are not available in this build"),
+        Body = Tr("This copy of OHM Bench was built without the test engine, so stability tests, " +
+          "benchmarks and storage speed cannot run. Certificates issued earlier are still listed below.")
       };
       chooser = new TestChooserCard { Visible = false };
       chooser.StartClicked += delegate { StartRequested?.Invoke(this, chooser.Options); };
@@ -338,22 +338,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private string? DriveBlocked {
       get {
-        return running ? "Not while a stability test runs." : benchRunning ? "Not while the benchmark runs." : null;
+        return running ? Tr("Not while a stability test runs.") : benchRunning ? Tr("Not while the benchmark runs.") : null;
       }
     }
 
     /// <summary>One thing at a time: a test, the benchmark or the storage benchmark.</summary>
     private void UpdateBlocks() {
-      chooser.BlockedReason = benchRunning ? "Wait for the benchmark to finish."
-        : driveRunning ? "Wait for the storage benchmark to finish." : null;
+      chooser.BlockedReason = benchRunning ? Tr("Wait for the benchmark to finish.")
+        : driveRunning ? Tr("Wait for the storage benchmark to finish.") : null;
       bench.Bind(benchHistory, benchRunning, benchProgress, benchProblem,
-        running ? "Not while a stability test runs." : driveRunning ? "Not while the storage benchmark runs." : null);
+        running ? Tr("Not while a stability test runs.") : driveRunning ? Tr("Not while the storage benchmark runs.") : null);
       drive.Bind(environment.Volumes, driveHistory, driveRunning, driveProgress, driveProblem, DriveBlocked);
     }
 
     private void UpdateHeader() {
       if (unavailable && !running) {
-        header.SetChip("Not available", TestTone.Neutral);
+        header.SetChip(Tr("Not available"), TestTone.Neutral);
         return;
       }
       (string text, TestTone tone) = TestText.Chip(running || shown.Contains(result) ? status : null, running);
@@ -505,9 +505,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
   internal sealed class TestHeader : Control {
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
-    private const string TitleText = "Test";
-    private const string SubtitleText = "Stability tests, benchmarks and storage speed. Certificates for passed 30- " +
-      "and 60-minute runs.";
+    private static string TitleText => Tr("Test");
+    private static string SubtitleText => Tr("Stability tests, benchmarks and storage speed. Certificates for passed 30- " +
+      "and 60-minute runs.");
 
     private Theme theme = Theme.Current;
     private int fontDpi;
@@ -603,7 +603,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         // The chip keeps the width of its widest clock so it does not jitter.
         Size size = TestPaint.LampSize(chip, chipFont!, S(1));
         if (tone == TestTone.Running)
-          size.Width = Math.Max(size.Width, TestPaint.LampSize("Running  00:00:00", chipFont!, S(1)).Width);
+          size.Width = Math.Max(size.Width, TestPaint.LampSize(TrF("Running  {0}", "00:00:00"), chipFont!, S(1)).Width);
         chipBounds = new Rectangle(Width - margin - rightInset - size.Width, (int)(y + (titleFont!.Height - size.Height) / 2),
           size.Width, size.Height);
       }
@@ -647,55 +647,77 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static MessageSheet Confirm(Theme theme, StressOptions options, TestEnvironment environment) {
       string length = TestText.LengthWords(options.Duration);
       // "60-minute", "2-hour": the length as an adjective.
-      string adjective = TestText.LengthWords(options.Duration).Replace(TestText.Space, "-").Replace("minutes", "minute")
-        .Replace("hours", "hour").Replace("seconds", "second");
-      string title = options.Kind == StressKind.Power ? "Start the power test?"
-        : options.Kind == StressKind.CpuCoreCycle ? "Start a " + adjective + " core-by-core test?"
-        : "Start a " + adjective + " " + TestText.KindTitle(options.Kind).ToLowerInvariant() + " test?";
+      string adjective = LengthAdjective(options.Duration);
+      string title;
+      switch (options.Kind) {
+        case StressKind.Power: title = Tr("Start the power test?"); break;
+        case StressKind.CpuCoreCycle: title = TrF("Start a {0} core-by-core test?", adjective); break;
+        case StressKind.Memory: title = TrF("Start a {0} memory test?", adjective); break;
+        case StressKind.Gpu: title = TrF("Start a {0} graphics card test?", adjective); break;
+        default: title = TrF("Start a {0} processor test?", adjective); break;
+      }
       MessageSheet sheet = new MessageSheet(theme, title, TestText.Summary(options));
       string what;
       switch (options.Kind) {
         case StressKind.CpuCoreCycle:
-          what = "Each core in turn runs verified math on its own, at its highest boost clock, for " + length +
-            " in all. Every result is checked, so a single unstable core shows up by number.";
+          what = TrF("Each core in turn runs verified math on its own, at its highest boost clock, for {0} in all. " +
+            "Every result is checked, so a single unstable core shows up by number.", length);
           break;
         case StressKind.Memory:
-          what = "Fills " + TestText.Percent(options.MemoryShare) + " of the free memory with patterns and checks them, " +
-            "over and over, for " + length + ".";
+          what = TrF("Fills {0} of the free memory with patterns and checks them, over and over, for {1}.",
+            TestText.Percent(options.MemoryShare), length);
           break;
         case StressKind.Gpu:
-          what = "The graphics card runs verified compute and checks its video memory for " + length + ".";
+          what = TrF("The graphics card runs verified compute and checks its video memory for {0}.", length);
           break;
         case StressKind.Power:
-          what = "The processor and the graphics card run at full load together for " + length + ": the most power " +
-            "the PC can draw, for the power supply and the cooling.";
+          what = TrF("The processor and the graphics card run at full load together for {0}: the most power " +
+            "the PC can draw, for the power supply and the cooling.", length);
           break;
         default:
-          what = "Every core runs verified math" + (options.Intensity == StressIntensity.Extreme
-            ? " with the widest instructions it has" : "") + " for " + length + ", and every result is checked.";
+          what = options.Intensity == StressIntensity.Extreme
+            ? TrF("Every core runs verified math with the widest instructions it has for {0}, and every result is checked.", length)
+            : TrF("Every core runs verified math for {0}, and every result is checked.", length);
           break;
       }
-      string part = options.Kind == StressKind.Gpu ? "graphics card" : options.Kind == StressKind.Power
-        ? "processor and graphics card" : options.Kind == StressKind.Memory ? "processor and memory" : "processor";
+      string heat = options.Kind == StressKind.Gpu
+        ? Tr("The graphics card will run as hot as it gets, and the fans will be loud. That is expected and does no harm.")
+        : options.Kind == StressKind.Power
+        ? Tr("The processor and graphics card will run as hot as it gets, and the fans will be loud. That is expected and does no harm.")
+        : options.Kind == StressKind.Memory
+        ? Tr("The processor and memory will run as hot as it gets, and the fans will be loud. That is expected and does no harm.")
+        : Tr("The processor will run as hot as it gets, and the fans will be loud. That is expected and does no harm.");
       List<string> limits = new List<string>();
       if (TestText.UsesCpu(options.Kind))
-        limits.Add("the processor reaches " + TestText.Temperature(options.CpuTemperatureLimit ?? environment.CpuLimitDefault,
-          environment.Fahrenheit));
+        limits.Add(TrF("the processor reaches {0}", TestText.Temperature(options.CpuTemperatureLimit ?? environment.CpuLimitDefault,
+          environment.Fahrenheit)));
       if (TestText.UsesGpu(options.Kind))
-        limits.Add("the graphics card reaches " + TestText.Temperature(options.GpuTemperatureLimit ?? environment.GpuLimitDefault,
-          environment.Fahrenheit));
+        limits.Add(TrF("the graphics card reaches {0}", TestText.Temperature(options.GpuTemperatureLimit ?? environment.GpuLimitDefault,
+          environment.Fahrenheit)));
       sheet.Facts(new[] {
-        new FactList.Item("What it does", what),
-        new FactList.Item("Heat and noise", "The " + part + " will run as hot as it gets, and the fans will be loud. That " +
-          "is expected and does no harm."),
-        new FactList.Item("Safety", "It stops by itself if " + string.Join(" or ", limits) + ", if a fan stops, or if a part " +
-          "reports a problem. Stop it any time with Stop or Esc; the rest of the app stays usable."),
-        new FactList.Item("Before you start", "Save your work and close games. An unstable PC can freeze or restart " +
-          "during the test: that is exactly what the test is there to find.")
+        new FactList.Item(Tr("What it does"), what),
+        new FactList.Item(Tr("Heat and noise"), heat),
+        new FactList.Item(Tr("Safety"), TrF("It stops by itself if {0}, if a fan stops, or if a part " +
+          "reports a problem. Stop it any time with Stop or Esc; the rest of the app stays usable.", string.Join(Tr(" or "), limits))),
+        new FactList.Item(Tr("Before you start"), Tr("Save your work and close games. An unstable PC can freeze or restart " +
+          "during the test: that is exactly what the test is there to find."))
       });
-      sheet.Button("Start test", ButtonKind.Primary, DialogResult.OK)
-        .Button("Cancel", ButtonKind.Secondary, DialogResult.Cancel);
+      sheet.Button(Tr("Start test"), ButtonKind.Primary, DialogResult.OK)
+        .Button(Tr("Cancel"), ButtonKind.Secondary, DialogResult.Cancel);
       return sheet;
+    }
+
+    /// <summary>The length as an adjective: "60-minute", "2-hour 30-minute".</summary>
+    private static string LengthAdjective(TimeSpan span) {
+      if (span < TimeSpan.Zero)
+        span = TimeSpan.Zero;
+      if (span.TotalSeconds < 59.5)
+        return TrN((long)Math.Round(span.TotalSeconds), "{0}-second", "{0}-second");
+      long minutes = (long)Math.Round(span.TotalMinutes);
+      long h = minutes / 60, m = minutes % 60;
+      if (minutes < 120)
+        return TrN(minutes, "{0}-minute", "{0}-minute");
+      return TrN(h, "{0}-hour", "{0}-hour") + (m > 0 ? " " + TrN(m, "{0}-minute", "{0}-minute") : "");
     }
   }
 }

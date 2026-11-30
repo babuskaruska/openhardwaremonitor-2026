@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using OpenHardwareMonitor.Hardware.Stress;
+using OpenHardwareMonitor.Localization;
 
 namespace OpenHardwareMonitor.GUI.Modern {
 
@@ -180,13 +181,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
         span = TimeSpan.Zero;
       if (span.TotalSeconds < 59.5) {
         long s = (long)Math.Round(span.TotalSeconds);
-        return Count(s, "second", "seconds");
+        return TrN(s, "{0}\u00A0second", "{0}\u00A0seconds");
       }
       long minutes = (long)Math.Round(span.TotalMinutes);
       long h = minutes / 60, m = minutes % 60;
       if (minutes < 120)
-        return Count(minutes, "minute", "minutes");
-      return Count(h, "hour", "hours") + (m > 0 ? " " + Count(m, "minute", "minutes") : "");
+        return TrN(minutes, "{0}\u00A0minute", "{0}\u00A0minutes");
+      return TrN(h, "{0}\u00A0hour", "{0}\u00A0hours") + (m > 0 ? " " + TrN(m, "{0}\u00A0minute", "{0}\u00A0minutes") : "");
     }
 
     /// <summary>"1 core", "20 cores".</summary>
@@ -254,13 +255,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>"3 Mar" this year, "3 Mar 2025" before.</summary>
     public static string ShortDate(DateTime local, DateTime? today = null) {
       DateTime now = today ?? DateTime.Now;
-      return local.ToString(local.Year == now.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
+      return local.ToString(local.Year == now.Year ? "d MMM" : "d MMM yyyy", DateCulture);
     }
 
     /// <summary>"29 Nov 2026, 21:40".</summary>
     public static string DateTimeText(DateTime local) {
-      return local.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+      return local.ToString("d MMM yyyy, HH:mm", DateCulture);
     }
+
+    // English month names as before; another language its own.
+    private static CultureInfo DateCulture =>
+      Translations.Current.IsSource ? CultureInfo.InvariantCulture : Translations.Culture;
 
     private static DateTime ToLocal(DateTime utc) {
       return utc.Kind == DateTimeKind.Local ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
@@ -270,18 +275,18 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static string KindTitle(StressKind kind) {
       switch (kind) {
-        case StressKind.CpuCoreCycle: return "Core by core";
-        case StressKind.Memory: return "Memory";
-        case StressKind.Gpu: return "Graphics card";
-        case StressKind.Power: return "Power";
-        default: return "Processor";
+        case StressKind.CpuCoreCycle: return Tr("Core by core");
+        case StressKind.Memory: return Tr("Memory");
+        case StressKind.Gpu: return Tr("Graphics card");
+        case StressKind.Power: return Tr("Power");
+        default: return Tr("Processor");
       }
     }
 
     /// <summary>The caption code in the hairline box, as hardware is labelled everywhere.</summary>
     public static string KindBadge(StressKind kind) {
       switch (kind) {
-        case StressKind.CpuCoreCycle: return "CORE";
+        case StressKind.CpuCoreCycle: return Tr("CORE");
         case StressKind.Memory: return "RAM";
         case StressKind.Gpu: return "GPU";
         case StressKind.Power: return "PSU";
@@ -291,22 +296,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static string KindBlurb(StressKind kind) {
       switch (kind) {
-        case StressKind.CpuCoreCycle: return "Finds a single unstable core, for undervolting and Curve Optimizer.";
-        case StressKind.Memory: return "Most of the free memory, filled and checked with verified patterns.";
-        case StressKind.Gpu: return "Verified compute and video memory on the graphics card.";
-        case StressKind.Power: return "Processor and graphics card together: the most heat and power.";
-        default: return "Every core runs verified math, with the widest instructions it has.";
+        case StressKind.CpuCoreCycle: return Tr("Finds a single unstable core, for undervolting and Curve Optimizer.");
+        case StressKind.Memory: return Tr("Most of the free memory, filled and checked with verified patterns.");
+        case StressKind.Gpu: return Tr("Verified compute and video memory on the graphics card.");
+        case StressKind.Power: return Tr("Processor and graphics card together: the most heat and power.");
+        default: return Tr("Every core runs verified math, with the widest instructions it has.");
       }
     }
 
     /// <summary>What the test loads, for sentences: "the processor", "every core, one at a time".</summary>
     public static string KindNoun(StressKind kind) {
       switch (kind) {
-        case StressKind.CpuCoreCycle: return "every core, one at a time";
-        case StressKind.Memory: return "the memory";
-        case StressKind.Gpu: return "the graphics card";
-        case StressKind.Power: return "the processor and the graphics card together";
-        default: return "the processor";
+        case StressKind.CpuCoreCycle: return Tr("every core, one at a time");
+        case StressKind.Memory: return Tr("the memory");
+        case StressKind.Gpu: return Tr("the graphics card");
+        case StressKind.Power: return Tr("the processor and the graphics card together");
+        default: return Tr("the processor");
       }
     }
 
@@ -325,20 +330,20 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static string IntensityTitle(StressIntensity intensity) {
       switch (intensity) {
-        case StressIntensity.Small: return "Small";
-        case StressIntensity.Extreme: return "Extreme";
-        default: return "Medium";
+        case StressIntensity.Small: return Tr("Small");
+        case StressIntensity.Extreme: return Tr("Extreme");
+        default: return Tr("Medium");
       }
     }
 
     public static string IntensityBlurb(StressIntensity intensity) {
       switch (intensity) {
         case StressIntensity.Small:
-          return "Small data that fits the caches: the highest clocks, best at catching clock and voltage errors.";
+          return Tr("Small data that fits the caches: the highest clocks, best at catching clock and voltage errors.");
         case StressIntensity.Extreme:
-          return "The widest vector instructions on every core: the most heat and power your processor can make.";
+          return Tr("The widest vector instructions on every core: the most heat and power your processor can make.");
         default:
-          return "Medium data: the processor and its memory controller together. A good everyday check.";
+          return Tr("Medium data: the processor and its memory controller together. A good everyday check.");
       }
     }
 
@@ -354,7 +359,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (UsesIntensity(options.Kind))
         text += "  ·  " + IntensityTitle(options.Intensity);
       if (options.Kind == StressKind.Memory)
-        text += "  ·  " + Percent(options.MemoryShare) + " of free memory";
+        text += "  ·  " + TrF("{0} of free memory", Percent(options.MemoryShare));
       return text + "  ·  " + Length(options.Duration);
     }
 
@@ -397,26 +402,26 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>The header chip: READY, RUNNING 12:34, PASSED, FAILED...</summary>
     public static (string Text, TestTone Tone) Chip(StressStatus? status, bool running) {
       if (status == null)
-        return ("Ready", TestTone.Neutral);
+        return (Tr("Ready"), TestTone.Neutral);
       if (running || status.Outcome == StressOutcome.Running)
-        return ("Running  " + Clock(status.Elapsed), TestTone.Running);
+        return (TrF("Running  {0}", Clock(status.Elapsed)), TestTone.Running);
       switch (status.Outcome) {
-        case StressOutcome.Passed: return ("Passed", TestTone.Good);
-        case StressOutcome.Failed: return ("Failed", TestTone.Hot);
-        case StressOutcome.StoppedForSafety: return ("Stopped for safety", TestTone.Warm);
-        case StressOutcome.CouldNotRun: return ("Could not run", TestTone.Warm);
-        default: return ("Stopped", TestTone.Neutral);
+        case StressOutcome.Passed: return (Tr("Passed"), TestTone.Good);
+        case StressOutcome.Failed: return (Tr("Failed"), TestTone.Hot);
+        case StressOutcome.StoppedForSafety: return (Tr("Stopped for safety"), TestTone.Warm);
+        case StressOutcome.CouldNotRun: return (Tr("Could not run"), TestTone.Warm);
+        default: return (Tr("Stopped"), TestTone.Neutral);
       }
     }
 
     public static string OutcomeTitle(StressOutcome outcome) {
       switch (outcome) {
-        case StressOutcome.Running: return "Running";
-        case StressOutcome.Passed: return "Passed";
-        case StressOutcome.Failed: return "Failed";
-        case StressOutcome.StoppedForSafety: return "Stopped for safety";
-        case StressOutcome.CouldNotRun: return "Could not run";
-        default: return "Stopped";
+        case StressOutcome.Running: return Tr("Running");
+        case StressOutcome.Passed: return Tr("Passed");
+        case StressOutcome.Failed: return Tr("Failed");
+        case StressOutcome.StoppedForSafety: return Tr("Stopped for safety");
+        case StressOutcome.CouldNotRun: return Tr("Could not run");
+        default: return Tr("Stopped");
       }
     }
 
@@ -439,7 +444,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static string CoreLabel(int core, IReadOnlyList<string>? coreKinds) {
       string kind = coreKinds != null && core >= 0 && core < coreKinds.Count ? coreKinds[core] : "";
       string number = CoreNumber(core, coreKinds).ToString(CultureInfo.CurrentCulture);
-      return kind == "P" ? "P-core " + number : kind == "E" ? "E-core " + number : "Core " + number;
+      return kind == "P" ? TrF("P-core {0}", number) : kind == "E" ? TrF("E-core {0}", number) : TrF("Core {0}", number);
     }
 
     /// <summary>The 1-based number of a core among the cores of its kind.</summary>
@@ -455,7 +460,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>"after 14 min", "after 45 s".</summary>
     public static string After(TimeSpan at) {
-      return "after " + Length(at);
+      return TrF("after {0}", Length(at));
     }
 
     private static StressEvent? First(IReadOnlyList<StressEvent> events, string kind) {
@@ -476,16 +481,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case StressOutcome.Passed:
           switch (kind) {
             case StressKind.CpuCoreCycle:
-              return "Every core ran verified math on its own for " + LengthWords(length) + " without a single error.";
+              return TrF("Every core ran verified math on its own for {0} without a single error.", LengthWords(length));
             case StressKind.Memory:
-              return "The memory held every test pattern for " + LengthWords(length) + " without a single error.";
+              return TrF("The memory held every test pattern for {0} without a single error.", LengthWords(length));
             case StressKind.Gpu:
-              return "The graphics card ran " + LengthWords(length) + " of verified compute without a single error.";
+              return TrF("The graphics card ran {0} of verified compute without a single error.", LengthWords(length));
             case StressKind.Power:
-              return "The processor and graphics card ran " + LengthWords(length) +
-                " together at full power without a single error.";
+              return TrF("The processor and graphics card ran {0} together at full power without a single error.",
+                LengthWords(length));
             default:
-              return "The processor ran " + LengthWords(length) + " of verified math without a single error.";
+              return TrF("The processor ran {0} of verified math without a single error.", LengthWords(length));
           }
         case StressOutcome.Failed: {
           StressEvent? error = First(status.Events, "error");
@@ -493,38 +498,70 @@ namespace OpenHardwareMonitor.GUI.Modern {
           if (error == null && (whea != null || status.WheaErrors > 0) && status.Errors == 0) {
             int count = Math.Max(1, status.WheaErrors);
             TimeSpan at = whea?.At ?? length;
-            return "Windows reported " + (count == 1 ? "a hardware error" : Count(count, "hardware error", "hardware errors")) +
-              " (WHEA) " + After(at) + ".";
+            return string.Format(CultureInfo.CurrentCulture, TrNFormat(count,
+              "Windows reported a hardware error (WHEA) after {1}.",
+              "Windows reported {0:N0}\u00A0hardware errors (WHEA) after {1}."), count, Length(at));
           }
-          TimeSpan when = error?.At ?? length;
-          string where;
-          if (error?.Core is int core && kind != StressKind.Memory && kind != StressKind.Gpu)
-            where = CoreLabel(core, coreKinds);
-          else
-            where = kind == StressKind.Memory ? "The memory" : kind == StressKind.Gpu ? "The graphics card"
-              : kind == StressKind.Power ? "The system, under full load," : "The processor";
-          string verb = kind == StressKind.Memory ? " returned a wrong value " : " returned a wrong result ";
-          if (status.Errors > 1)
-            return Count(status.Errors, "wrong result", "wrong results") + "; the first from " +
-              (where.StartsWith("The ", StringComparison.Ordinal) ? "t" + where.Substring(1) : where).TrimEnd(',') +
-              " " + After(when) + ".";
-          return where + verb + After(when) + ".";
+          string after = Length(error?.At ?? length);
+          int errors = status.Errors;
+          if (error?.Core is int core && kind != StressKind.Memory && kind != StressKind.Gpu) {
+            string label = CoreLabel(core, coreKinds);
+            return errors > 1
+              ? string.Format(CultureInfo.CurrentCulture, TrNFormat(errors,
+                "{0:N0}\u00A0wrong result; the first from {1} after {2}.",
+                "{0:N0}\u00A0wrong results; the first from {1} after {2}."), errors, label, after)
+              : TrF("{0} returned a wrong result after {1}.", label, after);
+          }
+          switch (kind) {
+            case StressKind.Memory:
+              return errors > 1
+                ? string.Format(CultureInfo.CurrentCulture, TrNFormat(errors,
+                  "{0:N0}\u00A0wrong result; the first from the memory after {1}.",
+                  "{0:N0}\u00A0wrong results; the first from the memory after {1}."), errors, after)
+                : TrF("The memory returned a wrong value after {0}.", after);
+            case StressKind.Gpu:
+              return errors > 1
+                ? string.Format(CultureInfo.CurrentCulture, TrNFormat(errors,
+                  "{0:N0}\u00A0wrong result; the first from the graphics card after {1}.",
+                  "{0:N0}\u00A0wrong results; the first from the graphics card after {1}."), errors, after)
+                : TrF("The graphics card returned a wrong result after {0}.", after);
+            case StressKind.Power:
+              return errors > 1
+                ? string.Format(CultureInfo.CurrentCulture, TrNFormat(errors,
+                  "{0:N0}\u00A0wrong result; the first from the system, under full load after {1}.",
+                  "{0:N0}\u00A0wrong results; the first from the system, under full load after {1}."), errors, after)
+                : TrF("The system, under full load, returned a wrong result after {0}.", after);
+            default:
+              return errors > 1
+                ? string.Format(CultureInfo.CurrentCulture, TrNFormat(errors,
+                  "{0:N0}\u00A0wrong result; the first from the processor after {1}.",
+                  "{0:N0}\u00A0wrong results; the first from the processor after {1}."), errors, after)
+                : TrF("The processor returned a wrong result after {0}.", after);
+          }
         }
         case StressOutcome.StoppedForSafety: {
           string? message = status.Message ?? First(status.Events, "safety")?.Message;
-          string text = !string.IsNullOrWhiteSpace(message) ? message!.TrimEnd('.') : "A safety limit stopped the test";
-          return text + " " + After(length) + ".";
+          return !string.IsNullOrWhiteSpace(message)
+            ? TrF("{0} after {1}.", message!.TrimEnd('.'), Length(length))
+            : TrF("A safety limit stopped the test after {0}.", Length(length));
         }
         case StressOutcome.Cancelled:
           return status.Errors == 0
-            ? "You stopped the test " + After(length) + ", with no errors until then."
-            : "You stopped the test " + After(length) + ", with " +
-              Count(status.Errors, "wrong result", "wrong results") + " until then.";
+            ? TrF("You stopped the test after {0}, with no errors until then.", Length(length))
+            : string.Format(CultureInfo.CurrentCulture, TrNFormat(status.Errors,
+              "You stopped the test after {1}, with {0:N0}\u00A0wrong result until then.",
+              "You stopped the test after {1}, with {0:N0}\u00A0wrong results until then."), status.Errors, Length(length));
         case StressOutcome.CouldNotRun:
           return !string.IsNullOrWhiteSpace(status.Message) ? status.Message!.TrimEnd('.') + "."
-            : "The test could not start.";
+            : Tr("The test could not start.");
         default:
-          return "Testing " + KindNoun(kind) + ".";
+          switch (kind) {
+            case StressKind.CpuCoreCycle: return Tr("Testing every core, one at a time.");
+            case StressKind.Memory: return Tr("Testing the memory.");
+            case StressKind.Gpu: return Tr("Testing the graphics card.");
+            case StressKind.Power: return Tr("Testing the processor and the graphics card together.");
+            default: return Tr("Testing the processor.");
+          }
       }
     }
 
@@ -534,40 +571,40 @@ namespace OpenHardwareMonitor.GUI.Modern {
       switch (status.Outcome) {
         case StressOutcome.Passed:
           return EarnsCertificate(status.Options.Duration)
-            ? "Stable at these settings. The certificate below records the system, the run and its peaks."
-            : "Stable at these settings. A 30- or 60-minute run earns a certificate.";
+            ? Tr("Stable at these settings. The certificate below records the system, the run and its peaks.")
+            : Tr("Stable at these settings. A 30- or 60-minute run earns a certificate.");
         case StressOutcome.Failed: {
           bool wheaOnly = status.Errors == 0 && status.WheaErrors > 0 && First(status.Events, "error") == null;
           if (wheaOnly)
-            return "Windows logs these when the processor, memory or a PCIe device corrects or meets an error. " +
-              "They often appear when a setting is right on the edge: an overclock, undervolt or memory profile.";
+            return Tr("Windows logs these when the processor, memory or a PCIe device corrects or meets an error. " +
+              "They often appear when a setting is right on the edge: an overclock, undervolt or memory profile.");
           StressEvent? error = First(status.Events, "error");
           switch (kind) {
             case StressKind.CpuCoreCycle:
             case StressKind.Cpu:
               return error?.Core != null
-                ? "Only this core gave a wrong result. If it runs with an undervolt or a Curve Optimizer offset, " +
+                ? Tr("Only this core gave a wrong result. If it runs with an undervolt or a Curve Optimizer offset, " +
                   "give it a little more voltage (a smaller negative offset) and test again. At default settings, " +
-                  "run the test once more; a core that fails twice there may be faulty."
-                : "The processor is not stable at these settings: an overclock, undervolt or memory profile " +
-                  "(XMP or EXPO) is too aggressive, or it runs too hot.";
+                  "run the test once more; a core that fails twice there may be faulty.")
+                : Tr("The processor is not stable at these settings: an overclock, undervolt or memory profile " +
+                  "(XMP or EXPO) is too aggressive, or it runs too hot.");
             case StressKind.Memory:
-              return "The memory is not stable: an XMP or EXPO profile or manual timings are too aggressive, or a " +
-                "module is faulty. Try the default memory settings, then one module at a time.";
+              return Tr("The memory is not stable: an XMP or EXPO profile or manual timings are too aggressive, or a " +
+                "module is faulty. Try the default memory settings, then one module at a time.");
             case StressKind.Gpu:
-              return "The graphics card is not stable: its overclock or undervolt is too aggressive, or its video " +
-                "memory runs too fast or too hot.";
+              return Tr("The graphics card is not stable: its overclock or undervolt is too aggressive, or its video " +
+                "memory runs too fast or too hot.");
             default:
-              return "Under full load the system is not stable. Check the power supply, any overclock or undervolt, " +
-                "and the cooling.";
+              return Tr("Under full load the system is not stable. Check the power supply, any overclock or undervolt, " +
+                "and the cooling.");
           }
         }
         case StressOutcome.StoppedForSafety:
-          return "No error was found before it stopped. The cooling could not keep up: check that every fan spins, " +
-            "the cooler sits firmly and the case gets fresh air. The limits are in the test options.";
+          return Tr("No error was found before it stopped. The cooling could not keep up: check that every fan spins, " +
+            "the cooler sits firmly and the case gets fresh air. The limits are in the test options.");
         case StressOutcome.CouldNotRun:
           return kind == StressKind.Gpu || kind == StressKind.Power
-            ? "The graphics card test needs Direct3D 11 compute, which some drivers and remote sessions do not offer."
+            ? Tr("The graphics card test needs Direct3D 11 compute, which some drivers and remote sessions do not offer.")
             : null;
         default:
           return null;
@@ -588,13 +625,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static string EventCaption(string kind) {
       switch (kind) {
-        case "error": return "Error";
+        case "error": return Tr("Error");
         case "whea": return "WHEA";
-        case "whea-device": return "Device";
-        case "warning": return "Warning";
-        case "safety": return "Safety";
-        case "throttle": return "Throttle";
-        default: return "Note";
+        case "whea-device": return Tr("Device");
+        case "warning": return Tr("Warning");
+        case "safety": return Tr("Safety");
+        case "throttle": return Tr("Throttle");
+        default: return Tr("Note");
       }
     }
 
@@ -660,13 +697,13 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public static string GroupTitle(string group) {
       switch (group) {
-        case "temp": return "Temperature";
-        case "power": return "Power";
-        case "clock": return "Processor clock";
-        case "gpu-clock": return "Graphics clock";
-        case "fan": return "Fans";
-        case "%": return "Use";
-        case "throughput": return "Verified work";
+        case "temp": return Tr("Temperature");
+        case "power": return Tr("Power");
+        case "clock": return Tr("Processor clock");
+        case "gpu-clock": return Tr("Graphics clock");
+        case "fan": return Tr("Fans");
+        case "%": return Tr("Use");
+        case "throughput": return Tr("Verified work");
         default: return group;
       }
     }
@@ -687,15 +724,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static string SeriesLabel(StressSeries series) {
       switch (series.Id) {
         case "cpu-temp":
-        case "cpu-power": return "Processor";
-        case "cpu-clock": return "Processor average";
+        case "cpu-power": return Tr("Processor");
+        case "cpu-clock": return Tr("Processor average");
         case "gpu-temp":
         case "gpu-power":
-        case "gpu-clock": return "Graphics card";
-        case "gpu-hotspot": return "Hot spot";
-        case "wall-power": return "Whole PC";
-        case "fan": return "Fastest fan";
-        case "throughput": return "Checked a second";
+        case "gpu-clock": return Tr("Graphics card");
+        case "gpu-hotspot": return Tr("Hot spot");
+        case "wall-power": return Tr("Whole PC");
+        case "fan": return Tr("Fastest fan");
+        case "throughput": return Tr("Checked a second");
         default: return series.Label;
       }
     }
@@ -766,7 +803,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static string VolumeLabel(string volume, string label, long freeBytes) {
       string root = volume.TrimEnd('\\');
       string name = string.IsNullOrWhiteSpace(label) ? root : root + "  " + label.Trim();
-      return name + "  ·  " + Bytes(freeBytes) + " free";
+      return name + "  ·  " + TrF("{0} free", Bytes(freeBytes));
     }
 
     /// <summary>"C:" from "C:\".</summary>
@@ -812,12 +849,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public static string? SinceFirstText(ScoreChange change, DateTime? today = null) {
       if (change.SinceFirst is not double percent)
         return null;
-      return ChangeText(percent) + " since " + ShortDate(ToLocal(change.FirstUtc), today);
+      return TrF("{0} since {1}", ChangeText(percent), ShortDate(ToLocal(change.FirstUtc), today));
     }
 
     /// <summary>"+1 % vs the last run"; null with nothing to compare.</summary>
     public static string? SincePreviousText(ScoreChange change) {
-      return change.SincePrevious is double percent ? ChangeText(percent) + " vs the last run" : null;
+      return change.SincePrevious is double percent ? TrF("{0} vs the last run", ChangeText(percent)) : null;
     }
 
     /// <summary>Beyond run-to-run noise: 5 % or more.</summary>
@@ -837,11 +874,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       double worst = Math.Min(multi.SinceFirst ?? 0, single.SinceFirst ?? 0);
       if (worst > -5)
         return null;
-      string which = (multi.SinceFirst ?? 0) <= (single.SinceFirst ?? 0) ? "all-core" : "single-core";
-      ScoreChange used = which == "all-core" ? multi : single;
-      return "The processor's " + which + " score is " + ChangeText(-worst).TrimStart('+') + " lower than on " +
-        ShortDate(ToLocal(used.FirstUtc), today) + ". If you did not change any settings, its cooling may be " +
-        "holding it back: dust, dried paste or a slower fan. The Health page shows how warm it runs now.";
+      bool allCore = (multi.SinceFirst ?? 0) <= (single.SinceFirst ?? 0);
+      ScoreChange used = allCore ? multi : single;
+      string drop = ChangeText(-worst).TrimStart('+');
+      string date = ShortDate(ToLocal(used.FirstUtc), today);
+      return allCore
+        ? TrF("The processor's all-core score is {0} lower than on {1}. If you did not change any settings, " +
+          "its cooling may be holding it back: dust, dried paste or a slower fan. The Health page shows how warm it runs now.",
+          drop, date)
+        : TrF("The processor's single-core score is {0} lower than on {1}. If you did not change any settings, " +
+          "its cooling may be holding it back: dust, dried paste or a slower fan. The Health page shows how warm it runs now.",
+          drop, date);
     }
 
     /// <summary>The figures of a run for a sparkline, oldest first, NaN where missing.</summary>
@@ -863,7 +906,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (!string.IsNullOrWhiteSpace(run.FailedPart))
         return run.FailedPart;
       if (run.Outcome == StressOutcome.Failed && run.Errors == 0 && run.WheaErrors > 0)
-        return "Hardware error";
+        return Tr("Hardware error");
       return null;
     }
 
@@ -905,7 +948,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
                 passedOnThisBios = true;
             }
             if (!passedOnThisBios && Known(before)) {
-              result[i] = ("First pass since the BIOS changed (" + before + " → " + run.Bios + ")", TestTone.Good);
+              result[i] = (TrF("First pass since the BIOS changed ({0} → {1})", before, run.Bios), TestTone.Good);
               continue;
             }
           }
@@ -916,20 +959,26 @@ namespace OpenHardwareMonitor.GUI.Modern {
             failures++;
           }
           if (failures > 0) {
-            result[i] = ("Passes again after " + (failures == 1 ? "a failed run" : Count(failures, "failed run", "failed runs")) +
-              (memoryChanged ? ", with the memory at " + run.MemorySpeed : ""), TestTone.Good);
+            result[i] = (memoryChanged
+              ? string.Format(CultureInfo.CurrentCulture, TrNFormat(failures,
+                "Passes again after a failed run, with the memory at {1}",
+                "Passes again after {0}\u00A0failed runs, with the memory at {1}"), failures, run.MemorySpeed)
+              : string.Format(CultureInfo.CurrentCulture, TrNFormat(failures,
+                "Passes again after a failed run",
+                "Passes again after {0}\u00A0failed runs"), failures), TestTone.Good);
             continue;
           }
           if (memoryChanged)
-            result[i] = ("Passed with the memory at " + run.MemorySpeed + " (was " + previous.MemorySpeed + ")", TestTone.Neutral);
+            result[i] = (TrF("Passed with the memory at {0} (was {1})", run.MemorySpeed, previous.MemorySpeed), TestTone.Neutral);
         } else {
           if (memoryChanged)
-            result[i] = ((run.Kind == StressKind.Memory ? "Memory failed" : "Failed") + " after the memory speed changed (" +
-              previous.MemorySpeed + " → " + run.MemorySpeed + ")", TestTone.Hot);
+            result[i] = (run.Kind == StressKind.Memory
+              ? TrF("Memory failed after the memory speed changed ({0} → {1})", previous.MemorySpeed, run.MemorySpeed)
+              : TrF("Failed after the memory speed changed ({0} → {1})", previous.MemorySpeed, run.MemorySpeed), TestTone.Hot);
           else if (biosChanged)
-            result[i] = ("Failed after the BIOS changed (" + previous.Bios + " → " + run.Bios + ")", TestTone.Hot);
+            result[i] = (TrF("Failed after the BIOS changed ({0} → {1})", previous.Bios, run.Bios), TestTone.Hot);
           else if (previous.Outcome == StressOutcome.Passed)
-            result[i] = ("Passed before at the same BIOS and memory speed: something else changed, or it is on the edge",
+            result[i] = (Tr("Passed before at the same BIOS and memory speed: something else changed, or it is on the edge"),
               TestTone.Warm);
         }
       }
@@ -953,11 +1002,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>The certificate's title: "Processor stability".</summary>
     public static string CertificateHeading(StressKind kind) {
       switch (kind) {
-        case StressKind.CpuCoreCycle: return "Core-by-core stability";
-        case StressKind.Memory: return "Memory stability";
-        case StressKind.Gpu: return "Graphics card stability";
-        case StressKind.Power: return "Power and cooling stability";
-        default: return "Processor stability";
+        case StressKind.CpuCoreCycle: return Tr("Core-by-core stability");
+        case StressKind.Memory: return Tr("Memory stability");
+        case StressKind.Gpu: return Tr("Graphics card stability");
+        case StressKind.Power: return Tr("Power and cooling stability");
+        default: return Tr("Processor stability");
       }
     }
 
@@ -967,17 +1016,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
       string intensity = IntensityTitle(certificate.Intensity);
       switch (certificate.Kind) {
         case StressKind.CpuCoreCycle:
-          return "Every core passed verified math on its own, " + length + " in all at " + intensity +
-            " intensity, without a single error.";
+          return TrF("Every core passed verified math on its own, {0} in all at {1} intensity, without a single error.",
+            length, intensity);
         case StressKind.Memory:
-          return "Passed " + length + " of verified memory patterns without a single error.";
+          return TrF("Passed {0} of verified memory patterns without a single error.", length);
         case StressKind.Gpu:
-          return "Passed " + length + " of verified compute and video memory checks without a single error.";
+          return TrF("Passed {0} of verified compute and video memory checks without a single error.", length);
         case StressKind.Power:
-          return "Processor and graphics card passed " + length + " together at full power (" + intensity +
-            "), without a single error.";
+          return TrF("Processor and graphics card passed {0} together at full power ({1}), without a single error.",
+            length, intensity);
         default:
-          return "Passed " + length + " of verified math at " + intensity + " intensity, without a single error.";
+          return TrF("Passed {0} of verified math at {1} intensity, without a single error.", length, intensity);
       }
     }
 

@@ -63,7 +63,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public TestKindPicker() {
       AccessibleRole = AccessibleRole.List;
-      AccessibleName = "Choose a test";
+      AccessibleName = Tr("Choose a test");
       for (int i = 0; i < details.Length; i++)
         details[i] = "";
     }
@@ -290,7 +290,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
   /// </summary>
   internal sealed class TestDurationChips : ModernControl {
 
-    private static readonly string[] Labels = { "5 min", "10 min", "30 min", "60 min", "Custom" };
+    private static string[]? labelTexts;
+    private static string[] Labels => labelTexts ??= new[] { "5 min", "10 min", "30 min", "60 min", Tr("Custom") };
     private int selected = 1;
     private int hover = -1;
     private RectangleF[] segments = Array.Empty<RectangleF>();
@@ -299,7 +300,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public TestDurationChips() {
       AccessibleRole = AccessibleRole.PageTabList;
-      AccessibleName = "Length";
+      AccessibleName = Tr("Length");
     }
 
     public event EventHandler? SelectedChanged;
@@ -336,7 +337,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       for (int i = 0; i < Labels.Length; i++) {
         float w = TextRenderer.MeasureText(Labels[i], SemiboldFont, Size.Empty, TextFlags).Width;
         if (i == 2 || i == 3)
-          w = Math.Max(w, TextRenderer.MeasureText("CERTIFICATE", Caption, Size.Empty, TextFlags).Width + S(14));
+          w = Math.Max(w, TextRenderer.MeasureText(Tr("CERTIFICATE"), Caption, Size.Empty, TextFlags).Width + S(14));
         segments[i] = new RectangleF(x, S(3), w + 2 * pad, Height - S(6));
         x += w + 2 * pad;
       }
@@ -379,7 +380,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         TextRenderer.DrawText(g, Labels[i], font, new Rectangle((int)seg.Left, top, (int)seg.Width, font.Height), color,
           TextFlags | TextFormatFlags.HorizontalCenter);
         if (certificate) {
-          string cap = "CERTIFICATE";
+          string cap = Tr("CERTIFICATE");
           Size size = TextRenderer.MeasureText(cap, Caption, Size.Empty, TextFlags);
           float tickWidth = S(8);
           float total = tickWidth + S(4) + size.Width;
@@ -490,10 +491,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private int optionsTop;
 
     public TestChooserCard() {
-      AccessibleName = "Choose a test";
+      AccessibleName = Tr("Choose a test");
       picker = new TestKindPicker();
       picker.SelectedChanged += delegate { OnOptionsChanged(true); };
-      customField = new ModernTextField { LogicalWidth = 76, Text = "20", Visible = false, AccessibleName = "Custom length in minutes" };
+      customField = new ModernTextField { LogicalWidth = 76, Text = "20", Visible = false, AccessibleName = Tr("Custom length in minutes") };
       customField.TextChanged += delegate { OnOptionsChanged(false); };
       duration = new TestDurationChips();
       duration.SelectedChanged += delegate {
@@ -504,27 +505,27 @@ namespace OpenHardwareMonitor.GUI.Modern {
         if (custom)
           customField.Focus();
       };
-      intensity = new SegmentedControl { Items = new[] { "Small", "Medium", "Extreme" }, SelectedIndex = 1, AccessibleName = "Intensity" };
+      intensity = new SegmentedControl { Items = new[] { Tr("Small"), Tr("Medium"), Tr("Extreme") }, SelectedIndex = 1, AccessibleName = Tr("Intensity") };
       intensity.SelectedIndexChanged += delegate { OnOptionsChanged(true); };
-      memory = new ModernSlider { Minimum = 10, Maximum = 90, Value = 75, AccessibleName = "Share of the free memory to test" };
+      memory = new ModernSlider { Minimum = 10, Maximum = 90, Value = 75, AccessibleName = Tr("Share of the free memory to test") };
       memory.ValueChanged += delegate { OnOptionsChanged(false); };
-      adapterButton = new ModernButton { AccessibleName = "Graphics card" };
+      adapterButton = new ModernButton { AccessibleName = Tr("Graphics card") };
       adapterButton.Click += delegate { ShowAdapterMenu(); };
-      stopOnError = new ToggleSwitch { Checked = true, AccessibleName = "Stop at the first error" };
+      stopOnError = new ToggleSwitch { Checked = true, AccessibleName = Tr("Stop at the first error") };
       stopOnError.CheckedChanged += delegate { OnOptionsChanged(false); };
-      cpuLimitField = new ModernTextField { LogicalWidth = 64, AccessibleName = "Processor temperature limit" };
+      cpuLimitField = new ModernTextField { LogicalWidth = 64, AccessibleName = Tr("Processor temperature limit") };
       cpuLimitField.TextChanged += delegate {
         if (!settingFields)
           cpuLimitEdited = true;
         OnOptionsChanged(false);
       };
-      gpuLimitField = new ModernTextField { LogicalWidth = 64, AccessibleName = "Graphics card temperature limit" };
+      gpuLimitField = new ModernTextField { LogicalWidth = 64, AccessibleName = Tr("Graphics card temperature limit") };
       gpuLimitField.TextChanged += delegate {
         if (!settingFields)
           gpuLimitEdited = true;
         OnOptionsChanged(false);
       };
-      startButton = new ModernButton { Kind = ButtonKind.Primary, Text = "Start test" };
+      startButton = new ModernButton { Kind = ButtonKind.Primary, Text = Tr("Start test") };
       startButton.Click += delegate {
         if (StartAllowed)
           StartClicked?.Invoke(this, EventArgs.Empty);
@@ -573,16 +574,17 @@ namespace OpenHardwareMonitor.GUI.Modern {
           e++;
       }
       int cores = value.CoreKinds.Count;
-      picker.SetDetail(StressKind.Cpu, set.Length > 0 ? set : cores > 0 ? TestText.Count(cores, "core", "cores") : "");
+      string coreCount = TrN(cores, "{0:N0}\u00A0core", "{0:N0}\u00A0cores");
+      picker.SetDetail(StressKind.Cpu, set.Length > 0 ? set : cores > 0 ? coreCount : "");
       picker.SetDetail(StressKind.CpuCoreCycle, p > 0 && e > 0
-        ? TestText.Count(cores, "core", "cores") + "  ·  " + p.ToString(CultureInfo.CurrentCulture) + " P + " +
+        ? coreCount + "  ·  " + p.ToString(CultureInfo.CurrentCulture) + " P + " +
           e.ToString(CultureInfo.CurrentCulture) + " E"
-        : cores > 0 ? TestText.Count(cores, "core", "cores") : "One core at a time");
-      picker.SetDetail(StressKind.Memory, "Patterns verified");
+        : cores > 0 ? coreCount : Tr("One core at a time"));
+      picker.SetDetail(StressKind.Memory, Tr("Patterns verified"));
       bool gpu = value.GpuAdapters.Count > 0;
       picker.SetDetail(StressKind.Gpu, gpu ? AdapterShort(value.GpuAdapters[Math.Min(adapter, value.GpuAdapters.Count - 1)])
-        : "No Direct3D 11 card found", gpu);
-      picker.SetDetail(StressKind.Power, gpu ? "CPU + GPU  ·  most heat" : "Needs a graphics card", gpu);
+        : Tr("No Direct3D 11 card found"), gpu);
+      picker.SetDetail(StressKind.Power, gpu ? Tr("CPU + GPU  ·  most heat") : Tr("Needs a graphics card"), gpu);
       if (!gpu && TestText.UsesGpu(picker.Kind))
         picker.Kind = StressKind.Cpu;
       if (unitChanged || !cpuLimitEdited || !gpuLimitEdited)
@@ -612,7 +614,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void UpdateAdapterText() {
       IReadOnlyList<(string Name, long VideoMemoryBytes)> list = environment.GpuAdapters;
-      adapterButton.Text = list.Count == 0 ? "No graphics card found"
+      adapterButton.Text = list.Count == 0 ? Tr("No graphics card found")
         : AdapterShort(list[Math.Min(adapter, list.Count - 1)]) + (list.Count > 1 ? "   ▾" : "");
       adapterButton.Enabled = list.Count > 1;
     }
@@ -703,14 +705,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string? Problem() {
       StressKind kind = picker.Kind;
       if (duration.SelectedIndex == TestDurationChips.Custom && !TestText.TryParseDuration(customField.Text, out _))
-        return "Type a length between 1 minute and 24 hours, for example 45 or 1:30.";
-      string unit = environment.Fahrenheit ? "104 and 230 °F" : "40 and 110 °C";
+        return Tr("Type a length between 1 minute and 24 hours, for example 45 or 1:30.");
+      string low = environment.Fahrenheit ? "104" : "40";
+      string high = environment.Fahrenheit ? "230 °F" : "110 °C";
       if (TestText.UsesCpu(kind) && cpuLimitEdited && !TestText.TryParseLimit(cpuLimitField.Text, environment.Fahrenheit, out _))
-        return "The processor limit must be between " + unit + ".";
+        return TrF("The processor limit must be between {0} and {1}.", low, high);
       if (TestText.UsesGpu(kind) && gpuLimitEdited && !TestText.TryParseLimit(gpuLimitField.Text, environment.Fahrenheit, out _))
-        return "The graphics card limit must be between " + unit + ".";
+        return TrF("The graphics card limit must be between {0} and {1}.", low, high);
       if (TestText.UsesGpu(kind) && environment.GpuAdapters.Count == 0)
-        return "No graphics card that supports Direct3D 11 compute was found.";
+        return Tr("No graphics card that supports Direct3D 11 compute was found.");
       return null;
     }
 
@@ -781,7 +784,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       int right = twoColumns ? 1 : 0;
 
       Size chips = duration.GetPreferredSize(Size.Empty);
-      Row(0, "Length", chips.Height, area => {
+      Row(0, Tr("Length"), chips.Height, area => {
         Rectangle b = new Rectangle(area.Left, area.Top, Math.Min(chips.Width, area.Width), chips.Height);
         Place(duration, b);
         int used = chips.Height;
@@ -791,14 +794,14 @@ namespace OpenHardwareMonitor.GUI.Modern {
             ? new Rectangle(b.Right + S(12), b.Top + (b.Height - fieldSize.Height) / 2, fieldSize.Width, fieldSize.Height)
             : new Rectangle(area.Left, b.Bottom + S(8), fieldSize.Width, fieldSize.Height);
           Place(customField, f);
-          labels.Add(("minutes", new Rectangle(f.Right + S(8), f.Top + (f.Height - BodyFont.Height) / 2, S(80), BodyFont.Height), Style.Label));
+          labels.Add((Tr("minutes"), new Rectangle(f.Right + S(8), f.Top + (f.Height - BodyFont.Height) / 2, S(80), BodyFont.Height), Style.Label));
           if (!beside)
             used += S(8) + fieldSize.Height;
         }
         used += S(8);
         string note = TestText.EarnsCertificate(Options.Duration)
-          ? "Passing earns a certificate with your system, the run and its peaks."
-          : "30 and 60 minutes earn a certificate when they pass.";
+          ? Tr("Passing earns a certificate with your system, the run and its peaks.")
+          : Tr("30 and 60 minutes earn a certificate when they pass.");
         int h = WrapHeight(note, SmallFont, area.Width);
         labels.Add((note, new Rectangle(area.Left, area.Top + used, area.Width, h), Style.Note));
         return used + h;
@@ -806,7 +809,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (TestText.UsesIntensity(kind)) {
         Size seg = intensity.GetPreferredSize(Size.Empty);
-        Row(0, "Intensity", seg.Height, area => {
+        Row(0, Tr("Intensity"), seg.Height, area => {
           Place(intensity, new Rectangle(area.Left, area.Top, Math.Min(seg.Width, area.Width), seg.Height));
           string note = TestText.IntensityBlurb((StressIntensity)Math.Max(0, intensity.SelectedIndex));
           int h = WrapHeight(note, SmallFont, area.Width);
@@ -820,12 +823,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (kind == StressKind.Memory) {
         Size slider = memory.GetPreferredSize(Size.Empty);
-        Row(0, "Memory to test", slider.Height, area => {
+        Row(0, Tr("Memory to test"), slider.Height, area => {
           int w = Math.Min(S(320), area.Width - S(70));
           Place(memory, new Rectangle(area.Left - S(10), area.Top, w + S(20), slider.Height));
           labels.Add(("@memory", new Rectangle(area.Left + w + S(20), area.Top + (slider.Height - ValueFont.Height) / 2, S(60),
             ValueFont.Height), Style.Memory));
-          string note = "Of the memory that is free when the test starts. Close other programs to test more of it.";
+          string note = Tr("Of the memory that is free when the test starts. Close other programs to test more of it.");
           int h = WrapHeight(note, SmallFont, area.Width);
           labels.Add((note, new Rectangle(area.Left, area.Top + slider.Height + S(6), area.Width, h), Style.Note));
           return slider.Height + S(6) + h;
@@ -836,7 +839,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
       if (TestText.UsesGpu(kind)) {
         Size button = adapterButton.GetPreferredSize(Size.Empty);
-        Row(0, "Graphics card", button.Height, area => {
+        Row(0, Tr("Graphics card"), button.Height, area => {
           Place(adapterButton, new Rectangle(area.Left, area.Top, Math.Min(button.Width, area.Width), button.Height));
           return button.Height;
         });
@@ -845,19 +848,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       Size toggle = stopOnError.GetPreferredSize(Size.Empty);
-      Row(right, "When an error is found", Math.Max(toggle.Height, BodyFont.Height), area => {
+      Row(right, Tr("When an error is found"), Math.Max(toggle.Height, BodyFont.Height), area => {
         Place(stopOnError, new Rectangle(area.Left, area.Top + S(5), toggle.Width, toggle.Height));
-        labels.Add(("Stop at the first error", new Rectangle(area.Left + toggle.Width + S(10),
+        labels.Add((Tr("Stop at the first error"), new Rectangle(area.Left + toggle.Width + S(10),
           area.Top + S(5) + (toggle.Height - BodyFont.Height) / 2, area.Width - toggle.Width - S(10), BodyFont.Height), Style.Label));
         string note = stopOnError.Checked
-          ? "Ends the test as soon as a result is wrong, and shows where."
-          : "Keeps going to the end and counts every wrong result.";
+          ? Tr("Ends the test as soon as a result is wrong, and shows where.")
+          : Tr("Keeps going to the end and counts every wrong result.");
         int h = WrapHeight(note, SmallFont, area.Width);
         labels.Add((note, new Rectangle(area.Left, area.Top + S(5) + toggle.Height + S(6), area.Width, h), Style.Note));
         return S(5) + toggle.Height + S(6) + h;
       });
 
-      Row(right, "Safety limits", fieldSize.Height, area => {
+      Row(right, Tr("Safety limits"), fieldSize.Height, area => {
         int ly = area.Top;
         string unit = environment.Fahrenheit ? "°F" : "°C";
         void Field(ModernTextField field, string text, string? after) {
@@ -870,16 +873,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
           ly += fieldSize.Height + S(8);
         }
         if (TestText.UsesCpu(kind))
-          Field(cpuLimitField, "Processor stops at", null);
+          Field(cpuLimitField, Tr("Processor stops at"), null);
         else
           Hide(cpuLimitField);
         if (TestText.UsesGpu(kind))
-          Field(gpuLimitField, "Graphics card stops at", "  ·  hot spot " +
-            TestText.Temperature(environment.GpuHotSpotLimitDefault, environment.Fahrenheit));
+          Field(gpuLimitField, Tr("Graphics card stops at"), "  ·  " +
+            TrF("hot spot {0}", TestText.Temperature(environment.GpuHotSpotLimitDefault, environment.Fahrenheit)));
         else
           Hide(gpuLimitField);
-        string note = "A stopped fan or a power problem also ends the test. The processor's default is just above " +
-          "its own thermal limit (TjMax), which it is built to run at; the graphics card's is a few degrees under its limit.";
+        string note = Tr("A stopped fan or a power problem also ends the test. The processor's default is just above " +
+          "its own thermal limit (TjMax), which it is built to run at; the graphics card's is a few degrees under its limit.");
         int h = WrapHeight(note, SmallFont, area.Width);
         labels.Add((note, new Rectangle(area.Left, ly, area.Width, h), Style.Note));
         return ly - area.Top + h;
@@ -911,7 +914,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     protected override void PaintContent(Graphics g, Rectangle clip) {
       int pad = S(Theme.ModulePadding);
-      DrawHead(g, "Choose a test", "Verified results, safety limits on, the rest of the app stays usable",
+      DrawHead(g, Tr("Choose a test"), Tr("Verified results, safety limits on, the rest of the app stays usable"),
         pad, pad, Width - 2 * pad);
       Rule(g, ruleBounds.Top, ruleBounds.Left, ruleBounds.Right);
       foreach ((string caption, string? _, Rectangle label, Rectangle _) in rows) {
@@ -939,11 +942,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Rectangle t = startTextBounds;
       string? problem = blockedReason ?? Problem();
       StressOptions options = Options;
-      string top = problem == null || options.Duration > TimeSpan.Zero ? TestText.Summary(options) : "Length not set";
+      string top = problem == null || options.Duration > TimeSpan.Zero ? TestText.Summary(options) : Tr("Length not set");
       Write(g, top, BodyFont, new Rectangle(t.Left, t.Top + S(2), t.Width, BodyFont.Height), Theme.Text);
       string below = problem ?? (TestText.NeedsConfirmation(options)
-        ? "Runs hot and loud for a while. You will be asked to confirm."
-        : "Stop it any time with Stop or Esc.");
+        ? Tr("Runs hot and loud for a while. You will be asked to confirm.")
+        : Tr("Stop it any time with Stop or Esc."));
       int y = t.Top + S(2) + BodyFont.Height + S(3);
       if (problem != null)
         Lamp(g, t.Left, y, SmallFont, Theme.Warm);
