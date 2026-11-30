@@ -36,6 +36,10 @@ namespace OpenHardwareMonitor.Utilities {
       public RemoteChip? Gpu;
     }
 
+    private static bool IsShellFile(HttpListenerRequest request) {
+      return WebAssets.IsShellFile(Uri.UnescapeDataString(request.Url?.AbsolutePath ?? "/").TrimStart('/'));
+    }
+
     private void SendSummary(HttpListenerResponse response, bool headOnly) {
       // Only the two sensor readings need the UI thread; the reports are copies.
       ChipPair? chips = OnUiThread(() => {

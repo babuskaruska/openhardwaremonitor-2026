@@ -9,10 +9,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0d0f12">
+  <meta name="theme-color" content="#0e0f11">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OHM Bench">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>OHM Bench</title>
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="images/mark.png">
+  <link rel="apple-touch-icon" href="images/icon-192.png">
   <link rel="stylesheet" href="app.css">
+  <script src="view.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -35,12 +42,49 @@
         <button type="button" data-ms="5000">5 s</button>
       </div>
       <button id="unit" class="pill" type="button" title="Switch temperature unit">&deg;C</button>
+      <button id="theme" class="pill" type="button" title="Switch between automatic, dark and light">Auto</button>
+      <button id="install" class="pill" type="button" hidden>Install</button>
     </div>
   </header>
+
+  <section id="pair" class="pair" hidden aria-labelledby="pair-title">
+    <h2 id="pair-title">Pair with this PC</h2>
+    <p>Open the pairing link on the PC (Settings &rsaquo; Integrations &rsaquo; Web server &rsaquo; Pair a phone or PC) by scanning its QR code, or type the pairing code shown there.</p>
+    <div class="pair-row">
+      <label class="search">
+        <span class="visually-hidden">Pairing code</span>
+        <input id="pair-code" type="text" inputmode="text" placeholder="0123-4567-89ab-&hellip;" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="160">
+      </label>
+      <button id="pair-save" class="pill strong" type="button">Pair</button>
+    </div>
+    <p class="fine">The code travels without encryption on your network (there is no HTTPS here) and is kept in this browser. Pair only on a network you trust.</p>
+  </section>
 
   <p id="tier" class="notice" hidden></p>
 
   <section id="limits" class="limits" aria-live="polite" hidden></section>
+
+  <section id="pulse" class="pulse" aria-label="Power, energy, health and alerts" hidden>
+    <article class="tile" id="tile-power">
+      <span class="caption">Power now</span>
+      <div class="reading"><span class="big" id="power">&mdash;</span><span class="unit">W</span></div>
+      <span class="sub" id="power-source"></span>
+    </article>
+    <article class="tile" id="tile-energy">
+      <span class="caption">Energy today</span>
+      <div class="reading"><span class="big" id="energy">&mdash;</span><span class="unit">kWh</span></div>
+      <span class="sub" id="cost"></span>
+    </article>
+    <article class="tile" id="tile-health">
+      <span class="caption">Cooling health</span>
+      <div class="reading"><span class="verdict" id="verdict">&mdash;</span></div>
+      <ul class="health" id="health"></ul>
+    </article>
+    <article class="tile wide" id="tile-alerts">
+      <span class="caption">Alerts, last 24 hours</span>
+      <ul class="alerts" id="alerts"></ul>
+    </article>
+  </section>
 
   <section id="gauges" class="gauges" aria-label="Summary"></section>
 
@@ -52,6 +96,18 @@
       <a href="api/v1/sensors">api/v1/sensors</a>.</p>
   </noscript>
 
+  <details class="install-help" id="install-help">
+    <summary>Add to your home screen</summary>
+    <p>This page works on a phone as it is. Whether it can be installed as an app depends on the browser, because installing needs a secure (HTTPS) connection, which the web server on your PC does not have:</p>
+    <ul>
+      <li><b>Android, Chrome or Edge:</b> menu &rsaquo; <i>Add to Home screen</i>. Over plain http this adds a shortcut that opens in the browser, not a full app, and nothing works offline.</li>
+      <li><b>iPhone and iPad, Safari:</b> Share &rsaquo; <i>Add to Home Screen</i>. It opens full screen with the OHM Bench icon; there is no offline copy over plain http.</li>
+      <li><b>Firefox on Android:</b> menu &rsaquo; <i>Add to Home screen</i>, a shortcut.</li>
+      <li><b>On the PC itself</b> (localhost counts as secure): Chrome and Edge offer <i>Install</i>, and the page shell then opens offline.</li>
+    </ul>
+    <p>Readings are never stored for offline use; without a connection the page says so.</p>
+  </details>
+
   <footer>
     <span id="version"></span>
     <span aria-hidden="true">&middot;</span>
@@ -60,6 +116,8 @@
     <a id="legacy-link" href="data.json">data.json</a>
     <span aria-hidden="true">&middot;</span>
     <a id="diag-link" href="api/v1/diagnostics.md">Diagnostics for AI</a>
+    <span aria-hidden="true" class="forget-sep" hidden>&middot;</span>
+    <button id="forget" class="link" type="button" hidden>Forget the pairing code</button>
   </footer>
 </body>
 </html>

@@ -37,10 +37,26 @@ namespace OpenHardwareMonitor.Hardware.Remote {
 
     /// <summary>Every file served, as request paths below the root.</summary>
     public static readonly IReadOnlyList<string> Files = new[] {
-      "index.html", "app.js", "app.css", "manifest.webmanifest", "sw.js",
+      "index.html", "view.js", "app.js", "app.css", "manifest.webmanifest", "sw.js",
       "images/transparent.png", "images/mark.png", "images/icon-192.png", "images/icon-512.png",
       "images/icon-maskable-512.png"
     };
+
+    /// <summary>
+    /// Whether a request path is part of the page shell (the files above and
+    /// the root). Other devices may load the shell without the token: it
+    /// holds no readings, and the phone app, opened from its home-screen icon
+    /// without the pairing link, must be able to ask for the pairing code.
+    /// Every reading still needs the token.
+    /// </summary>
+    public static bool IsShellFile(string path) {
+      if (path.Length == 0)
+        return true;
+      foreach (string file in Files)
+        if (string.Equals(file, path, StringComparison.Ordinal))
+          return true;
+      return false;
+    }
 
     public static string ContentType(string path) {
       switch (Extension(path)) {

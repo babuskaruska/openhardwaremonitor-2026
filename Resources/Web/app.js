@@ -10,15 +10,21 @@
 
   Everything is written with textContent (sensor names are user-editable),
   the page runs under a strict Content-Security-Policy, and there are no
-  third-party dependencies. Reads /api/v1/sensors (canonical units).
+  third-party dependencies. Reads /api/v1/sensors (canonical units) and
+  /api/v1/summary (power, energy today, cooling verdicts, recent alerts).
+
+  On a phone it is an installable web app (manifest.webmanifest, sw.js):
+  the access token from the pairing link is kept in this browser's
+  storage and sent in a header, so the home-screen icon, which opens the
+  page without the link's token, still works. The service worker caches
+  only the page shell, never readings, and only exists in a secure
+  context (localhost); over plain http on the LAN the page simply works
+  online.
 */
 
 'use strict';
 
 (() => {
-  const params = new URLSearchParams(window.location.search);
-  const token = params.get('token');
-  const withToken = (path) => token ? `${path}?token=${encodeURIComponent(token)}` : path;
   const byId = (id) => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,8 +38,29 @@
     },
     set(key, value) {
       try { window.localStorage.setItem(key, value); } catch { /* private mode */ }
+    },
+    remove(key) {
+      try { window.localStorage.removeItem(key); } catch { /* private mode */ }
     }
   };
+
+  // ---- access token -----------------------------------------------------------
+
+  const View = window.OhmView;
+  const params = new URLSearchParams(window.location.search);
+  let token = params.get('token');
+  if (View.isToken(token)) {
+    storage.set('ohm.token', token);
+    // Out of the address bar, the history and screenshots; it is kept above.
+    params.delete('token');
+    const rest = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+  } else {
+    token = storage.get('ohm.token', null);
+    if (!View.isToken(token)) token = null;
+  }
+  const withToken = (path) => token ? `${path}?token=${encodeURIComponent(token)}` : path;
+  const authHeaders = () => token ? { Authorization: 'Bearer ' + token } : {};
 
   const TYPE_ORDER = ['Limit', 'Temperature', 'Load', 'Clock', 'Power', 'Voltage', 'Current',
     'Fan', 'Control', 'Level', 'Flow', 'Energy', 'SmallData', 'Data', 'Throughput', 'TimeSpan',
@@ -76,9 +103,14 @@
     hardware: byId('hardware'), filter: byId('filter'), interval: byId('interval'),
     unit: byId('unit'), version: byId('version')
   };
-  byId('api-link').href = withToken('api/v1/sensors');
-  byId('legacy-link').href = withToken('data.json');
-  byId('diag-link').href = withToken('api/v1/diagnostics.md');
+  function refreshLinks() {
+    byId('api-link').href = withToken('api/v1/sensors');
+    byId('legacy-link').href = withToken('data.json');
+    byId('diag-link').href = withToken('api/v1/diagnostics.md');
+    byId('forget').hidden = !token;
+    document.querySelector('.forget-sep').hidden = !token;
+  }
+  refreshLinks();
 
   let fahrenheit = storage.get('ohm.unit', 'C') === 'F';
   let intervalMs = Number(storage.get('ohm.interval', '1000')) || 1000;
@@ -577,15 +609,22 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), Math.max(4000, intervalMs));
     try {
-      const response = await fetch(withToken('api/v1/sensors'), {
-        cache: 'no-store', signal: controller.signal
+      const response = await fetch('api/v1/sensors', {
+        cache: 'no-store', signal: controller.signal, headers: authHeaders(), credentials: 'omit'
       });
+      if (response.status === 401) {
+        showPairing(token ? 'The pairing code was not accepted. Type the code shown on the PC now.' : null);
+        throw new Error('This PC needs its pairing code.');
+      }
       if (!response.ok)
-        throw new Error(response.status === 401 || response.status === 403
-          ? 'Access denied: open the link with its token.' : 'HTTP ' + response.status);
+        throw new Error(response.status === 403
+          ? 'This PC does not allow connections from other devices.' : 'HTTP ' + response.status);
+      showPairing(false);
       render(await response.json());
+      pollSummary();
     } catch (error) {
       setStatus(error.name === 'AbortError' ? 'No answer from the computer' :
+        !navigator.onLine ? 'Offline: readings need a connection to the PC' :
         'Disconnected: ' + error.message, 'error');
     } finally {
       clearTimeout(timeout);
@@ -593,6 +632,145 @@
       timer = setTimeout(poll, document.hidden ? Math.max(intervalMs, 10000) : intervalMs);
     }
   }
+
+  // ---- pairing ------------------------------------------------------------------
+
+  const pair = {
+    root: byId('pair'), code: byId('pair-code'), save: byId('pair-save'),
+    text: byId('pair').querySelector('p')
+  };
+  const pairDefault = pair.text.textContent;
+
+  /** Shows the pairing box with a message (null for the usual one), or hides it (false). */
+  function showPairing(message) {
+    if (message === false) { pair.root.hidden = true; return; }
+    pair.text.textContent = message || pairDefault;
+    if (pair.root.hidden) {
+      pair.root.hidden = false;
+      pair.code.focus({ preventScroll: true });
+    }
+  }
+
+  function savePairing() {
+    const value = View.codeToToken(pair.code.value);
+    if (!value) {
+      pair.text.textContent = 'That is not a pairing code. It has 32 letters and digits, shown in groups of four.';
+      return;
+    }
+    token = value;
+    storage.set('ohm.token', token);
+    pair.code.value = '';
+    refreshLinks();
+    poll();
+  }
+  pair.save.addEventListener('click', savePairing);
+  pair.code.addEventListener('keydown', (e) => { if (e.key === 'Enter') savePairing(); });
+  byId('forget').addEventListener('click', () => {
+    storage.remove('ohm.token');
+    token = null;
+    refreshLinks();
+    poll();
+  });
+
+  // ---- power, energy, health and alerts (api/v1/summary) -------------------------
+
+  const pulse = {
+    root: byId('pulse'), power: byId('power'), powerSource: byId('power-source'),
+    energy: byId('energy'), cost: byId('cost'), verdict: byId('verdict'),
+    health: byId('health'), alerts: byId('alerts')
+  };
+  let lastSummary = 0;
+
+  async function pollSummary() {
+    // Every five seconds at most, whatever the sensor interval.
+    const now = Date.now();
+    if (now - lastSummary < 4500) return;
+    lastSummary = now;
+    try {
+      const response = await fetch('api/v1/summary', {
+        cache: 'no-store', headers: authHeaders(), credentials: 'omit'
+      });
+      if (!response.ok) { pulse.root.hidden = true; return; }
+      const view = View.summaryView(await response.json(), Date.now());
+      if (!view) { pulse.root.hidden = true; return; }
+      renderSummary(view);
+    } catch {
+      // The sensor poll reports connection problems.
+    }
+  }
+
+  function renderSummary(view) {
+    pulse.root.hidden = false;
+    pulse.power.textContent = view.power;
+    pulse.powerSource.textContent = view.powerSource;
+    pulse.energy.textContent = view.energy;
+    pulse.cost.textContent = view.cost;
+    pulse.verdict.textContent = view.verdict;
+    pulse.verdict.className = 'verdict ' + view.verdictClass;
+    pulse.health.replaceChildren(...view.health.map((h) => {
+      const item = el('li');
+      item.append(el('span', 'dot ' + h.cls), el('span', 'name', h.name), el('span', 'state', h.state));
+      item.title = h.summary;
+      return item;
+    }));
+    if (!view.alerts.length) {
+      pulse.alerts.replaceChildren(el('li', 'none', 'None. Alerts raised on the PC show here.'));
+    } else {
+      pulse.alerts.replaceChildren(...view.alerts.map((a) => {
+        const item = el('li', a.cls);
+        const head = el('div', 'head');
+        head.append(el('span', 'dot'), el('b', '', a.title), el('span', 'when', a.when));
+        item.append(head, el('p', '', a.message));
+        return item;
+      }));
+    }
+  }
+
+  // ---- theme ------------------------------------------------------------------------
+
+  const THEMES = ['auto', 'dark', 'light'];
+  let themeChoice = THEMES.includes(storage.get('ohm.theme', 'auto')) ? storage.get('ohm.theme', 'auto') : 'auto';
+  const themeButton = byId('theme');
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+
+  function applyTheme() {
+    if (themeChoice === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', themeChoice);
+    themeButton.textContent = themeChoice === 'auto' ? 'Auto' : themeChoice === 'dark' ? 'Dark' : 'Light';
+    themeColor.setAttribute('content',
+      getComputedStyle(document.documentElement).getPropertyValue('--ground').trim() || '#0e0f11');
+    if (lastData) updateGauges(lastData);   // the trend colours
+  }
+  themeButton.addEventListener('click', () => {
+    themeChoice = THEMES[(THEMES.indexOf(themeChoice) + 1) % THEMES.length];
+    storage.set('ohm.theme', themeChoice);
+    applyTheme();
+  });
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
+  applyTheme();
+
+  // ---- installing -------------------------------------------------------------------
+
+  // Browsers allow a service worker only in a secure context, which on the
+  // LAN means localhost; elsewhere the page works online only.
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* optional */ });
+  }
+  let installPrompt = null;
+  const installButton = byId('install');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    installButton.hidden = false;
+  });
+  installButton.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch { /* dismissed */ }
+    installPrompt = null;
+    installButton.hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { installButton.hidden = true; });
 
   // ---- controls ----------------------------------------------------------------
 

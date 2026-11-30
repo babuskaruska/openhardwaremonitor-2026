@@ -216,6 +216,11 @@ namespace OpenHardwareMonitor.Hardware.Remote {
       } catch (ArgumentException) {
         error = "The answer was not valid JSON.";
         return null;
+      } catch (InvalidOperationException) {
+        // A string with invalid UTF-8 or a lone surrogate escape: the whole
+        // answer is refused rather than repaired.
+        error = "The answer contained invalid text.";
+        return null;
       }
     }
 

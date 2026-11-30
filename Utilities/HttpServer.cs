@@ -350,6 +350,10 @@ namespace OpenHardwareMonitor.Utilities {
           SendText(response, 403, "Remote connections are disabled.", headOnly);
           return;
         case Access.TokenRequired:
+          // The page shell holds no readings; it loads without the token so
+          // the phone app can ask for its pairing code (HttpServer.Summary.cs).
+          if (IsShellFile(request))
+            break;
           SendText(response, 401, "An access token is required.", headOnly);
           return;
       }
