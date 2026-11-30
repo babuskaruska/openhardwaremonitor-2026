@@ -14,7 +14,9 @@ Keys are found in:
   - the settings sinks, which translate their own arguments (SettingsPanel):
     AddCategory, AddSection, AddToggle, AddChoice (and its options), AddButton,
     AddInfo, AddEditor, KeywordsForLastRow, ResetSummary = and Keywords =;
-  - t("...") and data-i18n="..." in Resources/Web (the dashboard).
+  - t("..."), tf("...", ...), tn(n, "one", "other") and data-i18n="..."
+    (also data-i18n-title, -aria-label, -placeholder) in Resources/Web
+    (the dashboard; served translated as i18n.json).
 Adjacent literals joined with + count as one text ("a " + "b").
 
 Exit code of check: 1 when a catalog has a broken entry (placeholders,
@@ -332,8 +334,17 @@ def walk_cs():
                 yield os.path.join(base, f), rel
 
 
-WEB_T = re.compile(r'''\bt\(\s*(['"])((?:\\.|(?!\1).)*)\1''')
-WEB_ATTR = re.compile(r'''data-i18n(?:-[a-z]+)?=(['"])(.*?)\1''')
+# t('...') and tf('...', ...) (Resources/Web/view.js); tn(n, 'one', 'other'),
+# whose key is the "other" form; data-i18n, data-i18n-title, -aria-label,
+# -placeholder="..." in the page. The web server finds the same keys for
+# i18n.json (Hardware/Remote/WebLanguage.cs): keep the patterns in step.
+WEB_T = re.compile(r'''\btf?\(\s*(['"])((?:\\.|(?!\1).)*)\1''')
+WEB_TN = re.compile(r'''\btn\(\s*[^,()]*(?:\([^()]*\)[^,()]*)*,\s*(['"])((?:\\.|(?!\1).)*)\1\s*,\s*(['"])((?:\\.|(?!\3).)*)\3''')
+WEB_ATTR = re.compile(r'''data-i18n(?:-[a-z]+)*=(['"])(.*?)\1''')
+
+
+def web_unescape(text):
+    return text.replace("\\'", "'").replace('\\"', '"')
 
 
 def scan_web():
@@ -344,9 +355,11 @@ def scan_web():
             continue
         src = open(os.path.join(web, f), encoding='utf-8-sig').read()
         for m in WEB_T.finditer(src):
-            keys.append((m.group(2).replace("\\'", "'").replace('\\"', '"'), 'Resources/Web/' + f))
+            keys.append((web_unescape(m.group(2)), 'Resources/Web/' + f, None))
+        for m in WEB_TN.finditer(src):
+            keys.append((web_unescape(m.group(4)), 'Resources/Web/' + f, web_unescape(m.group(2))))
         for m in WEB_ATTR.finditer(src):
-            keys.append((m.group(2), 'Resources/Web/' + f))
+            keys.append((m.group(2), 'Resources/Web/' + f, None))
     return keys
 
 
@@ -383,8 +396,10 @@ def collect():
             elif t.kind == 'candidate' and in_scope(rel) and looks_like_ui(t.value) and                     rel not in not_ui()[0] and (rel, t.value) not in not_ui()[1]:
                 candidates.append(t)
                 stats[1] += 1
-    for k, f in scan_web():
+    for k, f, one in scan_web():
         entry = keys.setdefault(k, {'files': [], 'one': None})
+        if one is not None:
+            entry['one'] = one
         if f not in entry['files']:
             entry['files'].append(f)
         per_file.setdefault(f, [0, 0])[0] += 1

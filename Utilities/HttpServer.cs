@@ -384,6 +384,7 @@ namespace OpenHardwareMonitor.Utilities {
         case Hardware.Remote.RemotePoller.SummaryPath:
           SendSummary(response, headOnly); // HttpServer.Summary.cs
           return;
+        case Hardware.Remote.WebAssets.LanguagePath: SendLanguage(response, headOnly); return; // HttpServer.Language.cs
         case "api/v1/diagnostics":
           SendDiagnostics(response, false, headOnly);
           return;

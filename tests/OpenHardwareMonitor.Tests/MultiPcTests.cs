@@ -782,6 +782,7 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData("view.js", true)]
     [InlineData("manifest.webmanifest", true)]
     [InlineData("images/icon-192.png", true)]
+    [InlineData("i18n.json", true)]
     [InlineData("api/v1/sensors", false)]
     [InlineData("api/v1/summary", false)]
     [InlineData("data.json", false)]
@@ -836,7 +837,8 @@ namespace OpenHardwareMonitor.Tests {
       string[] items = Regex.Matches(list.Groups["items"].Value, "'([^']*)'").Select(m => m.Groups[1].Value).ToArray();
       Assert.NotEmpty(items);
       foreach (string item in items) {
-        Assert.True(item == "./" || WebAssets.Files.Contains(item), item);
+        // The page's texts are built by the server, not a file, and hold no readings either.
+        Assert.True(item == "./" || WebAssets.Files.Contains(item) || item == WebAssets.LanguagePath, item);
         Assert.DoesNotContain("api", item);
       }
       // Requests outside the shell, the API among them, go to the network untouched.

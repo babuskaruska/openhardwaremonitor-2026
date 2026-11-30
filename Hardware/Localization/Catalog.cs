@@ -107,6 +107,21 @@ namespace OpenHardwareMonitor.Localization {
       return n == 1 || n == -1 ? one : other;
     }
 
+    /// <summary>
+    /// The translated plural forms of the English "other" form
+    /// <paramref name="other"/> by category name ("one", "few"...), or null
+    /// when it has none (the web dashboard picks the form itself).
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<string, string>>? PluralForms(string other) {
+      if (IsSource || other == null || !plurals.TryGetValue(other, out string?[]? forms))
+        return null;
+      var list = new List<KeyValuePair<string, string>>();
+      for (int i = 0; i < forms.Length; i++)
+        if (forms[i] != null)
+          list.Add(new KeyValuePair<string, string>(PluralRules.Name((PluralCategory)i), forms[i]!));
+      return list;
+    }
+
     // ---- loading ------------------------------------------------------------------------
 
     /// <summary>

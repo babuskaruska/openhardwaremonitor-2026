@@ -20,11 +20,16 @@
   only the page shell, never readings, and only exists in a secure
   context (localhost); over plain http on the LAN the page simply works
   online.
+
+  The texts are English keys translated through View.t/tf/tn with the
+  language chosen in the app (i18n.json, loaded first; English when it
+  cannot be read). Static texts in index.html carry their English text in data-i18n
+  (and data-i18n-title, -aria-label, -placeholder for attributes).
 */
 
 'use strict';
 
-(() => {
+(async () => {
   const byId = (id) => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,9 +49,40 @@
     }
   };
 
-  // ---- access token -----------------------------------------------------------
+  // ---- language -----------------------------------------------------------------
 
   const View = window.OhmView;
+  const { t, tf, tn } = View;
+
+  /** The texts in the app's language; never blocks the page for long, English on any failure. */
+  async function loadLanguage() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    try {
+      const response = await fetch('i18n.json', { cache: 'no-cache', signal: controller.signal, credentials: 'omit' });
+      View.setStrings(response.ok ? await response.json() : null);
+    } catch {
+      View.setStrings(null);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  /** The static texts of index.html (data-i18n, data-i18n-title, -aria-label, -placeholder). */
+  function applyStaticTexts() {
+    document.documentElement.lang = View.language();
+    for (const node of document.querySelectorAll('[data-i18n]'))
+      node.textContent = t(node.dataset.i18n);
+    const attributes = [['title', 'i18nTitle'], ['aria-label', 'i18nAriaLabel'], ['placeholder', 'i18nPlaceholder']];
+    for (const [attribute, key] of attributes)
+      for (const node of document.querySelectorAll('[data-i18n-' + attribute + ']'))
+        node.setAttribute(attribute, t(node.dataset[key]));
+  }
+
+  await loadLanguage();
+  applyStaticTexts();
+
+  // ---- access token -----------------------------------------------------------
   const params = new URLSearchParams(window.location.search);
   let token = params.get('token');
   if (View.isToken(token)) {
@@ -66,24 +102,27 @@
     'Fan', 'Control', 'Level', 'Flow', 'Energy', 'SmallData', 'Data', 'Throughput', 'TimeSpan',
     'Frequency', 'Timing', 'Noise', 'Conductivity', 'Humidity', 'Factor'];
   const TYPE_LABEL = {
-    Limit: 'Limits', Temperature: 'Temperatures', Load: 'Load', Clock: 'Clocks',
-    Power: 'Power', Voltage: 'Voltages', Fan: 'Fans', Control: 'Fan outputs',
-    Level: 'Levels', Flow: 'Flow', SmallData: 'Memory', Data: 'Data',
-    Throughput: 'Throughput', Factor: 'Counters', Current: 'Currents', Energy: 'Energy',
-    TimeSpan: 'Times', Frequency: 'Frequencies', Timing: 'Timings', Noise: 'Noise',
-    Conductivity: 'Conductivity', Humidity: 'Humidity'
+    Limit: t('Limits'), Temperature: t('Temperatures'), Load: t('Load'), Clock: t('Clocks'),
+    Power: t('Power'), Voltage: t('Voltages'), Fan: t('Fans'), Control: t('Fan outputs'),
+    Level: t('Levels'), Flow: t('Flow'), SmallData: t('Memory'), Data: t('Data'),
+    Throughput: t('Throughput'), Factor: t('Counters'), Current: t('Currents'), Energy: t('Energy'),
+    TimeSpan: t('Times'), Frequency: t('Frequencies'), Timing: t('Timings'), Noise: t('Noise'),
+    Conductivity: t('Conductivity'), Humidity: t('Humidity')
   };
   const DECIMALS = {
     Temperature: 1, Load: 1, Clock: 0, Power: 1, Voltage: 3, Fan: 0, Control: 1,
     Level: 1, Flow: 0, SmallData: 0, Data: 1, Throughput: 1, Factor: 0, Current: 2,
     Energy: 0, Frequency: 0, Timing: 1, Noise: 1, Conductivity: 1, Humidity: 1
   };
+  // Short badges of the hardware kinds (shown, so translatable; the gauges
+  // sort by the untranslated kind).
   const KIND = {
-    CPU: 'CPU', GpuNvidia: 'GPU', GpuAti: 'GPU', RAM: 'RAM', HDD: 'SSD',
-    Mainboard: 'MB', SuperIO: 'I/O', Heatmaster: 'FAN', TBalancer: 'FAN', GpuIntel: 'GPU',
-    Network: 'NET', Battery: 'BAT', Psu: 'PSU', Cooler: 'AIO', PowerMonitor: 'PWR',
-    EmbeddedController: 'EC'
+    CPU: t('CPU'), GpuNvidia: t('GPU'), GpuAti: t('GPU'), RAM: t('RAM'), HDD: t('SSD'),
+    Mainboard: t('MB'), SuperIO: t('I/O'), Heatmaster: t('FAN'), TBalancer: t('FAN'), GpuIntel: t('GPU'),
+    Network: t('NET'), Battery: t('BAT'), Psu: t('PSU'), Cooler: t('AIO'), PowerMonitor: t('PWR'),
+    EmbeddedController: t('EC')
   };
+  const GAUGE_KIND = { CPU: KIND.CPU, GPU: KIND.GpuNvidia, RAM: KIND.RAM, SSD: KIND.HDD, MB: KIND.Mainboard, BAT: KIND.Battery };
   const isGpu = (type) => type === 'GpuNvidia' || type === 'GpuAti' || type === 'GpuIntel';
 
   /** Seconds as "45 s", "12 min" or "2h 05m". */
@@ -131,14 +170,14 @@
     sensor.type === 'Temperature' ? (fahrenheit ? '°F' : '°C') : sensor.unit;
 
   function formatNumber(value, decimals) {
-    return value.toLocaleString(undefined, {
+    return value.toLocaleString(View.culture(), {
       minimumFractionDigits: decimals, maximumFractionDigits: decimals
     });
   }
 
   function format(sensor, value) {
     if (value === null || value === undefined) return '—';
-    if (sensor.type === 'Limit') return value >= 0.5 ? 'Active' : 'No';
+    if (sensor.type === 'Limit') return value >= 0.5 ? t('Active') : t('No');
     if (sensor.type === 'Throughput' && value < 1)
       return formatNumber(value * 1024, 1) + ' KB/s';
     if (sensor.type === 'TimeSpan') return formatDuration(value);
@@ -270,12 +309,12 @@
         models.push({
           key: hw.id, kind: 'CPU', name: hw.name, hw,
           main: finite(temp) ? temp : load,
-          ring: load, ringMax: 100, ringCaption: 'load',
+          ring: load, ringMax: 100, ringCaption: t('load'),
           facts: [
-            ['Load', load], ['Power', power], [vid ? 'VID' : 'Fastest core', vid || fastest]
+            [t('Load'), load], [t('Power'), power], [vid ? 'VID' : t('Fastest core'), vid || fastest]
           ],
           spark: finite(temp) ? temp : load,
-          label: finite(temp) ? 'Package temperature' : 'Total load'
+          label: finite(temp) ? t('Package temperature') : t('Total load')
         });
       } else if (isGpu(hw.type)) {
         const temp = find(hw, 'Temperature', 'GPU Core') || hottest(hw);
@@ -286,30 +325,30 @@
           key: hw.id, kind: 'GPU', name: hw.name, hw,
           main: temp, ring: power && limit ? power : load,
           ringMax: power && limit && limit.value ? limit.value : 100,
-          ringCaption: power && limit ? 'of power limit' : 'load',
-          facts: [['Load', load], ['Power', power], ['Core clock', find(hw, 'Clock', 'GPU Core')]],
+          ringCaption: power && limit ? t('of power limit') : t('load'),
+          facts: [[t('Load'), load], [t('Power'), power], [t('Core clock'), find(hw, 'Clock', 'GPU Core')]],
           spark: finite(temp) ? temp : load,
-          label: finite(temp) ? 'Core temperature' : 'Core load'
+          label: finite(temp) ? t('Core temperature') : t('Core load')
         });
         if (!finite(temp)) models[models.length - 1].main = load;
       } else if (hw.type === 'Battery') {
         const level = find(hw, 'Level', 'Charge Level');
         models.push({
           key: hw.id, kind: 'BAT', name: hw.name, hw, main: level, ring: level, ringMax: 100,
-          ringCaption: 'charged',
-          facts: [['Discharge', find(hw, 'Power', 'Discharge Rate')],
-            ['Time left', find(hw, 'TimeSpan', 'Remaining Time')],
-            ['Wear', find(hw, 'Level', 'Wear Level')]],
-          spark: level, label: 'Charge'
+          ringCaption: t('charged'),
+          facts: [[t('Discharge'), find(hw, 'Power', 'Discharge Rate')],
+            [t('Time left'), find(hw, 'TimeSpan', 'Remaining Time')],
+            [t('Wear'), find(hw, 'Level', 'Wear Level')]],
+          spark: level, label: t('Charge')
         });
       } else if (hw.type === 'RAM') {
         const load = find(hw, 'Load', 'Memory') || find(hw, 'Load');
         models.push({
           key: hw.id, kind: 'RAM', name: hw.name, hw, main: load, ring: load, ringMax: 100,
-          ringCaption: 'used',
-          facts: [['Used', find(hw, 'Data', 'Used Memory')], ['Available', find(hw, 'Data', 'Available Memory')],
-            ['Virtual', find(hw, 'Load', 'Virtual Memory')]],
-          spark: load, label: 'In use'
+          ringCaption: t('used'),
+          facts: [[t('Used'), find(hw, 'Data', 'Used Memory')], [t('Available'), find(hw, 'Data', 'Available Memory')],
+            [t('Virtual'), find(hw, 'Load', 'Virtual Memory')]],
+          spark: load, label: t('In use')
         });
       }
     }
@@ -317,17 +356,17 @@
     if (drives.length) {
       let hot = null, hotHw = null;
       for (const d of drives) {
-        const t = hottest(d);
-        if (t && (!hot || t.value > hot.value)) { hot = t; hotHw = d; }
+        const temp = hottest(d);
+        if (temp && (!hot || temp.value > hot.value)) { hot = temp; hotHw = d; }
       }
       if (hot) {
         const used = find(hotHw, 'Load', 'Used Space');
         models.push({
-          key: 'drives', kind: 'SSD', name: drives.length + (drives.length === 1 ? ' drive' : ' drives') +
-            ' · hottest: ' + hotHw.name, hw: hotHw,
-          main: hot, ring: used, ringMax: 100, ringCaption: 'full',
+          key: 'drives', kind: 'SSD',
+          name: tf('{0} · hottest: {1}', tn(drives.length, '{0} drive', '{0} drives'), hotHw.name), hw: hotHw,
+          main: hot, ring: used, ringMax: 100, ringCaption: t('full'),
           facts: drives.slice(0, 3).map((d) => [d.name.length > 18 ? d.name.slice(0, 17) + '…' : d.name, hottest(d)]),
-          spark: hot, label: 'Hottest drive'
+          spark: hot, label: t('Hottest drive')
         });
       }
     }
@@ -339,7 +378,7 @@
         key: io.id, kind: 'MB', name: (data.hardware.find((h) => h.type === 'Mainboard') || io).name, hw: io,
         main: vrm || hottest(io), ring: null, ringMax: 100,
         facts: fans.slice(0, 3).map((f) => [f.name, f]),
-        spark: vrm || hottest(io), label: vrm ? 'VRM temperature' : 'Board temperature'
+        spark: vrm || hottest(io), label: vrm ? t('VRM temperature') : t('Board temperature')
       });
     }
     const order = { CPU: 0, GPU: 1, RAM: 2, SSD: 3, MB: 4 };
@@ -373,7 +412,7 @@
     const root = el('article', 'gauge');
     root.style.animationDelay = (index * 60) + 'ms';
     const head = el('div', 'head');
-    const kind = el('span', 'kind', model.kind);
+    const kind = el('span', 'kind', GAUGE_KIND[model.kind] || model.kind);
     const name = el('span', 'name', model.name);
     head.append(kind, name);
     const reading = el('div', 'reading');
@@ -414,7 +453,8 @@
         ? Math.max(0, Math.min(1, model.ring.value / (model.ringMax || 100))) : 0;
       g.ring.svg.style.visibility = model.ring ? 'visible' : 'hidden';
       g.ring.value.setAttribute('stroke-dashoffset', String(g.ring.circumference * (1 - share)));
-      g.ring.percent.textContent = model.ring && model.ring.value !== null ? Math.round(share * 100) + '%' : '';
+      g.ring.percent.textContent = model.ring && model.ring.value !== null
+        ? share.toLocaleString(View.culture(), { style: 'percent', maximumFractionDigits: 0 }) : '';
       g.ring.caption.textContent = model.ringCaption || '';
 
       while (g.factNodes.length < model.facts.length) {
@@ -450,7 +490,7 @@
     ui.limits.replaceChildren(...active.map(([s, hw]) => {
       const chip = el('span', 'limit', s.name);
       chip.appendChild(el('span', 'who', KIND[hw.type] || hw.name));
-      chip.title = hw.name + ': ' + s.name + ' is holding performance back right now.';
+      chip.title = tf('{0}: {1} is holding performance back right now.', hw.name, s.name);
       return chip;
     }));
   }
@@ -518,7 +558,7 @@
       seen.add(hw.id);
       let card = cards.get(hw.id);
       if (!card) cards.set(hw.id, card = createCard(hw, index));
-      card.count.textContent = hw.sensors.length + (hw.sensors.length === 1 ? ' sensor' : ' sensors');
+      card.count.textContent = tn(hw.sensors.length, '{0} sensor', '{0} sensors');
       const present = new Set();
       for (const sensor of hw.sensors) {
         present.add(sensor.id);
@@ -601,7 +641,7 @@
     updateLimits(data);
     updateGauges(data);
     updateCards(data);
-    setStatus('Live · updated ' + new Date().toLocaleTimeString(), 'on');
+    setStatus(tf('Live · updated {0}', new Date().toLocaleTimeString(View.culture())), 'on');
   }
 
   async function poll() {
@@ -613,19 +653,19 @@
         cache: 'no-store', signal: controller.signal, headers: authHeaders(), credentials: 'omit'
       });
       if (response.status === 401) {
-        showPairing(token ? 'The pairing code was not accepted. Type the code shown on the PC now.' : null);
-        throw new Error('This PC needs its pairing code.');
+        showPairing(token ? t('The pairing code was not accepted. Type the code shown on the PC now.') : null);
+        throw new Error(t('This PC needs its pairing code.'));
       }
       if (!response.ok)
         throw new Error(response.status === 403
-          ? 'This PC does not allow connections from other devices.' : 'HTTP ' + response.status);
+          ? t('This PC does not allow connections from other devices.') : 'HTTP ' + response.status);
       showPairing(false);
       render(await response.json());
       pollSummary();
     } catch (error) {
-      setStatus(error.name === 'AbortError' ? 'No answer from the computer' :
-        !navigator.onLine ? 'Offline: readings need a connection to the PC' :
-        'Disconnected: ' + error.message, 'error');
+      setStatus(error.name === 'AbortError' ? t('No answer from the computer') :
+        !navigator.onLine ? t('Offline: readings need a connection to the PC') :
+        tf('Disconnected: {0}', error.message), 'error');
     } finally {
       clearTimeout(timeout);
       // Hidden tabs poll slowly; the browser throttles them anyway.
@@ -654,7 +694,7 @@
   function savePairing() {
     const value = View.codeToToken(pair.code.value);
     if (!value) {
-      pair.text.textContent = 'That is not a pairing code. It has 32 letters and digits, shown in groups of four.';
+      pair.text.textContent = t('That is not a pairing code. It has 32 letters and digits, shown in groups of four.');
       return;
     }
     token = value;
@@ -714,7 +754,7 @@
       return item;
     }));
     if (!view.alerts.length) {
-      pulse.alerts.replaceChildren(el('li', 'none', 'None. Alerts raised on the PC show here.'));
+      pulse.alerts.replaceChildren(el('li', 'none', t('None. Alerts raised on the PC show here.')));
     } else {
       pulse.alerts.replaceChildren(...view.alerts.map((a) => {
         const item = el('li', a.cls);
@@ -736,7 +776,7 @@
   function applyTheme() {
     if (themeChoice === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', themeChoice);
-    themeButton.textContent = themeChoice === 'auto' ? 'Auto' : themeChoice === 'dark' ? 'Dark' : 'Light';
+    themeButton.textContent = themeChoice === 'auto' ? t('Auto') : themeChoice === 'dark' ? t('Dark') : t('Light');
     themeColor.setAttribute('content',
       getComputedStyle(document.documentElement).getPropertyValue('--ground').trim() || '#0e0f11');
     if (lastData) updateGauges(lastData);   // the trend colours
