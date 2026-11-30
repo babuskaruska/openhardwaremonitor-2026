@@ -356,7 +356,7 @@ def collect():
     candidates = []
     per_file = OrderedDict()
     for path, rel in sorted(walk_cs(), key=lambda x: x[1]):
-        if not in_scope(rel) and not re.search(r'Tr(?:F|C|N|NFormat)?\(', read_source(path)):
+        if not in_scope(rel) and not re.search(r'Tr(?:F|C|N|NFormat)?\(', read_source(path)):
             continue
         texts = scan_cs(path, rel)
         stats = per_file.setdefault(rel, [0, 0])
