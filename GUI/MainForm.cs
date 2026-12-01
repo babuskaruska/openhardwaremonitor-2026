@@ -248,8 +248,12 @@ namespace OpenHardwareMonitor.GUI {
         poller.RunLocked(() => computer.GPUEnabled = readGpuSensors.Value);
       };
 
-      readFanControllersSensors = new UserOption("fanControllerMenuItem", true,
-        fanControllerMenuItem, settings);
+      // Off by default: looking for these old serial devices opens every COM
+      // port (and every FTDI adapter), which can reset an Arduino or disturb
+      // a 3D printer or UPS on that port. A PC where one was found before
+      // keeps it on (its sensors left their saved values behind).
+      readFanControllersSensors = new UserOption("fanControllerMenuItem",
+        ExternalFanControllerSeenBefore(settings), fanControllerMenuItem, settings);
       readFanControllersSensors.Changed += delegate(object sender, EventArgs e) {
         poller.RunLocked(() => computer.FanControllerEnabled = readFanControllersSensors.Value);
       };
@@ -965,6 +969,18 @@ namespace OpenHardwareMonitor.GUI {
 
     public HttpServer Server {
       get { return server; }
+    }
+
+    /// <summary>
+    /// True when a T-Balancer (identifier /bigng/) or Heatmaster was found
+    /// on this PC before: its sensors keep settings under those prefixes.
+    /// </summary>
+    internal static bool ExternalFanControllerSeenBefore(PersistentSettings settings) {
+      foreach (string name in settings.GetNames())
+        if (name.StartsWith("/bigng/", StringComparison.Ordinal) ||
+            name.StartsWith("/heatmaster/", StringComparison.Ordinal))
+          return true;
+      return false;
     }
 
   }

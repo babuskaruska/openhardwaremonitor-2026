@@ -119,7 +119,9 @@ graphics, power) and the quick benchmarks were run on the same PC.
   HX1200i, HX1500i, RM550i, RM650i, RM750i, RM850i, RM1000i (and other
   Corsair PSUs with a USB link); MSI MEG Ai1300P and other MSI PSUs with a
   USB link.
-- **Fan controllers**: T-Balancer bigNG, Heatmaster.
+- **Fan controllers**: T-Balancer bigNG, Heatmaster. Off by default, because
+  looking for them opens every serial port; turn on Settings → Sensors →
+  External fan controllers. A PC where one was found before keeps it on.
 
 ### Laptops
 

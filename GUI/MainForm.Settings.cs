@@ -400,7 +400,7 @@ namespace OpenHardwareMonitor.GUI {
       sensors.AddToggle("Storage", "Drive temperatures, health and space.",
         () => readHddSensors.Value, value => readHddSensors.Value = value);
       sensors.KeywordsForLastRow("ssd hdd nvme disk");
-      sensors.AddToggle("External fan controllers", "T-Balancer and Heatmaster devices.",
+      sensors.AddToggle("External fan controllers", "T-Balancer and Heatmaster devices. Off unless one was found before: looking for them opens every serial port.",
         () => readFanControllersSensors.Value, value => readFanControllersSensors.Value = value);
       BuildDeviceSensorSettings(sensors); // MainForm.Devices.cs
     }
