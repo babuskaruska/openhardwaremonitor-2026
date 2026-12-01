@@ -33,7 +33,7 @@
     <!-- Assembly metadata is generated from these properties; the hand-written
          Properties\AssemblyInfo.cs files were removed to avoid CS0579 duplicates. -->
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <!-- Release builds from a v* tag set InformationalVersion (see build.yml). -->
     <InformationalVersion Condition="'$(InformationalVersion)' == ''">1.1.0-dev</InformationalVersion>
     <!-- The display name is OHM Bench (formerly Open Hardware Monitor 2026).

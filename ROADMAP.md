@@ -176,13 +176,20 @@ it has not yet run on real hardware (see the README's verification status).
 - **Translations:** English (default), Estonian, Polish and German, with a
   simple way to add more languages (docs/translation.md).
 
+## ✅ 1.1.1 — Fixes from a full audit and real-hardware testing
+
+- A start-up crash, fan-safety and stale-reading fixes, and faster settings
+  search; see the release notes.
+- Verified on the test PC: fan detection, profiles, the curve tuner and a
+  multi-sensor curve on real fans, a 30-minute stability run, game sessions,
+  backup and restore, safe mode, phone notifications through ntfy, hourly CO₂,
+  desktop widgets and Windows notifications (docs/verification.md).
+
 ## 📋 Next
 
-- **Real-hardware verification of 1.1.0:** Game lab against PresentMon in
-  real games, the curve tuner and multi-sensor curves on real fans, widgets
-  and the sensor panel on real screens, two PCs and a phone, real ntfy,
-  Discord and Home Assistant.
-- Smoothness and bug fixes from testing.
+- **Still to verify on real hardware:** Game lab against PresentMon, two PCs
+  and a phone, Discord and Home Assistant, the sensor panel on a real second
+  screen, display scaling above 100 %.
 - More languages from the community.
 
 ## Throughout
