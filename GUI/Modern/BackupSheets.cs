@@ -35,6 +35,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "benchmarks.json": return "Benchmark results";
         case "stress-history.json": return "Stability test history";
         case "timeline.json": return "Timeline";
+        case "pc-changes.json": return "BIOS and driver versions";
+        case "maintenance.json": return "Maintenance log";
+        case "energy-co2.json": return "Carbon intensity";
       }
       if (DataBackup.IsHistory(name))
         return "Sensor history";
@@ -58,6 +61,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case "Stability test history": return Tr("Every stability test run, with its result and any hardware errors.");
         case "Test certificates": return Tr("Certificates of passed stability tests.");
         case "Timeline": return Tr("Hardware changes, tests and problems over time.");
+        case "BIOS and driver versions": return Tr("Versions seen, to compare before and after an update.");
+        case "Maintenance log": return Tr("What you noted, with the readings before and after.");
+        case "Carbon intensity": return Tr("Downloaded carbon intensity of your electricity.");
         case "Sensor history": return Tr("Up to a year of chosen sensors.");
         case "Sensor panels": return Tr("The panels you designed, with their images.");
       }

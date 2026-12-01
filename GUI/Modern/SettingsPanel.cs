@@ -97,6 +97,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private bool compact;
     private Timer? flashTimer;
     private SettingsSection? flashing;
+    private Timer? prepareTimer;
+    private int preparedSections;
 
     public SettingsPanel() {
       SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
@@ -327,7 +329,58 @@ namespace OpenHardwareMonitor.GUI.Modern {
       scroller.ResumeLayout(false);
       if (released > 0)
         LayoutSections();
+      preparedSections = 0;
       return released;
+    }
+
+    // ---- preparing the search ------------------------------------------------------
+
+    // The search shows rows of every category. Building them all and creating
+    // their windows on the first letter froze the page for about three
+    // seconds, so while the page is open they are prepared a little at a
+    // time: a category, or one section's windows, per tick.
+
+    protected override void OnVisibleChanged(EventArgs e) {
+      base.OnVisibleChanged(e);
+      if (Visible && HasCategories) {
+        if (prepareTimer == null) {
+          prepareTimer = new Timer { Interval = 60 };
+          prepareTimer.Tick += delegate { PrepareStep(); };
+        }
+        prepareTimer.Start();
+      } else {
+        prepareTimer?.Stop();
+      }
+    }
+
+    private void PrepareStep() {
+      if (IsDisposed || !Visible) {
+        prepareTimer?.Stop();
+        return;
+      }
+      foreach (SettingsCategory category in categories) {
+        if (!category.Built) {
+          EnsureBuilt(category);
+          return;
+        }
+      }
+      if (preparedSections < sections.Count) {
+        SettingsSection section = sections[preparedSections++];
+        CreateHandles(section);
+        // Measuring creates the fonts and text layouts the search would.
+        section.MeasureHeight(Math.Max(S(300), Math.Min(S(820), scroller.ClientSize.Width - S(Theme.PageMargin) * 2)));
+        return;
+      }
+      prepareTimer?.Stop();
+    }
+
+    private static void CreateHandles(Control control) {
+      if (control.IsDisposed)
+        return;
+      if (!control.IsHandleCreated)
+        _ = control.Handle;
+      foreach (Control child in control.Controls)
+        CreateHandles(child);
     }
 
     private void ConfirmReset() {
@@ -379,6 +432,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     private void ApplySearch() {
       string[] newTerms = SettingsSearch.Terms(search?.Text);
+      // One letter matches nearly every row, and showing them all builds
+      // hundreds of controls at once: the first such search froze the page
+      // for seconds. The search starts with the second letter.
+      if (string.Concat(newTerms).Length < 2)
+        newTerms = Array.Empty<string>();
       bool was = IsSearching;
       terms = newTerms;
       if (IsSearching)
@@ -396,13 +454,23 @@ namespace OpenHardwareMonitor.GUI.Modern {
         return;
       scroller.SuspendLayout();
       int total = 0;
+      // Rows, sections and category names that hold the words come first; a
+      // category's extra keywords ("ntfy" on Alerts) only count when nothing does,
+      // or every alert rule would match.
+      bool withCategoryWords = false;
+      if (IsSearching) {
+        foreach (SettingsSection section in sections)
+          total += section.ApplySearch(terms, section.Category, false);
+        withCategoryWords = total == 0;
+        total = 0;
+      }
       foreach (SettingsCategory category in categories)
         category.MatchCount = IsSearching ? 0 : -1;
       foreach (SettingsSection section in sections) {
         bool visible;
         if (IsSearching) {
           SettingsCategory? category = section.Category;
-          int matches = section.ApplySearch(terms, category);
+          int matches = withCategoryWords ? section.ApplySearch(terms, category, true) : section.ShownRows;
           if (category != null)
             category.MatchCount += matches;
           total += matches;
@@ -446,7 +514,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public SettingsSection AddSection(string title, string? description = null) {
       SettingsSection section = new SettingsSection(Tr(title), description == null ? null : Tr(description)) { Theme = theme };
       section.Category = building ?? (HasCategories ? categories[categories.Count - 1] : null);
-      section.HeightChanged += delegate { LayoutSections(); };
+      section.HeightChanged += delegate { SectionHeightChanged(); };
       section.EyebrowClicked += delegate {
         if (section.Category != null)
           ShowCategory(section.Category.Id, section.Title);
@@ -487,9 +555,30 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Re-reads the rows on show (all of them on a page without categories).</summary>
     public void RefreshValues() {
-      foreach (SettingsSection section in sections)
-        if (!HasCategories || section.Visible)
-          section.RefreshValues();
+      // A section whose height changes asks for the page's layout; once for
+      // all of them at the end, not once per section (a search showing forty
+      // sections laid the page out forty times, half a second per letter).
+      refreshing = true;
+      try {
+        foreach (SettingsSection section in sections)
+          if (!HasCategories || section.Visible)
+            section.RefreshValues();
+      } finally {
+        refreshing = false;
+      }
+      if (layoutWanted) {
+        layoutWanted = false;
+        LayoutSections();
+      }
+    }
+
+    private bool refreshing, layoutWanted;
+
+    private void SectionHeightChanged() {
+      if (refreshing)
+        layoutWanted = true;
+      else
+        LayoutSections();
     }
 
     private void FocusContent() {
@@ -604,8 +693,10 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     protected override void Dispose(bool disposing) {
-      if (disposing)
+      if (disposing) {
         flashTimer?.Dispose();
+        prepareTimer?.Dispose();
+      }
       base.Dispose(disposing);
     }
   }
@@ -831,8 +922,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// Shows only the rows that match; all of them when the section itself
     /// matches. Returns how many rows are shown.
     /// </summary>
-    internal int ApplySearch(IReadOnlyList<string> terms, SettingsCategory? category) {
-      string categoryWords = category == null ? "" : category.Title + " " + category.Keywords;
+    internal int ApplySearch(IReadOnlyList<string> terms, SettingsCategory? category, bool withCategoryWords) {
+      string categoryWords = category == null ? "" : category.Title + (withCategoryWords ? " " + category.Keywords : "");
       bool sectionHit = SettingsSearch.Matches(
         SettingsSearch.Haystack(title, description, categoryWords), terms);
       int shown = 0;
@@ -848,7 +939,15 @@ namespace OpenHardwareMonitor.GUI.Modern {
       ResumeLayout(true);
       Invalidate();
       lastHeight = MeasureHeight(Width);
+      shownRows = shown;
       return shown;
+    }
+
+    private int shownRows;
+
+    /// <summary>The rows the last <see cref="ApplySearch"/> left shown.</summary>
+    internal int ShownRows {
+      get { return shownRows; }
     }
 
     internal void ClearSearch() {
@@ -1069,9 +1168,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return shownByState && !filtered; }
     }
 
+    // The row's own visibility. Visible cannot tell: it reads false while
+    // the section is hidden (another category, or before a search shows
+    // it), so a row hidden then kept showing once its section appeared.
+    private bool applied = true;
+
     private void UpdateShown() {
-      if (Visible != IsShown) {
-        Visible = IsShown;
+      bool shown = IsShown;
+      if (applied != shown) {
+        applied = shown;
+        Visible = shown;
         Parent?.PerformLayout();
       }
     }

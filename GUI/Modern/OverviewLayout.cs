@@ -439,6 +439,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     public const string BaseKey = "overview.layout";
     public const string ProfileKey = "overview.profile";
+    /// <summary>The profile whose layout is the base, so Reset can name it again.</summary>
+    public const string BaseProfileKey = "overview.profile.base";
     public const string FavoritesKey = "overview.favorites";
 
     private readonly Func<string, string?> read;
@@ -498,7 +500,16 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>The layout of this width goes back to the base (the profile's).</summary>
     public void Reset(WidthClass width) {
-      write(KeyFor(width), Base.Serialize());
+      string baseText = Base.Serialize();
+      write(KeyFor(width), baseText);
+      // Back to the profile's layout everywhere: the profile is named again
+      // instead of Custom.
+      foreach (WidthClass w in new[] { WidthClass.Narrow, WidthClass.Medium, WidthClass.Wide }) {
+        string? own = read(KeyFor(w));
+        if (own != null && own != baseText)
+          return;
+      }
+      ProfileId = read(BaseProfileKey) ?? DisplayProfiles.StandardId;
     }
 
     /// <summary>
@@ -511,6 +522,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       foreach (WidthClass width in new[] { WidthClass.Narrow, WidthClass.Medium, WidthClass.Wide })
         write(KeyFor(width), null);
       ProfileId = profile.Id;
+      write(BaseProfileKey, profile.Id);
     }
 
     /// <summary>The sensor identifiers of the favourites module, in order.</summary>

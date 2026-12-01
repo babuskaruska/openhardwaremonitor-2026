@@ -278,7 +278,7 @@ namespace OpenHardwareMonitor.GUI {
       section.AddButton("Send a test notification", null, "Send test", SendPhoneTest,
         describe: () => phoneTestResult ?? Tr("Sends “Test from OHM Bench” to every service that is on, or to the one you " +
           "set up last, and shows what each answered."));
-      section.KeywordsForLastRow("try check");
+      section.KeywordsForLastRow("try check message");
       section.AddInfo("Limits", () => DescribePhoneLimits());
     }
 

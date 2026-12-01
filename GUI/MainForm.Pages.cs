@@ -19,6 +19,7 @@ using System.IO;
 using System.Security.Principal;
 using System.Windows.Forms;
 using OpenHardwareMonitor.GUI.Modern;
+using OpenHardwareMonitor.GUI.Widgets;
 using OpenHardwareMonitor.Hardware;
 using OpenHardwareMonitor.Utilities;
 
@@ -204,8 +205,13 @@ namespace OpenHardwareMonitor.GUI {
       // What the window and the desktop show
       AddOverviewLayoutMenuItems(menu); // MainForm.OverviewLayout.cs
       if (widgets != null)
-        menu.Items.Add(CheckItem(Tr("Show desktop widgets"), showGadget.Value,
-          value => showGadget.Value = value));
+        menu.Items.Add(CheckItem(Tr("Show desktop widgets"), showGadget.Value, value => {
+          showGadget.Value = value;
+          // As in Settings: with no widget yet, showing them would show nothing.
+          WidgetManager? manager = widgets;
+          if (value && manager != null && manager.Widgets.Count == 0)
+            manager.Add(WidgetKind.Cpu);
+        }));
       if (sensorPanel != null)
         menu.Items.Add(CheckItem(Tr("Show the sensor panel"), sensorPanel.IsOpen,
           value => SetSensorPanelOpen(value))); // MainForm.SensorPanel.cs

@@ -33,10 +33,19 @@ namespace OpenHardwareMonitor.GUI.Modern {
       (string Label, string Value)[] fields, string okText, Func<string[], string?>? validate = null)
       : base(theme, title, subtitle) {
       this.validate = validate;
-      ClientSize = new Size(Px(460), Px(150 + 70 * fields.Length));
+      ClientSize = new Size(Px(460), Px(200 + 70 * fields.Length));
       MinimumSize = Size;
 
-      Panel content = new Panel { BackColor = theme.Background, Padding = new Padding(Px(24), Px(4), Px(24), 0) };
+      // Sized like the dialog before the fields are added: a field anchored to
+      // the right keeps its distance from the panel's edge as it is at that
+      // moment, and at the panel's default 200 pixels the fields ran past the
+      // dialog's right edge. It scrolls when a long subtitle leaves too little room.
+      Panel content = new Panel {
+        BackColor = theme.Background,
+        Padding = new Padding(Px(24), Px(4), Px(24), 0),
+        Size = new Size(Px(460), Px(30 + 70 * fields.Length)),
+        AutoScroll = true
+      };
       int y = Px(4);
       foreach ((string label, string value) in fields) {
         Label caption = new Label {
