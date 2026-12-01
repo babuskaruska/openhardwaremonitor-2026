@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: babuskaruska.OHMBench
+PackageVersion: 1.1.1
+PackageLocale: en-US
+Publisher: OHM Bench contributors
+PublisherUrl: https://github.com/babuskaruska
+PublisherSupportUrl: https://github.com/babuskaruska/openhardwaremonitor-2026/issues
+PackageName: OHM Bench
+PackageUrl: https://github.com/babuskaruska/openhardwaremonitor-2026
+License: MPL-2.0
+LicenseUrl: https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/LICENSE
+Copyright: Copyright (c) 2009-2020 Michael Möller, (c) 2020-2026 OHM Bench contributors
+ShortDescription: Free, open-source hardware monitor for Windows with fan control, game FPS, stability tests and energy cost, without the WinRing0 driver.
+Description: |-
+  OHM Bench is a modernised fork of Open Hardware Monitor 0.9.6 for .NET 10.
+  It reads Intel and AMD processors (including hybrid P-cores and E-cores), NVIDIA, AMD and
+  Intel graphics cards, memory, NVMe drives and motherboard sensors. Processor temperatures and
+  motherboard fans use the optional, signed PawnIO driver instead of WinRing0.
+  It controls fans with curves and a fail-safe, measures frame rate and 1 % lows per game,
+  runs stability tests that check every result, and shows what the PC draws from the wall and
+  what that costs. It is a single self-contained executable with no telemetry.
+Moniker: ohmbench
+Tags:
+  - hardware-monitor
+  - sensors
+  - temperature
+  - fan-control
+  - fps
+  - stress-test
+  - cpu
+  - gpu
+ReleaseNotesUrl: https://github.com/babuskaruska/openhardwaremonitor-2026/releases/tag/v1.1.1
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

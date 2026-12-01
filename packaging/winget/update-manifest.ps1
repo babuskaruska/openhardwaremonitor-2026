@@ -6,7 +6,7 @@
   Downloads SHA256SUMS.txt from the release v<Version> (the release workflow,
   .github/workflows/build.yml, publishes it next to OpenHardwareMonitor.exe),
   takes the hash of OpenHardwareMonitor.exe, and writes the three manifest
-  files to manifests/b/babuskaruska/OpenHardwareMonitor2026/<Version>.
+  files to manifests/b/babuskaruska/OHMBench/<Version>.
 
   If that folder already exists (for example a version with a placeholder
   hash), it is updated in place. Otherwise the newest existing version is
@@ -34,9 +34,9 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $repository = 'babuskaruska/openhardwaremonitor-2026'
-$identifier = 'babuskaruska.OpenHardwareMonitor2026'
+$identifier = 'babuskaruska.OHMBench'
 $asset = 'OpenHardwareMonitor.exe'
-$packageRoot = Join-Path $PSScriptRoot 'manifests/b/babuskaruska/OpenHardwareMonitor2026'
+$packageRoot = Join-Path $PSScriptRoot 'manifests/b/babuskaruska/OHMBench'
 
 $tag = "v$Version"
 $sumsUrl = "https://github.com/$repository/releases/download/$tag/SHA256SUMS.txt"

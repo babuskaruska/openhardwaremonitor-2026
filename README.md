@@ -16,7 +16,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe"><img alt="Download the installer" src="https://img.shields.io/badge/Download-Installer-2bb57f?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OpenHardwareMonitor.exe"><img alt="Download the single exe" src="https://img.shields.io/badge/Download-Single%20.exe-30363d?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://babuskaruska.github.io/openhardwaremonitor-2026/"><img alt="Website" src="https://img.shields.io/badge/Website-ohm%20bench-30363d?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest"><b>Releases</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="docs/features.md">Features</a> ·
@@ -26,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/overview-dark.png" alt="OHM Bench overview: CPU temperature, load and power, GPU temperature and power, memory use, NVMe drive temperatures, network and motherboard fans on Windows 11" width="900">
+  <img src="docs/images/demo.gif" alt="OHM Bench running on a real PC: overview, sensor list, energy, tests and Game lab with live readings" width="900">
 </p>
 
 OHM Bench is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor.org)
@@ -47,8 +53,8 @@ settings carry over ([why the name changed](docs/naming.md)).
 
 ## Quick start
 
-1. Download **`OpenHardwareMonitor.exe`** from the [latest release](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest). It is one file for 64-bit Windows 10 and 11; nothing to install, no .NET needed.
-2. Run it. The file is not code-signed yet, so SmartScreen may say "Windows protected your PC": choose **More info**, then **Run anyway**.
+1. Download the **[installer](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe)**, or **[`OpenHardwareMonitor.exe`](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OpenHardwareMonitor.exe)** if you prefer one file with nothing to install. Both are for 64-bit Windows 10 and 11 and need no .NET. With [Scoop](https://scoop.sh): `scoop bucket add ohmbench https://github.com/babuskaruska/openhardwaremonitor-2026` and `scoop install ohmbench`.
+2. Run it. The file is not code-signed yet, so SmartScreen may say "Windows protected your PC": choose **More info**, then **Run anyway**. If **Smart App Control** blocks it, Windows offers no way to run it anyway; see the [FAQ](#faq).
 3. Optional: for CPU temperatures and motherboard fans, choose **Settings › Hardware access › Full sensor access › Set up**.
 
 Updates install from **Settings › Updates**, and **Settings › Data and backup** saves everything to one file. **Ctrl+1** to **Ctrl+8** open the pages, **Ctrl+F** searches the settings and **F10** opens the menu.
@@ -62,7 +68,7 @@ Updates install from **Settings › Updates**, and **Settings › Data and backu
 | <img src="docs/images/energy-dark.png" alt="Energy page: power from the wall split into parts, cost and exchange prices" width="420"><br>**Energy**: watts, kWh, cost and the cheapest hours | <img src="docs/images/health-dark.png" alt="Health page with cooling verdicts, efficiency badges and a weekly trend" width="420"><br>**Health**: cooling, SSD wear and throttling over time |
 | <img src="docs/images/timeline-dark.png" alt="Timeline of driver and BIOS updates with what changed since" width="420"><br>**Timeline** of changes, tests and problems | <img src="docs/images/widgets.png" alt="Desktop widgets with processor, network and power readings" width="420"><br>**Desktop widgets**, plus a sensor panel and four styles |
 
-Screenshots are rendered from sample data. More in the [feature list](docs/features.md).
+The animation and the overview, sensor, Game lab and energy screenshots are from the test PC with real readings (its name hidden); the others are rendered from sample data. More in the [feature list](docs/features.md).
 
 ## Sensor access
 
@@ -85,6 +91,8 @@ output. Details in [Questions, safety and sensor access](docs/faq.md).
 **Does it support AMD Ryzen?** Yes, Zen 1 to Zen 5. AMD support is covered by tests but not yet confirmed on a real Ryzen PC; [reports are welcome](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml).
 
 **Is it free?** Yes, open source under the Mozilla Public License 2.0, with no ads, accounts or telemetry. On its own it only checks GitHub for updates once a day.
+
+**Smart App Control blocked it. Is it a virus?** No: Smart App Control blocks every program that is not code-signed and not yet known to Microsoft, and unlike SmartScreen it has no "run anyway". Code signing is being set up. Until then, either wait for a signed release or turn Smart App Control off in Windows Security (on some Windows versions it cannot be turned back on without resetting Windows).
 
 [More questions](docs/faq.md)
 

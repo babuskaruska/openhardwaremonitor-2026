@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OHM Bench: free hardware monitor for Windows</title>
+<meta name="description" content="Free, open-source hardware monitor for Windows 10 and 11: temperatures, fan control, game FPS and 1% lows, stability tests and what your PC costs to run. No WinRing0 driver, no telemetry.">
+<meta property="og:title" content="OHM Bench: free hardware monitor for Windows">
+<meta property="og:description" content="Temperatures, fan control, game FPS, stability tests and energy cost in one free program. No WinRing0, no telemetry.">
+<meta property="og:image" content="https://babuskaruska.github.io/openhardwaremonitor-2026/images/social.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/logo.png">
+<style>
+  :root {
+    --bg: #0e1113; --panel: #161a1d; --line: #262c31; --text: #e8ecef; --muted: #9aa5ad;
+    --accent: #2bb57f; --accent-ink: #06130d; --radius: 14px;
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; font-size: 18px; }
+  .brand img { width: 30px; height: 30px; }
+  nav .links { display: flex; gap: 26px; font-size: 15px; }
+  nav .links a { text-decoration: none; color: var(--muted); }
+  nav .links a:hover { color: var(--text); }
+  .hero { text-align: center; padding: 56px 0 36px; }
+  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 18px; font-weight: 700; }
+  .hero p.lead { font-size: 20px; color: var(--muted); max-width: 680px; margin: 0 auto 32px; }
+  .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 10px; font-weight: 600; text-decoration: none; font-size: 16px; border: 1px solid var(--line); background: var(--panel); }
+  .btn:hover { border-color: #3a434a; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn small { font-weight: 400; opacity: .75; }
+  .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
+  .shot { margin: 44px auto 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.45); max-width: 1000px; }
+  .shot img, .row img { display: block; width: 100%; height: auto; }
+  .pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding: 72px 0 24px; }
+  .pillar { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+  .pillar h3 { margin: 0 0 8px; font-size: 18px; }
+  .pillar p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  section h2 { font-size: 32px; letter-spacing: -0.01em; margin: 0 0 10px; }
+  .row { display: grid; grid-template-columns: 1fr 1.25fr; gap: 48px; align-items: center; padding: 56px 0; border-top: 1px solid var(--line); }
+  .row.flip { grid-template-columns: 1.25fr 1fr; }
+  .row.flip .text { order: 2; }
+  .row .text p { color: var(--muted); margin: 0 0 12px; }
+  .row .text ul { color: var(--muted); padding-left: 20px; margin: 0; }
+  .row figure, .row .text { min-width: 0; }
+  .row figure { margin: 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+  .install { padding: 64px 0; border-top: 1px solid var(--line); }
+  .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; }
+  .way { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .way h3 { margin: 0 0 6px; font-size: 17px; }
+  .way p { color: var(--muted); font-size: 15px; margin: 0 0 12px; }
+  code { font-family: var(--mono); font-size: 13.5px; background: #0a0c0e; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: block; overflow-x: auto; white-space: pre; }
+  .faq { padding: 64px 0; border-top: 1px solid var(--line); }
+  .faq dl { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; margin: 26px 0 0; }
+  .faq dt { font-weight: 650; margin-bottom: 6px; }
+  .faq dd { margin: 0; color: var(--muted); font-size: 15.5px; }
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  footer a { color: var(--muted); }
+  @media (max-width: 820px) {
+    nav .links { display: none; }
+    .pillars, .ways, .faq dl { grid-template-columns: 1fr; }
+    .row, .row.flip { grid-template-columns: 1fr; gap: 24px; }
+    .row.flip .text { order: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="images/logo.png" alt="">OHM Bench</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/babuskaruska/openhardwaremonitor-2026">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <h1>Know what your PC is doing.</h1>
+    <p class="lead">A free, open-source hardware monitor for Windows 10 and 11. Temperatures, fan control, game FPS, stability tests and what your PC costs to run, without the WinRing0 driver.</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe">Download for Windows <small>installer</small></a>
+      <a class="btn" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OpenHardwareMonitor.exe">Single .exe <small>no install</small></a>
+      <a class="btn" href="https://github.com/babuskaruska/openhardwaremonitor-2026">View on GitHub</a>
+    </div>
+    <p class="fine">Windows 10 and 11, 64-bit &middot; MPL 2.0 &middot; no ads, no account, no telemetry</p>
+    <div class="shot"><img src="images/overview.png" alt="OHM Bench overview page with processor, graphics card, memory, drive and network readings" width="1120" height="880"></div>
+  </header>
+
+  <div class="pillars">
+    <div class="pillar"><h3>No risky driver</h3><p>The original Open Hardware Monitor shipped WinRing0, which antivirus now flags. OHM Bench needs no driver for the basics and uses the signed PawnIO driver for the rest.</p></div>
+    <div class="pillar"><h3>One program</h3><p>Monitoring, fan curves, FPS and 1&nbsp;% lows, stress tests, energy cost and long-term history, instead of five tools that each do one thing.</p></div>
+    <div class="pillar"><h3>Honest numbers</h3><p>Estimated readings are marked, stress tests check every result, and the verification page lists what was tested on real hardware and what was not.</p></div>
+  </div>
+</div>
+
+<section id="features" class="wrap">
+  <div class="row">
+    <div class="text">
+      <h2>Fan control that hands back</h2>
+      <p>Fixed speeds, curves from one or several sensors, Silent, Balanced and Performance profiles, and a tuner that finds the quietest curve that still keeps temperatures in check.</p>
+      <p>If OHM Bench closes or a sensor stops reading, the fans go back to the motherboard and graphics card.</p>
+    </div>
+    <figure><img src="images/fans.png" alt="Fans page with curves and live fan speeds" loading="lazy"><figcaption style="font-size:13px;color:var(--muted);padding:8px 12px;background:var(--panel)">Sample data</figcaption></figure>
+  </div>
+  <div class="row flip">
+    <div class="text">
+      <h2>FPS and 1&nbsp;% lows for every game</h2>
+      <p>Game lab records frame rate, frame times and lows for every session, along with temperatures and power, and tells you when heat or power held the game back.</p>
+      <p>It reads Windows' own graphics events, the same way PresentMon does. Nothing is injected into the game.</p>
+    </div>
+    <figure><img src="images/gamelab.png" alt="Game lab with a frame rate chart and session statistics" loading="lazy"></figure>
+  </div>
+  <div class="row">
+    <div class="text">
+      <h2>Stability tests that check the results</h2>
+      <p>Processor, single cores, memory, graphics card and power. Every calculation is verified, so an unstable overclock shows up as an error rather than as a hot chip.</p>
+      <p>A passed run gets a certificate you can share.</p>
+    </div>
+    <figure><img src="images/test.png" alt="Test page with stability tests and earlier results" loading="lazy"><figcaption style="font-size:13px;color:var(--muted);padding:8px 12px;background:var(--panel)">Sample data</figcaption></figure>
+  </div>
+  <div class="row flip">
+    <div class="text">
+      <h2>What it costs to run</h2>
+      <p>Power from the wall split into parts, kWh per day and month, and the cost with a fixed price, day and night rates or Nord Pool exchange prices. Plus a CO&#8322; estimate.</p>
+    </div>
+    <figure><img src="images/energy.png" alt="Energy page with power, cost and history" loading="lazy"></figure>
+  </div>
+  <div class="row">
+    <div class="text">
+      <h2>Health over months, not minutes</h2>
+      <p>Cooling health that notices dust and drying paste, SSD wear forecasts, a throttling log, a year of sensor history and a timeline of BIOS, driver and hardware changes.</p>
+    </div>
+    <figure><img src="images/health.png" alt="Health page with cooling verdicts and trends" loading="lazy"><figcaption style="font-size:13px;color:var(--muted);padding:8px 12px;background:var(--panel)">Sample data</figcaption></figure>
+  </div>
+  <div class="row flip">
+    <div class="text">
+      <h2>Every sensor, on every screen</h2>
+      <ul>
+        <li>Intel and AMD Ryzen processors, including P-cores and E-cores</li>
+        <li>NVIDIA, AMD Radeon and Intel graphics cards</li>
+        <li>Fans and voltages on 400+ motherboards, NVMe health</li>
+        <li>Desktop widgets, a sensor panel, a web page for your phone</li>
+        <li>Prometheus, MQTT, Home Assistant and the RTSS overlay</li>
+      </ul>
+    </div>
+    <figure><img src="images/sensors.png" alt="Sensor list with clocks, temperatures and loads" loading="lazy"></figure>
+  </div>
+</section>
+
+<section id="install" class="install wrap">
+  <h2>Install</h2>
+  <p style="color:var(--muted);margin:0">Every release is built by GitHub Actions from the public source, and its checksums are signed. The app updates itself from Settings &rsaquo; Updates and checks that signature first.</p>
+  <div class="ways">
+    <div class="way"><h3>Installer</h3><p>Start menu entry and an uninstaller. No administrator rights needed to install.</p>
+      <a class="btn primary" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe">OHM-Bench-Setup.exe</a></div>
+    <div class="way"><h3>Single file</h3><p>One self-contained .exe. Put it anywhere and run it; nothing else to install.</p>
+      <a class="btn" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OpenHardwareMonitor.exe">OpenHardwareMonitor.exe</a></div>
+    <div class="way"><h3>Scoop</h3><p>For people who install everything from the command line.</p>
+      <code>scoop bucket add ohmbench https://github.com/babuskaruska/openhardwaremonitor-2026
+scoop install ohmbench</code></div>
+  </div>
+  <p class="fine">The executable is not code-signed yet, so SmartScreen may ask: choose More info, then Run anyway. CPU temperatures and motherboard fans need the free PawnIO driver; the app sets it up under Settings &rsaquo; Hardware access.</p>
+</section>
+
+<section id="faq" class="faq wrap">
+  <h2>Questions</h2>
+  <dl>
+    <div><dt>Why is my CPU temperature missing?</dt><dd>Windows only lets programs read it through a driver. Set up full sensor access under Settings &rsaquo; Hardware access.</dd></div>
+    <div><dt>Does it work with AMD Ryzen?</dt><dd>Zen 1 to Zen 5 are supported and covered by tests, but not yet confirmed on a real Ryzen PC. Reports are very welcome.</dd></div>
+    <div><dt>Smart App Control blocked it. Is it a virus?</dt><dd>No. Smart App Control blocks every program that is not code-signed and not yet known to Microsoft, with no way to run it anyway. Code signing is being set up; until then, wait for a signed release or turn Smart App Control off in Windows Security.</dd></div>
+    <div><dt>Why is the file 135 MB?</dt><dd>The .NET runtime is built into it, so there is nothing else to install.</dd></div>
+    <div><dt>Does it send anything anywhere?</dt><dd>No. On its own it only checks GitHub for a new version once a day, and that can be turned off.</dd></div>
+    <div><dt>How is it related to Open Hardware Monitor?</dt><dd>It is a fork of Open Hardware Monitor 0.9.6, which stopped in 2020. Much of the newer hardware support comes from LibreHardwareMonitor.</dd></div>
+    <div><dt>Something reads wrong.</dt><dd>Use Report a problem in the &ctdot; menu, or <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/issues">open an issue</a> on GitHub.</dd></div>
+  </dl>
+</section>
+
+<footer class="wrap">
+  <span>OHM Bench is free software under the Mozilla Public License 2.0. Open Hardware Monitor &copy; 2009&ndash;2020 Michael M&ouml;ller and contributors.</span>
+  <span><a href="https://github.com/babuskaruska/openhardwaremonitor-2026">GitHub</a> &middot; <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases">Releases</a> &middot; <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/verification.md">What was tested</a></span>
+</footer>
+</body>
+</html>

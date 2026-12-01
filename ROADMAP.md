@@ -185,6 +185,12 @@ it has not yet run on real hardware (see the README's verification status).
   backup and restore, safe mode, phone notifications through ntfy, hourly CO₂,
   desktop widgets and Windows notifications (docs/verification.md).
 
+## ✅ 1.1.2 — Installer, Scoop and a website
+
+- An installer (`OHM-Bench-Setup.exe`, per user or for all users) next to the
+  single executable, a Scoop bucket in this repository, winget manifests ready
+  to submit, and a project website. No changes to the application itself.
+
 ## 📋 Next
 
 - **Still to verify on real hardware:** Game lab against PresentMon, two PCs

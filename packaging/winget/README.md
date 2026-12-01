@@ -2,14 +2,14 @@
 
 These are the manifests for publishing OHM Bench to the
 [Windows Package Manager](https://learn.microsoft.com/windows/package-manager/)
-as `babuskaruska.OpenHardwareMonitor2026`. They are prepared here and have
+as `babuskaruska.OHMBench`. They are prepared here and have
 **not** been submitted.
 
 ```
-manifests/b/babuskaruska/OpenHardwareMonitor2026/<version>/
-  babuskaruska.OpenHardwareMonitor2026.yaml               version manifest
-  babuskaruska.OpenHardwareMonitor2026.installer.yaml     installer: portable x64 exe
-  babuskaruska.OpenHardwareMonitor2026.locale.en-US.yaml  name, description, licence
+manifests/b/babuskaruska/OHMBench/<version>/
+  babuskaruska.OHMBench.yaml               version manifest
+  babuskaruska.OHMBench.installer.yaml     installer: portable x64 exe
+  babuskaruska.OHMBench.locale.en-US.yaml  name, description, licence
 ```
 
 The folder layout matches the
@@ -18,26 +18,26 @@ version folder can be copied there unchanged.
 
 The package installs `OpenHardwareMonitor.exe` from the GitHub release as a
 *portable* app: winget copies the executable and adds the command
-`openhardwaremonitor` to the path. There is no installer, and uninstalling
+`ohmbench` to the path. There is no installer, and uninstalling
 removes the file. Settings, logs and crash reports in
 `%LOCALAPPDATA%\OpenHardwareMonitor` stay.
 
 ## 1. Fill in the hash
 
-The 0.12.0 manifests are complete: the hash of `OpenHardwareMonitor.exe`
-comes from the v0.12.0 release (GitHub reports it as the asset's
+The 1.1.1 manifests are complete: the hash of `OpenHardwareMonitor.exe`
+comes from the v1.1.1 release (GitHub reports it as the asset's
 `sha256` digest, and it matches `SHA256SUMS.txt`).
 
 For a later release, after the release workflow has published it, run from
 this folder:
 
 ```powershell
-./update-manifest.ps1 -Version 0.13.0
+./update-manifest.ps1 -Version 1.1.2
 ```
 
 The script downloads that release's `SHA256SUMS.txt` (not the executable),
 takes the hash of `OpenHardwareMonitor.exe` and writes it into the manifest.
-For a new version, for example `-Version 0.13.0`, it copies the newest
+For a new version, for example `-Version 1.1.2`, it copies the newest
 existing version folder and updates the version, download URL, hash and
 release notes link. Check the description and tags by hand if the release
 changed what the app does.
@@ -47,7 +47,7 @@ changed what the app does.
 With winget installed (it ships with Windows 10 and 11 as App Installer):
 
 ```powershell
-winget validate --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
+winget validate --manifest manifests\b\babuskaruska\OHMBench\1.1.1
 ```
 
 To try the package locally before submitting, allow local manifests once
@@ -55,9 +55,9 @@ To try the package locally before submitting, allow local manifests once
 
 ```powershell
 winget settings --enable LocalManifestFiles
-winget install --manifest manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
-openhardwaremonitor
-winget uninstall babuskaruska.OpenHardwareMonitor2026
+winget install --manifest manifests\b\babuskaruska\OHMBench\1.1.1
+ohmbench
+winget uninstall babuskaruska.OHMBench
 ```
 
 The application asks for administrator permission when it starts, and
@@ -71,7 +71,7 @@ The simplest way is [wingetcreate](https://github.com/microsoft/winget-create)
 pull request with a GitHub token that has the `public_repo` scope:
 
 ```powershell
-wingetcreate submit --token <github-token> manifests\b\babuskaruska\OpenHardwareMonitor2026\0.12.0
+wingetcreate submit --token <github-token> manifests\b\babuskaruska\OHMBench\1.1.1
 ```
 
 Alternatively, copy the version folder to the same path in a fork of
@@ -83,5 +83,5 @@ moderator then merges it. For later releases, either run
 published package directly:
 
 ```powershell
-wingetcreate update babuskaruska.OpenHardwareMonitor2026 --version 0.13.0 --urls https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v0.13.0/OpenHardwareMonitor.exe --submit --token <github-token>
+wingetcreate update babuskaruska.OHMBench --version 1.1.2 --urls https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1.1.2/OpenHardwareMonitor.exe --submit --token <github-token>
 ```

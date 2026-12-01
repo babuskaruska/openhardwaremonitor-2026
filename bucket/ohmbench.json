@@ -1,0 +1,41 @@
+{
+    "version": "1.1.1",
+    "description": "Free, open-source hardware monitor with fan control, game FPS, stability tests and energy cost, without the WinRing0 driver.",
+    "homepage": "https://github.com/babuskaruska/openhardwaremonitor-2026",
+    "license": "MPL-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1.1.1/OpenHardwareMonitor.exe",
+            "hash": "845b5a48da47067198e1c4d807a9144dc6048d2b20f55f497de8c145bf974773"
+        }
+    },
+    "bin": [
+        [
+            "OpenHardwareMonitor.exe",
+            "ohmbench"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "OpenHardwareMonitor.exe",
+            "OHM Bench"
+        ]
+    ],
+    "notes": [
+        "Settings and history are kept in your AppData Local folder (OpenHardwareMonitor), not in the Scoop folder.",
+        "Use 'scoop update ohmbench' for updates; you can turn off automatic updates under Settings > Updates."
+    ],
+    "checkver": {
+        "github": "https://github.com/babuskaruska/openhardwaremonitor-2026"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v$version/OpenHardwareMonitor.exe",
+                "hash": {
+                    "url": "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v$version/SHA256SUMS.txt"
+                }
+            }
+        }
+    }
+}
