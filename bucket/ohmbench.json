@@ -1,12 +1,12 @@
 {
-    "version": "1.1.1",
+    "version": "1.1.2",
     "description": "Free, open-source hardware monitor with fan control, game FPS, stability tests and energy cost, without the WinRing0 driver.",
     "homepage": "https://github.com/babuskaruska/openhardwaremonitor-2026",
     "license": "MPL-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1.1.1/OpenHardwareMonitor.exe",
-            "hash": "845b5a48da47067198e1c4d807a9144dc6048d2b20f55f497de8c145bf974773"
+            "url": "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1.1.2/OpenHardwareMonitor.exe",
+            "hash": "c239d5a9e0e80c367c295dfadc52d1c981c92fd9c01db30e4d34b659f1b489de"
         }
     },
     "bin": [

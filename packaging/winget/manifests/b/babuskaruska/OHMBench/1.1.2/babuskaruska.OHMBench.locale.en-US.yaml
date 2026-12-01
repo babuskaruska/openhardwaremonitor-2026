@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 
 PackageIdentifier: babuskaruska.OHMBench
-PackageVersion: 1.1.1
+PackageVersion: 1.1.2
 PackageLocale: en-US
 Publisher: OHM Bench contributors
 PublisherUrl: https://github.com/babuskaruska
@@ -30,6 +30,6 @@ Tags:
   - stress-test
   - cpu
   - gpu
-ReleaseNotesUrl: https://github.com/babuskaruska/openhardwaremonitor-2026/releases/tag/v1.1.1
+ReleaseNotesUrl: https://github.com/babuskaruska/openhardwaremonitor-2026/releases/tag/v1.1.2
 ManifestType: defaultLocale
 ManifestVersion: 1.6.0

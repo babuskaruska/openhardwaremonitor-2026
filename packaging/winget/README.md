@@ -24,8 +24,8 @@ removes the file. Settings, logs and crash reports in
 
 ## 1. Fill in the hash
 
-The 1.1.1 manifests are complete: the hash of `OpenHardwareMonitor.exe`
-comes from the v1.1.1 release (GitHub reports it as the asset's
+The 1.1.2 manifests are complete: the hash of `OpenHardwareMonitor.exe`
+comes from the v1.1.2 release (GitHub reports it as the asset's
 `sha256` digest, and it matches `SHA256SUMS.txt`).
 
 For a later release, after the release workflow has published it, run from
@@ -47,7 +47,7 @@ changed what the app does.
 With winget installed (it ships with Windows 10 and 11 as App Installer):
 
 ```powershell
-winget validate --manifest manifests\b\babuskaruska\OHMBench\1.1.1
+winget validate --manifest manifests\b\babuskaruska\OHMBench\1.1.2
 ```
 
 To try the package locally before submitting, allow local manifests once
@@ -55,7 +55,7 @@ To try the package locally before submitting, allow local manifests once
 
 ```powershell
 winget settings --enable LocalManifestFiles
-winget install --manifest manifests\b\babuskaruska\OHMBench\1.1.1
+winget install --manifest manifests\b\babuskaruska\OHMBench\1.1.2
 ohmbench
 winget uninstall babuskaruska.OHMBench
 ```
@@ -71,7 +71,7 @@ The simplest way is [wingetcreate](https://github.com/microsoft/winget-create)
 pull request with a GitHub token that has the `public_repo` scope:
 
 ```powershell
-wingetcreate submit --token <github-token> manifests\b\babuskaruska\OHMBench\1.1.1
+wingetcreate submit --token <github-token> manifests\b\babuskaruska\OHMBench\1.1.2
 ```
 
 Alternatively, copy the version folder to the same path in a fork of
