@@ -191,12 +191,114 @@ it has not yet run on real hardware (see the README's verification status).
   single executable, a Scoop bucket in this repository, winget manifests ready
   to submit, and a project website. No changes to the application itself.
 
-## 📋 Next
+## How the next months work
 
-- **Still to verify on real hardware:** Game lab against PresentMon, two PCs
-  and a phone, Discord and Home Assistant, the sensor panel on a real second
-  screen, display scaling above 100 %.
-- More languages from the community.
+OHM Bench has many features and has been verified on one PC. The next
+releases are about proving what exists, not adding more. Every feature
+stays; each gets an honest status (verified, partly verified, experimental)
+in [docs/verification.md](docs/verification.md) and in the app.
+
+A phase ends when a measurable condition is met, not on a date:
+
+| Gate | Condition |
+|---|---|
+| 1 (after 1.1.3) | No known privilege-escalation issue; no fan writes on an unverified chip without the user's consent |
+| 2 (after 1.2) | Signed executable; 10 users outside the project on at least 5 different motherboards, each with a hardware report |
+| 3 (after 1.3) | Only a small core runs as administrator; under 40 MB of memory with the window closed |
+
+Working rules:
+
+1. Code that runs as administrator or writes to hardware is reviewed by
+   someone (or a fresh session) that did not write it.
+2. At most one release a week; each runs for 48 hours on the test PC first.
+3. A new test must fail before the fix it covers.
+4. Every claim in the README points to evidence; anything not verified on
+   real hardware says so.
+5. Code that writes to hardware changes only together with a check on real
+   hardware.
+6. Work starts from a line on this roadmap.
+7. Security issues are described publicly together with their fix.
+
+## 📋 1.1.3 — Security and safety (fixes only)
+
+- **Hardening of elevated start-up and updates**, with tests. Details are
+  published with the fix (see [SECURITY.md](SECURITY.md)).
+- **Fan control on chips not yet verified on real hardware** (all but the
+  ITE IT8689E and NVIDIA graphics cards) needs a separate opt-in marked
+  experimental.
+- **Stability tests and certificates** say "experimental" until the method has
+  caught a real fault (an undervolt, a too-fast memory profile or a faulty
+  module).
+- **Web server:** a New pairing code button and a clear note that access from
+  other devices uses plain HTTP; tests for the access checks.
+- **Honest labels:** README, website and window title say *public beta*; the
+  README leads with cooling health and energy cost; the FAQ lists every
+  service the app can contact.
+- **Tests that pass without running** report as skipped.
+- **Process:** pull requests only build and test, the SDK is pinned
+  (`global.json`), ARM64 is built for releases only, and `master` changes
+  only through a pull request with green CI.
+
+## 📋 1.2 — Trust (January–February 2027)
+
+- **One name everywhere:** repository, executable and data folder renamed
+  (`ohm-bench`, `OHMBench.exe`) with a one-time move of settings, before the
+  code signing certificate is tied to the repository. Older versions must
+  still find the update.
+- **Code signing** (SignPath Foundation application sent); every release
+  checked with Microsoft Defender and VirusTotal before publishing.
+- **Hardware report in one click:** with the user's consent, an anonymous
+  sensor snapshot; every report becomes a replayed regression test.
+- **A one-week experiment:** can `LibreHardwareMonitorLib` from NuGet be the
+  sensor base instead of a hand-maintained copy? A written decision either
+  way.
+- **Verify every partly verified feature** on real hardware: Game lab against
+  PresentMon or CapFrameX, the wall-power estimate against a plug-in meter, a
+  real OpenRGB device, a real Mosquitto and Home Assistant, two real PCs and a
+  phone, display scaling above 100 %, Narrator, a real health report.
+- **What blocks trimming goes:** Reflection.Emit P/Invoke, the Task Scheduler
+  COM layer, reflection-based JSON; `LibraryImport` or CsWin32 instead of
+  `DllImport`.
+- **Dead code goes** (Unix and Mono remains, the empty timer, `Collections/`);
+  no feature is removed. T-Balancer, Heatmaster and ARM64 stay, marked
+  untested.
+- **Tests:** categories (Slow, Integration, Perf), xUnit v3 and
+  Microsoft.Testing.Platform, `TimeProvider` instead of fixed waits, mutation
+  testing (Stryker.NET) on safety and fan code, the 20 slowest tests printed
+  in CI.
+- **Reproducible builds:** lock files, central package versions,
+  `ContinuousIntegrationBuild`, an SBOM with every release.
+- **Every `catch (Exception)` logs.**
+- **An independent security review** before gate 2.
+- **The first ten users**, starting with Estonian communities.
+- Polish and German translations marked as waiting for a native speaker's
+  review.
+
+## 📋 1.3 — The core (March–April 2027)
+
+- **Sensor snapshots:** the sensor thread never waits for the window, and
+  consumers read a copy outside the hardware lock.
+- **Modules** instead of 44 MainForm partial files: each feature registers
+  itself through one interface.
+- **A small elevated core (NativeAOT)** for sensors and fans, reached over a
+  named pipe with three commands: read a snapshot, set a fan, hand fans back.
+  The window and every network feature run without administrator rights.
+- **The fan watchdog as a small native program.**
+- **A smaller download**, measured before and after.
+- **Fuzz tests** for the pipe protocol and every parser.
+
+## 📋 2.0 — A new face (from May 2027)
+
+- **Pages in a web view (WebView2)**, one at a time, starting with a 3D
+  thermal map; memory and opening time measured for each, and the GDI page
+  removed when the web page is as good.
+- **Server-sent events and gzip** for the web API.
+- **Motherboard tables as signed data files** that can be updated without a
+  release.
+- **An encrypted phone and multi-PC connection** (needs research first: a
+  browser does not trust a certificate on a home network).
+- **Game library:** find installed games so Game lab lists them before the
+  first session (a new feature, so after gate 2).
 
 ## Throughout
 
