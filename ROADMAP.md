@@ -193,10 +193,24 @@ it has not yet run on real hardware (see the README's verification status).
 
 ## How the next months work
 
-OHM Bench has many features and has been verified on one PC. The next
-releases are about proving what exists, not adding more. Every feature
-stays; each gets an honest status (verified, partly verified, experimental)
-in [docs/verification.md](docs/verification.md) and in the app.
+OHM Bench is a technically strong public beta: it has many features, one
+daily user who wrote it, and has been verified on one PC. The next six months
+go to trust, not to new features. Three decisions:
+
+1. **Every feature stays.** Each gets an honest status (verified, partly
+   verified, experimental) in [docs/verification.md](docs/verification.md)
+   and in the app.
+2. **Prove what exists before adding more.** No new features until ten people
+   outside the project use OHM Bench on at least five different motherboards.
+3. **Architecture before looks.** A small elevated core is split from
+   everything else before a 3D view or a new interface.
+
+**Where OHM Bench can be the best:** cooling health over weeks (dust, dried
+thermal paste, a tired fan) and what the PC costs at exchange electricity
+prices, in one open-source program with safe fan control. The first audience
+is Estonia and the Nordic countries, where exchange-price electricity and the
+Estonian translation matter; ten real users there are worth more than a
+thousand downloads by bots.
 
 A phase ends when a measurable condition is met, not on a date:
 
@@ -219,82 +233,157 @@ Working rules:
 6. Work starts from a line on this roadmap.
 7. Security issues are described publicly together with their fix.
 
-## 📋 1.1.3 — Security and safety (fixes only)
+Measures (the one that matters most each week: how many PCs outside the
+project have sent a hardware report):
 
-- **Hardening of elevated start-up and updates**, with tests. Details are
-  published with the fix (see [SECURITY.md](SECURITY.md)).
-- **Fan control on chips not yet verified on real hardware** (all but the
-  ITE IT8689E and NVIDIA graphics cards) needs a separate opt-in marked
+| Measure | Now | Target | When |
+|---|---|---|---|
+| Known privilege-escalation issues | open | 0 | Gate 1 |
+| Fan writes on an unverified chip without consent | possible | impossible | Gate 1 |
+| Users outside the project | about 0 | 10 | Gate 2 |
+| Motherboards verified on real hardware | 1 | 5 | Gate 2 |
+| Code-signed executable | no | yes | Gate 2 |
+| Mutation score on safety and fan code | not measured | at least 70 % | Gate 2 |
+| CI time on a pull request | not measured | under 10 minutes | 1.2 |
+| Code running as administrator | the whole program | the core only | Gate 3 |
+| Memory with the window closed | about 130 MB | under 40 MB | Gate 3 |
+| Smallest download | 127 MB | under 20 MB | Gate 3 |
+
+## 📋 1.1.3 — Security, safety, honesty and one name (no new features)
+
+**Security**
+- Hardening of elevated start-up, updates and the installer's uninstall, with
+  tests for each. Details are published with the fix as a GitHub security
+  advisory (see [SECURITY.md](SECURITY.md)).
+- Alert programs: the approval also covers the program file itself.
+- Web server: a **New pairing code** button, a clear note that access from
+  other devices uses plain HTTP (the phone's offline mode needs a secure
+  connection and does not work over it), and tests for the access checks.
+- Review every place where the elevated program acts on data a normal user can
+  change.
+
+**Safety**
+- Fan control on chips not yet verified on real hardware (all but the ITE
+  IT8689E and NVIDIA graphics cards) needs a separate opt-in marked
   experimental.
-- **Stability tests and certificates** say "experimental" until the method has
-  caught a real fault (an undervolt, a too-fast memory profile or a faulty
-  module).
-- **Web server:** a New pairing code button and a clear note that access from
-  other devices uses plain HTTP; tests for the access checks.
-- **Honest labels:** README, website and window title say *public beta*; the
-  README leads with cooling health and energy cost; the FAQ lists every
-  service the app can contact.
-- **Tests that pass without running** report as skipped.
-- **Process:** pull requests only build and test, the SDK is pinned
-  (`global.json`), ARM64 is built for releases only, and `master` changes
-  only through a pull request with green CI.
+- Stability tests and certificates say "experimental", on the certificate
+  itself too, until the method has caught a real fault.
+
+**Honesty**
+- README, website and window title say *public beta*; the version number
+  stays.
+- The README leads with cooling health and energy cost, not with the missing
+  WinRing0 driver.
+- "400+ motherboards" says recognised, with how many are verified.
+- The CO₂ figure says it is an estimate based on an estimated power draw.
+- The FAQ lists every service the app can contact, and when.
+- SignPath gets the real download numbers (mostly the updater, scripts and
+  bots) and the new repository address.
+- One evening on the test PC: every ⚠️ line in docs/verification.md that daily
+  use already covers is checked and marked.
+
+**One name everywhere** (now, while there are two users)
+- Repository `ohm-bench`, executable `OHMBench.exe`, data folder
+  `OHMBench`; settings and history move once on the first start, and the
+  Start with Windows entry, firewall rule and update asset names follow.
+- Before the code signing certificate, because SignPath ties signing to the
+  repository address.
+- The two existing installations are updated by hand once; GitHub's redirect
+  from the old address is checked anyway.
+
+**Process**
+- Pull requests only build and test; the SDK is pinned (`global.json`);
+  ARM64 is built for releases only.
+- `master` changes only through a pull request with green CI.
+- Tests that pass without running (at least six StressSmokeTests) report as
+  skipped.
 
 ## 📋 1.2 — Trust (January–February 2027)
 
-- **One name everywhere:** repository, executable and data folder renamed
-  (`ohm-bench`, `OHMBench.exe`) with a one-time move of settings, before the
-  code signing certificate is tied to the repository. Older versions must
-  still find the update.
+Goal: a stranger dares to install it, and there is evidence it works on their
+hardware.
+
 - **Code signing** (SignPath Foundation application sent); every release
   checked with Microsoft Defender and VirusTotal before publishing.
 - **Hardware report in one click:** with the user's consent, an anonymous
-  sensor snapshot; every report becomes a replayed regression test.
+  sensor snapshot; every report is stored and replayed as a regression test.
 - **A one-week experiment:** can `LibreHardwareMonitorLib` from NuGet be the
-  sensor base instead of a hand-maintained copy? A written decision either
-  way.
-- **Verify every partly verified feature** on real hardware: Game lab against
-  PresentMon or CapFrameX, the wall-power estimate against a plug-in meter, a
-  real OpenRGB device, a real Mosquitto and Home Assistant, two real PCs and a
-  phone, display scaling above 100 %, Narrator, a real health report.
+  sensor base instead of 30,000+ hand-maintained lines? A written decision
+  either way (fan hand-back and NativeAOT are the open questions).
+- **Verify every partly verified feature on real hardware:**
+  - Game lab against PresentMon or CapFrameX in the same game, difference
+    written down;
+  - the wall-power estimate and its calibration against a plug-in meter,
+    error in per cent written down;
+  - stability tests with a deliberately unstable setting (low voltage, a too
+    fast memory profile or a faulty module), and a 60-minute run;
+  - benchmarks and disk speed against one well-known tool;
+  - a real OpenRGB device, a real Mosquitto and Home Assistant;
+  - two real PCs and a real phone with the pairing code;
+  - alert actions sleep and shut down;
+  - a stalled fan restarting (not possible on the test PC's CPU fan);
+  - the history page on screen, display scaling above 100 %, Narrator;
+  - weeks of real drive wear, network data and throttling data checked for
+    plausible numbers;
+  - a real health report read critically;
+  - a real cooling health chart from the test PC published in the README.
 - **What blocks trimming goes:** Reflection.Emit P/Invoke, the Task Scheduler
-  COM layer, reflection-based JSON; `LibraryImport` or CsWin32 instead of
-  `DllImport`.
-- **Dead code goes** (Unix and Mono remains, the empty timer, `Collections/`);
-  no feature is removed. T-Balancer, Heatmaster and ARM64 stay, marked
-  untested.
-- **Tests:** categories (Slow, Integration, Perf), xUnit v3 and
-  Microsoft.Testing.Platform, `TimeProvider` instead of fixed waits, mutation
-  testing (Stryker.NET) on safety and fan code, the 20 slowest tests printed
-  in CI.
+  COM layer, reflection-based JSON, `Activator.CreateInstance` for drives;
+  `LibraryImport` or CsWin32 instead of 151 `DllImport` declarations and the
+  repeated Win32 declarations. Then measure `TrimMode=partial`.
+- **Dead code goes** (Unix and Mono remains, the empty timer, `Collections/`,
+  five copies of `Flatten`); no feature is removed. T-Balancer, Heatmaster
+  and ARM64 stay, marked untested.
+- **Language catalogues embedded compressed** (about 1 MB smaller).
+- **Tests:** categories (Slow, Integration, Perf; timing assertions only in
+  Perf), xUnit v3 and Microsoft.Testing.Platform, `TimeProvider` instead of
+  fixed waits, in-memory streams instead of temporary folders and sockets
+  where possible, mutation testing (Stryker.NET) on safety and fan code, the
+  20 slowest tests printed in CI.
+- **CI:** x64 and ARM64 in parallel, NuGet cache.
 - **Reproducible builds:** lock files, central package versions,
-  `ContinuousIntegrationBuild`, an SBOM with every release.
+  `ContinuousIntegrationBuild`, an SBOM with every release; analyzers enforced
+  (`TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`); modern C# in one
+  mechanical commit listed in `.git-blame-ignore-revs`.
 - **Every `catch (Exception)` logs.**
+- **Memory:** compare `System.GC.ConserveMemory` and non-concurrent GC with
+  today's manual young-generation collections.
+- **docs/architecture.md** and "good first issue" labels, so others can help.
 - **An independent security review** before gate 2.
-- **The first ten users**, starting with Estonian communities.
+- **The first ten users**, starting with Estonian communities; each sends a
+  hardware report.
 - Polish and German translations marked as waiting for a native speaker's
   review.
 
 ## 📋 1.3 — The core (March–April 2027)
 
+Goal: only a small core runs as administrator, and under 40 MB stays in
+memory with the window closed.
+
 - **Sensor snapshots:** the sensor thread never waits for the window, and
   consumers read a copy outside the hardware lock.
 - **Modules** instead of 44 MainForm partial files: each feature registers
-  itself through one interface.
+  itself through one interface; energy, alerts, reports, health and
+  integrations move out of the sensor library into their own project.
 - **A small elevated core (NativeAOT)** for sensors and fans, reached over a
   named pipe with three commands: read a snapshot, set a fan, hand fans back.
-  The window and every network feature run without administrator rights.
+  The window and every network feature run without administrator rights, and
+  `highestAvailable` leaves the manifest.
 - **The fan watchdog as a small native program.**
-- **A smaller download**, measured before and after.
+- **A smaller download**, size and memory measured before and after.
 - **Fuzz tests** for the pipe protocol and every parser.
 
 ## 📋 2.0 — A new face (from May 2027)
 
+Goal: one interface for the phone and the desktop, and hardware support users
+can extend.
+
 - **Pages in a web view (WebView2)**, one at a time, starting with a 3D
-  thermal map; memory and opening time measured for each, and the GDI page
-  removed when the web page is as good.
+  thermal map (three.js); memory and opening time measured for each, and the
+  GDI page removed when the web page is as good.
 - **Server-sent events and gzip** for the web API.
 - **Motherboard tables as signed data files** that can be updated without a
-  release.
+  release, so users can add their board without writing C#.
 - **An encrypted phone and multi-PC connection** (needs research first: a
   browser does not trust a certificate on a home network).
 - **Game library:** find installed games so Game lab lists them before the
@@ -323,6 +412,13 @@ Working rules:
   unwanted software, and nothing measurable comes from them.
 - **3D digital twin, upgrade or what-if simulators:** impressive in a demo,
   but without data to make them accurate.
+- **Electron, Avalonia or WinUI:** a second complete rewrite; the web view
+  that already exists is the one path.
+- **A rewrite in Rust or C++:** the problems are not the language.
+- **Our own kernel driver:** PawnIO is the right choice.
+- **A cloud service, accounts or telemetry by default:** everything stays on
+  the PC.
+- **Our own phone app:** the web view and ntfy do the same job.
 
 Ideas and hardware reports are welcome as
 [issues](https://github.com/babuskaruska/openhardwaremonitor-2026/issues).
