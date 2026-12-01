@@ -137,6 +137,8 @@ support since 0.14 comes from
 (MPL 2.0), copyright LibreHardwareMonitor and contributors. USB devices use
 [HidSharp](https://www.zer7.com/software/hidsharp) (Apache 2.0).
 
+**Code signing policy:** free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org); see the [code signing policy](docs/code-signing-policy.md) for what is signed, the team roles and privacy.
+
 To report a security problem, see [SECURITY.md](SECURITY.md); to contribute,
 see [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [code of conduct](CODE_OF_CONDUCT.md).

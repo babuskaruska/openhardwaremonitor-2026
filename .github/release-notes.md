@@ -18,3 +18,5 @@ Neither file is code-signed yet, so SmartScreen may ask: choose **More info**, t
 - README and website screenshots are now taken on the test PC with real readings.
 
 If something reads wrong, use **Report a problem** in the ⋯ menu, or open an issue with the output of `tools/SensorDump`.
+
+Code signing policy: https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/code-signing-policy.md
