@@ -109,9 +109,15 @@ jobs:
           Compress-Archive -Path artifacts/publish/win-arm64/* -DestinationPath dist/OpenHardwareMonitor-win-arm64-experimental.zip
           # The executable on its own too: it needs nothing else to run.
           Copy-Item artifacts/publish/win-x64/OpenHardwareMonitor.exe dist/OpenHardwareMonitor.exe
-          Get-ChildItem dist/* -Include *.zip, *.exe | ForEach-Object {
+          $lines = @(Get-ChildItem dist/* -Include *.zip, *.exe | ForEach-Object {
             (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + "  " + $_.Name
-          } | Set-Content dist/SHA256SUMS.txt
+          })
+          # The ARM64 executable is only inside its zip. Start with Windows
+          # checks the copy it puts in Program Files against this line
+          # (Hardware/Maintenance/ProtectedCopy.cs); the name differs from
+          # OpenHardwareMonitor.exe so tools that look that up never match it.
+          $lines += (Get-FileHash artifacts/publish/win-arm64/OpenHardwareMonitor.exe -Algorithm SHA256).Hash.ToLowerInvariant() + "  OpenHardwareMonitor-arm64.exe"
+          $lines | Set-Content dist/SHA256SUMS.txt
 
       # Signed updates (see docs/code-signing.md): the exact bytes of
       # SHA256SUMS.txt are signed with ECDSA P-256 over SHA-256; the DER

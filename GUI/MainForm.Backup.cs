@@ -121,7 +121,9 @@ namespace OpenHardwareMonitor.GUI {
         TrF("Your settings and learned data are copied to {0}, and OHM Bench restarts " +
         "and keeps everything there from now on. {1} is left as it is, so nothing is lost.", target, ShortPath(source)) +
         (startupManager != null && startupManager.Startup
-          ? " " + Tr("Starting with Windows keeps starting this program file.") : ""),
+          ? " " + (startupManager.ProtectedCopyFolder != null
+            ? Tr("Start with Windows starts the copy in Program Files, which keeps its settings in the usual folder.")
+            : Tr("Starting with Windows keeps starting this program file.")) : ""),
         Tr("Copy and restart")))
         return;
       backupBusy = true;

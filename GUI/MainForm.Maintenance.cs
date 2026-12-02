@@ -95,8 +95,11 @@ namespace OpenHardwareMonitor.GUI {
         ToolTipIcon.Info, ShowUpdateSettings);
 
       if (startupManager.Retargeted != null)
-        ApplicationLog.Info("Starting with Windows now starts this copy instead of " +
-          startupManager.Retargeted + ".");
+        ApplicationLog.Info("Start with Windows: the logon task now starts the protected copy in " +
+          startupManager.ProtectedCopyFolder + " instead of " + startupManager.Retargeted + ".");
+      // A test or portable copy never writes to Program Files by itself.
+      if (startupManager.NeedsProtectedCopy && !StartupManager.IsTestCopy)
+        _ = KeepProtectedCopyAsync(false, updateCancellation.Token);
 
       // Left behind by an update; its presence means this start is the new version.
       string? executable = InstallableExecutable;

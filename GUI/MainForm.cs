@@ -216,6 +216,8 @@ namespace OpenHardwareMonitor.GUI {
       autoStart.Changed += delegate(object sender, EventArgs e) {
         try {
           startupManager.Startup = autoStart.Value;
+          if (autoStart.Value && startupManager.NeedsProtectedCopy)
+            _ = KeepProtectedCopyAsync(true, updateCancellation.Token);
         } catch (InvalidOperationException) {
           ModernMessage.Show(Visible ? this : null, Tr("Start with Windows"),
             Tr("The setting could not be changed. Windows refused to update the start-up task."),

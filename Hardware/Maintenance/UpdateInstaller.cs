@@ -41,6 +41,11 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public UpdateInstallException(string message, Exception inner) : base(message, inner) { }
   }
 
+  /// <summary>GitHub has no such release or asset (HTTP 404), as for a development build's version.</summary>
+  public sealed class ReleaseNotFoundException : UpdateInstallException {
+    public ReleaseNotFoundException(string message) : base(message) { }
+  }
+
   /// <summary>
   /// Installs a release in place of the running executable, only when the user
   /// asks for it.
@@ -124,13 +129,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)) {
         timeout.CancelAfter(Timeout);
         CancellationToken token = timeout.Token;
-        HttpMessageHandler messageHandler = handler ?? new SocketsHttpHandler {
-          AutomaticDecompression = DecompressionMethods.All,
-          AllowAutoRedirect = true
-        };
-        using (HttpClient client = new HttpClient(messageHandler, handler == null) {
-          Timeout = System.Threading.Timeout.InfiniteTimeSpan
-        }) {
+        using (HttpClient client = CreateClient()) {
           try {
             byte[] releaseJson = await GetSmallAsync(client,
               "/releases/tags/" + Uri.EscapeDataString(release.Tag), true, token)
@@ -168,6 +167,53 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           }
         }
       }
+    }
+
+    /// <summary>
+    /// The text of SHA256SUMS.txt of release v<paramref name="version"/>,
+    /// after checking its signature (the executable is not downloaded). Start
+    /// with Windows checks its protected copy against it (<see cref="ProtectedCopy"/>).
+    /// Throws <see cref="UpdateSignatureException"/> when the list is not
+    /// signed, another <see cref="UpdateInstallException"/> when it cannot be
+    /// fetched.
+    /// </summary>
+    public async Task<string> GetVerifiedChecksumsAsync(SemanticVersion version,
+      CancellationToken cancellationToken) {
+      if (version == null)
+        throw new ArgumentNullException(nameof(version));
+      string tag = "v" + version;
+      using (CancellationTokenSource timeout =
+        CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)) {
+        timeout.CancelAfter(TimeSpan.FromMinutes(1));
+        CancellationToken token = timeout.Token;
+        using (HttpClient client = CreateClient()) {
+          try {
+            byte[] releaseJson = await GetSmallAsync(client,
+              "/releases/tags/" + Uri.EscapeDataString(tag), true, token).ConfigureAwait(false);
+            ReleaseAssets assets = ParseAssets(releaseJson);
+            byte[] sums = await GetSmallAsync(client, assets.ChecksumsUrl, false, token)
+              .ConfigureAwait(false);
+            byte[]? signature = assets.SignatureUrl == null ? null :
+              await GetSmallAsync(client, assets.SignatureUrl, false, token).ConfigureAwait(false);
+            CheckSignature(version, sums, signature, trustedKeys);
+            return Encoding.UTF8.GetString(sums);
+          } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+            throw new UpdateInstallException("GitHub took too long to answer.");
+          } catch (HttpRequestException ex) {
+            throw new UpdateInstallException("GitHub could not be reached: " + ex.Message, ex);
+          }
+        }
+      }
+    }
+
+    private HttpClient CreateClient() {
+      HttpMessageHandler messageHandler = handler ?? new SocketsHttpHandler {
+        AutomaticDecompression = DecompressionMethods.All,
+        AllowAutoRedirect = true
+      };
+      return new HttpClient(messageHandler, handler == null) {
+        Timeout = System.Threading.Timeout.InfiniteTimeSpan
+      };
     }
 
     /// <summary>
@@ -289,6 +335,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       if (status == 403 || status == 429)
         throw new UpdateInstallException("GitHub is limiting requests from this network. " +
           "Try again later, or download the new version from the release page.");
+      if (status == 404)
+        throw new ReleaseNotFoundException("GitHub answered with an error (HTTP 404).");
       if (!response.IsSuccessStatusCode)
         throw new UpdateInstallException("GitHub answered with an error (HTTP " +
           status.ToString(CultureInfo.InvariantCulture) + ").");

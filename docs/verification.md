@@ -69,7 +69,8 @@ was tested with no driver installed:
 | Recording: Record and Stop in the running application, and a 40-second recording under real CPU load with Deep tier | ✅ verified |
 | Fan control switch: switching off in the running application handed control back and was logged | ✅ verified |
 | Installing an update in place, and automatic updates: download, checksum, staging and file swap | ✅ unit tests and an end-to-end run of the real executable (an update from GitHub needs the next release) |
-| Run On Windows Startup: turning it on created the logon task (highest privileges, no time limit) for the running program, a new start read it back as on, turning it off removed it | ✅ verified (requires administrator) |
+| Run On Windows Startup: turning it on created the logon task (highest privileges, no time limit), a new start read it back as on, turning it off removed it | ✅ verified up to 1.1.2 (requires administrator) |
+| Run On Windows Startup from 1.1.3: the task starts the copy in Program Files, made after checking the signed checksums; an older task is moved to it; turning it off removes the copy | ✅ unit tests; ⚠️ not yet verified on a real sign-in |
 | Remote web access with token | ⚠️ not yet tested |
 | GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
 | Network adapters: speed and data transferred | ✅ verified |

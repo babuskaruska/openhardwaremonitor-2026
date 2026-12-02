@@ -582,10 +582,17 @@ These findings also go into the PC health report.
      `SHA256SUMS.txt`;
   3. replaces the running copy in the same place, and restarts.
 
-  Shortcuts and Start with Windows therefore keep starting the new version.
-  If Start with Windows points at an older copy, the newer copy takes it over
-  when it starts. Settings › Updates also has **Check now**, **Release page**
-  and **Skip this version**.
+  Shortcuts therefore keep starting the new version. Settings › Updates also
+  has **Check now**, **Release page** and **Skip this version**.
+- **Start with Windows** as administrator starts a copy of OHM Bench in
+  `C:\Program Files\OHM Bench`, a folder only administrators can change.
+  Turning the option on makes that copy from the running program, but only
+  after checking it against the release's signed `SHA256SUMS.txt` (this needs
+  a connection to GitHub once; a development build cannot be used). When a
+  newer version runs, it refreshes the copy the same way. Turning the option
+  off removes the copy again (a copy installed by setup for all users is
+  kept). Without administrator rights the option uses the Run key and starts
+  the program where it is.
 - **Automatic updates** (Settings › Updates › Install updates automatically,
   off by default): a new release is downloaded and checked in the
   background, then installed at a quiet moment, when OHM Bench
