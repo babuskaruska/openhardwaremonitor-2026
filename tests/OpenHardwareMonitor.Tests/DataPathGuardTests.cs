@@ -20,12 +20,27 @@ using Xunit;
 namespace OpenHardwareMonitor.Tests {
 
   /// <summary>
+  /// Tests that make real junctions and hard links and start processes for
+  /// it. Run beside the rest, they made the allocation tests
+  /// (GC.GetAllocatedBytesForCurrentThread == 0) fail now and then, a
+  /// different one each time: in 2026-12 most full runs failed with them in
+  /// parallel and none of six without them. Run on their own, one run in
+  /// four still failed, so this only makes it rarer; the cause is not known
+  /// yet (private/HANDOFF.md).
+  /// </summary>
+  [CollectionDefinition(Name, DisableParallelization = true)]
+  public sealed class LinkTestsCollection {
+    public const string Name = "Real links on disk";
+  }
+
+  /// <summary>
   /// While running as administrator, the application must not be steered
   /// through a junction or a hard link in its (user-writable) data folder
   /// into writing, replacing or deleting a file elsewhere. Real junctions
   /// and hard links in a temporary folder; "elsewhere" is a second folder
   /// that must stay as it was.
   /// </summary>
+  [Collection(LinkTestsCollection.Name)]
   public sealed class DataPathGuardTests : IDisposable {
 
     private readonly string root;
