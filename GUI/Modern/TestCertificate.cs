@@ -99,8 +99,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         // Top: the mark and the name; the number and the date on the right.
         Mark.Draw(g, new RectangleF(left, P(42), P(30), P(30)));
         TextRenderer.DrawText(g, "OHM Bench", brand, new Point(I(84), I(41)), t.Text, Flags);
-        TextRenderer.DrawText(g, Tr("STABILITY CERTIFICATE"), caption, new Point(I(84), I(41) + brand.Height + I(1)),
-          t.TextTertiary, Flags);
+        TextRenderer.DrawText(g, TestText.CertificateCaption(c), caption, new Point(I(84), I(41) + brand.Height + I(1)),
+          c.Experimental ? TestPaint.ToneText(t, TestTone.Warm) : t.TextTertiary, Flags);
         string number = TrF("No. {0}", c.Id.Length > 0 ? c.Id : TestText.Dash);
         Size numberSize = TextRenderer.MeasureText(number, mono, Size.Empty, Flags);
         TextRenderer.DrawText(g, number, mono, new Point((int)right - numberSize.Width, I(43)), t.TextSecondary, Flags);

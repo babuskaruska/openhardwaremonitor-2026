@@ -291,6 +291,12 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     public int SeriesStepSeconds { get; init; } = 1;
     /// <summary>"Passed" in words, for example "No errors in 60 min. No Windows hardware errors."</summary>
     public string Summary { get; init; } = "";
+    /// <summary>
+    /// Issued while the test method had not yet caught a real fault (see
+    /// <see cref="StressCertificates.MethodIsExperimental"/>). Part of the
+    /// checked data; certificates from 1.1.2 and earlier do not have it.
+    /// </summary>
+    public bool Experimental { get; init; }
   }
 
   /// <summary>

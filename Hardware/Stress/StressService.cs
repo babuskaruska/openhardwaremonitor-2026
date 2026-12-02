@@ -825,7 +825,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Results = results,
         Notes = notes,
         SeriesStepSeconds = step,
-        Series = series
+        Series = series,
+        Experimental = StressCertificates.MethodIsExperimental
       };
       return WithChecksum(cert);
     }
@@ -848,7 +849,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       return new StressCertificate {
         Id = c.Id, IssuedUtc = c.IssuedUtc, AppVersion = c.AppVersion, Kind = c.Kind, Intensity = c.Intensity,
         Duration = c.Duration, Summary = c.Summary, System = c.System, Results = c.Results, Notes = c.Notes,
-        SeriesStepSeconds = c.SeriesStepSeconds, Series = c.Series, Checksum = StressCertificates.Checksum(c)
+        SeriesStepSeconds = c.SeriesStepSeconds, Series = c.Series, Experimental = c.Experimental,
+        Checksum = StressCertificates.Checksum(c)
       };
     }
 
@@ -998,6 +1000,12 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     /// <summary>The self-contained HTML page for a certificate (the same as the saved .html).</summary>
     public static string CertificateHtml(StressCertificate certificate) => StressCertificates.Html(certificate);
+
+    /// <summary>The title of the English image drawn when the window cannot draw one.</summary>
+    public static string CertificateEnglishTitle(StressCertificate certificate) => StressCertificates.EnglishTitle(certificate);
+
+    /// <summary>What "experimental" means for stability tests and their certificates.</summary>
+    public static string ExperimentalNote => StressCertificates.ExperimentalNote;
 
     public void Dispose() {
       Stop();

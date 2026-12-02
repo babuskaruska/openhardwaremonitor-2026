@@ -991,6 +991,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     // ---- certificates ---------------------------------------------------------------------
 
+    /// <summary>The small caption over the certificate's name on its image.</summary>
+    public static string CertificateCaption(StressCertificate certificate) {
+      return certificate.Experimental ? Tr("EXPERIMENTAL STABILITY CERTIFICATE") : Tr("STABILITY CERTIFICATE");
+    }
+
     /// <summary>"Processor  ·  60 min  ·  Extreme".</summary>
     public static string CertificateTitle(StressCertificate certificate) {
       string text = KindTitle(certificate.Kind) + "  ·  " + Length(certificate.Duration);

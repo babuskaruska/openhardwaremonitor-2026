@@ -691,7 +691,7 @@ namespace OpenHardwareMonitor.Tests {
 
   public class StressCertificateTests {
 
-    internal static StressCertificate Sample() {
+    internal static StressCertificate Sample(bool experimental = false) {
       var values = new List<float>();
       for (int i = 0; i < 1800; i++)
         values.Add(60 + (i % 50) * 0.37f);
@@ -709,7 +709,8 @@ namespace OpenHardwareMonitor.Tests {
         Results = new List<KeyValuePair<string, string>> { new("Processor temperature max", "88 °C") },
         Notes = new List<string> { "The processor was held back by its power limit for 2 min." },
         SeriesStepSeconds = step,
-        Series = new List<StressSeries> { new StressSeries("cpu-temp", "Processor temperature", "°C", down) }
+        Series = new List<StressSeries> { new StressSeries("cpu-temp", "Processor temperature", "°C", down) },
+        Experimental = experimental
       };
       return StressService.WithChecksum(c);
     }

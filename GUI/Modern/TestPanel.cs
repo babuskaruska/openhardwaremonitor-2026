@@ -507,7 +507,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
     private static string TitleText => Tr("Test");
     private static string SubtitleText => Tr("Stability tests, benchmarks and storage speed. Certificates for passed 30- " +
-      "and 60-minute runs.");
+      "and 60-minute runs.") + " " + Tr("The stability tests are experimental: they have not yet caught a real fault " +
+      "on real hardware, and their certificates say so.");
 
     private Theme theme = Theme.Current;
     private int fontDpi;

@@ -56,6 +56,7 @@ was tested with no driver installed:
 | A 30-minute processor stability run (medium, 28 threads): passed with 0 wrong results and 0 WHEA errors, about 10,500 MB/s verified work, 44 °C average and 49 °C peak at 56 W average; its certificate's page, image and data verified | ✅ verified (requires administrator) |
 | A 60-minute run; a run at Extreme intensity; a real Windows hardware error (WHEA) | ⚠️ not yet tested (WHEA parsing is covered by unit tests) |
 | Certificates: checksum, verification of the image, page and data, refusal of an edited file | ✅ unit tests; rendered off-screen from sample data |
+| Stability tests as a method: from 1.1.3 the Test page and every new certificate (data, page and image) say *experimental*, because no run has yet caught a real fault; certificates from 1.1.2 and earlier still verify | ⚠️ experimental: passing runs only, no known faulty part tested yet; the mark has unit tests |
 | Quick benchmarks and storage speed (temporary file) on the test PC | ✅ verified (short runs) and unit tests |
 | Sensor confidence, quality marks, customization and corrections | ✅ unit tests; marks and dialogs rendered off-screen |
 | Stuck, jumping and gap thresholds on real sensors over days | ⚠️ unit tests only |

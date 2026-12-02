@@ -37,7 +37,15 @@ namespace OpenHardwareMonitor.Hardware.Stress {
   internal static class StressCertificates {
 
     public const string Format = "ohm-stress-certificate";
-    public const int Version = 1;
+    /// <summary>The newest format read: 2 adds "experimental". A certificate without the mark is still written as 1.</summary>
+    public const int Version = 2;
+
+    /// <summary>
+    /// The stability test method has not yet caught a real fault on real
+    /// hardware, so a pass shows less than one from a long-proven test. New
+    /// certificates say so until it has.
+    /// </summary>
+    public const bool MethodIsExperimental = true;
     /// <summary>Points kept per series.</summary>
     public const int MaxPoints = 360;
     private const string IdLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -96,7 +104,11 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = indented })) {
         w.WriteStartObject();
         w.WriteString("format", Format);
-        w.WriteNumber("version", Version);
+        // Written only with the mark, so a certificate from 1.1.2 keeps its
+        // bytes and its checksum.
+        w.WriteNumber("version", c.Experimental ? 2 : 1);
+        if (c.Experimental)
+          w.WriteBoolean("experimental", true);
         w.WriteString("id", c.Id);
         w.WriteString("issuedUtc", c.IssuedUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
         w.WriteString("appVersion", c.AppVersion);
@@ -196,7 +208,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Notes = notes,
         SeriesStepSeconds = r.GetProperty("seriesStepSeconds").GetInt32(),
         Series = series,
-        Checksum = r.TryGetProperty("checksum", out JsonElement sum) ? sum.GetString() ?? "" : ""
+        Checksum = r.TryGetProperty("checksum", out JsonElement sum) ? sum.GetString() ?? "" : "",
+        Experimental = r.TryGetProperty("experimental", out JsonElement experimental) &&
+          experimental.ValueKind == JsonValueKind.True
       };
     }
 
@@ -283,7 +297,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Id = c.Id, IssuedUtc = c.IssuedUtc, AppVersion = c.AppVersion, Kind = c.Kind, Intensity = c.Intensity,
         Duration = c.Duration, Summary = c.Summary, System = c.System, Results = c.Results, Notes = c.Notes,
         SeriesStepSeconds = c.SeriesStepSeconds, Series = c.Series, Checksum = c.Checksum,
-        JsonPath = json, HtmlPath = html, ImagePath = png
+        Experimental = c.Experimental, JsonPath = json, HtmlPath = html, ImagePath = png
       };
     }
 
@@ -347,6 +361,10 @@ namespace OpenHardwareMonitor.Hardware.Stress {
     /// </summary>
     public static string Html(StressCertificate c) => Html(c, Translations.Current);
 
+    /// <summary>The title on the English image the engine draws when the window cannot.</summary>
+    public static string EnglishTitle(StressCertificate c) =>
+      c.Experimental ? "Experimental stability certificate" : "Stability certificate";
+
     /// <summary>
     /// The page in <paramref name="language"/>: labels, headings and the
     /// date are translated; the certificate's own data (and so its
@@ -368,6 +386,10 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       int b = html.IndexOf('"', a);
       return b > a && b - a <= 16 ? html.Substring(a, b - a) : "en";
     }
+
+    /// <summary>What "experimental" means, on the page and on the Test page.</summary>
+    public static string ExperimentalNote => Tr("Experimental: this stability test has not yet caught a real fault on real " +
+      "hardware, so passing it shows less than passing a long-proven test.");
 
     private static string HtmlInScope(StressCertificate c, Catalog language) {
       var sb = new StringBuilder();
@@ -397,7 +419,12 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       sb.Append("</style>\n</head>\n<body>\n<div class=\"page\">\n<header>\n");
       sb.Append("<svg class=\"mark\" width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><rect width=\"40\" height=\"40\" rx=\"9\" fill=\"#16171A\" stroke=\"#26282D\"/>");
       sb.Append("<polyline points=\"7,26 13,26 16,15 21,31 25,11 28,26 33,26\" fill=\"none\" stroke=\"#4FD1B5\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>\n");
-      sb.Append("<div><h1>").Append(HtmlText(Tr("Stability certificate"))).Append("</h1><p class=\"sub\">OHM Bench · ").Append(E(c.Id)).Append("</p></div>\n</header>\n");
+      sb.Append("<div><h1>").Append(HtmlText(c.Experimental ? Tr("Experimental stability certificate") : Tr("Stability certificate")))
+        .Append("</h1><p class=\"sub\">OHM Bench · ").Append(E(c.Id)).Append("</p></div>\n</header>\n");
+      // Only on marked certificates, so the page of an older one stays exactly as it was written.
+      if (c.Experimental)
+        sb.Append("<section class=\"card\" style=\"border-color:var(--warm)\"><p class=\"summary\" style=\"margin:0\">")
+          .Append(HtmlText(ExperimentalNote)).Append("</p></section>\n");
 
       sb.Append("<section class=\"card\"><div class=\"verdict\"><span class=\"lamp\"></span>")
         .Append(HtmlText(TrF("Passed: {0}", StressText.KindName(c.Kind))));
