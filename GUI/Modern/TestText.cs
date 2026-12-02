@@ -487,7 +487,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             case StressKind.Gpu:
               return TrF("The graphics card ran {0} of verified compute without a single error.", LengthWords(length));
             case StressKind.Power:
-              return TrF("The processor and graphics card ran {0} together at full power without a single error.",
+              return TrF("The processor and graphics card ran {0} together at full load without a single error.",
                 LengthWords(length));
             default:
               return TrF("The processor ran {0} of verified math without a single error.", LengthWords(length));
@@ -1028,7 +1028,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
         case StressKind.Gpu:
           return TrF("Passed {0} of verified compute and video memory checks without a single error.", length);
         case StressKind.Power:
-          return TrF("Processor and graphics card passed {0} together at full power ({1}), without a single error.",
+          return TrF("Processor and graphics card passed {0} together at full load ({1}), without a single error.",
             length, intensity);
         default:
           return TrF("Passed {0} of verified math at {1} intensity, without a single error.", length, intensity);

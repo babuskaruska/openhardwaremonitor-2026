@@ -148,7 +148,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
         float columnGap = P(40);
         float columnWidth = (right - left - columnGap) / 2;
         float rowHeight = P(23);
-        int Column(string heading, IReadOnlyList<KeyValuePair<string, string>> rows, float x, int maxRows) {
+        // Results have long names and short values ("Processor temperature
+        // average", "63 °C"); the system the other way round.
+        int Column(string heading, IReadOnlyList<KeyValuePair<string, string>> rows, float x, int maxRows, float keyShare) {
           TextRenderer.DrawText(g, heading, caption, new Point((int)x, (int)(top + P(16))), t.TextTertiary, Flags);
           float y = top + P(16) + caption.Height + P(8);
           int shown = 0;
@@ -156,7 +158,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
             if (i > 0)
               g.DrawLine(PaintCache.Pen(Theme.Blend(t.Surface, t.Border, 0.8f), Math.Max(1f, P(1))), x, y - P(4),
                 x + columnWidth, y - P(4));
-            int keyWidth = (int)(columnWidth * 0.38f);
+            int keyWidth = (int)(columnWidth * keyShare);
             TextRenderer.DrawText(g, Tr(rows[i].Key), key, new Rectangle((int)x, (int)y, keyWidth - I(8), key.Height),
               t.TextTertiary, Flags | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, rows[i].Value, value, new Rectangle((int)x + keyWidth, (int)y,
@@ -166,8 +168,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
           return shown;
         }
         int maxRows = 7;
-        Column(Tr("SYSTEM"), c.System, left, maxRows);
-        Column(Tr("RESULTS"), c.Results, left + columnWidth + columnGap, maxRows);
+        Column(Tr("SYSTEM"), c.System, left, maxRows, 0.38f);
+        Column(Tr("RESULTS"), c.Results, left + columnWidth + columnGap, maxRows, 0.66f);
 
         // The processor (or graphics card) temperature over the run.
         float chartTop = top + P(16) + caption.Height + P(8) + maxRows * rowHeight + P(10);

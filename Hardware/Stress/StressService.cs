@@ -586,7 +586,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       // Only where the limit is known (TjMax) or a thermal flag was seen: else "0 s" would be a guess.
       if (LoadsCpu(state.Options.Kind) && throttle != null && state.CpuTemperatureMeasured &&
         (sensors?.CpuTjMax != null || throttle.CpuThermalSeconds > 0)) {
-        state.ExtraResults.Add(new KeyValuePair<string, string>(Tr("Time at thermal limit"),
+        state.ExtraResults.Add(new KeyValuePair<string, string>(Tr("Processor time at thermal limit"),
           ThrottleTracker.ThermalShare(throttle.CpuThermalSeconds, runSeconds)));
         state.ThermalNote = ThrottleTracker.ThermalSentence(throttle.CpuThermalSeconds, runSeconds, sensors?.CpuTjMax);
         if (state.ThermalNote != null)
@@ -746,6 +746,45 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       }
     }
 
+    /// <summary>
+    /// The measured results of a run: maxima first, temperatures before
+    /// power before clocks, averages last. The certificate card shows only
+    /// the first rows, and with both the processor and the graphics card
+    /// loaded the graphics card's temperature must be among them.
+    /// </summary>
+    internal static List<KeyValuePair<string, string>> MeasurementRows(Func<string, (double Max, double Average)> stats,
+      bool graphicsCard, string throughputUnit) {
+      CultureInfo c = CultureInfo.InvariantCulture;
+      var rows = new List<KeyValuePair<string, string>>();
+      var averages = new List<KeyValuePair<string, string>>();
+      void Stat(string id, string maxName, string? averageName, string unit) {
+        (double max, double avg) = stats(id);
+        if (double.IsNaN(max))
+          return;
+        rows.Add(new KeyValuePair<string, string>(maxName, max.ToString("0", c) + " " + unit));
+        if (averageName != null)
+          averages.Add(new KeyValuePair<string, string>(averageName, avg.ToString("0", c) + " " + unit));
+      }
+      Stat("cpu-temp", Tr("Processor temperature max"), Tr("Processor temperature average"), "°C");
+      if (graphicsCard) {
+        Stat("gpu-temp", Tr("Graphics card temperature max"), Tr("Graphics card temperature average"), "°C");
+        Stat("gpu-hotspot", Tr("Graphics card hot spot max"), null, "°C");
+      }
+      Stat("cpu-power", Tr("Processor power max"), Tr("Processor power average"), "W");
+      if (graphicsCard)
+        Stat("gpu-power", Tr("Graphics card power max"), Tr("Graphics card power average"), "W");
+      Stat("wall-power", Tr("Whole PC power max"), Tr("Whole PC power average"), "W");
+      Stat("cpu-clock", Tr("Processor clock max"), null, "MHz");
+      if (graphicsCard)
+        Stat("gpu-clock", Tr("Graphics card clock max"), null, "MHz");
+      Stat("fan", Tr("Fastest fan max"), null, "RPM");
+      (double _, double work) = stats("throughput");
+      if (!double.IsNaN(work) && work > 0)
+        rows.Add(new KeyValuePair<string, string>(Tr("Verified work average"), work.ToString("#,0", c) + " " + throughputUnit));
+      rows.AddRange(averages);
+      return rows;
+    }
+
     private static StressCertificate BuildCertificate(RunState state, StressSensors? sensors, ThrottleTracker? throttle,
       SystemSnapshot system, string appVersion, DateTime issuedUtc) {
       CultureInfo c = CultureInfo.InvariantCulture;
@@ -766,28 +805,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
         Add(Tr("Cores"), TrF("{0} of {1} passed, {2} each", cores.Count.ToString(c), cores.Count.ToString(c),
           StressText.Duration(CpuStressEngine.SecondsPerCore(o, cores.Count))));
       }
-      void Stat(string id, string maxName, string? averageName, string unit, string format) {
-        (double max, double avg) = state.Get(id).Stats();
-        if (double.IsNaN(max))
-          return;
-        Add(maxName, max.ToString(format, c) + " " + unit);
-        if (averageName != null)
-          Add(averageName, avg.ToString(format, c) + " " + unit);
-      }
-      Stat("cpu-temp", Tr("Processor temperature max"), Tr("Processor temperature average"), "°C", "0");
-      Stat("cpu-power", Tr("Processor power max"), Tr("Processor power average"), "W", "0");
-      Stat("cpu-clock", Tr("Processor clock max"), null, "MHz", "0");
-      if (LoadsGpu(o.Kind)) {
-        Stat("gpu-temp", Tr("Graphics card temperature max"), Tr("Graphics card temperature average"), "°C", "0");
-        Stat("gpu-hotspot", Tr("Graphics card hot spot max"), null, "°C", "0");
-        Stat("gpu-power", Tr("Graphics card power max"), Tr("Graphics card power average"), "W", "0");
-        Stat("gpu-clock", Tr("Graphics card clock max"), null, "MHz", "0");
-      }
-      Stat("wall-power", Tr("Whole PC power max"), Tr("Whole PC power average"), "W", "0");
-      Stat("fan", Tr("Fastest fan max"), null, "RPM", "0");
-      (double _, double work) = state.Get("throughput").Stats();
-      if (!double.IsNaN(work) && work > 0)
-        Add(Tr("Verified work average"), work.ToString("#,0", c) + " " + state.ThroughputUnit);
+      results.AddRange(MeasurementRows(id => state.Get(id).Stats(), LoadsGpu(o.Kind), state.ThroughputUnit));
 
       var notes = new List<string>();
       if (throttle != null)
