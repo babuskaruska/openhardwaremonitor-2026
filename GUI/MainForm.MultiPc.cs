@@ -320,6 +320,20 @@ namespace OpenHardwareMonitor.GUI {
       web.AddButton("Pair a phone or PC", "A QR code and a code for your phone or another PC running OHM Bench.",
         "Pair", ShowPairing);
       web.KeywordsForLastRow("qr phone mobile pwa pairing token");
+      web.AddButton("New pairing code", "Replaces the code, for example when a device you paired is lost or was " +
+        "lent out. Everything paired with the old code loses access.", "Renew", RenewPairingCode);
+      web.KeywordsForLastRow("token reset revoke pairing code");
+    }
+
+    private void RenewPairingCode() {
+      if (!ModernMessage.Confirm(this, Tr("New pairing code"),
+        Tr("Phones, browsers and PCs paired with the current code lose access at once. Pair the ones you " +
+        "still use again with the new code."), Tr("Renew")))
+        return;
+      server.RenewAccessToken();
+      Hardware.Maintenance.ApplicationLog.Info("Web server: a new pairing code was made; the previous one no longer works.");
+      ModernMessage.Show(this, Tr("New pairing code"), Tr("The old code no longer works. Pair your devices again."),
+        Tr("Renewed"), Severity.Normal);
     }
 
     /// <summary>Settings › Integrations › Other PCs.</summary>

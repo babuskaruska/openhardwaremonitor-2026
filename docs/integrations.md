@@ -32,6 +32,12 @@ Security defaults:
   the link containing the token is shown under Settings → Web server → Port
   and connection link. Listening on all interfaces requires running Open
   Hardware Monitor as administrator.
+- The connection from other devices is **plain HTTP, not encrypted**: anyone
+  who can watch the network traffic can read the readings and the token. Use
+  it only on a network you trust. The phone's offline mode needs a secure
+  connection and does not work over it.
+- **New pairing code** (Settings → Integrations → Web server) replaces the
+  token; everything paired with the old one loses access at once.
 - JSON is generated with a real JSON writer, so sensor names cannot inject
   script. The dashboard is served with a strict Content Security Policy and
   only from a fixed list of embedded files.

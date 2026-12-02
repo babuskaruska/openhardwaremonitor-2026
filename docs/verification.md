@@ -71,7 +71,7 @@ was tested with no driver installed:
 | Installing an update in place, and automatic updates: download, checksum, staging and file swap | ✅ unit tests and an end-to-end run of the real executable (an update from GitHub needs the next release) |
 | Run On Windows Startup: turning it on created the logon task (highest privileges, no time limit), a new start read it back as on, turning it off removed it | ✅ verified up to 1.1.2 (requires administrator) |
 | Run On Windows Startup from 1.1.3: the task starts the copy in Program Files, made after checking the signed checksums; an older task is moved to it; turning it off removes the copy | ✅ unit tests; ⚠️ not yet verified on a real sign-in |
-| Remote web access with token | ⚠️ not yet tested |
+| Remote web access with token | ✅ unit tests of the access check (this PC, other devices, wrong or missing token, DNS rebinding) and of New pairing code (1.1.3); ⚠️ not yet tested from another device |
 | GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
 | Network adapters: speed and data transferred | ✅ verified |
 | No battery on a desktop: the battery group stays empty | ✅ verified |

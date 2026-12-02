@@ -477,7 +477,8 @@ namespace OpenHardwareMonitor.GUI {
         value => runWebServer.Value = value);
       web.KeywordsForLastRow("http api dashboard browser");
       web.AddToggle("Allow connections from other devices",
-        "Other devices use a link that contains an access token. Needs administrator rights.",
+        "Other devices connect over plain, unencrypted HTTP with a pairing code: use it only on a network you trust. " +
+        "Needs administrator rights.",
         () => server.AllowRemoteConnections, SetAllowRemoteConnections);
       web.KeywordsForLastRow("remote network phone lan");
       web.AddButton("Port and connection link", null, "Change",
@@ -495,7 +496,10 @@ namespace OpenHardwareMonitor.GUI {
       if (allow && !ModernMessage.Confirm(this, Tr("Allow connections from other devices"),
         Tr("Other devices on your network will be able to read your sensors using a " +
         "link that contains an access token (Settings › Integrations › Web server › Port and " +
-        "connection link). Listening on the network requires running as administrator."),
+        "connection link). Listening on the network requires running as administrator.") + "\n\n" +
+        Tr("The connection is plain HTTP, not encrypted: anyone who can watch your network traffic can read " +
+        "the readings and the pairing code. Use it only on a network you trust. The phone's offline mode " +
+        "needs a secure connection and does not work over it."),
         Tr("Allow")))
         return;
       server.AllowRemoteConnections = allow;

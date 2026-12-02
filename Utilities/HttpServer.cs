@@ -57,7 +57,6 @@ namespace OpenHardwareMonitor.Utilities {
   public partial class HttpServer {
 
     private const string RemoteSetting = "webServer.allowRemote";
-    private const string TokenSetting = "webServer.accessToken";
     private const string PrometheusSetting = "webServer.prometheus";
 
     // Shorter than the join in StopHTTPListener, so a request waiting on the
@@ -114,7 +113,7 @@ namespace OpenHardwareMonitor.Utilities {
     public Hardware.Stress.StressService? Stress { get; set; }
     private readonly PersistentSettings settings;
     private readonly Dictionary<string, string> resources;
-    private readonly string accessToken;
+    private volatile string accessToken;
 
     private HttpListener? listener;
     private Thread? listenerThread;
@@ -133,13 +132,7 @@ namespace OpenHardwareMonitor.Utilities {
       allowRemoteConnections = settings.GetValue(RemoteSetting, false);
       prometheusEnabled = settings.GetValue(PrometheusSetting, false);
 
-      string token = settings.GetValue(TokenSetting, "");
-      if (token.Length < 32) {
-        token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16))
-          .ToLowerInvariant();
-        settings.SetValue(TokenSetting, token);
-      }
-      accessToken = token;
+      accessToken = Hardware.Remote.WebAccess.LoadOrCreateToken(settings);
 
       resources = IndexResources();
     }
@@ -193,6 +186,14 @@ namespace OpenHardwareMonitor.Utilities {
         prometheusEnabled = value;
         settings.SetValue(PrometheusSetting, value);
       }
+    }
+
+    /// <summary>
+    /// Replaces the access token (the pairing code). Phones and PCs paired
+    /// with the old one lose access at once, until they are paired again.
+    /// </summary>
+    public void RenewAccessToken() {
+      accessToken = Hardware.Remote.WebAccess.NewToken(settings);
     }
 
     public string GetUrl(string host, int port, bool includeToken) {
@@ -346,11 +347,12 @@ namespace OpenHardwareMonitor.Utilities {
         return;
       }
 
-      switch (Authorize(request)) {
-        case Access.RemoteDisabled:
+      switch (Hardware.Remote.WebAccess.Decide(request.IsLocal, request.Url, allowRemoteConnections,
+        request.QueryString["token"], request.Headers["Authorization"], accessToken)) {
+        case Hardware.Remote.WebAccessResult.RemoteDisabled:
           SendText(response, 403, "Remote connections are disabled.", headOnly);
           return;
-        case Access.TokenRequired:
+        case Hardware.Remote.WebAccessResult.TokenRequired:
           // The page shell holds no readings; it loads without the token so
           // the phone app can ask for its pairing code (HttpServer.Summary.cs).
           if (IsShellFile(request))
@@ -404,39 +406,6 @@ namespace OpenHardwareMonitor.Utilities {
       }
 
       SendText(response, 404, "Not found.", headOnly);
-    }
-
-    private enum Access {
-      Granted,
-      RemoteDisabled,
-      TokenRequired
-    }
-
-    private Access Authorize(HttpListenerRequest request) {
-      // Local means both a loopback peer AND a loopback Host header. Checking
-      // the peer alone is not enough in remote mode: with DNS rebinding, a web
-      // page the user visits can make their own browser send requests from
-      // this machine under an attacker's host name.
-      bool local = request.IsLocal && request.Url != null && request.Url.IsLoopback;
-      if (local)
-        return Access.Granted;
-
-      if (!allowRemoteConnections)
-        return Access.RemoteDisabled;
-
-      string? supplied = request.QueryString["token"];
-      if (supplied == null) {
-        string? authorization = request.Headers["Authorization"];
-        if (authorization != null &&
-          authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-          supplied = authorization.Substring(7).Trim();
-      }
-
-      if (supplied != null && CryptographicOperations.FixedTimeEquals(
-        Encoding.UTF8.GetBytes(supplied), Encoding.UTF8.GetBytes(accessToken)))
-        return Access.Granted;
-
-      return Access.TokenRequired;
     }
 
     // ---- snapshots ------------------------------------------------------------
