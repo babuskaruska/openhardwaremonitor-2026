@@ -8,21 +8,21 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/babuskaruska/openhardwaremonitor-2026?label=download&color=2f81f7"></a>
-  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/babuskaruska/openhardwaremonitor-2026/total?color=3fb950"></a>
+  <a href="https://github.com/babuskaruska/ohm-bench/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/babuskaruska/ohm-bench?label=download&color=2f81f7"></a>
+  <a href="https://github.com/babuskaruska/ohm-bench/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/babuskaruska/ohm-bench/total?color=3fb950"></a>
   <img alt="Windows 10 and 11, x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4">
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512bd4">
   <a href="LICENSE"><img alt="License: MPL 2.0" src="https://img.shields.io/badge/license-MPL%202.0-orange"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe"><img alt="Download the installer" src="https://img.shields.io/badge/Download-Installer-2bb57f?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHMBench.exe"><img alt="Download the single exe" src="https://img.shields.io/badge/Download-Single%20.exe-30363d?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://babuskaruska.github.io/openhardwaremonitor-2026/"><img alt="Website" src="https://img.shields.io/badge/Website-ohm%20bench-30363d?style=for-the-badge"></a>
+  <a href="https://github.com/babuskaruska/ohm-bench/releases/latest/download/OHM-Bench-Setup.exe"><img alt="Download the installer" src="https://img.shields.io/badge/Download-Installer-2bb57f?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/babuskaruska/ohm-bench/releases/latest/download/OHMBench.exe"><img alt="Download the single exe" src="https://img.shields.io/badge/Download-Single%20.exe-30363d?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://babuskaruska.github.io/ohm-bench/"><img alt="Website" src="https://img.shields.io/badge/Website-ohm%20bench-30363d?style=for-the-badge"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest"><b>Releases</b></a> ·
+  <a href="https://github.com/babuskaruska/ohm-bench/releases/latest"><b>Releases</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="docs/features.md">Features</a> ·
@@ -45,7 +45,7 @@ checked on one PC so far (see [Tested on](#tested-on)). Every feature has a
 status in the [verification list](docs/verification.md): checked on real
 hardware, covered by tests only, or experimental. Fan control on hardware other
 than the ITE IT8689E and NVIDIA graphics cards, and the stability tests, are
-experimental. [Hardware reports](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml)
+experimental. [Hardware reports](https://github.com/babuskaruska/ohm-bench/issues/new?template=hardware-report.yml)
 from other PCs are the most useful help right now.
 
 ## Highlights
@@ -62,7 +62,7 @@ from other PCs are the most useful help right now.
 
 ## Quick start
 
-1. Download the **[installer](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe)**, or **[`OHMBench.exe`](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHMBench.exe)** if you prefer one file with nothing to install. Both are for 64-bit Windows 10 and 11 and need no .NET. With [Scoop](https://scoop.sh): `scoop bucket add ohmbench https://github.com/babuskaruska/openhardwaremonitor-2026` and `scoop install ohmbench`.
+1. Download the **[installer](https://github.com/babuskaruska/ohm-bench/releases/latest/download/OHM-Bench-Setup.exe)**, or **[`OHMBench.exe`](https://github.com/babuskaruska/ohm-bench/releases/latest/download/OHMBench.exe)** if you prefer one file with nothing to install. Both are for 64-bit Windows 10 and 11 and need no .NET. With [Scoop](https://scoop.sh): `scoop bucket add ohmbench https://github.com/babuskaruska/ohm-bench` and `scoop install ohmbench`.
 2. Run it. The file is not code-signed yet, so SmartScreen may say "Windows protected your PC": choose **More info**, then **Run anyway**. If **Smart App Control** blocks it, Windows offers no way to run it anyway; see the [FAQ](#faq).
 3. Optional: for CPU temperatures and motherboard fans, choose **Settings › Hardware access › Full sensor access › Set up**.
 
@@ -97,7 +97,7 @@ output. Details in [Questions, safety and sensor access](docs/faq.md).
 
 **Can it control my fans?** Yes, checked on a board with the ITE IT8689E chip (with full sensor access) and on an NVIDIA RTX 3070. Other motherboard chips and AMD graphics cards are recognised but not yet checked on real hardware, so OHM Bench changes them only after you turn on **Experimental fan control** in Settings. Fans go back to automatic control whenever OHM Bench exits.
 
-**Does it support AMD Ryzen?** Yes, Zen 1 to Zen 5. AMD support is covered by tests but not yet confirmed on a real Ryzen PC; [reports are welcome](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml).
+**Does it support AMD Ryzen?** Yes, Zen 1 to Zen 5. AMD support is covered by tests but not yet confirmed on a real Ryzen PC; [reports are welcome](https://github.com/babuskaruska/ohm-bench/issues/new?template=hardware-report.yml).
 
 **Is it free?** Yes, open source under the Mozilla Public License 2.0, with no ads, accounts or telemetry. On its own it only checks GitHub for updates once a day; everything else it can contact, and when, is [listed in the FAQ](docs/faq.md#what-it-connects-to).
 

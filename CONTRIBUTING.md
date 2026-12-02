@@ -3,7 +3,7 @@
 Thank you for helping. The most valuable contributions right now:
 
 1. **Hardware reports.** Use the
-   [hardware report form](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml).
+   [hardware report form](https://github.com/babuskaruska/ohm-bench/issues/new?template=hardware-report.yml).
    A report where everything reads right moves your hardware to "verified" in
    [docs/HARDWARE.md](docs/HARDWARE.md); one where something is wrong helps
    even more.

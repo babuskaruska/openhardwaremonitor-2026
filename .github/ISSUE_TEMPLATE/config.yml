@@ -1,14 +1,14 @@
 blank_issues_enabled: true
 contact_links:
   - name: Setup, PawnIO and known limitations
-    url: https://github.com/babuskaruska/openhardwaremonitor-2026#readme
+    url: https://github.com/babuskaruska/ohm-bench#readme
     about: Many questions about missing temperatures and fan control are answered in the README.
   - name: Releases
-    url: https://github.com/babuskaruska/openhardwaremonitor-2026/releases
+    url: https://github.com/babuskaruska/ohm-bench/releases
     about: Check whether a newer version already fixes the problem.
   - name: Report a security problem privately
-    url: https://github.com/babuskaruska/openhardwaremonitor-2026/security/advisories/new
+    url: https://github.com/babuskaruska/ohm-bench/security/advisories/new
     about: Please do not open a public issue for security problems; see SECURITY.md.
   - name: Roadmap
-    url: https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/ROADMAP.md
+    url: https://github.com/babuskaruska/ohm-bench/blob/master/ROADMAP.md
     about: See what is planned before suggesting a feature.

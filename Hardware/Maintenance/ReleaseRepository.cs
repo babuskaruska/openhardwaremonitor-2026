@@ -19,13 +19,14 @@ using System.Threading.Tasks;
 namespace OpenHardwareMonitor.Hardware.Maintenance {
 
   /// <summary>
-  /// Where releases come from. The repository is being renamed from
-  /// babuskaruska/openhardwaremonitor-2026 to babuskaruska/ohm-bench after
-  /// 1.0.1, so both names are trusted: the old one is asked first (GitHub
-  /// answers with a 301 to the renamed repository, which is followed), the
-  /// new one when the old one answers 404. Download and release page
-  /// addresses of either repository are accepted; anything else, including
-  /// look-alike names, is not.
+  /// Where releases come from. The repository was renamed from
+  /// babuskaruska/openhardwaremonitor-2026 to babuskaruska/ohm-bench with
+  /// 1.1.3, so both names are trusted: the new one is asked first, the old
+  /// one when the new one answers 404 (a build made before the rename on
+  /// GitHub; after it, GitHub answers the old name with a 301 to the new
+  /// one, which is followed). Download and release page addresses of either
+  /// repository are accepted; anything else, including look-alike names,
+  /// is not.
   /// </summary>
   public static class ReleaseRepository {
 
@@ -33,14 +34,15 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public const string OldName = "openhardwaremonitor-2026";
     public const string NewName = "ohm-bench";
 
-    /// <summary>The repository asked first, and used in the User-Agent.</summary>
-    public const string Primary = Owner + "/" + OldName;
-    public const string Renamed = Owner + "/" + NewName;
+    /// <summary>The repository asked first, and used in links and the User-Agent.</summary>
+    public const string Primary = Owner + "/" + NewName;
+    /// <summary>The name up to 1.1.2, asked when the new one answers 404.</summary>
+    public const string Previous = Owner + "/" + OldName;
 
     public const string ApiHost = "api.github.com";
 
     /// <summary>Owner/name of every trusted repository, the one asked first first.</summary>
-    public static readonly IReadOnlyList<string> Trusted = new[] { Primary, Renamed };
+    public static readonly IReadOnlyList<string> Trusted = new[] { Primary, Previous };
 
     /// <summary>"https://api.github.com/repos/owner/name" of each trusted repository.</summary>
     public static IEnumerable<string> ApiBases() {

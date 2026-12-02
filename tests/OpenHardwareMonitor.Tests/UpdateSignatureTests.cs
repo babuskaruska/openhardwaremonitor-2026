@@ -340,7 +340,8 @@ namespace OpenHardwareMonitor.Tests {
         UpdateChecker.TrustedPageUrl("https://github.com/babuskaruska/openhardwaremonitor-2026/releases/tag/v1.0.2", "v1.0.2"));
       Assert.Equal(UpdateChecker.ReleasesPageUrl + "/tag/v1.0.2",
         UpdateChecker.TrustedPageUrl("https://github.com/babuskaruska/ohm-bench-fake/releases/tag/v1.0.2", "v1.0.2"));
-      Assert.Equal(new[] { "babuskaruska/openhardwaremonitor-2026", "babuskaruska/ohm-bench" },
+      // The new name first; the old one when the new one is not there (yet).
+      Assert.Equal(new[] { "babuskaruska/ohm-bench", "babuskaruska/openhardwaremonitor-2026" },
         ReleaseRepository.Trusted);
     }
 
@@ -360,7 +361,7 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
-    public async Task TheCheckFollowsGitHubsRedirectAfterTheRename() {
+    public async Task TheCheckStillFollowsGitHubsRedirectFromTheOldName() {
       FakeGitHub github = new FakeGitHub();
       github.Redirect(OldApi + "/releases/latest", MovedApi + "/releases/latest");
       github.Body(MovedApi + "/releases/latest", Encoding.UTF8.GetBytes(LatestJson("v1.0.2")));
@@ -370,17 +371,28 @@ namespace OpenHardwareMonitor.Tests {
 
       Assert.Equal(UpdateCheckOutcome.UpdateAvailable, result.Outcome);
       Assert.Equal(NewRepo + "/releases/tag/v1.0.2", result.Latest!.PageUrl);
-      Assert.Equal(new[] { OldApi + "/releases/latest", MovedApi + "/releases/latest" }, github.Requested);
+      Assert.Equal(new[] { NewApi + "/releases/latest", OldApi + "/releases/latest", MovedApi + "/releases/latest" },
+        github.Requested);
     }
 
     [Fact]
-    public async Task TheCheckAsksTheNewNameWhenTheOldOneIsGone() {
+    public async Task TheCheckAsksTheNewNameFirst() {
       FakeGitHub github = new FakeGitHub();
       github.Body(NewApi + "/releases/latest", Encoding.UTF8.GetBytes(LatestJson("v1.0.2")));
       UpdateCheckResult result = await new UpdateChecker(new UpdateCheckerTests.MemorySettings(), "1.0.1",
         github).CheckNowAsync();
       Assert.Equal(UpdateCheckOutcome.UpdateAvailable, result.Outcome);
-      Assert.Equal(new[] { OldApi + "/releases/latest", NewApi + "/releases/latest" }, github.Requested);
+      Assert.Equal(new[] { NewApi + "/releases/latest" }, github.Requested);
+    }
+
+    [Fact]
+    public async Task BeforeTheRenameTheOldNameAnswers() {
+      FakeGitHub github = new FakeGitHub();
+      github.Body(OldApi + "/releases/latest", Encoding.UTF8.GetBytes(LatestJson("v1.0.2")));
+      UpdateCheckResult result = await new UpdateChecker(new UpdateCheckerTests.MemorySettings(), "1.0.1",
+        github).CheckNowAsync();
+      Assert.Equal(UpdateCheckOutcome.UpdateAvailable, result.Outcome);
+      Assert.Equal(new[] { NewApi + "/releases/latest", OldApi + "/releases/latest" }, github.Requested);
     }
 
     [Fact]

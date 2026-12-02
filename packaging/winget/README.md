@@ -83,5 +83,5 @@ moderator then merges it. For later releases, either run
 published package directly:
 
 ```powershell
-wingetcreate update babuskaruska.OHMBench --version 1.1.2 --urls https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1.1.2/OpenHardwareMonitor.exe --submit --token <github-token>
+wingetcreate update babuskaruska.OHMBench --version 1.1.2 --urls https://github.com/babuskaruska/ohm-bench/releases/download/v1.1.2/OpenHardwareMonitor.exe --submit --token <github-token>
 ```

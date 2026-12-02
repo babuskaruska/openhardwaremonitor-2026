@@ -38,7 +38,7 @@ readings. ASUS boards with an embedded controller also show VRM, chipset and
 water temperatures. So far *one* board has been checked on real hardware, a
 Gigabyte B760M GAMING PLUS WIFI DDR4 with the ITE IT8689E; the others come
 from LibreHardwareMonitor's tables and tests. A
-[hardware report](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml)
+[hardware report](https://github.com/babuskaruska/ohm-bench/issues/new?template=hardware-report.yml)
 from your board helps.
 
 **Can it control fan speed on Windows 11?**

@@ -21,21 +21,20 @@ namespace OpenHardwareMonitor.Hardware.Reports {
   /// <summary>
   /// The project's addresses on GitHub that the application opens itself.
   ///
-  /// The repository is to be renamed to babuskaruska/ohm-bench after the
-  /// 1.0.1 release. GitHub redirects every address of the old name to the
-  /// new one, so <see cref="RepositoryUrl"/> keeps the name that works today
-  /// and keeps working after the rename; both names are trusted, so links
-  /// built from either pass <see cref="IsTrusted"/>. Switch
-  /// <see cref="RepositoryUrl"/> to <see cref="RenamedRepositoryUrl"/> once
-  /// the rename is done.
+  /// The repository is babuskaruska/ohm-bench from 1.1.3 (renamed from
+  /// openhardwaremonitor-2026, whose addresses GitHub forwards). Both names
+  /// are trusted, so links built from either pass <see cref="IsTrusted"/>.
+  /// These links work only once the repository has been renamed on GitHub,
+  /// so 1.1.3 is published after the rename.
   /// </summary>
   public static class CommunityLinks {
 
-    public const string RepositoryUrl = "https://github.com/babuskaruska/openhardwaremonitor-2026";
-    public const string RenamedRepositoryUrl = "https://github.com/babuskaruska/ohm-bench";
+    public const string RepositoryUrl = "https://github.com/babuskaruska/ohm-bench";
+    /// <summary>The address up to 1.1.2; GitHub forwards it.</summary>
+    public const string PreviousRepositoryUrl = "https://github.com/babuskaruska/openhardwaremonitor-2026";
 
     /// <summary>The repositories whose addresses the application may open, the current name first.</summary>
-    public static readonly IReadOnlyList<string> TrustedRepositoryUrls = new[] { RepositoryUrl, RenamedRepositoryUrl };
+    public static readonly IReadOnlyList<string> TrustedRepositoryUrls = new[] { RepositoryUrl, PreviousRepositoryUrl };
 
     public const string NewIssueUrl = RepositoryUrl + "/issues/new";
     public const string HardwareReportTemplate = "hardware-report.yml";

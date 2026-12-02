@@ -1,11 +1,11 @@
 {
     "version": "1.1.2",
     "description": "Free, open-source hardware monitor (public beta): cooling health, energy cost, temperatures, fan control, game FPS and stability tests.",
-    "homepage": "https://github.com/babuskaruska/openhardwaremonitor-2026",
+    "homepage": "https://github.com/babuskaruska/ohm-bench",
     "license": "MPL-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1.1.2/OpenHardwareMonitor.exe",
+            "url": "https://github.com/babuskaruska/ohm-bench/releases/download/v1.1.2/OpenHardwareMonitor.exe",
             "hash": "c239d5a9e0e80c367c295dfadc52d1c981c92fd9c01db30e4d34b659f1b489de"
         }
     },
@@ -26,14 +26,14 @@
         "Use 'scoop update ohmbench' for updates; you can turn off automatic updates under Settings > Updates."
     ],
     "checkver": {
-        "github": "https://github.com/babuskaruska/openhardwaremonitor-2026"
+        "github": "https://github.com/babuskaruska/ohm-bench"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v$version/OHMBench.exe",
+                "url": "https://github.com/babuskaruska/ohm-bench/releases/download/v$version/OHMBench.exe",
                 "hash": {
-                    "url": "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v$version/SHA256SUMS.txt"
+                    "url": "https://github.com/babuskaruska/ohm-bench/releases/download/v$version/SHA256SUMS.txt"
                 }
             }
         }

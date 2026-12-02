@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks! Please check the [roadmap](https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/ROADMAP.md) first; it also lists what is not planned and why.
+        Thanks! Please check the [roadmap](https://github.com/babuskaruska/ohm-bench/blob/master/ROADMAP.md) first; it also lists what is not planned and why.
   - type: textarea
     id: problem
     attributes:

@@ -9,14 +9,14 @@ take reports about any of these seriously.
 | Version | Security fixes |
 |---|---|
 | The latest release | ✅ |
-| Older releases | ❌ Update in the app (Settings › Updates) or from the [releases page](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest) |
+| Older releases | ❌ Update in the app (Settings › Updates) or from the [releases page](https://github.com/babuskaruska/ohm-bench/releases/latest) |
 
 ## Reporting a vulnerability
 
 **Please do not open a public issue for a security problem.**
 
 Report it privately through GitHub:
-[Security › Report a vulnerability](https://github.com/babuskaruska/openhardwaremonitor-2026/security/advisories/new).
+[Security › Report a vulnerability](https://github.com/babuskaruska/ohm-bench/security/advisories/new).
 
 Please include:
 - the version (Settings › About) and Windows build;
@@ -66,7 +66,7 @@ What to expect:
 - Each release also has a GitHub **build provenance attestation**. You can
   check that an executable was built by this repository's workflow with the
   [GitHub CLI](https://cli.github.com/):
-  `gh attestation verify OHMBench.exe --repo babuskaruska/openhardwaremonitor-2026`
+  `gh attestation verify OHMBench.exe --repo babuskaruska/ohm-bench`
 - The executable is **not code-signed yet**, so Windows SmartScreen may warn
   about it. Code signing through the SignPath Foundation programme is being
   prepared ([docs/code-signing.md](docs/code-signing.md)).

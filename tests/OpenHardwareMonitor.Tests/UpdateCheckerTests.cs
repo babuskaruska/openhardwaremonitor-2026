@@ -350,6 +350,23 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     [Fact]
+    public async Task AsksTheRepositorysNewNameFirst() {
+      List<string> asked = new List<string>();
+      FakeHandler handler = new FakeHandler((request, token) => {
+        asked.Add(request.RequestUri!.AbsoluteUri);
+        return Task.FromResult(Json("{\"message\":\"Not Found\"}", HttpStatusCode.NotFound));
+      });
+
+      await Checker(new MemorySettings(), handler).CheckNowAsync();
+
+      Assert.Equal(new[] {
+        "https://api.github.com/repos/babuskaruska/ohm-bench/releases/latest",
+        "https://api.github.com/repos/babuskaruska/openhardwaremonitor-2026/releases/latest"
+      }, asked);
+      Assert.Equal("https://github.com/babuskaruska/ohm-bench/releases", UpdateChecker.ReleasesPageUrl);
+    }
+
+    [Fact]
     public async Task ReportsANetworkFailure() {
       FakeHandler handler = new FakeHandler((request, token) =>
         throw new HttpRequestException("No such host is known."));

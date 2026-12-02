@@ -25,7 +25,7 @@
 #define AppExe "OHMBench.exe"
 ; The program file up to 1.1.2, removed when installing over such a version.
 #define LegacyExe "OpenHardwareMonitor.exe"
-#define AppUrl "https://github.com/babuskaruska/openhardwaremonitor-2026"
+#define AppUrl "https://github.com/babuskaruska/ohm-bench"
 
 [Setup]
 ; The AppId is the identity Windows uses for uninstall and upgrades: never change it.

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you! Reports like this move hardware from "recognised" to "verified on real hardware" in [docs/HARDWARE.md](https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/HARDWARE.md). A report where everything looks right is just as useful as one where something is wrong.
+        Thank you! Reports like this move hardware from "recognised" to "verified on real hardware" in [docs/HARDWARE.md](https://github.com/babuskaruska/ohm-bench/blob/master/docs/HARDWARE.md). A report where everything looks right is just as useful as one where something is wrong.
 
         The easiest way: in OHM Bench open **⋯ › Hardware report…**, choose **Save…** and attach the HTML or CSV file. It holds no user name, computer name or serial numbers (leave "Include serial numbers" off).
 

@@ -32,9 +32,9 @@ signature does not verify. The release job refuses to publish without
 
 Before installing (Settings › Updates › Install, and automatic updates):
 
-1. It reads the release from the GitHub API of
-   `babuskaruska/openhardwaremonitor-2026` (following GitHub's redirect after
-   the rename) or, if that answers 404, `babuskaruska/ohm-bench`. Asset
+1. It reads the release from the GitHub API of `babuskaruska/ohm-bench`
+   or, if that answers 404, of the name up to 1.1.2,
+   `babuskaruska/openhardwaremonitor-2026` (following GitHub's redirect). Asset
    addresses must be `https://github.com/<one of those two>/releases/download/…`.
 2. It downloads `SHA256SUMS.txt` and `SHA256SUMS.txt.sig` and verifies the
    signature against every trusted public key.
@@ -88,8 +88,8 @@ signing policy shown on the project page.
 ### What the owner does
 
 1. Apply at <https://signpath.org/apply> with:
-   - **Repository:** https://github.com/babuskaruska/ohm-bench (until the
-     rename: https://github.com/babuskaruska/openhardwaremonitor-2026)
+   - **Repository:** https://github.com/babuskaruska/ohm-bench (called
+     openhardwaremonitor-2026 up to 1.1.2; GitHub forwards the old address)
    - **Project name:** OHM Bench (formerly Open Hardware Monitor 2026)
    - **Description:** "Free, open-source hardware monitor, stress test and
      energy cost tool for Windows. A modernised fork of Open Hardware Monitor

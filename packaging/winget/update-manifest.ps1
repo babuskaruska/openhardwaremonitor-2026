@@ -33,7 +33,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$repository = 'babuskaruska/openhardwaremonitor-2026'
+$repository = 'babuskaruska/ohm-bench'
 $identifier = 'babuskaruska.OHMBench'
 $asset = 'OHMBench.exe'
 $packageRoot = Join-Path $PSScriptRoot 'manifests/b/babuskaruska/OHMBench'

@@ -7,11 +7,11 @@
 <meta name="description" content="Free, open-source hardware monitor for Windows 10 and 11, in public beta: cooling health over months and what your PC costs to run, with temperatures, fan control, game FPS and stability tests. No telemetry.">
 <meta property="og:title" content="OHM Bench: free hardware monitor for Windows">
 <meta property="og:description" content="Cooling health, energy cost, temperatures, fan control, game FPS and stability tests in one free program. Public beta, no telemetry.">
-<meta property="og:image" content="https://babuskaruska.github.io/openhardwaremonitor-2026/images/social.png">
+<meta property="og:image" content="https://babuskaruska.github.io/ohm-bench/images/social.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="images/logo.png">
-<link rel="canonical" href="https://babuskaruska.github.io/openhardwaremonitor-2026/">
+<link rel="canonical" href="https://babuskaruska.github.io/ohm-bench/">
 <style>
   :root {
     --bg: #0e1113; --panel: #161a1d; --line: #262c31; --text: #e8ecef; --muted: #9aa5ad;
@@ -82,7 +82,7 @@
       <a href="#features">Features</a>
       <a href="#install">Install</a>
       <a href="#faq">FAQ</a>
-      <a href="https://github.com/babuskaruska/openhardwaremonitor-2026">GitHub</a>
+      <a href="https://github.com/babuskaruska/ohm-bench">GitHub</a>
     </div>
   </nav>
 
@@ -90,17 +90,17 @@
     <h1>Know what your PC is doing.</h1>
     <p class="lead">A free, open-source hardware monitor for Windows 10 and 11. It tells you when your cooling is getting worse and what your PC costs to run, with temperatures, fan control, game FPS and stability tests in the same program.</p>
     <div class="buttons">
-      <a class="btn primary" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe">Download for Windows <small>installer</small></a>
-      <a class="btn" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHMBench.exe">Single .exe <small>no install</small></a>
-      <a class="btn" href="https://github.com/babuskaruska/openhardwaremonitor-2026">View on GitHub</a>
+      <a class="btn primary" href="https://github.com/babuskaruska/ohm-bench/releases/latest/download/OHM-Bench-Setup.exe">Download for Windows <small>installer</small></a>
+      <a class="btn" href="https://github.com/babuskaruska/ohm-bench/releases/latest/download/OHMBench.exe">Single .exe <small>no install</small></a>
+      <a class="btn" href="https://github.com/babuskaruska/ohm-bench">View on GitHub</a>
     </div>
-    <p class="fine"><strong>Public beta</strong>: written by one person and checked on one PC so far (<a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/verification.md">what was checked</a>) &middot; Windows 10 and 11, 64-bit &middot; MPL 2.0 &middot; no ads, no account, no telemetry</p>
+    <p class="fine"><strong>Public beta</strong>: written by one person and checked on one PC so far (<a href="https://github.com/babuskaruska/ohm-bench/blob/master/docs/verification.md">what was checked</a>) &middot; Windows 10 and 11, 64-bit &middot; MPL 2.0 &middot; no ads, no account, no telemetry</p>
     <div class="shot"><img src="images/overview.png" alt="OHM Bench overview page with processor, graphics card, memory, drive and network readings" width="1120" height="880"></div>
   </header>
 
   <div class="pillars">
     <div class="pillar"><h3>One program</h3><p>Monitoring, fan curves, FPS and 1&nbsp;% lows, stress tests, energy cost and long-term history, instead of five tools that each do one thing.</p></div>
-    <div class="pillar"><h3>Honest numbers</h3><p>Estimated readings are marked, stress tests check every result, and the <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/verification.md">verification page</a> lists what was tested on real hardware and what was not.</p></div>
+    <div class="pillar"><h3>Honest numbers</h3><p>Estimated readings are marked, stress tests check every result, and the <a href="https://github.com/babuskaruska/ohm-bench/blob/master/docs/verification.md">verification page</a> lists what was tested on real hardware and what was not.</p></div>
     <div class="pillar"><h3>No risky driver</h3><p>The original Open Hardware Monitor shipped WinRing0, which antivirus now flags. OHM Bench needs no driver for the basics and uses the signed PawnIO driver for the rest.</p></div>
   </div>
 </div>
@@ -167,15 +167,15 @@
   <p style="color:var(--muted);margin:0">Every release is built by GitHub Actions from the public source, and its checksums are signed. The app updates itself from Settings &rsaquo; Updates and checks that signature first.</p>
   <div class="ways">
     <div class="way"><h3>Installer</h3><p>Start menu entry and an uninstaller. No administrator rights needed to install.</p>
-      <a class="btn primary" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe">OHM-Bench-Setup.exe</a></div>
+      <a class="btn primary" href="https://github.com/babuskaruska/ohm-bench/releases/latest/download/OHM-Bench-Setup.exe">OHM-Bench-Setup.exe</a></div>
     <div class="way"><h3>Single file</h3><p>One self-contained .exe. Put it anywhere and run it; nothing else to install.</p>
-      <a class="btn" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHMBench.exe">OHMBench.exe</a></div>
+      <a class="btn" href="https://github.com/babuskaruska/ohm-bench/releases/latest/download/OHMBench.exe">OHMBench.exe</a></div>
     <div class="way"><h3>Scoop</h3><p>For people who install everything from the command line.</p>
-      <code>scoop bucket add ohmbench https://github.com/babuskaruska/openhardwaremonitor-2026
+      <code>scoop bucket add ohmbench https://github.com/babuskaruska/ohm-bench
 scoop install ohmbench</code></div>
   </div>
   <p class="fine">The executable is not code-signed yet, so SmartScreen may ask: choose More info, then Run anyway. CPU temperatures and motherboard fans need the free PawnIO driver; the app sets it up under Settings &rsaquo; Hardware access.</p>
-  <p class="fine"><strong>Code signing policy:</strong> free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>. See the <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/code-signing-policy.md">code signing policy</a> for what is signed, the team roles and privacy.</p>
+  <p class="fine"><strong>Code signing policy:</strong> free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>. See the <a href="https://github.com/babuskaruska/ohm-bench/blob/master/docs/code-signing-policy.md">code signing policy</a> for what is signed, the team roles and privacy.</p>
 </section>
 
 <section id="faq" class="faq wrap">
@@ -185,16 +185,16 @@ scoop install ohmbench</code></div>
     <div><dt>Does it work with AMD Ryzen?</dt><dd>Zen 1 to Zen 5 are supported and covered by tests, but not yet confirmed on a real Ryzen PC. Reports are very welcome.</dd></div>
     <div><dt>Smart App Control blocked it. Is it a virus?</dt><dd>No. Smart App Control blocks every program that is not code-signed and not yet known to Microsoft, with no way to run it anyway. Code signing is being set up; until then, wait for a signed release or turn Smart App Control off in Windows Security.</dd></div>
     <div><dt>Why is the file 135 MB?</dt><dd>The .NET runtime is built into it, so there is nothing else to install.</dd></div>
-    <div><dt>Does it send anything anywhere?</dt><dd>On its own it only checks GitHub for a new version once a day, and that can be turned off. Everything else (exchange prices, CO&#8322; values, phone notifications, MQTT and the rest) happens only after you turn it on; the <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/faq.md#what-it-connects-to">full list</a> says what is sent and when.</dd></div>
+    <div><dt>Does it send anything anywhere?</dt><dd>On its own it only checks GitHub for a new version once a day, and that can be turned off. Everything else (exchange prices, CO&#8322; values, phone notifications, MQTT and the rest) happens only after you turn it on; the <a href="https://github.com/babuskaruska/ohm-bench/blob/master/docs/faq.md#what-it-connects-to">full list</a> says what is sent and when.</dd></div>
     <div><dt>Can it control my fans?</dt><dd>Yes, checked on the ITE IT8689E motherboard chip and an NVIDIA RTX 3070. Other motherboard chips and AMD cards are recognised but not yet checked, so OHM Bench changes them only after you turn on Experimental fan control in Settings.</dd></div>
     <div><dt>How is it related to Open Hardware Monitor?</dt><dd>It is a fork of Open Hardware Monitor 0.9.6, which stopped in 2020. Much of the newer hardware support comes from LibreHardwareMonitor.</dd></div>
-    <div><dt>Something reads wrong.</dt><dd>Use Report a problem in the &ctdot; menu, or <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/issues">open an issue</a> on GitHub.</dd></div>
+    <div><dt>Something reads wrong.</dt><dd>Use Report a problem in the &ctdot; menu, or <a href="https://github.com/babuskaruska/ohm-bench/issues">open an issue</a> on GitHub.</dd></div>
   </dl>
 </section>
 
 <footer class="wrap">
   <span>OHM Bench is free software under the Mozilla Public License 2.0. Open Hardware Monitor &copy; 2009&ndash;2020 Michael M&ouml;ller and contributors.</span>
-  <span><a href="https://github.com/babuskaruska/openhardwaremonitor-2026">GitHub</a> &middot; <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases">Releases</a> &middot; <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/verification.md">What was tested</a> &middot; <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/code-signing-policy.md">Code signing policy</a></span>
+  <span><a href="https://github.com/babuskaruska/ohm-bench">GitHub</a> &middot; <a href="https://github.com/babuskaruska/ohm-bench/releases">Releases</a> &middot; <a href="https://github.com/babuskaruska/ohm-bench/blob/master/docs/verification.md">What was tested</a> &middot; <a href="https://github.com/babuskaruska/ohm-bench/blob/master/docs/code-signing-policy.md">Code signing policy</a></span>
 </footer>
 </body>
 </html>

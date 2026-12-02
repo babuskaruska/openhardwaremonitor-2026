@@ -9,7 +9,7 @@ OHM Bench separates two kinds of support:
   a report tells us for sure.
 
 Have hardware from the second list, or something missing entirely? Please
-send a [hardware report](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml):
+send a [hardware report](https://github.com/babuskaruska/ohm-bench/issues/new?template=hardware-report.yml):
 it takes a few minutes and moves your hardware to the first list. The
 hardware report in the app (⋯ › Hardware report…) and the `SensorDump` tool
 contain no user name, computer name or serial numbers.

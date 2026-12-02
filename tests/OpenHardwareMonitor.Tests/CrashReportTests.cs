@@ -174,7 +174,7 @@ namespace OpenHardwareMonitor.Tests {
     [Fact]
     public void BuildsAShortPrefilledBugReportLink() {
       string url = IssueLink.BugReport(Facts());
-      Assert.Equal("https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new" +
+      Assert.Equal("https://github.com/babuskaruska/ohm-bench/issues/new" +
         "?template=bug_report.yml" +
         "&version=0.10.0-dev%2B852d066" +
         "&windows=Windows%2011%20Home%2025H2%20%28build%2026200.6584%29" +

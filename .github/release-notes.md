@@ -13,10 +13,10 @@ Neither file is code-signed yet, so SmartScreen may ask: choose **More info**, t
 ## New
 
 - **Installer** built by the release workflow from the same executable. The application keeps updating itself from Settings › Updates.
-- **Scoop**: `scoop bucket add ohmbench https://github.com/babuskaruska/openhardwaremonitor-2026`, then `scoop install ohmbench`.
-- **Website**: https://babuskaruska.github.io/openhardwaremonitor-2026/
+- **Scoop**: `scoop bucket add ohmbench https://github.com/babuskaruska/ohm-bench`, then `scoop install ohmbench`.
+- **Website**: https://babuskaruska.github.io/ohm-bench/
 - README and website screenshots are now taken on the test PC with real readings.
 
 If something reads wrong, use **Report a problem** in the ⋯ menu, or open an issue with the output of `tools/SensorDump`.
 
-Code signing policy: https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/code-signing-policy.md
+Code signing policy: https://github.com/babuskaruska/ohm-bench/blob/master/docs/code-signing-policy.md

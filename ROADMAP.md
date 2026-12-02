@@ -421,4 +421,4 @@ can extend.
 - **Our own phone app:** the web view and ntfy do the same job.
 
 Ideas and hardware reports are welcome as
-[issues](https://github.com/babuskaruska/openhardwaremonitor-2026/issues).
+[issues](https://github.com/babuskaruska/ohm-bench/issues).

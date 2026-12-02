@@ -2,7 +2,7 @@
 
 **OHM Bench** (called Open Hardware Monitor 2026 until version 1.0.1) is maintained by
 [babuskaruska](https://github.com/babuskaruska) and contributors at
-<https://github.com/babuskaruska/openhardwaremonitor-2026>.
+<https://github.com/babuskaruska/ohm-bench>.
 
 It is free software under the [Mozilla Public License 2.0](LICENSE) (MPL 2.0).
 Parts are under other licences; see [Licenses/](Licenses/) and the notices in
@@ -36,7 +36,7 @@ You are welcome to fork, modify and redistribute this project under the MPL
 - **Say where it comes from.** We kindly ask forks to state in their README
   and About box that they are based on OHM Bench (formerly Open Hardware
   Monitor 2026), with a link
-  to <https://github.com/babuskaruska/openhardwaremonitor-2026>.
+  to <https://github.com/babuskaruska/ohm-bench>.
 - **Use your own name and icon** for a fork that is distributed separately, so
   users can tell the projects apart and know whom to ask for support. The MPL
   does not grant rights to names or logos.
