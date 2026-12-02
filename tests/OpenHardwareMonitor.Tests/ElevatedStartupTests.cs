@@ -58,12 +58,18 @@ namespace OpenHardwareMonitor.Tests {
     private sealed class FakeStore : IStartupTaskStore {
       public string? Path;
       public int Registrations;
+      /// <summary>The task still has its name from 1.1.2 and earlier.</summary>
+      public bool UnderOldName { get; set; }
       public string? ReadTaskPath() => Path;
       public void Register(string executablePath) {
         Path = executablePath;
         Registrations++;
+        UnderOldName = false;
       }
-      public void Delete() => Path = null;
+      public void Delete() {
+        Path = null;
+        UnderOldName = false;
+      }
     }
 
     private static string Sha(byte[] data) {
@@ -111,6 +117,32 @@ namespace OpenHardwareMonitor.Tests {
       Assert.True(startup.Enabled);
       Assert.Equal(ProtectedExe, store.Path, ignoreCase: true);
       Assert.NotEqual(running, store.Path, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ATaskWithItsOldNameGetsTheNewOne() {
+      // Folder "Open Hardware Monitor", task "Startup" up to 1.1.2.
+      FakeStore store = new FakeStore { Path = ProtectedExe, UnderOldName = true };
+      ElevatedStartup startup = Startup(store);
+
+      startup.Load();
+
+      Assert.True(startup.Enabled);
+      Assert.Null(startup.Retargeted);
+      Assert.Equal(1, store.Registrations);
+      Assert.False(store.UnderOldName);
+      Assert.Equal(ProtectedExe, store.Path, ignoreCase: true);
+    }
+
+    [Fact]
+    public void ATestCopyLeavesTheOldNameAlone() {
+      FakeStore store = new FakeStore { Path = ProtectedExe, UnderOldName = true };
+      ElevatedStartup startup = Startup(store, isTestCopy: true);
+
+      startup.Load();
+
+      Assert.True(startup.Enabled);
+      Assert.Equal(0, store.Registrations);
     }
 
     public static IEnumerable<object[]> OtherCopies() {

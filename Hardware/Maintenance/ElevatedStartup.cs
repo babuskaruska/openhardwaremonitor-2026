@@ -22,8 +22,13 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     string? ReadTaskPath();
     /// <summary>Creates or replaces the logon task so that it starts <paramref name="executablePath"/>.</summary>
     void Register(string executablePath);
-    /// <summary>Removes the logon task; nothing happens when there is none.</summary>
+    /// <summary>Removes the logon task, under its new and its old name; nothing happens when there is none.</summary>
     void Delete();
+    /// <summary>
+    /// True when the task <see cref="ReadTaskPath"/> found still has its name
+    /// from 1.1.2 and earlier; <see cref="Register"/> gives it the new one.
+    /// </summary>
+    bool UnderOldName { get; }
   }
 
   /// <summary>
@@ -85,6 +90,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       }
       if (PathsEqual(path, copy.ExecutablePath)) {
         Enabled = true;
+        // The same task, registered again under the name it has from 1.1.3.
+        if (store.UnderOldName && !isTestCopy)
+          store.Register(copy.ExecutablePath);
         return;
       }
       if (isTestCopy) {

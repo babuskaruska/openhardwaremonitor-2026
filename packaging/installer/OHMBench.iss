@@ -110,20 +110,28 @@ Type: files; Name: "{app}\{#LegacyExe}.download"
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
-  RunValue = 'OpenHardwareMonitor';
+  RunValue = 'OHM Bench';
+  { The value's name up to 1.1.2. }
+  LegacyRunValue = 'OpenHardwareMonitor';
   { Hardware/Maintenance/ElevatedStartup.cs and ProtectedCopy.cs }
   RemoveStartupFlag = '--remove-start-with-windows';
 
 { Start with Windows (GUI/StartupManager.cs) uses the per-user Run key when the
   application runs without administrator rights. Remove it on uninstall, but
   only when it starts this copy: a portable copy elsewhere keeps its entry. }
-procedure RemoveRunKey;
+procedure RemoveRunValue(Name: String);
 var
   Command: String;
 begin
-  if RegQueryStringValue(HKCU, RunKey, RunValue, Command) then
+  if RegQueryStringValue(HKCU, RunKey, Name, Command) then
     if Pos(Lowercase(ExpandConstant('{app}')), Lowercase(Command)) > 0 then
-      RegDeleteValue(HKCU, RunKey, RunValue);
+      RegDeleteValue(HKCU, RunKey, Name);
+end;
+
+procedure RemoveRunKey;
+begin
+  RemoveRunValue(RunValue);
+  RemoveRunValue(LegacyRunValue);
 end;
 
 { As administrator, Start with Windows is a logon task that starts the copy in

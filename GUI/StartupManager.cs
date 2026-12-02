@@ -38,7 +38,9 @@ namespace OpenHardwareMonitor.GUI {
 
     private const string RegistryRun =
       @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RegistryValueName = "OpenHardwareMonitor";
+    private const string RegistryValueName = "OHM Bench";
+    // Its name up to 1.1.2; read, and replaced by the new one.
+    private const string LegacyRegistryValueName = "OpenHardwareMonitor";
 
     private ElevatedStartup elevated;
     private ProtectedCopy protectedCopy;
@@ -209,8 +211,16 @@ namespace OpenHardwareMonitor.GUI {
             startup = false;
             if (key != null) {
               string value = key.GetValue(RegistryValueName) as string;
+              bool legacy = false;
+              if (value == null) {
+                value = key.GetValue(LegacyRegistryValueName) as string;
+                legacy = value != null;
+              }
               startup = PathsEqual(value, ExecutablePath);
-              if (!startup && value != null && ShouldFollowRunKey(value.Trim().Trim('"'))) {
+              if (startup && legacy) {
+                // This copy under the old name: the same entry, renamed.
+                CreateRegistryRun();
+              } else if (!startup && value != null && ShouldFollowRunKey(value.Trim().Trim('"'))) {
                 CreateRegistryRun();
                 startup = true;
                 Retargeted = value;
@@ -232,12 +242,14 @@ namespace OpenHardwareMonitor.GUI {
         // space by the shell, which both breaks startup and lets a binary
         // planted at the truncated path run instead.
         key.SetValue(RegistryValueName, "\"" + ExecutablePath + "\"");
+        key.DeleteValue(LegacyRegistryValueName, false);
       }
     }
 
     private void DeleteRegistryRun() {
       using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegistryRun)) {
         key.DeleteValue(RegistryValueName, false);
+        key.DeleteValue(LegacyRegistryValueName, false);
       }
     }
 
@@ -289,11 +301,15 @@ namespace OpenHardwareMonitor.GUI {
     /// <summary>The logon task in Task Scheduler, folder "Open Hardware Monitor", task "Startup".</summary>
     private sealed class TaskSchedulerStore : IStartupTaskStore {
 
-      // The task's folder and name are its identity: they stay as they were
-      // before the rename to OHM Bench, so Start with Windows keeps working
-      // (see docs/naming.md). Only the description shows the new name.
-      private const string TaskFolderName = "Open Hardware Monitor";
-      private const string TaskName = "Startup";
+      // The task's folder and name are its identity. From 1.1.3 it is
+      // "OHM Bench\Start with Windows"; a task found under the old name is
+      // read, and registering puts it under the new name and removes the old.
+      private const string TaskFolderName = "OHM Bench";
+      private const string TaskName = "Start with Windows";
+      private const string LegacyTaskFolderName = "Open Hardware Monitor";
+      private const string LegacyTaskName = "Startup";
+
+      public bool UnderOldName { get; private set; }
 
       // Logon triggers fire before Explorer has finished starting, and a
       // Shell_NotifyIcon call made before the taskbar exists is silently lost -
@@ -332,8 +348,24 @@ namespace OpenHardwareMonitor.GUI {
       }
 
       public string ReadTaskPath() {
-        ITaskFolder folder = scheduler.GetFolder("\\" + TaskFolderName);
-        IRegisteredTask task = folder.GetTask(TaskName);
+        UnderOldName = false;
+        string path = ReadTaskPath(TaskFolderName, TaskName);
+        if (path != null)
+          return path;
+        path = ReadTaskPath(LegacyTaskFolderName, LegacyTaskName);
+        UnderOldName = path != null;
+        return path;
+      }
+
+      private string ReadTaskPath(string folderName, string taskName) {
+        IRegisteredTask task;
+        try {
+          task = scheduler.GetFolder("\\" + folderName).GetTask(taskName);
+        } catch (IOException) {
+          // No such folder or task (FileNotFoundException). Other errors mean
+          // Task Scheduler cannot be used and are passed on, as before.
+          return null;
+        }
         // Task Scheduler collections are 1-based.
         if (task != null &&
           task.Definition.Triggers.Count > 0 &&
@@ -383,16 +415,25 @@ namespace OpenHardwareMonitor.GUI {
         folder.RegisterTaskDefinition(TaskName, definition,
           (int)TASK_CREATION.TASK_CREATE_OR_UPDATE, null, null,
           TASK_LOGON_TYPE.TASK_LOGON_INTERACTIVE_TOKEN, "");
+        // The task under its old name would start the program a second time.
+        Delete(LegacyTaskFolderName, LegacyTaskName);
+        UnderOldName = false;
       }
 
       public void Delete() {
+        Delete(TaskFolderName, TaskName);
+        Delete(LegacyTaskFolderName, LegacyTaskName);
+        UnderOldName = false;
+      }
+
+      private void Delete(string folderName, string taskName) {
         ITaskFolder root = scheduler.GetFolder("\\");
         try {
-          ITaskFolder folder = root.GetFolder(TaskFolderName);
-          folder.DeleteTask(TaskName, 0);
+          ITaskFolder folder = root.GetFolder(folderName);
+          folder.DeleteTask(taskName, 0);
         } catch (IOException) { }
         try {
-          root.DeleteFolder(TaskFolderName, 0);
+          root.DeleteFolder(folderName, 0);
         } catch (IOException) {
         } catch (COMException) {
           // The folder is not empty (another task in it) or already gone; the task itself is removed.
