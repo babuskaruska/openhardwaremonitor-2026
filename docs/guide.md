@@ -411,7 +411,7 @@ failing coolers), not yet on many real PCs over many months. Reports of false
 alarms, or of problems it missed, are welcome.
 
 Data: daily statistics in `cooling-history.json` in the data folder
-(`%LOCALAPPDATA%\OpenHardwareMonitor`, or `OHM_DATA_DIR`), about 2 MB a year,
+(`%LOCALAPPDATA%\OHMBench`, or `OHM_DATA_DIR`), about 2 MB a year,
 kept for two years. Nothing leaves the PC. Settings › Cooling health turns
 learning off (what was learned is kept) or deletes everything learned. Export
 for AI includes a Cooling health section, and the web server offers the
@@ -614,7 +614,7 @@ These findings also go into the PC health report.
   same signature check applies, and it is repeated just before installing
   (from the signed list kept with the download, without a connection).
 - **Crash reports:** an unexpected error is written to
-  `%LOCALAPPDATA%\OpenHardwareMonitor\Crashes` before anything is shown. The
+  `%LOCALAPPDATA%\OHMBench\Crashes` before anything is shown. The
   report says what the application was doing (page, last sensor update,
   fan control, recording, active alerts). A dialog then offers to open the
   report, copy it or report it on GitHub, and, when the error did not break
@@ -622,7 +622,7 @@ These findings also go into the PC health report.
 - **Errors that are not crashes:** if one part fails, for example a sensor,
   a fan curve, an alert rule or the lighting, that part is logged and skipped
   and everything else keeps updating.
-- **Application log:** `%LOCALAPPDATA%\OpenHardwareMonitor\Logs\app.log` records
+- **Application log:** `%LOCALAPPDATA%\OHMBench\Logs\app.log` records
   starts and stops, the access tier, sensor errors, web server failures and fan
   fail-safe events. It is capped at 1 MB, with one previous file kept.
 - **Report a problem** (Settings › Diagnostics and about, or ⋯) saves an Export

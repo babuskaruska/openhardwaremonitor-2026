@@ -94,7 +94,7 @@ namespace OpenHardwareMonitor.GUI {
       switch (AppDataPaths.Mode) {
         case DataFolderMode.Portable:
           return TrF("Portable: {0}. To go back to {1}, exit, then delete portable.ini and move the Data folder away from the program.",
-            AppDataPaths.Root, @"%LOCALAPPDATA%\OpenHardwareMonitor");
+            AppDataPaths.Root, @"%LOCALAPPDATA%\OHMBench");
         case DataFolderMode.Overridden:
           return TrF("Chosen by {0}: {1}", AppDataPaths.OverrideVariable, AppDataPaths.Root);
         default:

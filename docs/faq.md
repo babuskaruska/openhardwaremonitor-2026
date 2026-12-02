@@ -159,7 +159,7 @@ To enable Deep tier by hand:
 2. Download the signed modules from the
    [PawnIO.Modules releases](https://github.com/namazso/PawnIO.Modules/releases)
    (`release_x_y_z.zip`) and copy the `.bin` files into
-   `%LOCALAPPDATA%\OpenHardwareMonitor\PawnIOModules`. Intel CPU sensors
+   `%LOCALAPPDATA%\OHMBench\PawnIOModules`. Intel CPU sensors
    need `IntelMSR.bin`; motherboard sensors need `LpcIO.bin`. The driver checks each module's signature before loading it.
 3. Start OHM Bench as administrator. By default PawnIO refuses
    programs without administrator rights.

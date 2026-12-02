@@ -17,7 +17,7 @@ using System.IO;
 namespace OpenHardwareMonitor.Hardware.Maintenance {
 
   /// <summary>
-  /// The application log, %LOCALAPPDATA%\OpenHardwareMonitor\Logs\app.log:
+  /// The application log, %LOCALAPPDATA%\OHMBench\Logs\app.log:
   /// start and stop, problems that do not stop the application (a sensor
   /// update that throws, a web server that cannot start, a fan curve that
   /// fails safe) and update checks. It exists so a problem during a long

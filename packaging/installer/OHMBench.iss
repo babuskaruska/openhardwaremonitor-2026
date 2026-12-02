@@ -9,7 +9,7 @@
 ; %LOCALAPPDATA%\Programs\OHM Bench) or for all users if chosen in the first
 ; dialog. Updates keep working the usual way: the application replaces its own
 ; executable from Settings > Updates. Settings and history in
-; %LOCALAPPDATA%\OpenHardwareMonitor are never touched, not even on uninstall.
+; %LOCALAPPDATA%\OHMBench are never touched, not even on uninstall.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"

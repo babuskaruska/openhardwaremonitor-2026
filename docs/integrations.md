@@ -223,7 +223,7 @@ next to Afterburner's, and gives the slot back when you turn it off or exit.
 ### CSV logging
 
 Settings → Logging → **Log sensors to a file** writes a CSV file per day to the
-log folder (`%LOCALAPPDATA%\OpenHardwareMonitor\Logs`), at an interval from 1 s
+log folder (`%LOCALAPPDATA%\OHMBench\Logs`), at an interval from 1 s
 to 30 min.
 
 - The first row holds sensor identifiers, the second the names with units, for

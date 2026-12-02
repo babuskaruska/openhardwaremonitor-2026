@@ -407,8 +407,7 @@ namespace OpenHardwareMonitor.GUI {
 
     private static string PawnIoModulesFolder {
       get {
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-          "OpenHardwareMonitor", "PawnIOModules");
+        return Path.Combine(AppDataPaths.StandardRoot, "PawnIOModules");
       }
     }
 

@@ -19,7 +19,7 @@ using System.Text;
 namespace OpenHardwareMonitor.Hardware.Maintenance {
 
   /// <summary>
-  /// Crash reports in %LOCALAPPDATA%\OpenHardwareMonitor\Crashes. The report
+  /// Crash reports in %LOCALAPPDATA%\OHMBench\Crashes. The report
   /// is written before any window is shown, so a crash during an unattended
   /// run is on disk even if nobody is there to see a dialog, or the dialog
   /// itself fails. Only the newest <see cref="DefaultKeep"/> are kept.

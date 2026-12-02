@@ -17,7 +17,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
   /// <summary>How <see cref="AppDataPaths.Root"/> was chosen.</summary>
   public enum DataFolderMode {
-    /// <summary>%LOCALAPPDATA%\OpenHardwareMonitor.</summary>
+    /// <summary>%LOCALAPPDATA%\OHMBench (or the old OpenHardwareMonitor until it is moved).</summary>
     Standard,
     /// <summary>A Data folder next to the executable (portable mode).</summary>
     Portable,
@@ -27,7 +27,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
   /// <summary>
   /// Where the application keeps its settings, logs, crash reports and
-  /// problem reports: %LOCALAPPDATA%\OpenHardwareMonitor.
+  /// problem reports: %LOCALAPPDATA%\OHMBench. Up to 1.1.2 that was
+  /// %LOCALAPPDATA%\OpenHardwareMonitor; it stays in use until
+  /// <see cref="DataFolderMove"/> has moved it, once, at the first start.
   ///
   /// Portable mode: when a file <see cref="PortableMarkerName"/> sits next to
   /// OpenHardwareMonitor.exe, or a <see cref="PortableFolderName"/> folder
@@ -50,11 +52,27 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// <summary>The data folder next to the executable in portable mode.</summary>
     public const string PortableFolderName = "Data";
 
+    /// <summary>The data folder's name under %LOCALAPPDATA% from 1.1.3.</summary>
+    public const string FolderName = "OHMBench";
+
+    /// <summary>Its name up to 1.1.2.</summary>
+    public const string LegacyFolderName = "OpenHardwareMonitor";
+
     private const string SettingsFileName = "OpenHardwareMonitor.config";
 
-    private static readonly Lazy<(string Path, DataFolderMode Mode)> root =
-      new Lazy<(string, DataFolderMode)>(() => Resolve(ReadOverride(), ExecutableDirectory,
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), File.Exists, Directory.Exists));
+    private static readonly object gate = new object();
+    private static (string Path, DataFolderMode Mode)? root;
+
+    private static (string Path, DataFolderMode Mode) ResolveNow() {
+      return Resolve(ReadOverride(), ExecutableDirectory,
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), File.Exists, Directory.Exists);
+    }
+
+    /// <summary>Chooses the folder again, after <see cref="DataFolderMove"/> moved it.</summary>
+    internal static void Refresh() {
+      lock (gate)
+        root = ResolveNow();
+    }
 
     /// <summary>The data folder. It may not exist yet.</summary>
     public static string Root {
@@ -71,7 +89,12 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     private static (string Path, DataFolderMode Mode)? renderOverride;
 
     private static (string Path, DataFolderMode Mode) Current {
-      get { return renderOverride ?? root.Value; }
+      get {
+        if (renderOverride.HasValue)
+          return renderOverride.Value;
+        lock (gate)
+          return root ??= ResolveNow();
+      }
     }
 
     internal static void SetForRendering(string path, DataFolderMode mode) {
@@ -133,7 +156,24 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           ex is PathTooLongException || ex is IOException || ex is UnauthorizedAccessException) {
         }
       }
-      return (Path.Combine(localAppData, "OpenHardwareMonitor"), DataFolderMode.Standard);
+      // The old folder until it has been moved (DataFolderMove).
+      string current = Path.Combine(localAppData, FolderName);
+      string legacy = Path.Combine(localAppData, LegacyFolderName);
+      if (!directoryExists(current) && directoryExists(legacy))
+        return (legacy, DataFolderMode.Standard);
+      return (current, DataFolderMode.Standard);
+    }
+
+    /// <summary>
+    /// The standard folder under %LOCALAPPDATA%, whatever <see cref="Root"/>
+    /// is (portable mode, an override): the new name, or the old one while
+    /// it has not been moved.
+    /// </summary>
+    public static string StandardRoot {
+      get {
+        return Resolve(null, "", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+          File.Exists, Directory.Exists).Path;
+      }
     }
 
     /// <summary>A sub-folder of <see cref="Root"/>.</summary>

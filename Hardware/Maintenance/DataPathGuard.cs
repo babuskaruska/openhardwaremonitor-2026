@@ -92,8 +92,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     private static IEnumerable<string> Roots() {
       yield return AppDataPaths.Root;
       string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-      if (!string.IsNullOrEmpty(localAppData))
-        yield return Path.Combine(localAppData, "OpenHardwareMonitor");
+      if (!string.IsNullOrEmpty(localAppData)) {
+        yield return Path.Combine(localAppData, AppDataPaths.FolderName);
+        yield return Path.Combine(localAppData, AppDataPaths.LegacyFolderName);
+      }
     }
 
     /// <summary>What is on disk at one path, without following a link there.</summary>

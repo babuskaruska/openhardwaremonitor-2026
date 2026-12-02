@@ -264,9 +264,9 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
     /// <summary>The per-user folder the module installer writes to.</summary>
     public static string UserModulesDirectory {
       get {
-        return Path.Combine(
-          Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-          "OpenHardwareMonitor", "PawnIOModules");
+        // In the standard data folder (OHMBench, or OpenHardwareMonitor
+        // until it is moved), also for a portable copy.
+        return Path.Combine(Maintenance.AppDataPaths.StandardRoot, "PawnIOModules");
       }
     }
   }

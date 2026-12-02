@@ -321,9 +321,11 @@ Everything OHM Bench does, what changed since the original 0.9.6, and how light 
   log and Report a problem (see
   [Long runs and problem reports](guide.md#long-runs-and-problem-reports)).
 - **Export for AI:** a diagnostics snapshot in one click (see below).
-- Settings are stored in `%LOCALAPPDATA%\OpenHardwareMonitor\`, not next to the
-  executable. Logs are in `%LOCALAPPDATA%\OpenHardwareMonitor\Logs`
-  (Settings → Logging → Log folder).
+- Settings are stored in `%LOCALAPPDATA%\OHMBench\`, not next to the
+  executable. Logs are in `%LOCALAPPDATA%\OHMBench\Logs`
+  (Settings → Logging → Log folder). Up to 1.1.2 the folder was called
+  `OpenHardwareMonitor`; 1.1.3 renames it once at its first start, with
+  everything in it.
 - Only one instance runs at a time. Settings → General → Start with Windows
   starts it when you sign in, and Settings → Hardware access → Restart as
   administrator enables the sensors and fan control that need it.

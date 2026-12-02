@@ -292,7 +292,7 @@ namespace OpenHardwareMonitor.Tests {
       Directory.CreateDirectory(exe);
       (string path, DataFolderMode mode) = AppDataPaths.Resolve(null, exe, local, File.Exists, Directory.Exists);
       Assert.Equal(DataFolderMode.Standard, mode);
-      Assert.Equal(Path.Combine(local, "OpenHardwareMonitor"), path);
+      Assert.Equal(Path.Combine(local, "OHMBench"), path);
 
       // A bare Data folder (common in a download folder) is not enough.
       Directory.CreateDirectory(Path.Combine(exe, "Data"));

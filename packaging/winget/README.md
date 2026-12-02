@@ -20,7 +20,7 @@ The package installs `OpenHardwareMonitor.exe` from the GitHub release as a
 *portable* app: winget copies the executable and adds the command
 `ohmbench` to the path. There is no installer, and uninstalling
 removes the file. Settings, logs and crash reports in
-`%LOCALAPPDATA%\OpenHardwareMonitor` stay.
+`%LOCALAPPDATA%\OHMBench` stay.
 
 ## 1. Fill in the hash
 

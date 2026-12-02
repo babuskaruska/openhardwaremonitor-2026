@@ -97,6 +97,9 @@ namespace OpenHardwareMonitor {
           SignalRunningInstance();
           return;
         }
+        // 1.1.3 renamed the data folder. Here, with the lock held, no other
+        // copy uses the old one (the lock's name did not change).
+        MoveDataFolder();
         CreateShowSignal();
         LogStart();
         // Test switches for the fan watchdog (--debug-freeze-...); off unless given.
@@ -253,6 +256,31 @@ namespace OpenHardwareMonitor {
 
     /// <summary>What a restore applied at this start did, for a notice in the window; null if none.</summary>
     internal static DataRestoreResult RestoreResult { get; private set; }
+
+    /// <summary>
+    /// Moves %LOCALAPPDATA%\OpenHardwareMonitor to OHMBench once (see
+    /// <see cref="DataFolderMove"/>). The log, the only file open so far, is
+    /// closed for the move and opened again in the folder now in use.
+    /// </summary>
+    private static void MoveDataFolder() {
+      if (AppDataPaths.Mode != DataFolderMode.Standard || !string.Equals(System.IO.Path.GetFileName(
+        AppDataPaths.Root), AppDataPaths.LegacyFolderName, StringComparison.OrdinalIgnoreCase))
+        return;
+      string from = AppDataPaths.Root;
+      DataFolderMoveResult result;
+      string problem;
+      ApplicationLog.Close();
+      try {
+        result = DataFolderMove.RunForThisUser(out problem);
+      } finally {
+        ApplicationLog.Open();
+      }
+      if (result == DataFolderMoveResult.Moved)
+        ApplicationLog.Info("Data folder moved from " + from + " to " + AppDataPaths.Root + " (new name from 1.1.3).");
+      else if (result == DataFolderMoveResult.Failed)
+        ApplicationLog.Warning("The data folder " + from + " could not be moved to its new name this time, so it " +
+          "stays in use; the next start tries again. " + problem);
+    }
 
     /// <summary>Puts a staged backup in place; see <see cref="DataBackup"/>.</summary>
     private static void ApplyPendingRestore() {
