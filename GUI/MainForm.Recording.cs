@@ -140,6 +140,8 @@ namespace OpenHardwareMonitor.GUI {
           string text = RecordingReport.ToMarkdown(analysis, facts.ApplicationVersion,
             facts.Windows, facts.AccessTier);
           Directory.CreateDirectory(folder);
+          foreach (string written in new[] { markdownPath, csvPath, jsonPath })
+            Hardware.Maintenance.DataPathGuard.Check(written);
           File.WriteAllText(markdownPath, text);
           File.WriteAllText(csvPath, RecordingReport.ToCsv(recording));
           File.WriteAllText(jsonPath, RecordingReport.ToJson(analysis, facts.ApplicationVersion,

@@ -44,6 +44,7 @@ namespace OpenHardwareMonitor.Utilities {
 
     /// <summary>Writes the PNG; returns false when it could not be drawn.</summary>
     public static bool Save(StressCertificate certificate, string path) {
+      Hardware.Maintenance.DataPathGuard.Check(path);
       using Bitmap image = Render(certificate, 1200);
       image.Save(path, ImageFormat.Png);
       return true;

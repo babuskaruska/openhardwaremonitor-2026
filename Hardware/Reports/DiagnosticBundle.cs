@@ -95,6 +95,8 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       if (!string.IsNullOrEmpty(folder))
         Directory.CreateDirectory(folder);
       string temporary = path + ".partial";
+      Maintenance.DataPathGuard.Check(temporary);
+      Maintenance.DataPathGuard.Check(path);
       using (FileStream stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
       using (ZipArchive zip = new ZipArchive(stream, ZipArchiveMode.Create)) {
         DateTimeOffset stamp = new DateTimeOffset(DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc));

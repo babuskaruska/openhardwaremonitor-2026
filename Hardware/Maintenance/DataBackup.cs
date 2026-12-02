@@ -280,6 +280,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       string temporary = zipPath + ".tmp";
       List<DataBackupFile> files = new List<DataBackupFile>();
       try {
+        DataPathGuard.Check(temporary);
+        DataPathGuard.Check(zipPath);
         using (FileStream output = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
         using (ZipArchive archive = new ZipArchive(output, ZipArchiveMode.Create)) {
           foreach (string name in names) {
@@ -410,7 +412,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           throw new DataBackupException("The backup is damaged: " + file.Name + " does not match its checksum.");
         if (extractTo != null) {
           string target = Path.Combine(extractTo, file.Name.Replace('/', Path.DirectorySeparatorChar));
+          DataPathGuard.Check(target);
           Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+          DataPathGuard.Check(target);
           File.WriteAllBytes(target, data);
         }
       }
@@ -508,6 +512,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         using (FileStream input = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
         using (ZipArchive archive = new ZipArchive(input, ZipArchiveMode.Read))
           manifest = Check(archive, pending);
+        DataPathGuard.Check(Path.Combine(pending, ReadyMarker));
         File.WriteAllText(Path.Combine(pending, ReadyMarker), manifest.AppVersion);
         return manifest;
       } catch (DataBackupException) {
@@ -564,6 +569,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         if (Directory.Exists(history))
           foreach (string existing in Directory.GetFiles(history)) {
             string kept = Path.Combine(safety, Path.GetRelativePath(dataDirectory, existing));
+            DataPathGuard.Check(existing);
+            DataPathGuard.Check(kept);
             Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
             File.Move(existing, kept, true);
             safetyUsed = true;
@@ -578,10 +585,14 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           if (!File.Exists(existing))
             continue;
           string kept = Path.Combine(safety, Path.GetRelativePath(dataDirectory, existing));
+          DataPathGuard.Check(existing);
+          DataPathGuard.Check(kept);
           Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
           File.Move(existing, kept, true);
           safetyUsed = true;
         }
+        DataPathGuard.Check(source);
+        DataPathGuard.Check(target);
         File.Move(source, target, true);
         restored++;
       }
@@ -677,14 +688,17 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     private static void DeleteFolder(string path) {
       try {
-        if (Directory.Exists(path))
+        if (Directory.Exists(path)) {
+          DataPathGuard.Check(path);
           Directory.Delete(path, true);
+        }
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
       }
     }
 
     private static void TryDelete(string path) {
       try {
+        DataPathGuard.Check(path);
         File.Delete(path);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
       }

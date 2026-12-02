@@ -152,8 +152,10 @@ namespace OpenHardwareMonitor.Hardware.FanSafety {
     public static void Delete(string directory) {
       try {
         string path = PathIn(directory);
-        if (File.Exists(path))
+        if (File.Exists(path)) {
+          Maintenance.DataPathGuard.Check(path);
           File.Delete(path);
+        }
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
       }
     }

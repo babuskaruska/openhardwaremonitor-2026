@@ -261,6 +261,9 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       string json = Path.Combine(folder, c.Id + ".json");
       string html = Path.Combine(folder, c.Id + ".html");
       string png = Path.Combine(folder, c.Id + ".png");
+      Maintenance.DataPathGuard.Check(json);
+      Maintenance.DataPathGuard.Check(html);
+      Maintenance.DataPathGuard.Check(png);
       File.WriteAllBytes(json, Write(c, true, true));
       File.WriteAllText(html, Html(c), new UTF8Encoding(false));
       bool hasImage = false;

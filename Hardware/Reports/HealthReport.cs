@@ -626,6 +626,9 @@ namespace OpenHardwareMonitor.Hardware.Reports {
       }
       string html = Path.Combine(folder, stem + ".html");
       string png = Path.Combine(folder, stem + ".png");
+      Maintenance.DataPathGuard.Check(json);
+      Maintenance.DataPathGuard.Check(html);
+      Maintenance.DataPathGuard.Check(png);
       File.WriteAllBytes(json, ToJson(true));
       File.WriteAllText(html, ToHtml(), new UTF8Encoding(false));
       bool hasImage = false;

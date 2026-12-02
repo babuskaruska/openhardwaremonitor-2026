@@ -130,8 +130,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
           continue;
         string destination = Path.Combine(target, name);
+        DataPathGuard.Check(destination);
         if (File.Exists(destination)) {
           string kept = Path.Combine(safety, Path.GetRelativePath(targetRoot, destination));
+          DataPathGuard.Check(kept);
           Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
           File.Move(destination, kept, true);
         }

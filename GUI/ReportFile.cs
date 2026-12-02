@@ -53,6 +53,7 @@ namespace OpenHardwareMonitor.GUI {
 
       try {
         Directory.CreateDirectory(directory);
+        Hardware.Maintenance.DataPathGuard.Check(path);
         File.WriteAllText(path, text.ToString(), Encoding.UTF8);
       } catch (Exception ex) when (ex is IOException ||
         ex is UnauthorizedAccessException) {

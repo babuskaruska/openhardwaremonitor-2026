@@ -199,7 +199,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           string? directory = Path.GetDirectoryName(FilePath);
           if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
+          DataPathGuard.Check(FilePath);
           RollOverIfNeeded(bytes.Length);
+          DataPathGuard.Check(FilePath);
           // Shared for reading and deleting, so the log can be opened, copied
           // or removed while the application runs.
           using (FileStream stream = new FileStream(FilePath, FileMode.Append,
@@ -218,6 +220,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       if (!info.Exists || info.Length == 0 || info.Length + incoming <= maxBytes)
         return;
       try {
+        DataPathGuard.Check(PreviousFilePath);
         File.Move(FilePath, PreviousFilePath, true);
       } catch (Exception ex) when (ex is IOException ||
         ex is UnauthorizedAccessException) {

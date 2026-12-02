@@ -92,6 +92,8 @@ namespace OpenHardwareMonitor.Hardware.Diagnostics {
         attempt++;
       }
 
+      Maintenance.DataPathGuard.Check(markdownPath);
+      Maintenance.DataPathGuard.Check(jsonPath);
       File.WriteAllText(markdownPath, markdown, Utf8NoBom);
       File.WriteAllBytes(jsonPath, json);
       return new DiagnosticExportResult(snapshot, markdownPath, jsonPath, markdown);

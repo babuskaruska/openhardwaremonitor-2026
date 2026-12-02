@@ -152,6 +152,7 @@ namespace OpenHardwareMonitor.Hardware.History {
           PrepareForAppend(path);
           checkedFiles.Add(path);
         }
+        Maintenance.DataPathGuard.Check(path);
         using (FileStream stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite,
           FileShare.Read | FileShare.Delete)) {
           if (stream.Length < LongHistoryFormat.FileHeaderSize) {
@@ -342,6 +343,7 @@ namespace OpenHardwareMonitor.Hardware.History {
 
     private bool TryDelete(string path) {
       try {
+        Maintenance.DataPathGuard.Check(path);
         File.Delete(path);
         checkedFiles.Remove(path);
         return true;

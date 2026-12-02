@@ -145,6 +145,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       string probe = Path.Combine(directory, ".ohm-write-test-" +
         Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
       try {
+        DataPathGuard.Check(probe);
         using (new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None, 1,
           FileOptions.DeleteOnClose)) {
         }
@@ -205,6 +206,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         string sha = ComputeSha256(downloaded);
         long size = new FileInfo(downloaded).Length;
         DeleteStaged();
+        DataPathGuard.Check(downloaded);
+        DataPathGuard.Check(StagedPath);
         File.Move(downloaded, StagedPath, true);
         StagedUpdate staged = new StagedUpdate(release.Tag, release.Version, release.PageUrl,
           sha, size, StagedPath, download.Sums, download.Signature);
@@ -389,6 +392,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         json.WriteString("downloaded", FormatTime(clock()));
         json.WriteEndObject();
       }
+      DataPathGuard.Check(MarkerPath);
       File.WriteAllBytes(MarkerPath, stream.ToArray());
     }
 
@@ -404,8 +408,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     private static void TryDelete(string path) {
       try {
-        if (File.Exists(path))
+        if (File.Exists(path)) {
+          DataPathGuard.Check(path);
           File.Delete(path);
+        }
       } catch (Exception) {
         // In use or not ours; the next start tries again.
       }

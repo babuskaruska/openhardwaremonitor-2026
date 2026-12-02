@@ -265,6 +265,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         text.Append("opening=").Append(name).Append('\n');
       try {
         Directory.CreateDirectory(directory);
+        DataPathGuard.Check(MarkerPath);
         File.WriteAllText(MarkerPath, text.ToString());
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
       }
@@ -319,6 +320,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           text.Append(time.ToString("o", CultureInfo.InvariantCulture)).Append('|')
             .Append(string.Join(",", groups)).Append('\n');
         Directory.CreateDirectory(directory);
+        DataPathGuard.Check(HistoryPath);
         File.WriteAllText(HistoryPath, text.ToString());
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
       }
@@ -326,8 +328,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     private static void TryDelete(string path) {
       try {
-        if (File.Exists(path))
+        if (File.Exists(path)) {
+          DataPathGuard.Check(path);
           File.Delete(path);
+        }
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
       }
     }

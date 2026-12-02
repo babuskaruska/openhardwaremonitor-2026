@@ -205,6 +205,8 @@ namespace OpenHardwareMonitor.Hardware.Panels {
       for (int i = 2; File.Exists(target); i++)
         target = Path.Combine(deleted, Path.GetFileNameWithoutExtension(fileName) + "-" +
           SafeFile.Stamp(DateTime.UtcNow) + "-" + i + ".json");
+      Maintenance.DataPathGuard.Check(path);
+      Maintenance.DataPathGuard.Check(target);
       File.Move(path, target);
     }
 
@@ -281,6 +283,7 @@ namespace OpenHardwareMonitor.Hardware.Panels {
     public void Export(PanelDocument document, string path) {
       using MemoryStream buffer = new MemoryStream();
       PanelPackage.Write(document, ReadImage, buffer);
+      Maintenance.DataPathGuard.Check(path);
       File.WriteAllBytes(path, buffer.ToArray());
     }
   }

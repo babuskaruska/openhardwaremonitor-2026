@@ -521,8 +521,10 @@ namespace OpenHardwareMonitor.GUI {
         if (!File.Exists(path)) {
           string legacy = Path.ChangeExtension(Application.ExecutablePath,
             ".config");
-          if (File.Exists(legacy))
+          if (File.Exists(legacy)) {
+            Hardware.Maintenance.DataPathGuard.Check(path);
             File.Copy(legacy, path);
+          }
         }
       } catch (IOException) {
       } catch (UnauthorizedAccessException) {

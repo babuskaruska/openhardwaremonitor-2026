@@ -304,6 +304,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         long? length = response.Content.Headers.ContentLength;
         if (length.HasValue && expected > 0 && length.Value != expected)
           throw new UpdateInstallException("The download has an unexpected size.");
+        DataPathGuard.Check(target);
         using (SHA256 sha = SHA256.Create())
         using (Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
         using (FileStream output = new FileStream(target, FileMode.Create, FileAccess.Write,
@@ -481,6 +482,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           ex.Message, ex);
       }
       try {
+        DataPathGuard.Check(current + PendingSuffix);
         File.WriteAllText(current + PendingSuffix, "0");
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         // Without the marker the update simply cannot be rolled back.
@@ -518,6 +520,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           TryDelete(pending);
           return PendingUpdateState.RolledBack;
         }
+        DataPathGuard.Check(pending);
         File.WriteAllText(pending, (starts + 1).ToString(CultureInfo.InvariantCulture));
         return starts == 0 ? PendingUpdateState.FirstStart : PendingUpdateState.Starting;
       } catch (Exception) {
@@ -567,6 +570,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     /// <summary>File.Move, tried again a few times while the file is in use.</summary>
     internal static void Move(string source, string destination) {
+      DataPathGuard.Check(source);
+      DataPathGuard.Check(destination);
       for (int attempt = 0; ; attempt++) {
         try {
           File.Move(source, destination);
@@ -598,8 +603,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     private static void TryDelete(string path) {
       try {
-        if (File.Exists(path))
+        if (File.Exists(path)) {
+          DataPathGuard.Check(path);
           File.Delete(path);
+        }
       } catch (Exception) {
         // Still in use or not ours to delete; the next start tries again.
       }

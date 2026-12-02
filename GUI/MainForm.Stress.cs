@@ -120,6 +120,7 @@ namespace OpenHardwareMonitor.GUI {
     /// window's thread, with the engine's own renderer if that does not answer.
     /// </summary>
     private bool WriteCertificateImage(StressCertificate certificate, string path) {
+      Hardware.Maintenance.DataPathGuard.Check(path);
       bool written = false;
       try {
         if (!IsDisposed && IsHandleCreated) {

@@ -47,6 +47,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           Directory.CreateDirectory(folder);
           string target = Path.Combine(folder, "settings-from-" + Safe(last.ToString()) + "-" +
             now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".config");
+          DataPathGuard.Check(target);
           File.Copy(configurationPath, target, false);
           kept = target;
           ApplicationLog.Warning("These settings were last used by the newer version " + last + "; a copy was " +

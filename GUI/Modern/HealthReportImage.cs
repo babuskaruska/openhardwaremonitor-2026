@@ -67,6 +67,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
 
     /// <summary>Saves the PNG beside the report's other files; false when it could not be drawn.</summary>
     public static bool Save(HealthReport report, string path) {
+      Hardware.Maintenance.DataPathGuard.Check(path);
       using (Bitmap bitmap = Render(report))
         bitmap.Save(path, ImageFormat.Png);
       return true;

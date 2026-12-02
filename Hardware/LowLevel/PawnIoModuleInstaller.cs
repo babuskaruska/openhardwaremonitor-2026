@@ -314,6 +314,8 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
             string temp = Path.Combine(directory, module + ".bin." +
               Guid.NewGuid().ToString("N") + ".tmp");
             staged.Add((module, temp, target));
+            Maintenance.DataPathGuard.Check(temp);
+            Maintenance.DataPathGuard.Check(target);
             using (Stream input = entry.Open())
             using (FileStream output = new FileStream(temp, FileMode.CreateNew,
               FileAccess.Write, FileShare.None)) {
@@ -329,6 +331,8 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
 
         List<string> installed = new List<string>();
         foreach ((string module, string temp, string target) in staged) {
+          Maintenance.DataPathGuard.Check(temp);
+          Maintenance.DataPathGuard.Check(target);
           File.Move(temp, target, true);
           installed.Add(module);
         }
@@ -341,8 +345,10 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
       } finally {
         foreach ((string _, string temp, string _) in staged) {
           try {
-            if (File.Exists(temp))
+            if (File.Exists(temp)) {
+              Maintenance.DataPathGuard.Check(temp);
               File.Delete(temp);
+            }
           } catch (Exception) {
             // A leftover .tmp file is never loaded as a module.
           }

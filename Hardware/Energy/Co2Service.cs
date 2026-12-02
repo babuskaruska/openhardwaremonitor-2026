@@ -244,8 +244,10 @@ namespace OpenHardwareMonitor.Hardware.Energy {
       }
       try {
         lock (fileSync)
-          if (File.Exists(CacheFilePath))
+          if (File.Exists(CacheFilePath)) {
+            Maintenance.DataPathGuard.Check(CacheFilePath);
             File.Delete(CacheFilePath);
+          }
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
       }
     }

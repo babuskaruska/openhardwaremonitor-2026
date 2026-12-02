@@ -139,6 +139,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         path = Path.Combine(directory, (attempt == 1 ? baseName
           : baseName + "-" + attempt.ToString(CultureInfo.InvariantCulture)) + ".txt");
         try {
+          DataPathGuard.Check(path);
           using (FileStream stream = new FileStream(path, FileMode.CreateNew,
             FileAccess.Write, FileShare.Read)) {
             stream.Write(bytes, 0, bytes.Length);
@@ -171,6 +172,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       });
       for (int i = Math.Max(0, keep); i < files.Count; i++) {
         try {
+          DataPathGuard.Check(files[i]);
           File.Delete(files[i]);
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
           // Open in an editor, for example.

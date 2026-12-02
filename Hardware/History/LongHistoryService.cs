@@ -346,8 +346,12 @@ namespace OpenHardwareMonitor.Hardware.History {
         string aside = Path.Combine(Directory, "unreadable-" + Maintenance.SafeFile.Stamp(clock()));
         try {
           System.IO.Directory.CreateDirectory(aside);
-          foreach (LongHistoryStore.DataFile file in store.ListFiles())
-            File.Move(file.Path, Path.Combine(aside, Path.GetFileName(file.Path)));
+          foreach (LongHistoryStore.DataFile file in store.ListFiles()) {
+            string target = Path.Combine(aside, Path.GetFileName(file.Path));
+            Maintenance.DataPathGuard.Check(file.Path);
+            Maintenance.DataPathGuard.Check(target);
+            File.Move(file.Path, target);
+          }
         } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
           store.DeleteAll();
         }

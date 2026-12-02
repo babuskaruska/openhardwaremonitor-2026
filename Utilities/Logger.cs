@@ -227,6 +227,7 @@ namespace OpenHardwareMonitor.Utilities {
       sensors = SensorsToLog().ToArray();
       identifiers = sensors.Select(s => s.Identifier.ToString()).ToArray();
 
+      Hardware.Maintenance.DataPathGuard.Check(fileName);
       using (StreamWriter writer = new StreamWriter(fileName, false,
         new System.Text.UTF8Encoding(true))) {
         writer.Write(",");
@@ -267,6 +268,7 @@ namespace OpenHardwareMonitor.Utilities {
         if (sensors == null)
           return;
 
+        Hardware.Maintenance.DataPathGuard.Check(fileName);
         using (StreamWriter writer = new StreamWriter(new FileStream(fileName,
           FileMode.Append, FileAccess.Write, FileShare.ReadWrite))) {
           writer.Write(now.ToString("G", CultureInfo.InvariantCulture));

@@ -63,6 +63,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public static string? MoveAside(string path, string suffix) {
       string target = FreeName(AsideName(path, suffix));
       try {
+        DataPathGuard.Check(path);
+        DataPathGuard.Check(target);
         File.Move(path, target, false);
         return Path.GetFileName(target);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
@@ -74,6 +76,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public static string? CopyAside(string path, string suffix) {
       string target = FreeName(AsideName(path, suffix));
       try {
+        DataPathGuard.Check(target);
         File.Copy(path, target, false);
         return Path.GetFileName(target);
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
@@ -148,6 +151,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// </summary>
     public static void WriteAtomic(string path, byte[] data) {
       string full = Path.GetFullPath(path);
+      DataPathGuard.Check(full);
       string? directory = Path.GetDirectoryName(full);
       if (!string.IsNullOrEmpty(directory))
         Directory.CreateDirectory(directory);
@@ -160,6 +164,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       unread.TryRemove(full, out _);
 
       string temporary = full + ".tmp";
+      // Again after creating the folder, and for each name used below.
+      DataPathGuard.Check(full);
+      DataPathGuard.Check(temporary);
+      DataPathGuard.Check(full + ".bak");
       using (FileStream stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None,
         4096, FileOptions.WriteThrough)) {
         stream.Write(data, 0, data.Length);
