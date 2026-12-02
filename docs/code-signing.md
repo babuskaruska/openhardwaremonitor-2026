@@ -5,9 +5,12 @@ Two different signatures protect a release:
 1. **The update signature** (in use since 1.0.1): the release workflow signs
    the checksum list, and the application refuses an update whose checksum
    list is not signed by the OHM Bench key.
-2. **Authenticode code signing** (planned): a certificate from the
-   [SignPath Foundation](https://signpath.org) open-source programme, so
-   Windows and SmartScreen can see who published `OHMBench.exe`.
+2. **Authenticode code signing** (not yet): a certificate, so Windows and
+   SmartScreen can see who published `OHMBench.exe`. The
+   [SignPath Foundation](https://signpath.org) open-source programme declined
+   the first application in December 2026 because the project is not yet
+   widely known (stars, forks, articles, discussions); it can be made again
+   once it is. A paid certificate is the other way.
 
 ## 1. The update signature
 
@@ -76,6 +79,10 @@ If the private key is lost, clients cannot be moved to a new key by an
 update: users would have to download the new version by hand once.
 
 ## 2. Authenticode through the SignPath Foundation
+
+**Status:** the first application (December 2026) was declined for lack of
+public visibility, not for anything in the project. Apply again when OHM Bench
+has outside users and is discussed elsewhere; the steps below stay valid.
 
 The SignPath Foundation signs releases of open-source projects for free,
 with a certificate issued to the Foundation, if the build runs in a public CI

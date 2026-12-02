@@ -109,8 +109,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path dist/OHM-Bench-Setup.exe)) { Write-Error "dist/OHM-Bench-Setup.exe was not built."; exit 1 }
 
-      # Authenticode signing through the SignPath Foundation goes here once
-      # approved (it must come before the checksums): see docs/code-signing.md.
+      # Authenticode signing (SignPath or another certificate) goes here once
+      # there is a certificate (it must come before the checksums): see docs/code-signing.md.
       - name: Package
         if: github.event_name != 'pull_request'
         shell: pwsh

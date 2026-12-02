@@ -1,9 +1,11 @@
 # Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-This applies once signed releases start; until then the executable and the
-installer are not Authenticode-signed (see [Signing OHM Bench releases](code-signing.md)).
+The executable and the installer are **not Authenticode-signed yet**. The
+SignPath Foundation's free programme for open-source projects declined the
+first application in December 2026: it signs only projects that are already
+widely known, and OHM Bench is new. We will apply again once more people use
+it (see [Signing OHM Bench releases](code-signing.md)). This policy applies
+from the first signed release, whoever issues the certificate.
 
 ## What is signed
 
@@ -27,7 +29,7 @@ before it installs an update.
 
 Changes from people who are not committers (pull requests) are reviewed by a
 committer before they are merged. All team members use multi-factor
-authentication for GitHub and SignPath.
+authentication for GitHub and for the signing service.
 
 ## Privacy
 

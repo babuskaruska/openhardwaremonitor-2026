@@ -73,8 +73,9 @@ and a throttling log; verified in-place updates with automatic roll-back.
 
 Released on 30 November 2026. Before new features: updates that cannot be
 faked, fans that stay safe when something goes badly wrong, and real hardware
-verified by the community. Code signing through the SignPath Foundation is
-prepared and waits for the programme's approval (see *Throughout*).
+verified by the community. Code signing through the SignPath Foundation was
+prepared; the programme declined the first application in December 2026 (see
+1.2).
 
 - **Signed updates:** every release's checksum list is signed with a key only
   the release workflow holds; the application checks the signature with the
@@ -85,7 +86,7 @@ prepared and waits for the programme's approval (see *Throughout*).
   babuskaruska/ohm-bench after the release.
 - **Hardened release pipeline:** GitHub Actions pinned to exact commits and
   kept current by Dependabot; build provenance attestations on every file;
-  code signing through the SignPath Foundation programme once approved.
+  code signing prepared for the SignPath Foundation programme.
 - **Fan safety when things go wrong:** a small watchdog hands the fans back to
   the hardware's own control when OHM Bench is killed or stops
   responding; a fan that loses its temperature sensor goes to a safe speed; at
@@ -277,8 +278,6 @@ project have sent a hardware report):
 - "400+ motherboards" says recognised, with how many are verified.
 - The CO₂ figure says it is an estimate based on an estimated power draw.
 - The FAQ lists every service the app can contact, and when.
-- SignPath gets the real download numbers (mostly the updater, scripts and
-  bots) and the new repository address.
 - One evening on the test PC: every ⚠️ line in docs/verification.md that daily
   use already covers is checked and marked.
 
@@ -286,8 +285,8 @@ project have sent a hardware report):
 - Repository `ohm-bench`, executable `OHMBench.exe`, data folder
   `OHMBench`; settings and history move once on the first start, and the
   Start with Windows entry, firewall rule and update asset names follow.
-- Before the code signing certificate, because SignPath ties signing to the
-  repository address.
+- Before any code signing certificate, which is tied to the repository
+  address.
 - The two existing installations are updated by hand once; GitHub's redirect
   from the old address is checked anyway.
 
@@ -303,8 +302,11 @@ project have sent a hardware report):
 Goal: a stranger dares to install it, and there is evidence it works on their
 hardware.
 
-- **Code signing** (SignPath Foundation application sent); every release
-  checked with Microsoft Defender and VirusTotal before publishing.
+- **Code signing:** the SignPath Foundation declined the first application
+  (December 2026) because the project is not yet widely known. Apply again
+  once there are outside users (gate 2 counts them); if that is not enough,
+  a paid certificate. Every release checked with Microsoft Defender and
+  VirusTotal before publishing.
 - **Hardware report in one click:** with the user's consent, an anonymous
   sensor snapshot; every report is stored and replayed as a regression test.
 - **A one-week experiment:** can `LibreHardwareMonitorLib` from NuGet be the

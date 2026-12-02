@@ -68,6 +68,7 @@ What to expect:
   [GitHub CLI](https://cli.github.com/):
   `gh attestation verify OHMBench.exe --repo babuskaruska/ohm-bench`
 - The executable is **not code-signed yet**, so Windows SmartScreen may warn
-  about it. Code signing through the SignPath Foundation programme is being
-  prepared ([docs/code-signing.md](docs/code-signing.md)).
+  about it. The SignPath Foundation programme declined the first
+  application because the project is not yet widely known; we will apply
+  again ([docs/code-signing.md](docs/code-signing.md)).
 - OHM Bench ships no kernel driver of its own.
