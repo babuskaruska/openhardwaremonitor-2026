@@ -64,6 +64,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
 
+[CustomMessages]
+english.RemoveStartup=OHM Bench still starts with Windows from a copy in Program Files. Turn that off and remove the copy? Windows asks for administrator rights.
+german.RemoveStartup=OHM Bench startet noch mit Windows aus einer Kopie unter Programme. Das ausschalten und die Kopie entfernen? Windows fragt nach Administratorrechten.
+polish.RemoveStartup=OHM Bench nadal uruchamia się z systemem Windows z kopii w Program Files. Wyłączyć to i usunąć kopię? Windows poprosi o uprawnienia administratora.
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -93,20 +98,47 @@ Type: files; Name: "{app}\{#AppExe}.download"
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   RunValue = 'OpenHardwareMonitor';
+  { Hardware/Maintenance/ElevatedStartup.cs and ProtectedCopy.cs }
+  RemoveStartupFlag = '--remove-start-with-windows';
 
 { Start with Windows (GUI/StartupManager.cs) uses the per-user Run key when the
   application runs without administrator rights. Remove it on uninstall, but
-  only when it starts this copy: a portable copy elsewhere keeps its entry.
-  The scheduled task used when elevated needs administrator rights to delete,
-  so the application's own setting is the place to turn that off; a task that
-  points to a missing file does nothing. }
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+  only when it starts this copy: a portable copy elsewhere keeps its entry. }
+procedure RemoveRunKey;
 var
   Command: String;
 begin
+  if RegQueryStringValue(HKCU, RunKey, RunValue, Command) then
+    if Pos(Lowercase(ExpandConstant('{app}')), Lowercase(Command)) > 0 then
+      RegDeleteValue(HKCU, RunKey, RunValue);
+end;
+
+{ As administrator, Start with Windows is a logon task that starts the copy in
+  Program Files\OHM Bench (made by the option, marked by start-with-windows.txt,
+  or setup's own installation for all users). Deleting the task needs
+  administrator rights, so the protected copy itself is started elevated with
+  RemoveStartupFlag: never the copy in this per-user folder, which any program
+  could have changed. An uninstall for all users already runs elevated. }
+procedure RemoveElevatedStartup;
+var
+  ProtectedExe, Marker: String;
+  ResultCode: Integer;
+begin
+  ProtectedExe := ExpandConstant('{commonpf64}\OHM Bench\{#AppExe}');
+  Marker := ExpandConstant('{commonpf64}\OHM Bench\start-with-windows.txt');
+  if IsAdminInstallMode then begin
+    if FileExists(ProtectedExe) then
+      Exec(ProtectedExe, RemoveStartupFlag, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end else if FileExists(Marker) and FileExists(ProtectedExe) and not UninstallSilent then begin
+    if MsgBox(CustomMessage('RemoveStartup'), mbConfirmation, MB_YESNO) = IDYES then
+      ShellExec('runas', ProtectedExe, RemoveStartupFlag, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
   if CurUninstallStep = usUninstall then begin
-    if RegQueryStringValue(HKCU, RunKey, RunValue, Command) then
-      if Pos(Lowercase(ExpandConstant('{app}')), Lowercase(Command)) > 0 then
-        RegDeleteValue(HKCU, RunKey, RunValue);
+    RemoveRunKey;
+    RemoveElevatedStartup;
   end;
 end;

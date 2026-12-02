@@ -141,6 +141,26 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       copy.Remove();
     }
 
+    /// <summary>
+    /// Setup's uninstaller starts the protected copy with this flag, elevated
+    /// (packaging/installer/OHMBench.iss): it turns the option off without a
+    /// window (<see cref="RemoveForUninstall"/>).
+    /// </summary>
+    public const string UninstallFlag = "--remove-start-with-windows";
+
+    /// <summary>
+    /// Removes the logon task, wherever it points, and the protected copy if
+    /// this option made it. Task Scheduler errors are passed on.
+    /// </summary>
+    public static void RemoveForUninstall(IStartupTaskStore store, ProtectedCopy copy) {
+      if (store == null)
+        throw new ArgumentNullException(nameof(store));
+      if (copy == null)
+        throw new ArgumentNullException(nameof(copy));
+      store.Delete();
+      copy.Remove();
+    }
+
     /// <summary>Paths compared the way Windows does, ignoring quotes around them.</summary>
     public static bool PathsEqual(string? a, string? b) {
       if (a == null || b == null)

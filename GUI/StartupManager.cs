@@ -117,6 +117,34 @@ namespace OpenHardwareMonitor.GUI {
       return ProtectedCopy.CreateDefault(release, Application.ProductVersion);
     }
 
+    /// <summary>
+    /// <see cref="ElevatedStartup.UninstallFlag"/>: turns the elevated option
+    /// off for setup's uninstaller. Returns the exit code: 0 done, 1 without
+    /// administrator rights, 2 when Task Scheduler refused.
+    /// </summary>
+    public static int RemoveForUninstall() {
+      if (Hardware.OperatingSystem.IsUnix)
+        return 0;
+      if (!IsAdministrator()) {
+        ApplicationLog.Warning("Start with Windows: removing it for uninstall needs administrator rights.");
+        return 1;
+      }
+      TaskSchedulerStore store = TaskSchedulerStore.TryConnect();
+      if (store == null) {
+        ApplicationLog.Warning("Start with Windows: Task Scheduler is not available to remove the task.");
+        return 2;
+      }
+      try {
+        ElevatedStartup.RemoveForUninstall(store, CreateProtectedCopy());
+        ApplicationLog.Info("Start with Windows: turned off by the uninstaller.");
+        return 0;
+      } catch (Exception ex) when (ex is COMException || ex is UnauthorizedAccessException ||
+        ex is IOException || ex is InvalidCastException || ex is ArgumentException) {
+        ApplicationLog.Warning("Start with Windows: the uninstaller could not remove the task: " + ex.Message);
+        return 2;
+      }
+    }
+
     /// <summary>The folder of the copy the elevated task starts, or null without one.</summary>
     public string ProtectedCopyFolder {
       get { return elevated == null ? null : protectedCopy.Directory; }

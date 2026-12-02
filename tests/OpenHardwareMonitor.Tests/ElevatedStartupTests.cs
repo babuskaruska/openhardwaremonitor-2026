@@ -212,6 +212,55 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal("installed for all users by setup", File.ReadAllText(ProtectedExe));
     }
 
+    // ---- uninstalling ------------------------------------------------------------------
+
+    [Fact]
+    public async Task UninstallRemovesTheTaskWhereverItPointsAndTheCopyItMade() {
+      FakeStore store = new FakeStore();
+      ElevatedStartup startup = Startup(store);
+      startup.Load();
+      startup.Enable();
+      await startup.EnsureCopyAsync(CancellationToken.None);
+      store.Path = Path.Combine(root, "Somewhere", "OpenHardwareMonitor.exe");
+
+      ElevatedStartup.RemoveForUninstall(store, Copy());
+
+      Assert.Null(store.Path);
+      Assert.False(File.Exists(ProtectedExe));
+      Assert.False(Directory.Exists(protectedFolder));
+    }
+
+    [Fact]
+    public void UninstallKeepsAnInstallationBySetup() {
+      Directory.CreateDirectory(protectedFolder);
+      File.WriteAllText(ProtectedExe, "installed for all users by setup");
+      FakeStore store = new FakeStore { Path = ProtectedExe };
+
+      ElevatedStartup.RemoveForUninstall(store, Copy());
+
+      Assert.Null(store.Path);
+      Assert.True(File.Exists(ProtectedExe));
+    }
+
+    private static string RepositoryRoot() {
+      string? dir = AppContext.BaseDirectory;
+      while (dir != null && !File.Exists(Path.Combine(dir, "OpenHardwareMonitor.slnx")))
+        dir = Path.GetDirectoryName(dir);
+      return dir ?? throw new InvalidOperationException("The repository root was not found.");
+    }
+
+    [Fact]
+    public void SetupsUninstallerRunsTheProtectedCopyWithTheRemoveFlag() {
+      string script = File.ReadAllText(Path.Combine(RepositoryRoot(), "packaging", "installer", "OHMBench.iss"));
+      // The same flag, folder and marker as the application.
+      Assert.Contains("'" + ElevatedStartup.UninstallFlag + "'", script);
+      Assert.Contains("{commonpf64}\\" + ProtectedCopy.FolderName + "\\", script);
+      Assert.Contains(ProtectedCopy.MarkerName, script);
+      // Elevated from the protected copy, never from the folder being uninstalled
+      // (a per-user folder any program could have changed).
+      Assert.Contains("ShellExec('runas', ProtectedExe", script);
+    }
+
     // ---- making the copy --------------------------------------------------------------
 
     [Fact]

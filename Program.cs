@@ -48,6 +48,17 @@ namespace OpenHardwareMonitor {
         }
         return;
       }
+      // Setup's uninstaller turning Start with Windows off: no window, no
+      // single-instance lock (the running copy has been closed by then).
+      if (Array.IndexOf(args, ElevatedStartup.UninstallFlag) >= 0) {
+        ApplicationLog.Open();
+        try {
+          Environment.ExitCode = StartupManager.RemoveForUninstall();
+        } finally {
+          ApplicationLog.Close();
+        }
+        return;
+      }
       // Before anything else, so that a problem during start-up leaves a trace.
       ApplicationLog.Open();
       try {

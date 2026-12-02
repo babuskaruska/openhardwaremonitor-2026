@@ -592,7 +592,8 @@ These findings also go into the PC health report.
   newer version runs, it refreshes the copy the same way. Turning the option
   off removes the copy again (a copy installed by setup for all users is
   kept). Without administrator rights the option uses the Run key and starts
-  the program where it is.
+  the program where it is. Uninstalling with setup offers to turn the option
+  off as well; that asks for administrator rights once.
 - **Automatic updates** (Settings › Updates › Install updates automatically,
   off by default): a new release is downloaded and checked in the
   background, then installed at a quiet moment, when OHM Bench
