@@ -269,7 +269,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       using (IncrementalHash sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256)) {
         if (input.Length > UpdateInstaller.MaxExecutableBytes)
           throw new IOException("The executable is unexpectedly large.");
-        byte[] buffer = new byte[1024 * 1024];
+        // Below 85,000 bytes: not a large object.
+        byte[] buffer = new byte[64 * 1024];
         int read;
         while ((read = input.Read(buffer, 0, buffer.Length)) > 0) {
           token.ThrowIfCancellationRequested();

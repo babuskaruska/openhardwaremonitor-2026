@@ -308,7 +308,9 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         using (Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
         using (FileStream output = new FileStream(target, FileMode.Create, FileAccess.Write,
           FileShare.None)) {
-          byte[] chunk = new byte[256 * 1024];
+          // Below 85,000 bytes, so it is not a large object: one per download
+          // used to land on the large object heap and force full collections.
+          byte[] chunk = new byte[64 * 1024];
           long total = 0;
           int read;
           // Network reads return a few kilobytes at a time; reporting each
