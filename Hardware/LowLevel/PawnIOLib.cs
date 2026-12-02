@@ -228,7 +228,10 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
     /// Locates a PawnIO module blob. Modules are published separately by the
     /// PawnIO.Modules project (LGPL-2.1, signed), so they are searched for
     /// rather than embedded. A user-writable location is acceptable here
-    /// because the driver verifies each module's signature before loading it.
+    /// because the driver verifies each module's signature before loading it;
+    /// what remains is that someone could put an older signed module there,
+    /// so PawnIO's own folder, which only administrators can change, is
+    /// searched first.
     /// </summary>
     public static byte[]? TryLoadModuleBlob(string moduleName,
       out string? foundPath) {
@@ -247,16 +250,24 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
       return null;
     }
 
+    /// <summary>In search order: PawnIO's own folder, the application's, then the per-user one.</summary>
     public static string[] GetModuleSearchPaths() {
       return new[] {
-        Path.Combine(AppContext.BaseDirectory, "PawnIOModules"),
-        Path.Combine(
-          Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-          "OpenHardwareMonitor", "PawnIOModules"),
         Path.Combine(
           Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-          "PawnIO", "modules")
+          "PawnIO", "modules"),
+        Path.Combine(AppContext.BaseDirectory, "PawnIOModules"),
+        UserModulesDirectory
       };
+    }
+
+    /// <summary>The per-user folder the module installer writes to.</summary>
+    public static string UserModulesDirectory {
+      get {
+        return Path.Combine(
+          Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+          "OpenHardwareMonitor", "PawnIOModules");
+      }
     }
   }
 }

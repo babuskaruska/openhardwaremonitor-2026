@@ -369,9 +369,9 @@ namespace OpenHardwareMonitor.GUI.Panels {
     private void OpenFolder() {
       try {
         Directory.CreateDirectory(service.Store.Folder);
-        Process.Start(new ProcessStartInfo(service.Store.Folder) { UseShellExecute = true })?.Dispose();
-      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
-        ex is System.ComponentModel.Win32Exception) {
+        if (!ShellLauncher.OpenFolder(service.Store.Folder))
+          UpdateStatus(Tr("The folder could not be opened."));
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         UpdateStatus(Tr("The folder could not be opened."));
       }
     }

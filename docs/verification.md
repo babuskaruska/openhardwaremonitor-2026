@@ -39,6 +39,7 @@ was tested with no driver installed:
 | Fan profiles on a real fan: Silent, Balanced and Performance curves from the CPU package temperature drove the CPU fan (20 %, 25 % and 46–65 % at 39–49 °C) and handed it back to automatic | ✅ verified (requires administrator) |
 | A fan that stops at low speed: stall detection and restart | ⚠️ unit tests only (the CPU fan on the test PC keeps turning at 0 %) |
 | Guided full sensor access setup: status and dialog against the real PawnIO 2.2.0 installation | ✅ verified (the winget install and module download were not run) |
+| Full sensor access setup from 1.1.3: as administrator, winget is started with the user's normal rights (PawnIO's installer asks for its own), and the PawnIO page opens in the normal browser | ✅ unit tests; ⚠️ not yet run as administrator |
 | Update check against the real GitHub release | ✅ verified |
 | Alert engine: debounce, cooldown, recovery, media-error baseline, custom rules | ✅ unit tests |
 | The crash dialog after a real crash (a start-up crash of 1.1.0, fixed since) | ✅ seen on screen with its saved report |
@@ -62,6 +63,7 @@ was tested with no driver installed:
 | Hardware report on the test PC (without administrator rights); PC health report, comparison and diagnostic bundle | ✅ verified (hardware report) and unit tests; the others from sample data |
 | Upgrade: every data file and settings key from 0.12 onwards read by 1.0; a settings file that cannot be read is set aside, not deleted | ✅ unit tests |
 | Safe mode with `--safe` and on its own after two unclean starts in 15 minutes; Start normally | ✅ verified on screen |
+| From 1.1.3, as administrator: no write, move or delete in the data folder goes through a junction or link, or changes a file with other hard links | ✅ unit tests with real junctions and hard links; ⚠️ not yet run as administrator |
 | Backup and restore: a backup of the real data saved, a setting changed, the backup restored with the automatic restart; the setting was back and the replaced files kept in Backups | ✅ verified on screen |
 | Portable mode | ✅ unit tests; the data folder next to the program was chosen and created; ⚠️ not run in full, as one copy per Windows session runs and the installed copy was open |
 | Intel PL1 150 W, tau 28 s, PL2 225 W, TDP 125 W, IccMax 380 A, per-core VIDs and limit flags read on the test PC; microcode 0x12F and BIOS F9 in the report | ✅ verified (requires administrator) |

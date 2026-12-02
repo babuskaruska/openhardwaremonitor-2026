@@ -480,26 +480,69 @@ namespace OpenHardwareMonitor.Tests {
       public bool InstallsDriver = true;
       public Exception? StartFailure;
       public Exception? OpenFailure;
+      public bool Opens = true;
+      public bool Elevated;
       public List<ProcessStartInfo> Started { get; } = new List<ProcessStartInfo>();
+      public List<ProcessStartInfo> StartedUnelevated { get; } = new List<ProcessStartInfo>();
       public List<string> Opened { get; } = new List<string>();
+
+      private Task<int> Run(List<ProcessStartInfo> started, ProcessStartInfo info) {
+        started.Add(info);
+        if (StartFailure != null)
+          throw StartFailure;
+        if (InstallsDriver)
+          Installed = true;
+        return Task.FromResult(ExitCode);
+      }
 
       public PawnIoDriverInstaller Create() {
         return new PawnIoDriverInstaller(() => Winget,
-          (info, token) => {
-            Started.Add(info);
-            if (StartFailure != null)
-              throw StartFailure;
-            if (InstallsDriver)
-              Installed = true;
-            return Task.FromResult(ExitCode);
-          },
+          (info, token) => Run(Started, info),
           url => {
             Opened.Add(url);
             if (OpenFailure != null)
               throw OpenFailure;
+            return Opens;
           },
-          () => Installed);
+          () => Installed, Elevated,
+          (info, token) => Run(StartedUnelevated, info));
       }
+    }
+
+    [Fact]
+    public async Task AsAdministratorWingetRunsWithTheUsersNormalRights() {
+      // winget.exe is found in folders the user can write to, so starting it
+      // from the administrator process would run whatever file is there as
+      // administrator. PawnIO's own installer asks for the rights it needs.
+      DriverRig rig = new DriverRig { Elevated = true };
+      PawnIoDriverInstallResult result = await rig.Create().InstallAsync(null, CancellationToken.None);
+
+      Assert.True(result.Succeeded);
+      Assert.Empty(rig.Started);
+      ProcessStartInfo info = Assert.Single(rig.StartedUnelevated);
+      Assert.Equal(rig.Winget, info.FileName);
+      Assert.Equal(PawnIoDriverInstaller.WingetArguments, info.ArgumentList);
+    }
+
+    [Fact]
+    public async Task AsAdministratorWithoutNormalRightsAvailableTheWebsiteIsOpenedInstead() {
+      DriverRig rig = new DriverRig { Elevated = true, StartFailure = new Win32Exception(1314) };
+      PawnIoDriverInstallResult result = await rig.Create().InstallAsync(null, CancellationToken.None);
+
+      Assert.Equal(PawnIoDriverInstallOutcome.WingetMissing, result.Outcome);
+      Assert.Empty(rig.Started);
+      Assert.Equal(new[] { "https://pawnio.eu" }, rig.Opened);
+      Assert.DoesNotContain("not available", result.Message);
+    }
+
+    [Fact]
+    public async Task AWebsiteThatCouldNotBeOpenedIsNamedInTheMessage() {
+      DriverRig rig = new DriverRig { Winget = null, Opens = false };
+      PawnIoDriverInstallResult result = await rig.Create().InstallAsync(null, CancellationToken.None);
+
+      Assert.Equal(PawnIoDriverInstallOutcome.WingetMissing, result.Outcome);
+      Assert.Contains("https://pawnio.eu", result.Message);
+      Assert.DoesNotContain("was opened", result.Message);
     }
 
     [Fact]
@@ -587,6 +630,44 @@ namespace OpenHardwareMonitor.Tests {
         PawnIoDriverInstaller.FindWinget(@"tools;C:\Windows", @"C:\Users\test\AppData\Local",
           files.Contains));
       Assert.Null(PawnIoDriverInstaller.FindWinget(null, null, files.Contains));
+    }
+
+    [Fact]
+    public void ModulesInPawnIosOwnFolderComeFirst() {
+      // A user-writable folder may hold an older signed module; the folder
+      // only administrators can change wins.
+      string[] paths = PawnIOLib.GetModuleSearchPaths();
+      Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        "PawnIO", "modules"), paths[0]);
+      Assert.Equal(PawnIOLib.UserModulesDirectory, paths[paths.Length - 1]);
+      Assert.Equal(PawnIOLib.UserModulesDirectory, PawnIoSetupStatus.DefaultModulesDirectory);
+    }
+
+    [Theory]
+    [InlineData(new[] { "install", "-e" }, @"""C:\x\winget.exe"" install -e")]
+    [InlineData(new[] { "a b", "" }, @"""C:\x\winget.exe"" ""a b"" """"")]
+    [InlineData(new[] { @"say ""hi""", @"end\ x\" }, @"""C:\x\winget.exe"" ""say \""hi\"""" ""end\ x\\""")]
+    public void TheUnelevatedCommandLineKeepsEachArgument(string[] arguments, string expected) {
+      Assert.Equal(expected, OpenHardwareMonitor.Hardware.Maintenance.UnelevatedProcess.CommandLine(
+        @"C:\x\winget.exe", arguments));
+    }
+
+    [Fact]
+    public async Task AProgramStartedWithNormalRightsReportsItsExitCode() {
+      // As administrator this starts cmd with the desktop's rights. Without
+      // administrator rights Windows refuses (no right to use another
+      // token), and nothing is started.
+      ProcessStartInfo info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe")) {
+        CreateNoWindow = true
+      };
+      foreach (string argument in new[] { "/d", "/c", "exit 7" })
+        info.ArgumentList.Add(argument);
+      if (Environment.IsPrivilegedProcess)
+        Assert.Equal(7, await OpenHardwareMonitor.Hardware.Maintenance.UnelevatedProcess.RunAsync(info,
+          CancellationToken.None));
+      else
+        await Assert.ThrowsAsync<Win32Exception>(() =>
+          OpenHardwareMonitor.Hardware.Maintenance.UnelevatedProcess.RunAsync(info, CancellationToken.None));
     }
 
     // ---- runner ---------------------------------------------------------------

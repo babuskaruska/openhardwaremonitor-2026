@@ -192,7 +192,7 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
       if (blob == null) {
         errorMessage = "PawnIO is installed, but the " + moduleName +
           " module was not found. Place " + moduleName + ".bin from the " +
-          "PawnIO.Modules release in " + PawnIOLib.GetModuleSearchPaths()[1] +
+          "PawnIO.Modules release in " + PawnIOLib.UserModulesDirectory +
           ".";
         report.AppendLine("Module " + moduleName + ": not found in " +
           string.Join("; ", PawnIOLib.GetModuleSearchPaths()));

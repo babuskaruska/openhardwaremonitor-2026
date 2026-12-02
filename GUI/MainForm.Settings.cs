@@ -614,13 +614,18 @@ namespace OpenHardwareMonitor.GUI {
     }
 
     private void OpenFolder(string path) {
+      string? problem = null;
       try {
         Directory.CreateDirectory(path);
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-      } catch (Exception ex) {
-        ModernMessage.Show(this, Tr("Folder not opened"), TrF("The folder could not be opened: {0}",
-          ex.Message), Tr("Failed"), Severity.Hot);
+        if (!ShellLauncher.OpenFolder(path))
+          problem = path;
+      } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+        ex is ArgumentException || ex is NotSupportedException) {
+        problem = ex.Message;
       }
+      if (problem != null)
+        ModernMessage.Show(this, Tr("Folder not opened"), TrF("The folder could not be opened: {0}",
+          problem), Tr("Failed"), Severity.Hot);
     }
   }
 }

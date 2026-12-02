@@ -116,7 +116,7 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
 
     /// <summary>The per-user folder the module installer writes to.</summary>
     public static string DefaultModulesDirectory {
-      get { return PawnIOLib.GetModuleSearchPaths()[1]; }
+      get { return PawnIOLib.UserModulesDirectory; }
     }
 
     /// <param name="driverVersion">PawnIOLib's packed version, 0 when it is

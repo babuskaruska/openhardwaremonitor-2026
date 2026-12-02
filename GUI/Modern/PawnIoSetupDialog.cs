@@ -55,7 +55,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
     private string? error, progressText;
 
     public PawnIoSetupDialog(Theme theme)
-      : this(theme, new PawnIoSetupRunner(), PawnIoSetupStatus.Capture) {
+      : this(theme, new PawnIoSetupRunner(ShellLauncher.OpenUrl), PawnIoSetupStatus.Capture) {
     }
 
     public PawnIoSetupDialog(Theme theme, PawnIoSetupRunner runner,

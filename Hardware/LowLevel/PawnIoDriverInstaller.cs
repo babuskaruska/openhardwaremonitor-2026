@@ -58,6 +58,10 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
   /// permission prompt itself. The user interface must say before starting
   /// that this installs a signed kernel driver and accepts the winget source
   /// and package agreements on the user's behalf.
+  ///
+  /// winget.exe is found in folders the user can write to, so from an
+  /// administrator process it is started with the user's normal rights
+  /// (<see cref="Maintenance.UnelevatedProcess"/>), never as administrator.
   /// </summary>
   public sealed class PawnIoDriverInstaller {
 
@@ -76,21 +80,30 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
 
     private readonly Func<string?> findWinget;
     private readonly Func<ProcessStartInfo, CancellationToken, Task<int>> runProcess;
-    private readonly Action<string> openUrl;
+    private readonly Func<string, bool> openUrl;
     private readonly Func<bool> isInstalled;
+    private readonly bool elevated;
 
-    public PawnIoDriverInstaller()
-      : this(FindWinget, RunProcessAsync, OpenUrl, () => PawnIOLib.IsInstalled) {
+    /// <param name="openUrl">Opens the PawnIO website without administrator
+    /// rights (the application's ShellLauncher.OpenUrl); false when it could not.</param>
+    public PawnIoDriverInstaller(Func<string, bool> openUrl)
+      : this(FindWinget, RunProcessAsync, openUrl, () => PawnIOLib.IsInstalled,
+          Environment.IsPrivilegedProcess, Maintenance.UnelevatedProcess.RunAsync) {
     }
 
     /// <summary>For tests: every side effect is injected.</summary>
+    /// <param name="runProcess">Starts winget with this process's rights.</param>
+    /// <param name="runUnelevated">Starts winget with the user's normal rights;
+    /// used instead when <paramref name="elevated"/>.</param>
     internal PawnIoDriverInstaller(Func<string?> findWinget,
       Func<ProcessStartInfo, CancellationToken, Task<int>> runProcess,
-      Action<string> openUrl, Func<bool> isInstalled) {
+      Func<string, bool> openUrl, Func<bool> isInstalled, bool elevated,
+      Func<ProcessStartInfo, CancellationToken, Task<int>> runUnelevated) {
       this.findWinget = findWinget;
-      this.runProcess = runProcess;
+      this.runProcess = elevated ? runUnelevated : runProcess;
       this.openUrl = openUrl;
       this.isInstalled = isInstalled;
+      this.elevated = elevated;
     }
 
     /// <summary>
@@ -107,7 +120,7 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
 
       string? winget = findWinget();
       if (winget == null)
-        return OpenWebsite();
+        return OpenWebsite("winget is not available on this PC");
 
       progress?.Report("Installing PawnIO with winget. Windows asks for permission.");
       int exitCode;
@@ -116,8 +129,11 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
           .ConfigureAwait(false);
       } catch (Win32Exception) {
         // Found but not startable, for example an App Installer alias whose
-        // package was removed.
-        return OpenWebsite();
+        // package was removed. As administrator: normal rights could not be
+        // had, and winget is not started as administrator instead.
+        return OpenWebsite(elevated
+          ? "winget could not be started without administrator rights"
+          : "winget is not available on this PC");
       }
 
       // winget reports "already installed" and similar as failures, so the
@@ -156,18 +172,18 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
         "PawnIO is installed.");
     }
 
-    private PawnIoDriverInstallResult OpenWebsite() {
+    /// <param name="reason">Why, as the start of a sentence.</param>
+    private PawnIoDriverInstallResult OpenWebsite(string reason) {
+      bool opened;
       try {
-        openUrl(WebsiteUrl);
-        return new PawnIoDriverInstallResult(PawnIoDriverInstallOutcome.WingetMissing,
-          "winget is not available on this PC, so the PawnIO website was " +
-          "opened. Download and run the PawnIO installer there, then choose " +
-          "Try again.");
+        opened = openUrl(WebsiteUrl);
       } catch (Exception) {
-        return new PawnIoDriverInstallResult(PawnIoDriverInstallOutcome.WingetMissing,
-          "winget is not available on this PC. Install PawnIO from " +
-          WebsiteUrl + ", then choose Try again.");
+        opened = false;
       }
+      return new PawnIoDriverInstallResult(PawnIoDriverInstallOutcome.WingetMissing, opened
+        ? reason + ", so the PawnIO website was opened. Download and run the PawnIO installer there, " +
+          "then choose Try again."
+        : reason + ". Install PawnIO from " + WebsiteUrl + ", then choose Try again.");
     }
 
     /// <summary>
@@ -208,10 +224,6 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
         await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         return process.ExitCode;
       }
-    }
-
-    private static void OpenUrl(string url) {
-      Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
     }
   }
 }

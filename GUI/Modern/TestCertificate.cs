@@ -377,7 +377,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
         return;
       }
-      ShellLauncher.OpenFile(folder);
+      ShellLauncher.OpenFolder(folder);
     }
 
     /// <summary>"OHM-certificate-processor-60min-20261129".</summary>

@@ -58,6 +58,13 @@ namespace OpenHardwareMonitor.GUI {
       return Open(path, Path.GetFileName(path));
     }
 
+    /// <summary>Opens a folder in File Explorer.</summary>
+    public static bool OpenFolder(string path) {
+      if (!Directory.Exists(path))
+        return false;
+      return Open(path, "File Explorer");
+    }
+
     /// <summary>Opens an Explorer window with the file selected.</summary>
     public static bool ShowInExplorer(string path) {
       return Start(new ProcessStartInfo(ExplorerPath, "/select,\"" + path + "\"") {

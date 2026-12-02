@@ -58,9 +58,11 @@ namespace OpenHardwareMonitor.Hardware.LowLevel {
     private readonly Func<string, IProgress<string>?, CancellationToken,
       Task<PawnIoModuleInstallResult>> installModules;
 
-    public PawnIoSetupRunner()
+    /// <param name="openUrl">Opens a web page without administrator rights
+    /// (the application's ShellLauncher.OpenUrl); false when it could not.</param>
+    public PawnIoSetupRunner(Func<string, bool> openUrl)
       : this(PawnIoSetupStatus.Capture,
-          (progress, token) => new PawnIoDriverInstaller().InstallAsync(progress, token),
+          (progress, token) => new PawnIoDriverInstaller(openUrl).InstallAsync(progress, token),
           InstallModulesAsync) {
     }
 
