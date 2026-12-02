@@ -54,6 +54,8 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     /// <summary>The processor's temperature limit (TjMax minus the TCC offset), when known.</summary>
     public double? CpuTjMax { get; private set; }
+    /// <summary>The processor's configured power and current limits, when it reports them.</summary>
+    public CpuPowerLimits? CpuLimits { get; private set; }
     public string CpuName { get; private set; } = "";
     public string GpuName { get; private set; } = "";
     public bool HasCpuTemperature => cpuTemperature != null;
@@ -131,6 +133,7 @@ namespace OpenHardwareMonitor.Hardware.Stress {
 
     private void ResolveCpu(IHardware cpu) {
       CpuPowerLimits? powerLimits = (cpu as GenericCPU)?.PowerLimits;
+      CpuLimits = powerLimits?.Clone();
       if (powerLimits?.TjMax != null)
         CpuTjMax = powerLimits.TjMax.Value - (powerLimits.TccOffset ?? 0);
       foreach (ISensor s in SensorsOf(cpu)) {

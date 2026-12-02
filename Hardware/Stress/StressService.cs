@@ -785,12 +785,79 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       return rows;
     }
 
+    /// <summary>
+    /// The processor's configured limits for the certificate ("PL1 150 W ·
+    /// PL2 225 W · IccMax 307 A", or PPT/TDC/EDC on AMD), or null.
+    /// </summary>
+    internal static string? LimitsText(CpuPowerLimits? limits) {
+      if (limits == null)
+        return null;
+      CultureInfo c = CultureInfo.InvariantCulture;
+      var parts = new List<string>();
+      void Part(string name, float? value, string unit, bool enabled = true) {
+        if (value.HasValue)
+          parts.Add(name + " " + (enabled ? value.Value.ToString("0", c) + " " + unit : Tr("off")));
+      }
+      if (limits.IsAmd) {
+        Part("PPT", limits.PptWatts, "W");
+        Part("TDC", limits.TdcAmps, "A");
+        Part("EDC", limits.EdcAmps, "A");
+      } else {
+        Part("PL1", limits.Pl1Watts, "W", limits.Pl1Enabled);
+        Part("PL2", limits.Pl2Watts, "W", limits.Pl2Enabled);
+        Part("IccMax", limits.CurrentLimitAmps, "A");
+      }
+      return parts.Count > 0 ? string.Join(" · ", parts) : null;
+    }
+
+    /// <summary>
+    /// A note on why the processor's power ended where it did, from its
+    /// average power and its Intel power limits: at the lowest enabled limit
+    /// (at least 90 % of it), or far below every limit (under 80 %) while it
+    /// spent under 5 % of the run at its thermal limit, which means
+    /// something else held it back. Null otherwise, and when the run was
+    /// thermally limited: the thermal note already says that.
+    /// </summary>
+    internal static string? LimitsNote(CpuPowerLimits? limits, double averageWatts, double thermalSeconds, double runSeconds) {
+      if (limits == null || limits.IsAmd || double.IsNaN(averageWatts) || averageWatts <= 0 || runSeconds <= 0)
+        return null;
+      string? lowestName = null;
+      float lowest = float.MaxValue;
+      if (limits.Pl1Watts.HasValue && limits.Pl1Enabled && limits.Pl1Watts.Value > 0 && limits.Pl1Watts.Value < lowest) {
+        lowest = limits.Pl1Watts.Value;
+        lowestName = "PL1";
+      }
+      if (limits.Pl2Watts.HasValue && limits.Pl2Enabled && limits.Pl2Watts.Value > 0 && limits.Pl2Watts.Value < lowest) {
+        lowest = limits.Pl2Watts.Value;
+        lowestName = "PL2";
+      }
+      if (lowestName == null || thermalSeconds >= 0.05 * runSeconds)
+        return null;
+      CultureInfo c = CultureInfo.InvariantCulture;
+      if (averageWatts >= 0.9 * lowest)
+        return TrF("The processor ran at its power limit {0} for most of the run.",
+          lowestName + " " + lowest.ToString("0", c) + " W");
+      if (averageWatts < 0.8 * lowest)
+        return TrF("The processor averaged {0}, well below its power limits ({1}) and its thermal limit: " +
+          "something else held it back, such as a current limit, a turbo ratio limit or another BIOS setting. " +
+          "These are the limits the processor reports; the motherboard can set lower ones that cannot be read here.",
+          averageWatts.ToString("0", c) + " W", LimitsText(limits)!);
+      return null;
+    }
+
     private static StressCertificate BuildCertificate(RunState state, StressSensors? sensors, ThrottleTracker? throttle,
       SystemSnapshot system, string appVersion, DateTime issuedUtc) {
       CultureInfo c = CultureInfo.InvariantCulture;
       StressOptions o = state.Options;
       StressRun run = state.Run;
       var systemPairs = system.ToPairs();
+      // The limits go right after the BIOS that sets them, so the card shows them.
+      string? limitsText = LoadsCpu(o.Kind) ? LimitsText(sensors?.CpuLimits) : null;
+      if (limitsText != null) {
+        int bios = systemPairs.FindIndex(p => p.Key == "BIOS");
+        systemPairs.Insert(bios >= 0 ? bios + 1 : systemPairs.Count,
+          new KeyValuePair<string, string>(Tr("Processor limits"), limitsText));
+      }
       if (!string.IsNullOrEmpty(state.Detail))
         systemPairs.Add(new KeyValuePair<string, string>(Tr("Test load"), state.Detail!));
 
@@ -808,6 +875,14 @@ namespace OpenHardwareMonitor.Hardware.Stress {
       results.AddRange(MeasurementRows(id => state.Get(id).Stats(), LoadsGpu(o.Kind), state.ThroughputUnit));
 
       var notes = new List<string>();
+      // Why the processor's power ended where it did comes first: the card
+      // shows the notes on one line.
+      if (LoadsCpu(o.Kind)) {
+        string? limitsNote = LimitsNote(sensors?.CpuLimits, state.Get("cpu-power").Stats().Average,
+          throttle?.CpuThermalSeconds ?? 0, run.Elapsed.TotalSeconds);
+        if (limitsNote != null)
+          notes.Add(limitsNote);
+      }
       if (throttle != null)
         foreach (var t in throttle.Totals())
           if (t.Seconds >= 5)
