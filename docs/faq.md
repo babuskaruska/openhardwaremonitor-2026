@@ -32,15 +32,23 @@ and clock speeds work without it. AMD support has so far been checked with
 tests, not yet on a real Ryzen PC; reports are welcome.
 
 **Which motherboards are supported?**
-More than 400 boards have their own sensor names, and every board with a
-supported ITE, Nuvoton, Fintek or Winbond chip shows its readings. ASUS boards
-with an embedded controller also show VRM, chipset and water temperatures.
+More than 400 boards are *recognised*: they have their own sensor names, and
+every board with a supported ITE, Nuvoton, Fintek or Winbond chip shows its
+readings. ASUS boards with an embedded controller also show VRM, chipset and
+water temperatures. So far *one* board has been checked on real hardware, a
+Gigabyte B760M GAMING PLUS WIFI DDR4 with the ITE IT8689E; the others come
+from LibreHardwareMonitor's tables and tests. A
+[hardware report](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml)
+from your board helps.
 
 **Can it control fan speed on Windows 11?**
-Yes. It controls motherboard fans through PawnIO, and NVIDIA graphics card
-fans from the RTX 20 series onwards (tested on an RTX 3070), with curves,
-fixed speeds and profiles. Fans always return to automatic control when it
-exits.
+Yes, with curves, fixed speeds and profiles. It has been checked on
+motherboard fans of the ITE IT8689E chip (through PawnIO) and on an NVIDIA
+RTX 3070. Every other motherboard chip, AMD graphics cards and the NZXT Kraken
+are recognised but not yet checked on real hardware: OHM Bench changes them
+only after you turn on **Settings › Fan control › Experimental fan control**,
+and marks them *experimental* on the Fans page. Fans always return to
+automatic control when it exits.
 
 **Can it control RGB lighting?**
 Yes, through OpenRGB's SDK server. Start OpenRGB and its SDK server, then turn
@@ -70,8 +78,31 @@ improvement is shown and later weeks are compared with the new state. See
 **Is it free?**
 Yes. It is open source under the Mozilla Public License 2.0, with no ads,
 accounts or telemetry. On its own it connects only to GitHub, once a day, to
-check for updates. It also connects to OpenRGB on this PC once you turn
-lighting on, and to your MQTT broker once you turn MQTT on.
+check for updates. Everything else it can contact is listed below.
+
+## What it connects to
+
+Every connection OHM Bench can make, and when. **Settings › Trust and
+privacy** shows which of them are on right now. None of them sends sensor
+readings, the computer's name or an identifier unless the table says so.
+
+| Service | When | What is sent |
+|---|---|---|
+| **GitHub** (api.github.com), update check | Once a day while **Check for updates** is on (the default) | A request for the latest release, with the program's name and version |
+| **GitHub** (release downloads) | When you install an update, or by itself if you turned on automatic installing (off by default) | A download request |
+| **Elering** (Estonia, Latvia, Lithuania, Finland) or **Energy-Charts** (other European zones) | Only while the electricity price is set to the exchange price: about once an hour, every 15 minutes while tomorrow's prices are not out yet | The price zone and the dates |
+| **Energy-Charts** (CO₂ intensity) | Only if you choose hourly grid CO₂ values: about once an hour | Your country only |
+| **GitHub** (namazso/PawnIO.Modules) | Only when you set up full sensor access and agree to download PawnIO's modules | A download request |
+| **winget** (Microsoft's package source, which downloads PawnIO's installer) | Only when you choose to install PawnIO from OHM Bench | Whatever winget sends; it runs with your normal rights. Without winget, the PawnIO website opens in your browser instead |
+| **ntfy** (ntfy.sh or your own server), **Discord**, **Home Assistant** or a **webhook** | Only when you set one up: when an alert fires, when you send a test, and daily or weekly if you turned the summary on | The alert or summary text; the computer's name only if you turned that on |
+| **Your MQTT broker** | Only while MQTT is on | Sensor values, every 10 seconds unless you set another interval; the topics use the computer's name unless you set another id |
+| **Other PCs on your network** | A small announcement every 15 seconds while remote access is on and you allow this PC to be found; listening only while the PCs page is open; requests every few seconds to PCs you added | The name you chose for this PC (or a generic one, never the Windows name), the web server port and a random id; never the pairing code |
+| **Your browser and tools** (the web server) | Only while the web server is on: this PC only, or your network if you allow it | Readings, to whoever has the pairing code |
+| **OpenRGB** and **RTSS** | Only while lighting or the RTSS overlay is on | Nothing leaves the PC: both run on this computer |
+
+Links such as **Report a problem**, the releases page or the PawnIO website
+open in your own browser, and only when you click them. Report a problem and
+Export for AI only write files; they leave the PC only if you send them.
 
 ## Why the original was flagged as malware
 

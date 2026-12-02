@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OHM Bench: free hardware monitor for Windows</title>
-<meta name="description" content="Free, open-source hardware monitor for Windows 10 and 11: temperatures, fan control, game FPS and 1% lows, stability tests and what your PC costs to run. No WinRing0 driver, no telemetry.">
+<meta name="description" content="Free, open-source hardware monitor for Windows 10 and 11, in public beta: cooling health over months and what your PC costs to run, with temperatures, fan control, game FPS and stability tests. No telemetry.">
 <meta property="og:title" content="OHM Bench: free hardware monitor for Windows">
-<meta property="og:description" content="Temperatures, fan control, game FPS, stability tests and energy cost in one free program. No WinRing0, no telemetry.">
+<meta property="og:description" content="Cooling health, energy cost, temperatures, fan control, game FPS and stability tests in one free program. Public beta, no telemetry.">
 <meta property="og:image" content="https://babuskaruska.github.io/openhardwaremonitor-2026/images/social.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
@@ -88,29 +88,46 @@
 
   <header class="hero">
     <h1>Know what your PC is doing.</h1>
-    <p class="lead">A free, open-source hardware monitor for Windows 10 and 11. Temperatures, fan control, game FPS, stability tests and what your PC costs to run, without the WinRing0 driver.</p>
+    <p class="lead">A free, open-source hardware monitor for Windows 10 and 11. It tells you when your cooling is getting worse and what your PC costs to run, with temperatures, fan control, game FPS and stability tests in the same program.</p>
     <div class="buttons">
       <a class="btn primary" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe">Download for Windows <small>installer</small></a>
       <a class="btn" href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OpenHardwareMonitor.exe">Single .exe <small>no install</small></a>
       <a class="btn" href="https://github.com/babuskaruska/openhardwaremonitor-2026">View on GitHub</a>
     </div>
-    <p class="fine">Windows 10 and 11, 64-bit &middot; MPL 2.0 &middot; no ads, no account, no telemetry</p>
+    <p class="fine"><strong>Public beta</strong>: written by one person and checked on one PC so far (<a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/verification.md">what was checked</a>) &middot; Windows 10 and 11, 64-bit &middot; MPL 2.0 &middot; no ads, no account, no telemetry</p>
     <div class="shot"><img src="images/overview.png" alt="OHM Bench overview page with processor, graphics card, memory, drive and network readings" width="1120" height="880"></div>
   </header>
 
   <div class="pillars">
-    <div class="pillar"><h3>No risky driver</h3><p>The original Open Hardware Monitor shipped WinRing0, which antivirus now flags. OHM Bench needs no driver for the basics and uses the signed PawnIO driver for the rest.</p></div>
     <div class="pillar"><h3>One program</h3><p>Monitoring, fan curves, FPS and 1&nbsp;% lows, stress tests, energy cost and long-term history, instead of five tools that each do one thing.</p></div>
-    <div class="pillar"><h3>Honest numbers</h3><p>Estimated readings are marked, stress tests check every result, and the verification page lists what was tested on real hardware and what was not.</p></div>
+    <div class="pillar"><h3>Honest numbers</h3><p>Estimated readings are marked, stress tests check every result, and the <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/verification.md">verification page</a> lists what was tested on real hardware and what was not.</p></div>
+    <div class="pillar"><h3>No risky driver</h3><p>The original Open Hardware Monitor shipped WinRing0, which antivirus now flags. OHM Bench needs no driver for the basics and uses the signed PawnIO driver for the rest.</p></div>
   </div>
 </div>
 
 <section id="features" class="wrap">
   <div class="row">
     <div class="text">
+      <h2>Health over months, not minutes</h2>
+      <p>Cooling health learns how warm each part runs on your PC and says when the same work later runs clearly warmer, the usual sign of dust, drying paste or a failing fan. So far it has been tested with simulated months of data, not yet on a PC that really got worse.</p>
+      <p>Also SSD wear forecasts, a throttling log, a year of sensor history and a timeline of BIOS, driver and hardware changes.</p>
+    </div>
+    <figure><img src="images/health.png" alt="Health page with cooling verdicts and trends" loading="lazy"><figcaption style="font-size:13px;color:var(--muted);padding:8px 12px;background:var(--panel)">Sample data</figcaption></figure>
+  </div>
+  <div class="row flip">
+    <div class="text">
+      <h2>What it costs to run</h2>
+      <p>Power from the wall split into parts, kWh per day and month, and the cost with a fixed price, day and night rates or Nord Pool exchange prices. The wall power is estimated from the parts' sensors unless your power supply measures it.</p>
+      <p>Plus a rough CO&#8322; estimate from that power draw and your country's grid average.</p>
+    </div>
+    <figure><img src="images/energy.png" alt="Energy page with power, cost and history" loading="lazy"></figure>
+  </div>
+  <div class="row">
+    <div class="text">
       <h2>Fan control that hands back</h2>
       <p>Fixed speeds, curves from one or several sensors, Silent, Balanced and Performance profiles, and a tuner that finds the quietest curve that still keeps temperatures in check.</p>
       <p>If OHM Bench closes or a sensor stops reading, the fans go back to the motherboard and graphics card.</p>
+      <p>Checked on the ITE IT8689E motherboard chip and an NVIDIA RTX 3070. Other chips and AMD cards are experimental: OHM Bench leaves them alone until you allow it in Settings.</p>
     </div>
     <figure><img src="images/fans.png" alt="Fans page with curves and live fan speeds" loading="lazy"><figcaption style="font-size:13px;color:var(--muted);padding:8px 12px;background:var(--panel)">Sample data</figcaption></figure>
   </div>
@@ -124,25 +141,11 @@
   </div>
   <div class="row">
     <div class="text">
-      <h2>Stability tests that check the results</h2>
+      <h2>Stability tests that check the results (experimental)</h2>
       <p>Processor, single cores, memory, graphics card and power. Every calculation is verified, so an unstable overclock shows up as an error rather than as a hot chip.</p>
-      <p>A passed run gets a certificate you can share.</p>
+      <p>A passed run gets a certificate you can share. The tests have not yet caught a real fault, so for now they and their certificates say experimental.</p>
     </div>
     <figure><img src="images/test.png" alt="Test page with stability tests and earlier results" loading="lazy"><figcaption style="font-size:13px;color:var(--muted);padding:8px 12px;background:var(--panel)">Sample data</figcaption></figure>
-  </div>
-  <div class="row flip">
-    <div class="text">
-      <h2>What it costs to run</h2>
-      <p>Power from the wall split into parts, kWh per day and month, and the cost with a fixed price, day and night rates or Nord Pool exchange prices. Plus a CO&#8322; estimate.</p>
-    </div>
-    <figure><img src="images/energy.png" alt="Energy page with power, cost and history" loading="lazy"></figure>
-  </div>
-  <div class="row">
-    <div class="text">
-      <h2>Health over months, not minutes</h2>
-      <p>Cooling health that notices dust and drying paste, SSD wear forecasts, a throttling log, a year of sensor history and a timeline of BIOS, driver and hardware changes.</p>
-    </div>
-    <figure><img src="images/health.png" alt="Health page with cooling verdicts and trends" loading="lazy"><figcaption style="font-size:13px;color:var(--muted);padding:8px 12px;background:var(--panel)">Sample data</figcaption></figure>
   </div>
   <div class="row flip">
     <div class="text">
@@ -150,7 +153,7 @@
       <ul>
         <li>Intel and AMD Ryzen processors, including P-cores and E-cores</li>
         <li>NVIDIA, AMD Radeon and Intel graphics cards</li>
-        <li>Fans and voltages on 400+ motherboards, NVMe health</li>
+        <li>Fans and voltages recognised on 400+ motherboards (one checked on real hardware so far), NVMe health</li>
         <li>Desktop widgets, a sensor panel, a web page for your phone</li>
         <li>Prometheus, MQTT, Home Assistant and the RTSS overlay</li>
       </ul>
@@ -182,7 +185,8 @@ scoop install ohmbench</code></div>
     <div><dt>Does it work with AMD Ryzen?</dt><dd>Zen 1 to Zen 5 are supported and covered by tests, but not yet confirmed on a real Ryzen PC. Reports are very welcome.</dd></div>
     <div><dt>Smart App Control blocked it. Is it a virus?</dt><dd>No. Smart App Control blocks every program that is not code-signed and not yet known to Microsoft, with no way to run it anyway. Code signing is being set up; until then, wait for a signed release or turn Smart App Control off in Windows Security.</dd></div>
     <div><dt>Why is the file 135 MB?</dt><dd>The .NET runtime is built into it, so there is nothing else to install.</dd></div>
-    <div><dt>Does it send anything anywhere?</dt><dd>No. On its own it only checks GitHub for a new version once a day, and that can be turned off.</dd></div>
+    <div><dt>Does it send anything anywhere?</dt><dd>On its own it only checks GitHub for a new version once a day, and that can be turned off. Everything else (exchange prices, CO&#8322; values, phone notifications, MQTT and the rest) happens only after you turn it on; the <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/blob/master/docs/faq.md#what-it-connects-to">full list</a> says what is sent and when.</dd></div>
+    <div><dt>Can it control my fans?</dt><dd>Yes, checked on the ITE IT8689E motherboard chip and an NVIDIA RTX 3070. Other motherboard chips and AMD cards are recognised but not yet checked, so OHM Bench changes them only after you turn on Experimental fan control in Settings.</dd></div>
     <div><dt>How is it related to Open Hardware Monitor?</dt><dd>It is a fork of Open Hardware Monitor 0.9.6, which stopped in 2020. Much of the newer hardware support comes from LibreHardwareMonitor.</dd></div>
     <div><dt>Something reads wrong.</dt><dd>Use Report a problem in the &ctdot; menu, or <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/issues">open an issue</a> on GitHub.</dd></div>
   </dl>

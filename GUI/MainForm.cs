@@ -68,7 +68,8 @@ namespace OpenHardwareMonitor.GUI {
     public MainForm() {      
       InitializeComponent();
       // The version in the title bar too, so it shows in Alt+Tab and the taskbar preview.
-      Text = "OHM Bench " + Modern.NavigationBar.ShortVersion(Application.ProductVersion);
+      // "public beta": made by one person and checked on one PC so far (ROADMAP, 1.1.3).
+      Text = "OHM Bench " + Modern.NavigationBar.ShortVersion(Application.ProductVersion) + " " + Tr("public beta");
 
       // check if the OpenHardwareMonitorLib assembly has the correct version
       if (Assembly.GetAssembly(typeof(Computer)).GetName().Version !=

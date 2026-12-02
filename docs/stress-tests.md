@@ -3,6 +3,12 @@
 How the Test page's engine (`Hardware/Stress`) works, so its results can be
 trusted and compared.
 
+**Experimental.** So far the stability tests have only been run on a healthy
+PC: no run has yet caught a real fault, such as an unstable overclock or a bad
+memory module. Until one has, the Test page and every new certificate (its
+data, page and image) say *experimental*. Certificates written by 1.1.2 and
+earlier have no mark and still verify.
+
 ## Stability tests
 
 Every test checks results, not only heat. A wrong result means the system

@@ -126,7 +126,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
         insights.Add(new Insight(Tr("Emissions this month, estimate"),
           new MoneyParts("≈" + EnergyText.Space, mass.Substring(0, space), mass.Substring(space + 1) + EnergyText.Space + "CO₂"),
           TrF("Like driving {0} in a typical car.", Co2Format.Kilometres(Co2Report.CarKilometres(co2.ThisMonth), c)) + " " +
-          Co2Format.Basis(co2, c) + "."));
+          Co2Format.Basis(co2, c) + ". " +
+          Tr("The power draw it starts from is itself an estimate, unless the power supply measures it.")));
       }
       if (insights.Count < 6 && r.Today != null && r.Today.PeakWatts > 0 && r.Today.CoveredHours > 0.25) {
         insights.Add(new Insight(Tr("Peak today"), new MoneyParts("", EnergyText.WattsNumber(r.Today.PeakWatts), "W"),

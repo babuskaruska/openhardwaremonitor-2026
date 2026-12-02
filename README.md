@@ -3,8 +3,8 @@
 <h1 align="center">OHM Bench</h1>
 
 <p align="center">
-  <b>Free, open-source hardware monitor for Windows 10 and 11.</b><br>
-  Temperatures, power and fans, game FPS, stability tests and what your PC costs to run, in one program with no WinRing0 driver.
+  <b>Free, open-source hardware monitor for Windows 10 and 11. Public beta.</b><br>
+  Tells you when your cooling is getting worse and what your PC costs to run, with temperatures, fans, game FPS and stability tests in the same program.
 </p>
 
 <p align="center">
@@ -40,15 +40,24 @@ OHM Bench is a modernised fork of [Open Hardware Monitor](https://openhardwaremo
 until version 1.0.1; the program file is still `OpenHardwareMonitor.exe`, and
 settings carry over ([why the name changed](docs/naming.md)).
 
+**Status: public beta.** OHM Bench is written by one person and has been
+checked on one PC so far (see [Tested on](#tested-on)). Every feature has a
+status in the [verification list](docs/verification.md): checked on real
+hardware, covered by tests only, or experimental. Fan control on hardware other
+than the ITE IT8689E and NVIDIA graphics cards, and the stability tests, are
+experimental. [Hardware reports](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml)
+from other PCs are the most useful help right now.
+
 ## Highlights
 
-- **Every sensor that matters**: Intel and AMD Ryzen CPUs (hybrid P-cores and E-cores, power limits), NVIDIA, AMD Radeon and Intel GPUs, fans and voltages on 400+ motherboards, memory, NVMe health, network and batteries.
-- **No risky driver**: nothing to install for the basics; full sensor access through the signed PawnIO driver when you want it.
-- **Fan control**: fixed speeds, curves from one or several sensors, profiles and a curve tuner, with a fail-safe that hands fans back to the hardware.
+- **Cooling health**: learns how warm each part runs on your PC and says when the same work later runs clearly warmer, the usual sign of dust, drying paste or a failing fan. Tested with simulated months of data; it has not yet watched a real PC get worse.
+- **Energy and cost**: what the PC draws from the wall, kWh and cost with fixed, day/night or Nord Pool exchange prices, and a rough CO₂ estimate. The wall power is estimated from the parts' sensors unless the power supply measures it.
+- **Health over time**: SSD wear forecasts, a throttling log, a year of sensor history and a timeline of BIOS, driver and hardware changes.
+- **Sensors**: Intel and AMD Ryzen CPUs (hybrid P-cores and E-cores, power limits), NVIDIA, AMD Radeon and Intel GPUs, memory, NVMe health, network and batteries. Motherboard sensors are recognised on more than 400 boards; one of them (a Gigabyte B760M) has been checked on real hardware so far.
+- **Fan control**: fixed speeds, curves from one or several sensors, profiles and a curve tuner, with a fail-safe that hands fans back to the hardware. Checked on the ITE IT8689E and NVIDIA cards; on other hardware it is experimental and off until you allow it.
 - **Game lab**: frame rate, frame times and 1 % lows for every game session, measured the PresentMon way without injecting anything.
-- **Stability tests**: processor, single cores, memory, graphics card and power, with every result checked and a certificate for a passed run.
-- **Energy and cost**: what the PC draws from the wall, kWh and cost with fixed, day/night or Nord Pool exchange prices, and a CO₂ estimate.
-- **Health over time**: cooling health, SSD wear forecasts, a throttling log, a year of sensor history and a timeline of BIOS, driver and hardware changes.
+- **Stability tests** (experimental): processor, single cores, memory, graphics card and power, with every result checked and a certificate for a passed run. No run has yet caught a real fault, so the certificates say *experimental*.
+- **No risky driver**: nothing to install for the basics; full sensor access through the signed PawnIO driver when you want it.
 - **On every screen**: desktop widgets, a sensor panel for a second screen, a web dashboard for your phone, alerts and phone notifications.
 
 ## Quick start
@@ -86,11 +95,11 @@ output. Details in [Questions, safety and sensor access](docs/faq.md).
 
 **Why is my CPU temperature missing?** Windows only lets programs read it through a driver. Set up full sensor access under **Settings › Hardware access**.
 
-**Can it control my fans?** Yes: motherboard fans with full sensor access, and NVIDIA graphics card fans from the RTX 20 series on. Fans go back to automatic control whenever OHM Bench exits.
+**Can it control my fans?** Yes, checked on a board with the ITE IT8689E chip (with full sensor access) and on an NVIDIA RTX 3070. Other motherboard chips and AMD graphics cards are recognised but not yet checked on real hardware, so OHM Bench changes them only after you turn on **Experimental fan control** in Settings. Fans go back to automatic control whenever OHM Bench exits.
 
 **Does it support AMD Ryzen?** Yes, Zen 1 to Zen 5. AMD support is covered by tests but not yet confirmed on a real Ryzen PC; [reports are welcome](https://github.com/babuskaruska/openhardwaremonitor-2026/issues/new?template=hardware-report.yml).
 
-**Is it free?** Yes, open source under the Mozilla Public License 2.0, with no ads, accounts or telemetry. On its own it only checks GitHub for updates once a day.
+**Is it free?** Yes, open source under the Mozilla Public License 2.0, with no ads, accounts or telemetry. On its own it only checks GitHub for updates once a day; everything else it can contact, and when, is [listed in the FAQ](docs/faq.md#what-it-connects-to).
 
 **Smart App Control blocked it. Is it a virus?** No: Smart App Control blocks every program that is not code-signed and not yet known to Microsoft, and unlike SmartScreen it has no "run anyway". Code signing is being set up. Until then, either wait for a signed release or turn Smart App Control off in Windows Security (on some Windows versions it cannot be turned back on without resetting Windows).
 
@@ -113,7 +122,7 @@ output. Details in [Questions, safety and sensor access](docs/faq.md).
 An Intel Core i7-14700KF, NVIDIA GeForce RTX 3070, Samsung 990 PRO and DDR4
 memory on a Gigabyte B760M GAMING PLUS WIFI DDR4 board with Windows 11. Fan
 control, a 30-minute stability run, game sessions, backup and restore, safe mode
-and phone notifications were run on that PC; 2,887 automated tests cover the
+and phone notifications were run on that PC; 2,974 automated tests cover the
 rest. The [verification status](docs/verification.md) lists every item.
 
 ## Building

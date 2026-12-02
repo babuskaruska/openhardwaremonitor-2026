@@ -77,7 +77,10 @@ graphics, power) and the quick benchmarks were run on the same PC.
   W83667HG, W83667HG-B, W83687THF.
 - **ASUS ATK0110** (older ASUS boards, through ACPI).
 - Board-specific labels and voltage scaling for more than 400 boards from
-  ASRock, ASUS, Biostar, EVGA, Gigabyte, MSI and others.
+  ASRock, ASUS, Biostar, EVGA, Gigabyte, MSI and others. These boards are
+  recognised; only the Gigabyte B760M GAMING PLUS WIFI DDR4 has been checked
+  on real hardware so far. Fan control on every chip but the ITE IT8689E is
+  experimental and needs **Experimental fan control** in Settings.
 
 ### Embedded controllers
 

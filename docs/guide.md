@@ -84,6 +84,14 @@ automatic control at once, and saved fixed speeds, curves, profiles and
 detection are not applied, even after a restart. Your settings are kept;
 turning the switch on applies the active profile again.
 
+**Experimental fan control.** Fan control has been checked on real hardware
+only on the ITE IT8689E motherboard chip and NVIDIA graphics cards. Fans on any
+other chip, AMD graphics cards and the NZXT Kraken are marked *experimental* on
+the Fans page and stay on automatic until you turn on **Settings › Fan control ›
+Experimental fan control** (it asks first). A wrong register on an unchecked
+chip could stop a fan or hold it at one speed, so watch the speeds after each
+change. Turning the setting off hands those fans back to automatic at once.
+
 **Detect and calibrate.** OHM Bench can find out which speed
 sensor belongs to which fan output and how slowly each motherboard fan can
 turn. It asks first, because fan speeds change for a short time:
@@ -461,7 +469,10 @@ in the data folder. Nothing leaves the PC; Settings turns each off.
 *The Test page with simulated data: a core-by-core run that found an unstable P-core.*
 
 The **Test** page (Ctrl+6) checks whether your PC is stable, the way an
-overclocker or a repair shop would:
+overclocker or a repair shop would. The stability tests are *experimental*:
+so far they have only passed on a healthy PC and have not yet caught a real
+fault, and their certificates say so.
+
 
 - **Processor**: every core runs verified math with the widest instructions
   it has (AVX2 or AVX-512), at Small, Medium or Extreme intensity.

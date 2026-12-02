@@ -34,9 +34,10 @@ Everything OHM Bench does, what changed since the original 0.9.6, and how light 
 - **Memory**: each module's maker, size, type (DDR4/DDR5), speed, rank and
   voltage from SMBIOS, plus DDR4/DDR5 **module temperatures and SPD timings**
   over SMBus.
-- **Motherboards**: Super I/O fans, voltages and temperatures for **more than
-  400 boards** from ASUS, MSI, Gigabyte, ASRock, EVGA, Biostar and others, with
-  ITE, Nuvoton, Fintek and Winbond chips. **ASUS embedded controller** sensors
+- **Motherboards**: Super I/O fans, voltages and temperatures recognised on
+  **more than 400 boards** from ASUS, MSI, Gigabyte, ASRock, EVGA, Biostar and
+  others, with ITE, Nuvoton, Fintek and Winbond chips (one board checked on
+  real hardware so far; see [verification](verification.md)). **ASUS embedded controller** sensors
   (VRM, chipset, T_Sensor, water temperature and flow) and the Gigabyte second
   fan controller.
 - **NVMe and SATA drives**: temperature, remaining life, spare capacity, data
@@ -49,7 +50,9 @@ Everything OHM Bench does, what changed since the original 0.9.6, and how light 
   MEG Ai1300P.
 
 **Control**
-- **Fan control** for motherboard and NVIDIA fans:
+- **Fan control** for motherboard and NVIDIA fans (checked on the ITE IT8689E
+  and an RTX 3070; other chips, AMD cards and the NZXT Kraken are experimental
+  and need **Experimental fan control** in Settings):
   - Automatic, Fixed speed or a temperature **curve**;
   - Silent, Balanced and Performance profiles;
   - automatic fan detection and calibration, and a fail-safe;
@@ -86,7 +89,8 @@ Everything OHM Bench does, what changed since the original 0.9.6, and how light 
   an undervolt or Curve Optimizer offset), memory, graphics card and power
   (processor and graphics card together). Every result is checked, safety
   limits stop a run by themselves, and Windows hardware errors (WHEA) are
-  counted. See [Stability tests and benchmarks](guide.md#stability-tests-and-benchmarks).
+  counted. The tests and their certificates are marked *experimental* until a
+  run has caught a real fault. See [Stability tests and benchmarks](guide.md#stability-tests-and-benchmarks).
 - **Certificates** for passed 30- and 60-minute runs, as an image and a web
   page with a checksum, and a **test history** with the BIOS version and
   memory speed of every run.

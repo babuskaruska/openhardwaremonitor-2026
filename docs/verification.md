@@ -93,6 +93,7 @@ was tested with no driver installed:
 | Long sensor history (storage format, crash recovery, pruning), timeline, What changed and Unusual lately | ✅ unit tests and off-screen renders; the test PC's BIOS, microcode, graphics driver and drives were read for the timeline; ⚠️ not yet run for weeks on real hardware |
 | PC doctor: crashes and restarts, power supply telemetry and rails, BIOS and driver changes | ✅ unit tests and off-screen renders; the test PC's real history read from the Windows logs (10 unexpected restarts and a blue screen since September 2026); ⚠️ no USB power supply tested |
 | Multi-sensor fan curves and the curve tuner | ✅ unit tests with simulated fans and temperatures, off-screen renders; on real fans: the tuner stepped the CPU fan from 100 % to 0 % (1,480 → 375 RPM) under its test load and proposed a curve, and a CPU-and-GPU curve with ramps drove the CPU fan through a 30-minute run (requires administrator); ⚠️ the test load (about 60 W on this processor) was too light for the tuner to find a real limit |
+| Cooling health: learning how warm each part runs, and Watch or Worse when the same work runs warmer later (dust, paste, a failing fan) | ✅ unit tests and simulations over months of data; ⚠️ not yet seen on a real PC whose cooling got worse |
 | Cooling efficiency score and thermal map | ✅ unit tests and off-screen renders; ⚠️ reference ranges not yet checked against real PCs |
 | Desktop widgets (and the move from the gadget), sensor panel and panel designer | ✅ unit tests, off-screen renders and an off-screen designer run; on screen: a widget shown from the menu and dragged on the desktop, the sensor panel opened in a window; ⚠️ click-through, several monitors and a real second screen not yet tried |
 | Overview layout editor, display profiles, four styles and seven accents | ✅ unit tests and off-screen renders in every style, light and dark, at 760, 1120 and 1600 pixels; a module dragged with the mouse on screen, and Reset |
@@ -102,7 +103,7 @@ was tested with no driver installed:
 
 "Verified" means it was run on the test PC above; "off-screen" means the page
 was rendered by a test harness without opening a window; "unit tests" means
-automated tests only (2,887 tests in `tests/OpenHardwareMonitor.Tests`, all
+automated tests only (2,974 tests in `tests/OpenHardwareMonitor.Tests`, all
 passing). What comes next is in the [roadmap](../ROADMAP.md).
 
 Reports from other hardware are welcome. Please include the output of
