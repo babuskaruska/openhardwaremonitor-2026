@@ -23,10 +23,9 @@ namespace OpenHardwareMonitor.Tests {
   /// Tests that make real junctions and hard links and start processes for
   /// it. Run beside the rest, they made the allocation tests
   /// (GC.GetAllocatedBytesForCurrentThread == 0) fail now and then, a
-  /// different one each time: in 2026-12 most full runs failed with them in
-  /// parallel and none of six without them. Run on their own, one run in
-  /// four still failed, so this only makes it rarer; the cause is not known
-  /// yet (private/HANDOFF.md).
+  /// different one each time. They only changed the timing: the cause was
+  /// JIT tiering during the measured loops, now off for the tests (see the
+  /// test project file). Running these on their own still costs nothing.
   /// </summary>
   [CollectionDefinition(Name, DisableParallelization = true)]
   public sealed class LinkTestsCollection {

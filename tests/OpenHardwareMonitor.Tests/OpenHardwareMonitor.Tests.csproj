@@ -11,6 +11,17 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <Nullable>enable</Nullable>
+    <!--
+      The allocation tests (GC.GetAllocatedBytesForCurrentThread == 0) failed
+      now and then in full runs, a different one each time: when a method is
+      promoted to the next JIT tier during the measured loop, the runtime
+      loads types on that thread, which counts as allocation. When that
+      happens depends on what the other tests are doing. In 2026-12 runs
+      with tiered compilation off had no such failure; with it on, two
+      tests failed in each run. Code is then compiled fully optimised at
+      once, as the application's tick paths run after warm-up anyway.
+    -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
   <ItemGroup>
