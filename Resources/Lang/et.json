@@ -165,7 +165,7 @@
     "Open folder": "Ava kaust",
     "appdata location files portable usb": "appdata asukoht failid kaasaskantav portable usb",
     "Portable mode": "Kaasaskantav režiim",
-    "Keeps settings and data in a Data folder next to OpenHardwareMonitor.exe, for example on a USB stick. Your data is copied there; the current folder is left as it is.": "Hoiab seadeid ja andmeid kaustas Data faili OpenHardwareMonitor.exe kõrval, näiteks USB-mälupulgal. Sinu andmed kopeeritakse sinna; praegune kaust jääb nii, nagu on.",
+    "Keeps settings and data in a Data folder next to OHMBench.exe, for example on a USB stick. Your data is copied there; the current folder is left as it is.": "Hoiab seadeid ja andmeid kaustas Data faili OHMBench.exe kõrval, näiteks USB-mälupulgal. Sinu andmed kopeeritakse sinna; praegune kaust jääb nii, nagu on.",
     "Make portable…": "Muuda kaasaskantavaks…",
     "portable usb stick copy move data folder": "kaasaskantav portable usb mälupulk kopeeri teisalda andmekaust",
     "Crash reports": "Krahhiaruanded",

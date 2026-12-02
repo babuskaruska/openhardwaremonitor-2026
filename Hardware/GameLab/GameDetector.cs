@@ -89,8 +89,8 @@ namespace OpenHardwareMonitor.Hardware.GameLab {
       // calls, slides, remote desktops and virtual machines
       "Discord.exe", "Teams.exe", "ms-teams.exe", "Zoom.exe", "POWERPNT.EXE", "mstsc.exe", "msrdc.exe",
       "vmconnect.exe", "VirtualBoxVM.exe", "vmware-vmx.exe", "vmware.exe", "parsecd.exe", "Moonlight.exe",
-      // OHM Bench
-      "OpenHardwareMonitor.exe"
+      // OHM Bench (OpenHardwareMonitor.exe up to 1.1.2)
+      "OHMBench.exe", "OpenHardwareMonitor.exe"
     };
 
     private readonly int ownProcessId;

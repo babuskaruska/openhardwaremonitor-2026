@@ -16,7 +16,7 @@ The folder layout matches the
 [winget-pkgs](https://github.com/microsoft/winget-pkgs) repository, so a
 version folder can be copied there unchanged.
 
-The package installs `OpenHardwareMonitor.exe` from the GitHub release as a
+The package installs `OHMBench.exe` (`OpenHardwareMonitor.exe` up to 1.1.2) from the GitHub release as a
 *portable* app: winget copies the executable and adds the command
 `ohmbench` to the path. There is no installer, and uninstalling
 removes the file. Settings, logs and crash reports in
@@ -36,7 +36,7 @@ this folder:
 ```
 
 The script downloads that release's `SHA256SUMS.txt` (not the executable),
-takes the hash of `OpenHardwareMonitor.exe` and writes it into the manifest.
+takes the hash of `OHMBench.exe` and writes it into the manifest.
 For a new version, for example `-Version 1.1.2`, it copies the newest
 existing version folder and updates the version, download URL, hash and
 release notes link. Check the description and tags by hand if the release

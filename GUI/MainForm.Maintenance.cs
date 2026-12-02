@@ -283,8 +283,7 @@ namespace OpenHardwareMonitor.GUI {
     private static string? InstallableExecutable {
       get {
         string? path = Environment.ProcessPath;
-        return path != null && string.Equals(Path.GetFileName(path),
-          UpdateInstaller.ExecutableName, StringComparison.OrdinalIgnoreCase) ? path : null;
+        return UpdateInstaller.IsPublishedExecutable(path) ? path : null;
       }
     }
 

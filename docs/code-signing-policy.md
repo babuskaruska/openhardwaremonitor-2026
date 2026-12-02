@@ -9,7 +9,7 @@ installer are not Authenticode-signed (see [Signing OHM Bench releases](code-sig
 
 Only files built by this repository's release workflow
 ([.github/workflows/build.yml](../.github/workflows/build.yml)) from the
-public source at the tagged commit: `OpenHardwareMonitor.exe` and
+public source at the tagged commit: `OHMBench.exe` and
 `OHM-Bench-Setup.exe`. Every signing request is approved by hand. Nothing
 built outside GitHub Actions is signed, and no third-party binaries are
 signed as ours.

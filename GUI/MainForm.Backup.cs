@@ -78,7 +78,7 @@ namespace OpenHardwareMonitor.GUI {
       folder.AddButton("Data folder", null, "Open folder", () => OpenFolder(AppDataPaths.Root),
         describe: DescribeDataFolder);
       folder.KeywordsForLastRow("appdata location files portable usb");
-      folder.AddButton("Portable mode", "Keeps settings and data in a Data folder next to OpenHardwareMonitor.exe, " +
+      folder.AddButton("Portable mode", "Keeps settings and data in a Data folder next to OHMBench.exe, " +
         "for example on a USB stick. Your data is copied there; the current folder is left as it is.",
         "Make portable…", MakePortable);
       folder.ShowLastRowWhen(() => AppDataPaths.Mode == DataFolderMode.Standard);

@@ -3,9 +3,9 @@ OHM Bench 1.1.2 adds new ways to install it. The application itself is the same 
 ## Download
 
 - **OHM-Bench-Setup.exe**: the new installer. Installs for the current user without administrator rights (or for all users if you choose), adds a Start menu entry and an uninstaller. Settings and history are kept on uninstall.
-- **OpenHardwareMonitor.exe**: the single self-contained file, as before. Nothing to install.
-- **OpenHardwareMonitor-win-x64.zip**: the same executable with its licence files.
-- **OpenHardwareMonitor-win-arm64-experimental.zip**: Windows on ARM. Untested.
+- **OHMBench.exe**: the single self-contained file (called OpenHardwareMonitor.exe up to 1.1.2). Nothing to install.
+- **OHMBench-win-x64.zip**: the same executable with its licence files.
+- **OHMBench-win-arm64-experimental.zip**: Windows on ARM. Untested.
 - **SHA256SUMS.txt** and **SHA256SUMS.txt.sig**: checksums and their signature (ECDSA P-256, see docs/code-signing.md).
 
 Neither file is code-signed yet, so SmartScreen may ask: choose **More info**, then **Run anyway**. Smart App Control, if it is on, blocks unsigned programs with no way around it; code signing is being set up.

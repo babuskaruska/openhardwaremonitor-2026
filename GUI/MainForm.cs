@@ -520,8 +520,10 @@ namespace OpenHardwareMonitor.GUI {
       try {
         Directory.CreateDirectory(directory);
         if (!File.Exists(path)) {
-          string legacy = Path.ChangeExtension(Application.ExecutablePath,
-            ".config");
+          // Versions before 0.12 kept it next to the program, which was
+          // called OpenHardwareMonitor.exe then.
+          string legacy = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath) ?? "",
+            "OpenHardwareMonitor.config");
           if (File.Exists(legacy)) {
             Hardware.Maintenance.DataPathGuard.Check(path);
             File.Copy(legacy, path);

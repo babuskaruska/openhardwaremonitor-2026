@@ -75,14 +75,14 @@ namespace OpenHardwareMonitor.Tests {
       return _ => {
         Interlocked.Increment(ref checksumRequests);
         return Task.FromResult(Sha(Encoding.ASCII.GetBytes("the setup")) + "  OHM-Bench-Setup.exe\n" +
-          Sha(listed) + "  OpenHardwareMonitor.exe\n");
+          Sha(listed) + "  OHMBench.exe\n");
       };
     }
 
     private ProtectedCopy Copy(Func<CancellationToken, Task<string>>? list = null,
       Func<string, bool>? isProtected = null) {
       return new ProtectedCopy(protectedFolder, list ?? SignedList(runningBytes),
-        "OpenHardwareMonitor.exe", isProtected ?? (_ => true));
+        "OHMBench.exe", isProtected ?? (_ => true));
     }
 
     private ElevatedStartup Startup(FakeStore store, ProtectedCopy? copy = null, bool isTestCopy = false,
@@ -94,7 +94,7 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     private string ProtectedExe {
-      get { return Path.Combine(protectedFolder, "OpenHardwareMonitor.exe"); }
+      get { return Path.Combine(protectedFolder, "OHMBench.exe"); }
     }
 
     // ---- where the task points --------------------------------------------------------
@@ -388,11 +388,11 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public void EachArchitectureHasItsOwnChecksumLine() {
-      Assert.Equal("OpenHardwareMonitor.exe", ProtectedCopy.ChecksumNameFor(Architecture.X64));
+      Assert.Equal("OHMBench.exe", ProtectedCopy.ChecksumNameFor(Architecture.X64));
       // The ARM64 executable is only inside its zip; its line names it apart,
-      // so tools that look up OpenHardwareMonitor.exe never match it.
-      Assert.Equal("OpenHardwareMonitor-arm64.exe", ProtectedCopy.ChecksumNameFor(Architecture.Arm64));
-      Assert.DoesNotContain("OpenHardwareMonitor.exe", ProtectedCopy.ChecksumNameFor(Architecture.Arm64));
+      // so tools that look up OHMBench.exe never match it.
+      Assert.Equal("OHMBench-arm64.exe", ProtectedCopy.ChecksumNameFor(Architecture.Arm64));
+      Assert.DoesNotContain("OHMBench.exe", ProtectedCopy.ChecksumNameFor(Architecture.Arm64));
     }
 
     // ---- the signed list from GitHub --------------------------------------------------
@@ -421,7 +421,7 @@ namespace OpenHardwareMonitor.Tests {
       FakeGitHub github = new FakeGitHub();
       github.Bodies[Api + "/releases/tags/v1.1.3"] = Encoding.UTF8.GetBytes(
         "{\"tag_name\":\"v1.1.3\",\"assets\":[" +
-        "{\"name\":\"OpenHardwareMonitor.exe\",\"size\":100,\"browser_download_url\":\"" + Download + "OpenHardwareMonitor.exe\"}," +
+        "{\"name\":\"OHMBench.exe\",\"size\":100,\"browser_download_url\":\"" + Download + "OHMBench.exe\"}," +
         (signature != null ? "{\"name\":\"SHA256SUMS.txt.sig\",\"size\":100,\"browser_download_url\":\"" +
           Download + "SHA256SUMS.txt.sig\"}," : "") +
         "{\"name\":\"SHA256SUMS.txt\",\"size\":100,\"browser_download_url\":\"" + Download + "SHA256SUMS.txt\"}]}");
@@ -433,7 +433,7 @@ namespace OpenHardwareMonitor.Tests {
 
     [Fact]
     public async Task TheListIsTakenFromTheReleaseOnlyWhenSigned() {
-      byte[] sums = Encoding.UTF8.GetBytes(new string('c', 64) + "  OpenHardwareMonitor.exe\n");
+      byte[] sums = Encoding.UTF8.GetBytes(new string('c', 64) + "  OHMBench.exe\n");
       FakeGitHub github = Release(sums, TestSigningKey.First.SignText(sums));
 
       string text = await new UpdateInstaller("1.1.3", github, TestSigningKey.Keys)
@@ -441,7 +441,7 @@ namespace OpenHardwareMonitor.Tests {
 
       Assert.Equal(Encoding.UTF8.GetString(sums), text);
       // Only the small files: the executable itself is not downloaded.
-      Assert.DoesNotContain(Download + "OpenHardwareMonitor.exe", github.Requested);
+      Assert.DoesNotContain(Download + "OHMBench.exe", github.Requested);
     }
 
     [Fact]
@@ -451,7 +451,7 @@ namespace OpenHardwareMonitor.Tests {
       ProtectedCopy copy = new ProtectedCopy(protectedFolder,
         token => new UpdateInstaller("1.1.3-dev", github, TestSigningKey.Keys)
           .GetVerifiedChecksumsAsync(new SemanticVersion(1, 1, 3), token),
-        "OpenHardwareMonitor.exe", _ => true);
+        "OHMBench.exe", _ => true);
 
       ProtectedCopyException error = await Assert.ThrowsAsync<ProtectedCopyException>(() =>
         copy.InstallFromAsync(running, CancellationToken.None));
@@ -463,7 +463,7 @@ namespace OpenHardwareMonitor.Tests {
     [InlineData("missing")]
     [InlineData("wrong key")]
     public async Task AnUnsignedListIsRefused(string problem) {
-      byte[] sums = Encoding.UTF8.GetBytes(new string('c', 64) + "  OpenHardwareMonitor.exe\n");
+      byte[] sums = Encoding.UTF8.GetBytes(new string('c', 64) + "  OHMBench.exe\n");
       FakeGitHub github = Release(sums, problem == "missing" ? null : TestSigningKey.Second.SignText(sums));
 
       await Assert.ThrowsAsync<UpdateSignatureException>(() =>

@@ -4,7 +4,7 @@
 ;   iscc /DAppVersion=1.1.2 /DSourceDir=..\..\artifacts\publish\win-x64 packaging\installer\OHMBench.iss
 ; The result is dist\OHM-Bench-Setup.exe.
 ;
-; It installs the same self-contained OpenHardwareMonitor.exe as the release,
+; It installs the same self-contained OHMBench.exe as the release,
 ; for the current user by default (no administrator rights needed to install;
 ; %LOCALAPPDATA%\Programs\OHM Bench) or for all users if chosen in the first
 ; dialog. Updates keep working the usual way: the application replaces its own
@@ -22,7 +22,9 @@
 #endif
 
 #define AppName "OHM Bench"
-#define AppExe "OpenHardwareMonitor.exe"
+#define AppExe "OHMBench.exe"
+; The program file up to 1.1.2, removed when installing over such a version.
+#define LegacyExe "OpenHardwareMonitor.exe"
 #define AppUrl "https://github.com/babuskaruska/openhardwaremonitor-2026"
 
 [Setup]
@@ -87,12 +89,23 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; (full sensor access), which a plain CreateProcess from setup cannot do.
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent shellexec
 
+[InstallDelete]
+; Installing over 1.1.2 or earlier: the program file had the old name, and the
+; shortcuts now point at the new one.
+Type: files; Name: "{app}\{#LegacyExe}"
+Type: files; Name: "{app}\{#LegacyExe}.old"
+Type: files; Name: "{app}\{#LegacyExe}.failed"
+Type: files; Name: "{app}\{#LegacyExe}.download"
+
 [UninstallDelete]
 ; Left behind by self-updates (UpdateInstaller.cs): the previous version and a
 ; download in progress.
 Type: files; Name: "{app}\{#AppExe}.old"
 Type: files; Name: "{app}\{#AppExe}.failed"
 Type: files; Name: "{app}\{#AppExe}.download"
+Type: files; Name: "{app}\{#LegacyExe}.old"
+Type: files; Name: "{app}\{#LegacyExe}.failed"
+Type: files; Name: "{app}\{#LegacyExe}.download"
 
 [Code]
 const

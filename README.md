@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe"><img alt="Download the installer" src="https://img.shields.io/badge/Download-Installer-2bb57f?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OpenHardwareMonitor.exe"><img alt="Download the single exe" src="https://img.shields.io/badge/Download-Single%20.exe-30363d?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHMBench.exe"><img alt="Download the single exe" src="https://img.shields.io/badge/Download-Single%20.exe-30363d?style=for-the-badge&logo=windows&logoColor=white"></a>
   <a href="https://babuskaruska.github.io/openhardwaremonitor-2026/"><img alt="Website" src="https://img.shields.io/badge/Website-ohm%20bench-30363d?style=for-the-badge"></a>
 </p>
 
@@ -37,8 +37,8 @@
 
 OHM Bench is a modernised fork of [Open Hardware Monitor](https://openhardwaremonitor.org)
 0.9.6, which was last released in 2020. It was called Open Hardware Monitor 2026
-until version 1.0.1; the program file is still `OpenHardwareMonitor.exe`, and
-settings carry over ([why the name changed](docs/naming.md)).
+until version 1.0.1. From 1.1.3 the program file is `OHMBench.exe` and the data
+folder `%LOCALAPPDATA%\OHMBench`; settings carry over ([why the name changed](docs/naming.md)).
 
 **Status: public beta.** OHM Bench is written by one person and has been
 checked on one PC so far (see [Tested on](#tested-on)). Every feature has a
@@ -62,7 +62,7 @@ from other PCs are the most useful help right now.
 
 ## Quick start
 
-1. Download the **[installer](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe)**, or **[`OpenHardwareMonitor.exe`](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OpenHardwareMonitor.exe)** if you prefer one file with nothing to install. Both are for 64-bit Windows 10 and 11 and need no .NET. With [Scoop](https://scoop.sh): `scoop bucket add ohmbench https://github.com/babuskaruska/openhardwaremonitor-2026` and `scoop install ohmbench`.
+1. Download the **[installer](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHM-Bench-Setup.exe)**, or **[`OHMBench.exe`](https://github.com/babuskaruska/openhardwaremonitor-2026/releases/latest/download/OHMBench.exe)** if you prefer one file with nothing to install. Both are for 64-bit Windows 10 and 11 and need no .NET. With [Scoop](https://scoop.sh): `scoop bucket add ohmbench https://github.com/babuskaruska/openhardwaremonitor-2026` and `scoop install ohmbench`.
 2. Run it. The file is not code-signed yet, so SmartScreen may say "Windows protected your PC": choose **More info**, then **Run anyway**. If **Smart App Control** blocks it, Windows offers no way to run it anyway; see the [FAQ](#faq).
 3. Optional: for CPU temperatures and motherboard fans, choose **Settings › Hardware access › Full sensor access › Set up**.
 

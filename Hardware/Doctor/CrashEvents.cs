@@ -355,7 +355,8 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     public const string StopErrorProvider = "Microsoft-Windows-WER-SystemErrorReporting";
     public const string BugCheckProvider = "BugCheck";
     public const string DisplayProvider = "Display";
-    public const string AppName = "OpenHardwareMonitor.exe";
+    /// <summary>The program file from 1.1.3, and up to 1.1.2.</summary>
+    public static readonly string[] AppNames = { "OHMBench.exe", "OpenHardwareMonitor.exe" };
     /// <summary>Records one query keeps at most, the newest.</summary>
     public const int MaxPerQuery = 200;
 
@@ -441,8 +442,17 @@ namespace OpenHardwareMonitor.Hardware.Doctor {
     }
 
     private static bool IsOurs(WheaRecord r) {
-      return (r.Xml?.IndexOf(AppName, StringComparison.OrdinalIgnoreCase) ?? -1) >= 0 ||
-        (r.Description?.IndexOf(AppName, StringComparison.OrdinalIgnoreCase) ?? -1) >= 0;
+      return MentionsUs(r.Xml) || MentionsUs(r.Description);
+    }
+
+    /// <summary>True when <paramref name="text"/> names the program file, under either name.</summary>
+    public static bool MentionsUs(string? text) {
+      if (text == null)
+        return false;
+      foreach (string name in AppNames)
+        if (text.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+          return true;
+      return false;
     }
 
     /// <summary>

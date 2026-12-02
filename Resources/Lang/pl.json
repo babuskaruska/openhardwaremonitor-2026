@@ -170,7 +170,7 @@
     "Open folder": "Otwórz folder",
     "appdata location files portable usb": "appdata lokalizacja pliki przenośny usb portable",
     "Portable mode": "Tryb przenośny",
-    "Keeps settings and data in a Data folder next to OpenHardwareMonitor.exe, for example on a USB stick. Your data is copied there; the current folder is left as it is.": "Przechowuje ustawienia i dane w folderze Data obok pliku OpenHardwareMonitor.exe, np. na pamięci USB. Dane są tam kopiowane; bieżący folder pozostaje bez zmian.",
+    "Keeps settings and data in a Data folder next to OHMBench.exe, for example on a USB stick. Your data is copied there; the current folder is left as it is.": "Przechowuje ustawienia i dane w folderze Data obok pliku OHMBench.exe, np. na pamięci USB. Dane są tam kopiowane; bieżący folder pozostaje bez zmian.",
     "Make portable…": "Utwórz wersję przenośną…",
     "portable usb stick copy move data folder": "przenośny pamięć usb pendrive kopiuj przenieś folder danych portable",
     "Crash reports": "Raporty awarii",

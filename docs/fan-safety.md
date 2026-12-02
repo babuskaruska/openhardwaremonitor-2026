@@ -9,7 +9,7 @@ in `Hardware/FanSafety/` and `Hardware/FanCurveController.cs`.
 
 While at least one fan is under software control (a fixed speed, a curve, a
 profile or fan detection), a second copy of the executable runs as the
-watchdog: `OpenHardwareMonitor.exe --fan-watchdog <pid> <token>`.
+watchdog: `OHMBench.exe --fan-watchdog <pid> <token>`.
 
 - It is started through a short-lived helper (`--fan-watchdog-launch`) that
   exits at once, so the watchdog has no living parent. Ending the application

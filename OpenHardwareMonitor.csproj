@@ -10,7 +10,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>OpenHardwareMonitor</AssemblyName>
+    <!-- The program file is OHMBench.exe from 1.1.3; namespaces keep the old name. -->
+    <AssemblyName>OHMBench</AssemblyName>
     <RootNamespace>OpenHardwareMonitor</RootNamespace>
     <AssemblyTitle>OHM Bench</AssemblyTitle>
     <StartupObject>OpenHardwareMonitor.Program</StartupObject>

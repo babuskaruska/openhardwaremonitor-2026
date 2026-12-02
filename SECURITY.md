@@ -66,7 +66,7 @@ What to expect:
 - Each release also has a GitHub **build provenance attestation**. You can
   check that an executable was built by this repository's workflow with the
   [GitHub CLI](https://cli.github.com/):
-  `gh attestation verify OpenHardwareMonitor.exe --repo babuskaruska/openhardwaremonitor-2026`
+  `gh attestation verify OHMBench.exe --repo babuskaruska/openhardwaremonitor-2026`
 - The executable is **not code-signed yet**, so Windows SmartScreen may warn
   about it. Code signing through the SignPath Foundation programme is being
   prepared ([docs/code-signing.md](docs/code-signing.md)).

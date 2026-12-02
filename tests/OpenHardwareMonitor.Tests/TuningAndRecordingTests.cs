@@ -153,7 +153,7 @@ namespace OpenHardwareMonitor.Tests {
 
     // ---- in-place updates -------------------------------------------------------
 
-    private const string ExeUrl = "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v9.0.0/OpenHardwareMonitor.exe";
+    private const string ExeUrl = "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v9.0.0/OHMBench.exe";
     private const string SumsUrl = "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v9.0.0/SHA256SUMS.txt";
     private const string SigUrl = SumsUrl + ".sig";
 
@@ -161,7 +161,7 @@ namespace OpenHardwareMonitor.Tests {
       return "{\"tag_name\":\"v9.0.0\",\"assets\":[" +
         "{\"name\":\"OpenHardwareMonitor-win-x64.zip\",\"size\":10,\"browser_download_url\":\"" +
           "https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v9.0.0/OpenHardwareMonitor-win-x64.zip\"}," +
-        "{\"name\":\"OpenHardwareMonitor.exe\",\"size\":" + size + ",\"browser_download_url\":\"" + exeUrl + "\"}," +
+        "{\"name\":\"OHMBench.exe\",\"size\":" + size + ",\"browser_download_url\":\"" + exeUrl + "\"}," +
         "{\"name\":\"SHA256SUMS.txt\",\"size\":200,\"browser_download_url\":\"" + SumsUrl + "\"}," +
         "{\"name\":\"SHA256SUMS.txt.sig\",\"size\":100,\"browser_download_url\":\"" + SigUrl + "\"}]}";
     }
@@ -238,8 +238,8 @@ namespace OpenHardwareMonitor.Tests {
       FakeHandler handler = new FakeHandler(new Dictionary<string, byte[]> {
         ["https://api.github.com/repos/babuskaruska/openhardwaremonitor-2026/releases/tags/v9.0.0"] =
           Encoding.UTF8.GetBytes(ReleaseJson(exe.Length)),
-        [SumsUrl] = Encoding.UTF8.GetBytes(Hash(exe) + "  OpenHardwareMonitor.exe\n"),
-        [SigUrl] = TestSigningKey.First.SignText(Encoding.UTF8.GetBytes(Hash(exe) + "  OpenHardwareMonitor.exe\n")),
+        [SumsUrl] = Encoding.UTF8.GetBytes(Hash(exe) + "  OHMBench.exe\n"),
+        [SigUrl] = TestSigningKey.First.SignText(Encoding.UTF8.GetBytes(Hash(exe) + "  OHMBench.exe\n")),
         [ExeUrl] = exe
       }, chunkSize: 4096);
       string folder = TempFolder();
@@ -260,7 +260,7 @@ namespace OpenHardwareMonitor.Tests {
     public async Task DownloadsAndVerifiesTheExecutable() {
       byte[] exe = Encoding.ASCII.GetBytes("new executable");
       string sums = "﻿" + new string('a', 64) + "  OpenHardwareMonitor-win-x64.zip\n" +
-        Hash(exe) + "  OpenHardwareMonitor.exe\n";
+        Hash(exe) + "  OHMBench.exe\n";
       FakeHandler handler = new FakeHandler(new Dictionary<string, byte[]> {
         ["https://api.github.com/repos/babuskaruska/openhardwaremonitor-2026/releases/tags/v9.0.0"] =
           Encoding.UTF8.GetBytes(ReleaseJson(exe.Length)),
@@ -296,8 +296,8 @@ namespace OpenHardwareMonitor.Tests {
       FakeHandler handler = new FakeHandler(new Dictionary<string, byte[]> {
         ["https://api.github.com/repos/babuskaruska/openhardwaremonitor-2026/releases/tags/v9.0.0"] =
           Encoding.UTF8.GetBytes(ReleaseJson(exe.Length)),
-        [SumsUrl] = Encoding.UTF8.GetBytes(new string('b', 64) + "  OpenHardwareMonitor.exe\n"),
-        [SigUrl] = TestSigningKey.First.SignText(Encoding.UTF8.GetBytes(new string('b', 64) + "  OpenHardwareMonitor.exe\n")),
+        [SumsUrl] = Encoding.UTF8.GetBytes(new string('b', 64) + "  OHMBench.exe\n"),
+        [SigUrl] = TestSigningKey.First.SignText(Encoding.UTF8.GetBytes(new string('b', 64) + "  OHMBench.exe\n")),
         [ExeUrl] = exe
       });
       string folder = TempFolder();
@@ -319,8 +319,8 @@ namespace OpenHardwareMonitor.Tests {
     public void IgnoresAssetsFromOtherPlaces() {
       UpdateInstallException error = Assert.Throws<UpdateInstallException>(() =>
         UpdateInstaller.ParseAssets(Encoding.UTF8.GetBytes(ReleaseJson(10,
-          "https://evil.example/OpenHardwareMonitor.exe"))));
-      Assert.Contains("no OpenHardwareMonitor.exe", error.Message);
+          "https://evil.example/OHMBench.exe"))));
+      Assert.Contains("no OHMBench.exe", error.Message);
       Assert.False(UpdateInstaller.IsTrustedDownload("http://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1/x"));
       Assert.False(UpdateInstaller.IsTrustedDownload("https://github.com/someone/else/releases/download/v1/x"));
       Assert.True(UpdateInstaller.IsTrustedDownload(ExeUrl));
@@ -330,10 +330,10 @@ namespace OpenHardwareMonitor.Tests {
     public void ReadsChecksumLines() {
       string hash = new string('c', 64);
       Assert.Equal(hash, UpdateInstaller.FindChecksum("x  y\r\n" + hash.ToUpperInvariant() +
-        " *OpenHardwareMonitor.exe\r\n", "OpenHardwareMonitor.exe"));
-      Assert.Null(UpdateInstaller.FindChecksum(hash + "  Other.exe", "OpenHardwareMonitor.exe"));
-      Assert.Null(UpdateInstaller.FindChecksum("zz" + hash.Substring(2) + "  OpenHardwareMonitor.exe",
-        "OpenHardwareMonitor.exe"));
+        " *OHMBench.exe\r\n", "OHMBench.exe"));
+      Assert.Null(UpdateInstaller.FindChecksum(hash + "  Other.exe", "OHMBench.exe"));
+      Assert.Null(UpdateInstaller.FindChecksum("zz" + hash.Substring(2) + "  OHMBench.exe",
+        "OHMBench.exe"));
     }
 
     private sealed class SynchronousProgress : IProgress<double> {

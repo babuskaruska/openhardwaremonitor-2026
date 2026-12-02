@@ -54,14 +54,27 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// SHA256SUMS.txt is checked against its signature (SHA256SUMS.txt.sig, see
   /// <see cref="UpdateSignature"/>), the executable's SHA-256 is checked
   /// against SHA256SUMS.txt, and only then is it swapped in: Windows allows renaming a running executable, so the current file
-  /// becomes OpenHardwareMonitor.exe.old and the new one takes its name. The
+  /// becomes OHMBench.exe.old and the new one takes its name. The
   /// path stays the same, so shortcuts and the logon task start the new
   /// version. Installing in place matters: a downloaded copy elsewhere left
   /// the logon task starting the old one, which kept offering the update.
   /// </summary>
   public sealed class UpdateInstaller {
 
-    public const string ExecutableName = "OpenHardwareMonitor.exe";
+    /// <summary>The release asset, and the program file from 1.1.3.</summary>
+    public const string ExecutableName = "OHMBench.exe";
+
+    /// <summary>The program file up to 1.1.2; a copy of that name is updated in place and keeps it.</summary>
+    public const string LegacyExecutableName = "OpenHardwareMonitor.exe";
+
+    /// <summary>True when <paramref name="path"/> is the published single-file program, under either name.</summary>
+    public static bool IsPublishedExecutable(string? path) {
+      if (string.IsNullOrEmpty(path))
+        return false;
+      string name = Path.GetFileName(path);
+      return string.Equals(name, ExecutableName, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name, LegacyExecutableName, StringComparison.OrdinalIgnoreCase);
+    }
     /// <summary>Next to the executable while a new version has not yet proven itself.</summary>
     public const string PendingSuffix = ".pending";
     /// <summary>A new version that was rolled back, kept until the next clean-up.</summary>
@@ -130,7 +143,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// <summary>
     /// Downloads and verifies the release's executable next to
     /// <paramref name="currentExecutable"/>. Returns the verified file, named
-    /// "OpenHardwareMonitor.exe.download". Progress is reported from 0 to 1.
+    /// the executable's own name plus ".download". Progress is reported from 0 to 1.
     /// </summary>
     /// <param name="downloadSuffix">Appended to the executable's name for the
     /// download. The background download of automatic updates uses its own
@@ -153,7 +166,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         throw new ArgumentNullException(nameof(release));
       string directory = Path.GetDirectoryName(Path.GetFullPath(currentExecutable)) ??
         throw new UpdateInstallException("The program folder could not be found.");
-      string target = Path.Combine(directory, ExecutableName + downloadSuffix);
+      // The running file's own name, so the clean-up after an update finds it.
+      string target = Path.Combine(directory, Path.GetFileName(currentExecutable) + downloadSuffix);
 
       using (CancellationTokenSource timeout =
         CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)) {
@@ -451,7 +465,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// <summary>
     /// Puts the verified download in place of the running executable. The
     /// running file is renamed, never deleted, and restored if anything fails.
-    /// The previous version stays as "OpenHardwareMonitor.exe.old" until the
+    /// The previous version stays as "OHMBench.exe.old" until the
     /// new one confirms that it runs (<see cref="ConfirmUpdate"/>); until
     /// then <see cref="CheckPendingUpdate"/> can bring it back.
     /// </summary>

@@ -80,10 +80,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         return "The folder of OHM Bench could not be found.";
       if (IsUnderProgramFiles(executableDirectory))
         return "OHM Bench is in Program Files, where it may not keep its own files. " +
-          "Copy OpenHardwareMonitor.exe to a folder of your own (or a USB stick) first.";
+          "Copy OHMBench.exe to a folder of your own (or a USB stick) first.";
       if (!CanWrite(executableDirectory))
         return "OHM Bench may not write to its own folder (" + executableDirectory + "). " +
-          "Copy OpenHardwareMonitor.exe to a folder of your own (or a USB stick) first.";
+          "Copy OHMBench.exe to a folder of your own (or a USB stick) first.";
       string target = AppDataPaths.PortableRoot(executableDirectory);
       if (string.Equals(Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar),
         Path.GetFullPath(currentRoot).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))

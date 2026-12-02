@@ -82,10 +82,8 @@ namespace OpenHardwareMonitor.GUI {
           return false;
         if (string.IsNullOrEmpty(otherPath) || PathsEqual(otherPath, ExecutablePath))
           return false;
-        if (!string.Equals(Path.GetFileName(ExecutablePath), UpdateInstaller.ExecutableName,
-          StringComparison.OrdinalIgnoreCase) ||
-          !string.Equals(Path.GetFileName(otherPath), UpdateInstaller.ExecutableName,
-          StringComparison.OrdinalIgnoreCase))
+        if (!UpdateInstaller.IsPublishedExecutable(ExecutablePath) ||
+          !UpdateInstaller.IsPublishedExecutable(otherPath))
           return false;
         if (!File.Exists(otherPath))
           return true;

@@ -143,8 +143,7 @@ namespace OpenHardwareMonitor.GUI {
     public static bool InstallStagedAndRestart() {
       try {
         string? executable = Environment.ProcessPath;
-        if (executable == null || !string.Equals(Path.GetFileName(executable),
-          UpdateInstaller.ExecutableName, StringComparison.OrdinalIgnoreCase))
+        if (executable == null || !UpdateInstaller.IsPublishedExecutable(executable))
           return false;
         if (!File.Exists(executable + AutoUpdater.MarkerSuffix))
           return false;

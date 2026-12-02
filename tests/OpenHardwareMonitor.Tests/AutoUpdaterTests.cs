@@ -75,18 +75,18 @@ namespace OpenHardwareMonitor.Tests {
           Repo + "/releases/tag/" + tag + "\"}");
         Responses[Api + "/releases/tags/" + tag] = Encoding.UTF8.GetBytes(
           "{\"tag_name\":\"" + tag + "\",\"assets\":[" +
-          "{\"name\":\"OpenHardwareMonitor.exe\",\"size\":" + executable.Length +
-          ",\"browser_download_url\":\"" + download + "OpenHardwareMonitor.exe\"}," +
+          "{\"name\":\"OHMBench.exe\",\"size\":" + executable.Length +
+          ",\"browser_download_url\":\"" + download + "OHMBench.exe\"}," +
           (signed ? "{\"name\":\"SHA256SUMS.txt.sig\",\"size\":100,\"browser_download_url\":\"" +
             download + "SHA256SUMS.txt.sig\"}," : "") +
           "{\"name\":\"SHA256SUMS.txt\",\"size\":100,\"browser_download_url\":\"" + download + "SHA256SUMS.txt\"}]}");
         string hash = goodChecksum ? Convert.ToHexString(SHA256.HashData(executable)).ToLowerInvariant()
           : new string('0', 64);
-        byte[] sums = Encoding.UTF8.GetBytes(hash + "  OpenHardwareMonitor.exe\n");
+        byte[] sums = Encoding.UTF8.GetBytes(hash + "  OHMBench.exe\n");
         Responses[download + "SHA256SUMS.txt"] = sums;
         if (signed)
           Responses[download + "SHA256SUMS.txt.sig"] = TestSigningKey.First.SignText(sums);
-        Responses[download + "OpenHardwareMonitor.exe"] = executable;
+        Responses[download + "OHMBench.exe"] = executable;
       }
 
       protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
@@ -164,7 +164,7 @@ namespace OpenHardwareMonitor.Tests {
     public async Task AMarkerWhoseReleaseListDoesNotHoldUpIsNotInstalled(string problem) {
       byte[] exe = Encoding.ASCII.GetBytes("signed 1.0.2");
       AutoUpdater atStart = await StageSignedAsync(exe);
-      byte[] otherSums = Encoding.UTF8.GetBytes(new string('0', 64) + "  OpenHardwareMonitor.exe\n");
+      byte[] otherSums = Encoding.UTF8.GetBytes(new string('0', 64) + "  OHMBench.exe\n");
       EditMarker(m => {
         switch (problem) {
           case "no list":  // as written by 1.1.2 and older

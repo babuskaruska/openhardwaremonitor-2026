@@ -4,8 +4,8 @@
 
 .DESCRIPTION
   Downloads SHA256SUMS.txt from the release v<Version> (the release workflow,
-  .github/workflows/build.yml, publishes it next to OpenHardwareMonitor.exe),
-  takes the hash of OpenHardwareMonitor.exe, and writes the three manifest
+  .github/workflows/build.yml, publishes it next to OHMBench.exe),
+  takes the hash of OHMBench.exe, and writes the three manifest
   files to manifests/b/babuskaruska/OHMBench/<Version>.
 
   If that folder already exists (for example a version with a placeholder
@@ -35,7 +35,7 @@ Set-StrictMode -Version Latest
 
 $repository = 'babuskaruska/openhardwaremonitor-2026'
 $identifier = 'babuskaruska.OHMBench'
-$asset = 'OpenHardwareMonitor.exe'
+$asset = 'OHMBench.exe'
 $packageRoot = Join-Path $PSScriptRoot 'manifests/b/babuskaruska/OHMBench'
 
 $tag = "v$Version"
@@ -54,7 +54,7 @@ if ($response.Content -is [byte[]]) {
 }
 $sums = $sums.TrimStart([char] 0xFEFF)
 
-# Lines look like "<64 hex digits>  OpenHardwareMonitor.exe".
+# Lines look like "<64 hex digits>  OHMBench.exe".
 $hash = $null
 foreach ($line in ($sums -split "`r?`n")) {
   if ($line -match '^\s*([0-9A-Fa-f]{64})\s+\*?(\S+)\s*$' -and $Matches[2] -eq $asset) {

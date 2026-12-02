@@ -67,7 +67,7 @@ namespace OpenHardwareMonitor.Tests {
 
     private static readonly byte[] Sums = Encoding.UTF8.GetBytes(
       new string('a', 64) + "  OpenHardwareMonitor-win-x64.zip\n" +
-      new string('c', 64) + "  OpenHardwareMonitor.exe\n");
+      new string('c', 64) + "  OHMBench.exe\n");
 
     private static SemanticVersion V(string text) {
       Assert.True(SemanticVersion.TryParse(text, out SemanticVersion? version));
@@ -206,19 +206,19 @@ namespace OpenHardwareMonitor.Tests {
       Func<byte[], byte[]?> sign) {
       string download = NewRepo + "/releases/download/" + tag + "/";
       byte[] sums = Encoding.UTF8.GetBytes(Convert.ToHexString(SHA256.HashData(exe)).ToLowerInvariant() +
-        "  OpenHardwareMonitor.exe\n");
+        "  OHMBench.exe\n");
       byte[]? signature = sign(sums);
       github.Body(apiBase + "/releases/tags/" + tag, Encoding.UTF8.GetBytes(
         "{\"tag_name\":\"" + tag + "\",\"assets\":[" +
-        "{\"name\":\"OpenHardwareMonitor.exe\",\"size\":" + exe.Length +
-        ",\"browser_download_url\":\"" + download + "OpenHardwareMonitor.exe\"}," +
+        "{\"name\":\"OHMBench.exe\",\"size\":" + exe.Length +
+        ",\"browser_download_url\":\"" + download + "OHMBench.exe\"}," +
         (signature != null ? "{\"name\":\"SHA256SUMS.txt.sig\",\"size\":100,\"browser_download_url\":\"" +
           download + "SHA256SUMS.txt.sig\"}," : "") +
         "{\"name\":\"SHA256SUMS.txt\",\"size\":100,\"browser_download_url\":\"" + download + "SHA256SUMS.txt\"}]}"));
       github.Body(download + "SHA256SUMS.txt", sums);
       if (signature != null)
         github.Body(download + "SHA256SUMS.txt.sig", signature);
-      github.Body(download + "OpenHardwareMonitor.exe", exe);
+      github.Body(download + "OHMBench.exe", exe);
       return sums;
     }
 
@@ -267,7 +267,7 @@ namespace OpenHardwareMonitor.Tests {
         Func<byte[], byte[]?> sign = problem == "missing" ? (_ => null)
           : problem == "wrong key" ? (s => TestSigningKey.Second.SignText(s))
           : sums => TestSigningKey.First.SignText(Encoding.UTF8.GetBytes(new string('0', 64) +
-            "  OpenHardwareMonitor.exe\n"));
+            "  OHMBench.exe\n"));
         Publish(github, OldApi, "v1.0.2", exe, sign);
 
         UpdateSignatureException error = await Assert.ThrowsAsync<UpdateSignatureException>(() =>
@@ -277,7 +277,7 @@ namespace OpenHardwareMonitor.Tests {
         Assert.Equal(UpdateSignature.NotSignedMessage, error.Message);
         Assert.IsAssignableFrom<UpdateInstallException>(error);
         // Refused before the executable was even downloaded.
-        Assert.DoesNotContain(NewRepo + "/releases/download/v1.0.2/OpenHardwareMonitor.exe", github.Requested);
+        Assert.DoesNotContain(NewRepo + "/releases/download/v1.0.2/OHMBench.exe", github.Requested);
         Assert.False(File.Exists(current + UpdateInstaller.DownloadSuffix));
         Assert.Equal("old executable", File.ReadAllText(current));
       });
@@ -301,7 +301,7 @@ namespace OpenHardwareMonitor.Tests {
         FakeGitHub github = new FakeGitHub();
         Publish(github, OldApi, "v1.0.2", Encoding.ASCII.GetBytes("genuine"), s => TestSigningKey.First.SignText(s));
         // The executable is swapped after signing.
-        github.Body(NewRepo + "/releases/download/v1.0.2/OpenHardwareMonitor.exe", Encoding.ASCII.GetBytes("swapped"));
+        github.Body(NewRepo + "/releases/download/v1.0.2/OHMBench.exe", Encoding.ASCII.GetBytes("swapped"));
         UpdateInstallException error = await Assert.ThrowsAsync<UpdateInstallException>(() =>
           new UpdateInstaller("1.0.1", github, TestSigningKey.Keys).DownloadAsync(Release("v1.0.2"),
             current, null, CancellationToken.None));
@@ -312,8 +312,8 @@ namespace OpenHardwareMonitor.Tests {
     // ---- the repository rename ------------------------------------------------------
 
     [Theory]
-    [InlineData("https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1.0.2/OpenHardwareMonitor.exe", true)]
-    [InlineData("https://github.com/babuskaruska/ohm-bench/releases/download/v1.0.2/OpenHardwareMonitor.exe", true)]
+    [InlineData("https://github.com/babuskaruska/openhardwaremonitor-2026/releases/download/v1.0.2/OHMBench.exe", true)]
+    [InlineData("https://github.com/babuskaruska/ohm-bench/releases/download/v1.0.2/OHMBench.exe", true)]
     [InlineData("https://GitHub.com/Babuskaruska/OHM-Bench/releases/download/v1.0.2/SHA256SUMS.txt.sig", true)]
     [InlineData("http://github.com/babuskaruska/ohm-bench/releases/download/v1/x", false)]
     [InlineData("https://github.com:8443/babuskaruska/ohm-bench/releases/download/v1/x", false)]

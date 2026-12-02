@@ -44,7 +44,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
   /// <summary>
   /// The copy of OHM Bench that the elevated logon task starts
-  /// (<see cref="ElevatedStartup"/>): Program Files\OHM Bench\OpenHardwareMonitor.exe.
+  /// (<see cref="ElevatedStartup"/>): Program Files\OHM Bench\OHMBench.exe.
   ///
   /// It is written only by the elevated application, only into a folder no
   /// one but administrators can change (<see cref="ProtectedLocation"/>), and
@@ -65,7 +65,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public const string MarkerName = "start-with-windows.txt";
 
     /// <summary>The line of SHA256SUMS.txt for the ARM64 executable, which is only inside its zip.</summary>
-    public const string Arm64ChecksumName = "OpenHardwareMonitor-arm64.exe";
+    public const string Arm64ChecksumName = "OHMBench-arm64.exe";
 
     /// <summary>Inno Setup's uninstall log, next to an installation by setup (packaging/installer).</summary>
     private const string SetupUninstallLog = "unins000.dat";

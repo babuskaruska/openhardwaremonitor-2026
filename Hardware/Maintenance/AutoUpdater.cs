@@ -44,7 +44,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     public string Sha256 { get; }
     public long Size { get; }
 
-    /// <summary>The verified executable, "OpenHardwareMonitor.exe.staged".</summary>
+    /// <summary>The verified executable, "OHMBench.exe.staged".</summary>
     public string Path { get; }
 
     /// <summary>The release's SHA256SUMS.txt, kept to check the file again before installing.</summary>

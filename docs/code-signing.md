@@ -7,7 +7,7 @@ Two different signatures protect a release:
    list is not signed by the OHM Bench key.
 2. **Authenticode code signing** (planned): a certificate from the
    [SignPath Foundation](https://signpath.org) open-source programme, so
-   Windows and SmartScreen can see who published `OpenHardwareMonitor.exe`.
+   Windows and SmartScreen can see who published `OHMBench.exe`.
 
 ## 1. The update signature
 
@@ -42,7 +42,7 @@ Before installing (Settings › Updates › Install, and automatic updates):
    Settings › Updates says "The update is not signed by OHM Bench. It was not
    installed." and the application log has a line. A signature that is
    present but wrong is refused for any version.
-4. It downloads `OpenHardwareMonitor.exe` and compares its SHA-256 with the
+4. It downloads `OHMBench.exe` and compares its SHA-256 with the
    line in `SHA256SUMS.txt`, as before.
 
 1.0.0 has no key and installs 1.0.1 by its checksum alone; that is why 1.0.1
@@ -59,7 +59,7 @@ $sig = [Convert]::FromBase64String((Get-Content SHA256SUMS.txt.sig -Raw).Trim())
 $ecdsa.VerifyData($sums, $sig, "SHA256", "Rfc3279DerSequence")   # True
 ```
 
-Then compare `Get-FileHash OpenHardwareMonitor.exe` with its line in
+Then compare `Get-FileHash OHMBench.exe` with its line in
 `SHA256SUMS.txt`.
 
 ### Rotating the key
@@ -98,7 +98,7 @@ signing policy shown on the project page.
      costs to run."
    - **Licence:** MPL-2.0
    - **Build:** GitHub Actions, `.github/workflows/build.yml`, on `v*` tags;
-     one self-contained `OpenHardwareMonitor.exe` (win-x64), plus an
+     one self-contained `OHMBench.exe` (win-x64), plus an
      experimental win-arm64 build
    - **Team:** babuskaruska (author, reviewer and approver)
 2. Turn on two-factor authentication on GitHub if it is not on already.
@@ -121,7 +121,7 @@ executable):
 ```xml
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
-    <pe-file path="OpenHardwareMonitor.exe">
+    <pe-file path="OHMBench.exe">
       <authenticode-sign />
     </pe-file>
   </zip-file>
@@ -142,7 +142,7 @@ signature must be made from the signed file.
       #   uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       #   with:
       #     name: unsigned-win-x64
-      #     path: artifacts/publish/win-x64/OpenHardwareMonitor.exe
+      #     path: artifacts/publish/win-x64/OHMBench.exe
       #     if-no-files-found: error
       #
       # - name: Sign with SignPath
@@ -163,14 +163,14 @@ signature must be made from the signed file.
       #   if: startsWith(github.ref, 'refs/tags/v')
       #   shell: pwsh
       #   run: |
-      #     $signed = "artifacts/signed/win-x64/OpenHardwareMonitor.exe"
+      #     $signed = "artifacts/signed/win-x64/OHMBench.exe"
       #     $status = (Get-AuthenticodeSignature $signed).Status
       #     if ($status -ne 'Valid') { Write-Error "The signed executable is not valid: $status"; exit 1 }
-      #     Copy-Item $signed artifacts/publish/win-x64/OpenHardwareMonitor.exe -Force
+      #     Copy-Item $signed artifacts/publish/win-x64/OHMBench.exe -Force
 ```
 
 The action names and inputs are those of
 `signpath/github-action-submit-signing-request` v3.2; compare them with
 SignPath's documentation when enabling. The experimental arm64 build can get
 the same steps later. The release asset keeps the name
-`OpenHardwareMonitor.exe`.
+`OHMBench.exe`.

@@ -589,7 +589,7 @@ These findings also go into the PC health report.
      (`SHA256SUMS.txt.sig`) against the OHM Bench key built into the
      application; a release after 1.0.1 without a valid signature is not
      installed;
-  2. downloads the new `OpenHardwareMonitor.exe` and checks it against
+  2. downloads the new `OHMBench.exe` and checks it against
      `SHA256SUMS.txt`;
   3. replaces the running copy in the same place, and restarts.
 
