@@ -58,7 +58,7 @@ was tested with no driver installed:
 | Sensor confidence, quality marks, customization and corrections | ✅ unit tests; marks and dialogs rendered off-screen |
 | Stuck, jumping and gap thresholds on real sensors over days | ⚠️ unit tests only |
 | Calibration wizard with a real wall meter or probe thermometer | ⚠️ not yet tested (rendered off-screen) |
-| Alert actions: sound, program, sleep and shut down | ✅ unit tests; ⚠️ sleep and shut down never executed |
+| Alert actions: sound, program (as administrator only a confirmed program file, unchanged since; from 1.1.3), sleep and shut down | ✅ unit tests; ⚠️ sleep and shut down never executed; the 1.1.3 file check not yet run in the application |
 | Hardware report on the test PC (without administrator rights); PC health report, comparison and diagnostic bundle | ✅ verified (hardware report) and unit tests; the others from sample data |
 | Upgrade: every data file and settings key from 0.12 onwards read by 1.0; a settings file that cannot be read is set aside, not deleted | ✅ unit tests |
 | Safe mode with `--safe` and on its own after two unclean starts in 15 minutes; Start normally | ✅ verified on screen |

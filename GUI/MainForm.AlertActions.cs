@@ -56,11 +56,15 @@ namespace OpenHardwareMonitor.GUI {
       if (UiThread.Redirect(() => ((IAlertActionHost)this).RunProgram(path, arguments)))
         return;
       // As administrator only what was confirmed in the alert dialog on this
-      // PC is started: the settings file can be written without those rights.
-      if (!AlertProgramApproval.MayRun(path, arguments)) {
-        ApplicationLog.Warning("The alert's program was not started: " + path + " was not approved on this PC.");
+      // PC is started, and only while the program file is unchanged: the
+      // settings file can be written without those rights. The file stays
+      // open against changes until it has started.
+      using IDisposable? hold = AlertProgramApproval.OpenForRun(path, arguments);
+      if (hold == null) {
+        ApplicationLog.Warning("The alert's program was not started: " + path +
+          " was not approved on this PC, or the file changed since it was approved.");
         systemTray.ShowNotification(Tr("Alert program not approved"),
-          TrF("{0} was not started: this program was not approved in OHM Bench. Open the alert rule and save its actions again to approve it.",
+          TrF("{0} was not started: it was not approved in OHM Bench, or the file changed since. Open the alert rule and save its actions again to approve it.",
             Path.GetFileName(path)), ToolTipIcon.Warning, BringWindowForward);
         return;
       }

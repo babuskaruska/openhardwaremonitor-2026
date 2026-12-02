@@ -104,10 +104,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     public bool RemoveRequested { get; private set; }
 
     /// <summary>Asks before a new program is stored; replaceable for renders.</summary>
-    internal Func<IWin32Window, string, bool> ConfirmProgram { get; set; } = (owner, command) =>
+    /// <summary>Asks before a program is approved; the last argument adds a warning, or is null.</summary>
+    internal Func<IWin32Window, string, string?, bool> ConfirmProgram { get; set; } = (owner, command, warning) =>
       ModernMessage.Confirm(owner, Tr("Run this program when the alert fires?"),
         TrF("OHM Bench will start\n\n{0}\n\neach time this alert starts. It runs with the same " +
-        "rights as OHM Bench, which may be administrator rights. Only choose a program you trust.", command),
+        "rights as OHM Bench, which may be administrator rights. Only choose a program you trust.", command) +
+        (warning != null ? "\n\n" + warning : ""),
         Tr("Run it"));
 
     private void Browse() {
@@ -137,10 +139,22 @@ namespace OpenHardwareMonitor.GUI.Modern {
       if (chosen.ProgramPath != null && !newProgram &&
         !OpenHardwareMonitor.Hardware.Alerts.AlertProgramApproval.MayRun(chosen.ProgramPath, chosen.ProgramArguments))
         newProgram = true;
+      if (newProgram && AlertProgramApproval.IsRequired && !AlertProgramApproval.CanApprove(chosen.ProgramPath!)) {
+        ModernMessage.Show(this, Tr("Choose the program file"),
+          Tr("As administrator, OHM Bench only starts a program chosen with its full path (Browse). " +
+          "A name alone is looked up in folders that other programs can change."),
+          Tr("Not saved"), Severity.Warm);
+        return;
+      }
       if (newProgram) {
         string command = "“" + chosen.ProgramPath + "”" +
           (chosen.ProgramArguments != null ? " " + chosen.ProgramArguments : "");
-        if (!ConfirmProgram(this, command))
+        string? warning = AlertProgramApproval.IsRequired &&
+          !OpenHardwareMonitor.Hardware.Maintenance.ProtectedLocation.IsProtected(chosen.ProgramPath!)
+          ? Tr("The program is in a folder that other programs can change. OHM Bench checks the file each " +
+            "time and does not start it if it changed; then it asks again.")
+          : null;
+        if (!ConfirmProgram(this, command, warning))
           return;
       }
       if (chosen.ProgramPath != null)

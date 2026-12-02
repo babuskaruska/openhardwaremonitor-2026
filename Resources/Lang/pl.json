@@ -82,7 +82,7 @@
     "Automatic": "Automatycznie",
     "A sensor that is no longer available": "Czujnik, który nie jest już dostępny",
     "Alert program not approved": "Program alertu niezatwierdzony",
-    "{0} was not started: this program was not approved in OHM Bench. Open the alert rule and save its actions again to approve it.": "{0} nie został uruchomiony: ten program nie został zatwierdzony w OHM Bench. Otwórz regułę alertu i zapisz ponownie jej akcje, aby go zatwierdzić.",
+    "{0} was not started: it was not approved in OHM Bench, or the file changed since. Open the alert rule and save its actions again to approve it.": "{0} nie został uruchomiony: nie został zatwierdzony w OHM Bench albo plik zmienił się od tego czasu. Otwórz regułę alertu i zapisz jej działania ponownie, aby go zatwierdzić.",
     "Alert program did not start": "Program alertu nie uruchomił się",
     "A sound, or sleep or shut down after a countdown, when a built-in alert fires. None set.": "Dźwięk albo uśpienie lub zamknięcie systemu po odliczaniu, gdy zadziała wbudowany alert. Nie ustawiono.",
     "{0} rules have actions. Sleep and shut down wait 60 seconds so you can cancel.": {
@@ -1286,6 +1286,9 @@
     "Run it": "Uruchamiaj",
     "Choose a program": "Wybierz program",
     "Programs and scripts|*.exe;*.bat;*.cmd;*.ps1;*.vbs;*.js|All files|*.*": "Programy i skrypty|*.exe;*.bat;*.cmd;*.ps1;*.vbs;*.js|Wszystkie pliki|*.*",
+    "Choose the program file": "Wybierz plik programu",
+    "As administrator, OHM Bench only starts a program chosen with its full path (Browse). A name alone is looked up in folders that other programs can change.": "Jako administrator OHM Bench uruchamia tylko program wybrany z pełną ścieżką (Przeglądaj). Sama nazwa jest wyszukiwana w folderach, które inne programy mogą zmieniać.",
+    "The program is in a folder that other programs can change. OHM Bench checks the file each time and does not start it if it changed; then it asks again.": "Program znajduje się w folderze, który inne programy mogą zmieniać. OHM Bench sprawdza plik za każdym razem i nie uruchamia go, jeśli się zmienił; wtedy pyta ponownie.",
     "Built-in alert actions": "Akcje wbudowanych alertów",
     "A sound, or sleep or shut down, when a built-in alert fires.": "Dźwięk albo uśpienie lub zamknięcie systemu po włączeniu wbudowanego alertu.",
     "How actions run": "Jak działają akcje",

@@ -79,7 +79,7 @@
     "Automatic": "Automatisch",
     "A sensor that is no longer available": "Ein Sensor, der nicht mehr verfügbar ist",
     "Alert program not approved": "Warnungsprogramm nicht freigegeben",
-    "{0} was not started: this program was not approved in OHM Bench. Open the alert rule and save its actions again to approve it.": "{0} wurde nicht gestartet: Dieses Programm wurde in OHM Bench nicht freigegeben. Öffnen Sie die Warnregel und speichern Sie ihre Aktionen erneut, um es freizugeben.",
+    "{0} was not started: it was not approved in OHM Bench, or the file changed since. Open the alert rule and save its actions again to approve it.": "{0} wurde nicht gestartet: Es wurde in OHM Bench nicht bestätigt, oder die Datei hat sich seitdem geändert. Öffne die Warnregel und speichere ihre Aktionen erneut, um es zu bestätigen.",
     "Alert program did not start": "Warnungsprogramm wurde nicht gestartet",
     "A sound, or sleep or shut down after a countdown, when a built-in alert fires. None set.": "Ein Ton oder Energiesparmodus bzw. Herunterfahren nach einem Countdown, wenn eine integrierte Warnung ausgelöst wird. Nichts festgelegt.",
     "{0} rules have actions. Sleep and shut down wait 60 seconds so you can cancel.": {
@@ -1263,6 +1263,9 @@
     "Run it": "Ausführen",
     "Choose a program": "Programm auswählen",
     "Programs and scripts|*.exe;*.bat;*.cmd;*.ps1;*.vbs;*.js|All files|*.*": "Programme und Skripte|*.exe;*.bat;*.cmd;*.ps1;*.vbs;*.js|Alle Dateien|*.*",
+    "Choose the program file": "Programmdatei wählen",
+    "As administrator, OHM Bench only starts a program chosen with its full path (Browse). A name alone is looked up in folders that other programs can change.": "Als Administrator startet OHM Bench nur ein Programm, das mit seinem vollständigen Pfad gewählt wurde (Durchsuchen). Ein Name allein wird in Ordnern gesucht, die andere Programme ändern können.",
+    "The program is in a folder that other programs can change. OHM Bench checks the file each time and does not start it if it changed; then it asks again.": "Das Programm liegt in einem Ordner, den andere Programme ändern können. OHM Bench prüft die Datei jedes Mal und startet sie nicht, wenn sie sich geändert hat; dann fragt es erneut.",
     "Built-in alert actions": "Integrierte Warnungsaktionen",
     "A sound, or sleep or shut down, when a built-in alert fires.": "Ein Ton, Energiesparmodus oder Herunterfahren, wenn eine integrierte Warnung ausgelöst wird.",
     "How actions run": "Wie Aktionen ausgeführt werden",
