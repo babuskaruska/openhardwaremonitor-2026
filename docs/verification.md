@@ -38,6 +38,7 @@ was tested with no driver installed:
 | Fan detection of all five controls in one run (180 s): CPU fan and System Fan #1 paired and calibrated, the two empty headers reported as having no speed sensor, the RTX 3070 fan paired | ✅ verified (requires administrator) |
 | Fan profiles on a real fan: Silent, Balanced and Performance curves from the CPU package temperature drove the CPU fan (20 %, 25 % and 46–65 % at 39–49 °C) and handed it back to automatic | ✅ verified (requires administrator) |
 | A fan that stops at low speed: stall detection and restart | ⚠️ unit tests only (the CPU fan on the test PC keeps turning at 0 %) |
+| Fan control on other hardware (every motherboard chip but the ITE IT8689E, AMD graphics cards, NZXT Kraken): from 1.1.3 only after **Experimental fan control** is turned on in Settings, and marked experimental on the Fans page | ⚠️ experimental: not checked on real hardware; the consent itself has unit tests |
 | Guided full sensor access setup: status and dialog against the real PawnIO 2.2.0 installation | ✅ verified (the winget install and module download were not run) |
 | Full sensor access setup from 1.1.3: as administrator, winget is started with the user's normal rights (PawnIO's installer asks for its own), and the PawnIO page opens in the normal browser | ✅ unit tests; ⚠️ not yet run as administrator |
 | Update check against the real GitHub release | ✅ verified |

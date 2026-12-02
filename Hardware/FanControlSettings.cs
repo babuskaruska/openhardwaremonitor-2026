@@ -36,5 +36,55 @@ namespace OpenHardwareMonitor.Hardware {
     internal static void SetEnabled(ISettings settings, bool enabled) {
       settings.SetValue(EnabledKey, enabled ? "true" : "false");
     }
+
+    /// <summary>
+    /// The user's consent to fan control on hardware it has not been checked
+    /// on yet (see <see cref="IsExperimental"/>). Off until the user turns it on.
+    /// </summary>
+    public const string ExperimentalKey = "fanControl.experimental";
+
+    public static bool ExperimentalAllowed(ISettings settings) {
+      return settings.GetValue(ExperimentalKey, "false") == "true";
+    }
+
+    /// <summary>
+    /// A fan whose control has not been checked on real hardware: every chip
+    /// but the ITE IT8689E, and every graphics card but NVIDIA's. A wrong
+    /// register could stop such a fan or leave it stuck, so it is driven only
+    /// with the user's consent.
+    /// </summary>
+    public static bool IsExperimental(IControl? control) {
+      return control is Control real && real.Experimental;
+    }
+
+    /// <summary>Whether a fan speed may be written to <paramref name="control"/> now.</summary>
+    public static bool MayWrite(ISettings settings, IControl? control) {
+      return control != null && IsEnabled(settings) &&
+        (!IsExperimental(control) || ExperimentalAllowed(settings));
+    }
+
+    internal static bool MayWrite(ISettings settings, bool verified) {
+      return IsEnabled(settings) && (verified || ExperimentalAllowed(settings));
+    }
+
+    /// <summary>
+    /// Gives or takes back the consent. Taking it back hands every
+    /// experimental fan this application drives back to automatic control at
+    /// once; giving it applies the fixed speeds that waited for it. Call under
+    /// the hardware lock.
+    /// </summary>
+    public static void SetExperimentalAllowed(ISettings settings, bool allowed, System.Collections.Generic.IEnumerable<IElement> roots) {
+      settings.SetValue(ExperimentalKey, allowed ? "true" : "false");
+      IVisitor visitor = new SensorVisitor(sensor => {
+        if (!(sensor.Control is Control control) || !control.Experimental)
+          return;
+        if (allowed)
+          control.ResumeHeld();
+        else if (control.ControlMode == ControlMode.Software)
+          control.SetDefault();
+      });
+      foreach (IElement root in roots)
+        root.Accept(visitor);
+    }
   }
 }

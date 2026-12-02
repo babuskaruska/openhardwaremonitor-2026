@@ -154,7 +154,8 @@ namespace OpenHardwareMonitor.GUI {
     public bool StartTuning(IEnumerable<ISensor> controls) {
       if (!FanControlSettings.IsEnabled(settings))
         return false;
-      List<FanTuningTarget> targets = controls.Where(c => c.Control != null)
+      // Fans on unverified hardware without the user's consent are not driven.
+      List<FanTuningTarget> targets = controls.Where(c => FanControlSettings.MayWrite(settings, c.Control))
         .Select(c => new FanTuningTarget(c.Identifier.ToString(), FanCurveEditor.SensorName(c),
           c.Control, !IsGraphicsCard(c)))
         .ToList();
@@ -216,6 +217,9 @@ namespace OpenHardwareMonitor.GUI {
         curves.CurveTuner?.Cancel();
         foreach (ISensor control in GetControls()) {
           IControl hardware = control.Control;
+          // Waits for the user's consent; its saved setting stays as it is.
+          if (!FanControlSettings.MayWrite(settings, hardware))
+            continue;
           FanProfileEntry entry = Profiles.GetSaved(kind, control.Identifier.ToString()) ??
             DefaultEntry(kind, control);
           try {

@@ -67,7 +67,7 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     private static Control Create(ISettings settings, List<float> applied) {
-      Control control = new Control(new StubSensor(), settings, 30, 100);
+      Control control = new Control(new StubSensor(), settings, 30, 100, verified: true);
       control.ControlModeChanged += c => {
         if (c.ControlMode == ControlMode.Software)
           applied.Add(c.SoftwareValue);

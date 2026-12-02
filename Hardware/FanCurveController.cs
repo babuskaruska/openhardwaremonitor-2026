@@ -322,6 +322,18 @@ namespace OpenHardwareMonitor.Hardware {
               continue;
 
             Entry entry = pair.Value;
+            // Unverified hardware without the user's consent: the curve waits
+            // and nothing is written, so no fail-safe may claim it acted.
+            if (!FanControlSettings.MayWrite(settings, control)) {
+              entry.Runtime.Reset();
+              entry.MissingTicks = 0;
+              entry.MissingSinceUtc = null;
+              entry.HotSinceUtc = null;
+              entry.FailedSafe = false;
+              entry.FailedSafeAtFullSpeed = false;
+              entry.DrivenControl = null;
+              continue;
+            }
             Reassert(entry, control);
             if ((session != null && session.IsBusy(pair.Key)) ||
               (curveTuner != null && curveTuner.IsBusy(pair.Key))) {

@@ -984,7 +984,7 @@ namespace OpenHardwareMonitor.Tests {
     private static (Control Control, FanTestSettings Settings, List<ControlMode> Modes) Rig(FanTestSettings? settings = null) {
       settings ??= new FanTestSettings();
       FanTestSensor sensor = new FanTestSensor("/lpc/it8689e/control/1", SensorType.Control);
-      Control control = new Control(sensor, settings, 0, 100);
+      Control control = new Control(sensor, settings, 0, 100, verified: true);
       List<ControlMode> modes = new List<ControlMode>();
       control.ControlModeChanged += c => modes.Add(c.ControlMode);
       return (control, settings, modes);

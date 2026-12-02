@@ -61,6 +61,8 @@ namespace OpenHardwareMonitor.GUI {
         return Tr("Fan control is off, so the tuner cannot change the fan.");
       if (control.Control == null)
         return Tr("This fan cannot be controlled.");
+      if (!FanControlSettings.MayWrite(settings, control.Control))
+        return Tr("Fan control on this hardware is experimental. Allow experimental fan control in Settings first.");
       bool graphics = FanControlService.IsGraphicsCard(control);
       if (graphics && !GpuFanTuning.IsTunable(control.Hardware?.HardwareType))
         return Tr("Only NVIDIA graphics card fans can be tuned for now. Tune a processor, pump or case fan.");

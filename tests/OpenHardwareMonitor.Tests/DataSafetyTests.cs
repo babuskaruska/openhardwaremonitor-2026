@@ -478,7 +478,7 @@ namespace OpenHardwareMonitor.Tests {
 
       SafeMode.Activate(SafeModeReason.CommandLine, 0, null);
       Assert.False(FanControlSettings.IsEnabled(settings));
-      Control control = new Control(fan, settings, 0, 100);
+      Control control = new Control(fan, settings, 0, 100, verified: true);
       Assert.Equal(ControlMode.Undefined, control.ControlMode);
       control.SetSoftware(80);
       Assert.Equal(ControlMode.Undefined, control.ControlMode);
@@ -488,7 +488,7 @@ namespace OpenHardwareMonitor.Tests {
 
       SafeMode.Deactivate();
       Assert.True(FanControlSettings.IsEnabled(settings));
-      Assert.Equal(ControlMode.Software, new Control(fan, settings, 0, 100).ControlMode);
+      Assert.Equal(ControlMode.Software, new Control(fan, settings, 0, 100, verified: true).ControlMode);
     }
 
     [Fact]

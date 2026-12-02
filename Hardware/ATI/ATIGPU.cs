@@ -180,7 +180,7 @@ namespace OpenHardwareMonitor.Hardware.ATI {
       }
 
       this.fanControl = new Control(controlSensor, settings, afsi.MinPercent,
-        afsi.MaxPercent);
+        afsi.MaxPercent, verified: false);
       this.fanControl.ControlModeChanged += ControlModeChanged;
       this.fanControl.SoftwareControlValueChanged +=
         SoftwareControlValueChanged;

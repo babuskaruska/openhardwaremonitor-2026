@@ -98,6 +98,46 @@ namespace OpenHardwareMonitor.GUI {
       set { FanControlEnabled = value; }
     }
 
+    /// <summary>
+    /// The consent to drive fans on hardware not yet checked on a real PC
+    /// (<see cref="FanControlSettings.IsExperimental"/>). Turning it on asks
+    /// first; off hands those fans back to automatic control at once.
+    /// </summary>
+    private bool ExperimentalFanControl {
+      get { return FanControlSettings.ExperimentalAllowed(settings); }
+      set {
+        if (value == ExperimentalFanControl)
+          return;
+        if (value && !ModernMessage.Confirm(this, Tr("Experimental fan control"),
+          Tr("Fan control on this hardware has not been checked on a real PC yet. A wrong setting could stop " +
+            "a fan or leave it at one speed while the temperature rises.") + "\n\n" +
+          Tr("Watch the fan speeds after each change. If a fan stops or does not respond, set it to automatic " +
+            "or turn this off; closing OHM Bench also hands every fan back to the motherboard."),
+          Tr("Turn on"))) {
+          if (settingsPage != null && settingsPage.Visible)
+            settingsPage.RefreshValues();
+          return;
+        }
+        poller.RunLocked(() => FanControlSettings.SetExperimentalAllowed(settings, value, new IElement[] { computer }));
+        ApplicationLog.Info(value ? "Experimental fan control turned on."
+          : "Experimental fan control turned off; fans on unverified hardware are on automatic control.");
+        if (value && FanControlEnabled && FanService.Profiles.Active is FanProfileKind active)
+          FanService.ApplyProfile(active);
+        if (fansPage != null && fansPage.Visible)
+          fansPage.UpdateValues();
+        if (settingsPage != null && settingsPage.Visible)
+          settingsPage.RefreshValues();
+      }
+    }
+
+    bool IFanControlHost.ExperimentalAllowed {
+      get { return FanControlSettings.ExperimentalAllowed(settings); }
+    }
+
+    bool IFanControlHost.IsExperimental(ISensor control) {
+      return FanControlSettings.IsExperimental(control.Control);
+    }
+
     private void BuildFanSettings(SettingsPanel page) {
       SettingsSection fans = page.AddSection("Fan control");
       fans.AddToggle("Let OHM Bench control fans",
@@ -106,6 +146,12 @@ namespace OpenHardwareMonitor.GUI {
         "Your settings are kept for when you turn it back on.",
         () => FanControlEnabled, value => FanControlEnabled = value);
       fans.KeywordsForLastRow("fan control speed curve");
+      fans.AddToggle("Experimental fan control",
+        "Also changes fans on hardware where fan control has not been checked on a real PC yet: every " +
+        "motherboard chip except the ITE IT8689E, and graphics cards other than NVIDIA. Off until you turn it on; " +
+        "until then those fans follow the motherboard and graphics driver.",
+        () => ExperimentalFanControl, value => ExperimentalFanControl = value);
+      fans.KeywordsForLastRow("experimental unverified chip fan control");
       BuildFanSafetySettings(fans); // MainForm.FanSafety.cs
       fans.AddInfo("Access", () => ((IFanControlHost)this).AccessNote ??
         Tr("Fan speeds can be changed on this PC."));

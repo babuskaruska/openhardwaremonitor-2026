@@ -23,12 +23,17 @@ namespace OpenHardwareMonitor.Hardware {
     private float softwareValue;
     private float minSoftwareValue;
     private float maxSoftwareValue;
+    private readonly bool verified;
 
+    /// <param name="verified">Fan control on this hardware has been checked
+    /// on a real PC. Otherwise no speed is written without the user's consent
+    /// (<see cref="FanControlSettings.ExperimentalAllowed"/>).</param>
     public Control(ISensor sensor, ISettings settings, float minSoftwareValue,
-      float maxSoftwareValue) 
+      float maxSoftwareValue, bool verified) 
     {
       this.identifier = new Identifier(sensor.Identifier, "control");
       this.settings = settings;
+      this.verified = verified;
       this.minSoftwareValue = minSoftwareValue;
       this.maxSoftwareValue = maxSoftwareValue;
 
@@ -57,13 +62,23 @@ namespace OpenHardwareMonitor.Hardware {
       // With fan control off, a fixed speed saved in an earlier session is
       // not applied when the hardware opens. The saved setting is kept, and
       // applied by ResumeHeld when a fan safety pause ends.
-      if (this.mode == ControlMode.Software && !FanControlSettings.IsEnabled(settings)) {
+      // The same for a fan on unverified hardware without the user's consent.
+      if (this.mode == ControlMode.Software && !MayWrite) {
         this.mode = ControlMode.Undefined;
         heldSoftware = true;
       }
     }
 
     private bool heldSoftware;
+
+    /// <summary>Fan control on this hardware has not been checked on a real PC.</summary>
+    internal bool Experimental {
+      get { return !verified; }
+    }
+
+    private bool MayWrite {
+      get { return FanControlSettings.MayWrite(settings, verified); }
+    }
 
     /// <summary>A saved fixed speed is waiting for a fan safety pause to end.</summary>
     internal bool HeldSoftware {
@@ -89,14 +104,14 @@ namespace OpenHardwareMonitor.Hardware {
     /// that overwrote it), and the control only writes when the value changes.
     /// </summary>
     internal void Reassert() {
-      if (mode != ControlMode.Software || !FanControlSettings.IsEnabled(settings))
+      if (mode != ControlMode.Software || !MayWrite)
         return;
       SoftwareControlValueChanged?.Invoke(this);
     }
 
     /// <summary>Applies a fixed speed held by a fan safety pause again (when fan control is on).</summary>
     internal void ResumeHeld() {
-      if (!heldSoftware || !FanControlSettings.IsEnabled(settings))
+      if (!heldSoftware || !MayWrite)
         return;
       heldSoftware = false;
       if (mode != ControlMode.Software)
@@ -168,7 +183,7 @@ namespace OpenHardwareMonitor.Hardware {
     }
 
     public void SetSoftware(float value) {
-      if (!FanControlSettings.IsEnabled(settings))
+      if (!MayWrite)
         return;
       value = Limit(value);
       heldSoftware = false;

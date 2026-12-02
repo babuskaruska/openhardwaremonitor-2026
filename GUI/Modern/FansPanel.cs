@@ -37,6 +37,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
     /// <summary>The fan control master switch. Off means no fan is ever driven.</summary>
     bool FanControlEnabled { get; set; }
 
+    /// <summary>Fan control on this fan's hardware has not been checked on a real PC.</summary>
+    bool IsExperimental(ISensor control);
+
+    /// <summary>The user agreed to drive experimental fans (Settings, Fan control).</summary>
+    bool ExperimentalAllowed { get; }
+
     FanMode GetMode(ISensor control);
 
     /// <summary>For example "CPU Package · 5 points".</summary>
@@ -174,8 +180,12 @@ namespace OpenHardwareMonitor.GUI.Modern {
       }
 
       bool enabled = host.FanControlEnabled;
-      header.Note = enabled ? host.AccessNote
-        : Tr("Fan control is off. Every fan follows the motherboard and graphics driver; nothing is changed.");
+      bool waiting = !host.ExperimentalAllowed && cards.Any(c => host.IsExperimental(c.ControlSensor));
+      header.Note = !enabled
+        ? Tr("Fan control is off. Every fan follows the motherboard and graphics driver; nothing is changed.")
+        : host.AccessNote ?? (waiting
+          ? Tr("Fans marked experimental stay automatic until you allow experimental fan control in Settings.")
+          : null);
       header.Invalidate();
       FanTuningProgress? progress = host.TuningProgress;
       toolbar.Sync(host.ActiveProfile, progress?.IsRunning == true, cards.Count > 0, enabled);
@@ -217,6 +227,8 @@ namespace OpenHardwareMonitor.GUI.Modern {
     }
 
     private void StartTuning(IReadOnlyList<ISensor> controls) {
+      // Detection drives each fan; not those waiting for the user's consent.
+      controls = controls.Where(c => host.ExperimentalAllowed || !host.IsExperimental(c)).ToList();
       if (controls.Count == 0 || host.TuningProgress?.IsRunning == true)
         return;
       bool calibrates = controls.Any(host.CanCalibrate);
@@ -646,6 +658,11 @@ namespace OpenHardwareMonitor.GUI.Modern {
       get { return control; }
     }
 
+    /// <summary>Unverified hardware without the user's consent: the card only shows the fan.</summary>
+    private bool WaitsForConsent {
+      get { return host.IsExperimental(control) && !host.ExperimentalAllowed; }
+    }
+
     public Theme Theme {
       get { return theme; }
       set {
@@ -742,7 +759,7 @@ namespace OpenHardwareMonitor.GUI.Modern {
       try {
         mode.SelectedIndex = (int)current;
         // Detection reads every fan; changes elsewhere would disturb it.
-        bool allowed = host.FanControlEnabled;
+        bool allowed = host.FanControlEnabled && !WaitsForConsent;
         mode.Enabled = !detecting && allowed;
         slider.Enabled = !detecting && allowed;
         editor.Enabled = !detecting && allowed;
@@ -907,7 +924,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       TextRenderer.DrawText(g, control.Name, titleFont!,
         new Rectangle((int)textX, (int)pad, textWidth, titleFont!.Height),
         theme.Text, Flags | TextFormatFlags.EndEllipsis);
-      TextRenderer.DrawText(g, Theme.Caption(control.Hardware.Name), subtitleFont!,
+      string hardwareName = host.IsExperimental(control)
+        ? control.Hardware.Name + " · " + Tr("Experimental") : control.Hardware.Name;
+      TextRenderer.DrawText(g, Theme.Caption(hardwareName), subtitleFont!,
         new Rectangle((int)textX, (int)pad + titleFont.Height, textWidth, subtitleFont!.Height),
         theme.TextTertiary, Flags | TextFormatFlags.EndEllipsis);
 
@@ -931,6 +950,9 @@ namespace OpenHardwareMonitor.GUI.Modern {
       Rectangle rowText = new Rectangle((int)pad, rowY + (int)S(6), (int)(Width - 2 * pad), labelFont.Height);
       if (notice != null) {
         TextRenderer.DrawText(g, notice, labelFont, rowText, theme.Warm, Flags | TextFormatFlags.EndEllipsis);
+      } else if (WaitsForConsent && shownMode != FanMode.Fixed) {
+        TextRenderer.DrawText(g, Tr("Not checked on this hardware yet. Allow experimental fan control in Settings to change it."),
+          labelFont, rowText, theme.Warm, Flags | TextFormatFlags.EndEllipsis);
       } else if (shownMode == FanMode.Automatic) {
         TextRenderer.DrawText(g, control.Hardware.HardwareType == HardwareType.GpuNvidia ||
           control.Hardware.HardwareType == HardwareType.GpuAti

@@ -92,7 +92,8 @@ namespace OpenHardwareMonitor.Hardware.Mainboard {
         if (index < superIO.Controls.Length) {
           Sensor sensor = new Sensor(ctrl.Name, index, SensorType.Control,
             this, settings);
-          Control control = new Control(sensor, settings, 0, 100);
+          // Fan control has been checked on real hardware only on the IT8689E.
+          Control control = new Control(sensor, settings, 0, 100, superIO.Chip == Chip.IT8689E);
           control.ControlModeChanged += (cc) => {
             switch (cc.ControlMode) {
               case ControlMode.Undefined:

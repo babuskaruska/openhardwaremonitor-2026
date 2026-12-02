@@ -86,7 +86,7 @@ namespace OpenHardwareMonitor.Hardware.Controller {
       temperature = new Sensor("Liquid", 0, SensorType.Temperature, this, settings);
       pumpRpm = new Sensor("Pump", 0, SensorType.Fan, this, settings);
       pumpDuty = new Sensor("Pump", 0, SensorType.Control, this, settings);
-      pumpControl = new Control(pumpDuty, settings, 20, 100);
+      pumpControl = new Control(pumpDuty, settings, 20, 100, verified: false);
       pumpControl.ControlModeChanged += PumpChanged;
       pumpControl.SoftwareControlValueChanged += PumpChanged;
       pumpDuty.Control = pumpControl;
@@ -96,7 +96,7 @@ namespace OpenHardwareMonitor.Hardware.Controller {
       if (hasFans) {
         fanRpm = new Sensor("Fans", 1, SensorType.Fan, this, settings);
         fanDuty = new Sensor("Fans", 1, SensorType.Control, this, settings);
-        fanControl = new Control(fanDuty, settings, 20, 100);
+        fanControl = new Control(fanDuty, settings, 20, 100, verified: false);
         fanControl.ControlModeChanged += FanChanged;
         fanControl.SoftwareControlValueChanged += FanChanged;
         fanDuty.Control = fanControl;
@@ -273,8 +273,8 @@ namespace OpenHardwareMonitor.Hardware.Controller {
       fanRpm = new Sensor("Fans", 1, SensorType.Fan, this, settings);
       pumpDuty = new Sensor("Pump", 0, SensorType.Control, this, settings);
       fanDuty = new Sensor("Fans", 1, SensorType.Control, this, settings);
-      pumpControl = new Control(pumpDuty, settings, 60, 100);
-      fanControl = new Control(fanDuty, settings, 0, 100);
+      pumpControl = new Control(pumpDuty, settings, 60, 100, verified: false);
+      fanControl = new Control(fanDuty, settings, 0, 100, verified: false);
       pumpDuty.Control = pumpControl;
       fanDuty.Control = fanControl;
       pumpControl.ControlModeChanged += ControlChanged;

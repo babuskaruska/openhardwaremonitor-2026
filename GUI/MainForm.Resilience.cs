@@ -66,6 +66,8 @@ namespace OpenHardwareMonitor.GUI {
         s.AppendLine("Hardware:       (could not be listed)");
       }
       s.Append("Fan control:    ").AppendLine(FanControlSettings.IsEnabled(settings) ? "on" : "off");
+      s.Append("Experimental:   ").AppendLine(FanControlSettings.ExperimentalAllowed(settings)
+        ? "fan control allowed" : "fan control not allowed");
       SensorRecorder? recording = recorder;
       s.Append("Recording:      ").AppendLine(recording != null && recording.IsRecording
         ? "running, " + recording.SampleCount.ToString(c) + " samples" : "no");

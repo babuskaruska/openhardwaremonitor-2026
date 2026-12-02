@@ -169,14 +169,14 @@ namespace OpenHardwareMonitor.Hardware.Nvidia {
       if (coolerSettings.Count > 0) {
         fanControl = new Control(control, settings,
           coolerSettings.Cooler[0].DefaultMin,
-          coolerSettings.Cooler[0].DefaultMax);
+          coolerSettings.Cooler[0].DefaultMax, verified: true);
       } else if (coolersStatus.Count > 0 &&
         NVAPI.NvAPI_GPU_ClientFanCoolersGetControl != null &&
         NVAPI.NvAPI_GPU_ClientFanCoolersSetControl != null) {
         useClientFanCoolers = true;
         fanControl = new Control(control, settings,
           coolersStatus.Items[0].CurrentMinLevel,
-          coolersStatus.Items[0].CurrentMaxLevel);
+          coolersStatus.Items[0].CurrentMaxLevel, verified: true);
       }
       if (fanControl != null) {
         fanControl.ControlModeChanged += ControlModeChanged;

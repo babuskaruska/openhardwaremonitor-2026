@@ -36,7 +36,7 @@ namespace OpenHardwareMonitor.Tests {
 
     private static Control CreateControl(ISettings settings, List<float> applied) {
       Control control = new Control(new FanTestSensor("/test/control/0", SensorType.Control),
-        settings, 0, 100);
+        settings, 0, 100, verified: true);
       control.ControlModeChanged += c => {
         if (c.ControlMode == ControlMode.Software)
           applied.Add(c.SoftwareValue);

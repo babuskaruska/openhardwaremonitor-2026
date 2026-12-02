@@ -761,6 +761,15 @@ namespace OpenHardwareMonitor.GUI {
             };
             controlItem.DropDownItems.Add(new ToolStripSeparator());
             controlItem.DropDownItems.Add(curveItem);
+            // Unverified hardware without the user's consent: nothing would be written.
+            if (FanControlSettings.IsExperimental(control) && !FanControlSettings.ExperimentalAllowed(settings)) {
+              manualItem.Enabled = false;
+              curveItem.Enabled = false;
+              controlItem.DropDownItems.Add(new ToolStripMenuItem(
+                Tr("Not checked on this hardware yet. Allow experimental fan control in Settings to change it.")) {
+                Enabled = false
+              });
+            }
             treeContextMenu.Items.Add(controlItem);
           }
 
