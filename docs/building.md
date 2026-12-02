@@ -4,7 +4,9 @@ How to build, test and publish OHM Bench.
 
 [Back to the README](../README.md)
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download), feature
+band 10.0.4xx: `global.json` pins 10.0.401 and accepts later patches of it, so
+every build uses the same compiler.
 
 ```bash
 dotnet build OpenHardwareMonitor.slnx -c Release
@@ -32,8 +34,13 @@ useful for bug reports and for checking hardware support without the GUI:
 dotnet run --project tools/SensorDump/SensorDump.csproj -c Release
 ```
 
-GitHub Actions (`.github/workflows/build.yml`) builds, tests and publishes both
-architectures, checks for driver files, and attaches the executable and zipped
-builds with SHA-256 checksums to releases tagged `v*`. `packaging/winget` holds
+GitHub Actions (`.github/workflows/build.yml`) builds and tests every pull
+request and checks it for driver files, and does nothing more for it. A push to
+`master` also publishes the x64 build and the installer as a downloadable
+workflow artifact. Only a `v*` tag builds ARM64 as well, signs the checksums
+and attaches the executable, installer and zipped builds with SHA-256
+checksums to a release. Tests that need something the build agent lacks (a
+GPU, user rights without administrator, `OHM_STRESS_SMOKE=1`) report as
+skipped, never as passed. `packaging/winget` holds
 winget manifests for the portable executable; `update-manifest.ps1` fills in a
 release's download address and checksum before submission.

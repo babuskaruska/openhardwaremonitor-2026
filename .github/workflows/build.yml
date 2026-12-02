@@ -26,9 +26,11 @@ jobs:
       # what runs; Dependabot (github-actions) proposes new versions.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The SDK is pinned in global.json (patch updates only), so a new SDK
+      # on the build image cannot change what is built.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       # A v* tag builds a release, whose version string drops the -dev suffix.
       - name: Set release version
@@ -61,28 +63,36 @@ jobs:
             Write-Output ("::error title=Test failed: " + $r.testName + "::" + $message)
           }
 
+      # A pull request stops after the tests and the driver check: it
+      # publishes, packages and uploads nothing. A push to master builds the
+      # x64 files to try; only a v* tag builds ARM64, signs and releases.
       - name: Publish win-x64 (self-contained, single file)
+        if: github.event_name != 'pull_request'
         run: dotnet publish OpenHardwareMonitor.csproj -c Release -p:PublishProfile=SelfContained-win-x64
 
       - name: Publish win-arm64 (experimental)
+        if: startsWith(github.ref, 'refs/tags/v')
         run: dotnet publish OpenHardwareMonitor.csproj -c Release -p:PublishProfile=SelfContained-win-arm64
 
       # The reason this fork exists: never ship a kernel driver. WinRing0 was
       # both a known vulnerability (CVE-2020-14979) and the cause of antivirus
-      # detections. Fail the build if any driver payload reappears.
+      # detections. Fail the build if any driver payload reappears anywhere
+      # in the checkout or the build output, pull requests included.
       - name: Verify no driver payload
         shell: pwsh
         run: |
-          $drivers = Get-ChildItem artifacts/publish -Recurse -Include *.sys, *.inf, *.cat
+          $drivers = Get-ChildItem . -Recurse -Force -Include *.sys, *.inf, *.cat |
+            Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' }
           if ($drivers) {
             Write-Error "Driver payload found: $($drivers.FullName -join ', ')"
             exit 1
           }
-          Write-Output "No driver payload in the published output."
+          Write-Output "No driver payload in the checkout or the build output."
 
       # The installer (packaging/installer/OHMBench.iss) wraps the same
       # executable. Inno Setup comes from Chocolatey when the image lacks it.
       - name: Build installer
+        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
@@ -102,11 +112,15 @@ jobs:
       # Authenticode signing through the SignPath Foundation goes here once
       # approved (it must come before the checksums): see docs/code-signing.md.
       - name: Package
+        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
+          $release = $env:GITHUB_REF -like 'refs/tags/v*'
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path artifacts/publish/win-x64/* -DestinationPath dist/OHMBench-win-x64.zip
-          Compress-Archive -Path artifacts/publish/win-arm64/* -DestinationPath dist/OHMBench-win-arm64-experimental.zip
+          if ($release) {
+            Compress-Archive -Path artifacts/publish/win-arm64/* -DestinationPath dist/OHMBench-win-arm64-experimental.zip
+          }
           # The executable on its own too: it needs nothing else to run.
           Copy-Item artifacts/publish/win-x64/OHMBench.exe dist/OHMBench.exe
           $lines = @(Get-ChildItem dist/* -Include *.zip, *.exe | ForEach-Object {
@@ -116,7 +130,9 @@ jobs:
           # checks the copy it puts in Program Files against this line
           # (Hardware/Maintenance/ProtectedCopy.cs); the name differs from
           # OHMBench.exe so tools that look that up never match it.
-          $lines += (Get-FileHash artifacts/publish/win-arm64/OHMBench.exe -Algorithm SHA256).Hash.ToLowerInvariant() + "  OHMBench-arm64.exe"
+          if ($release) {
+            $lines += (Get-FileHash artifacts/publish/win-arm64/OHMBench.exe -Algorithm SHA256).Hash.ToLowerInvariant() + "  OHMBench-arm64.exe"
+          }
           $lines | Set-Content dist/SHA256SUMS.txt
 
       # Signed updates (see docs/code-signing.md): the exact bytes of
@@ -171,6 +187,7 @@ jobs:
           Write-Output "Signed SHA256SUMS.txt with the key $($public.Substring($public.Length - 12))."
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
         with:
           name: OpenHardwareMonitor
           path: dist/
