@@ -68,7 +68,7 @@ namespace OpenHardwareMonitor.Tests {
       public Dictionary<string, byte[]> Responses { get; } = new Dictionary<string, byte[]>();
       public List<string> Requested { get; } = new List<string>();
 
-      public void Publish(string tag, byte[] executable, bool goodChecksum = true) {
+      public void Publish(string tag, byte[] executable, bool goodChecksum = true, bool signed = false) {
         string download = Repo + "/releases/download/" + tag + "/";
         Responses[Api + "/releases/latest"] = Encoding.UTF8.GetBytes(
           "{\"tag_name\":\"" + tag + "\",\"name\":\"Open Hardware Monitor " + tag + "\",\"html_url\":\"" +
@@ -77,10 +77,15 @@ namespace OpenHardwareMonitor.Tests {
           "{\"tag_name\":\"" + tag + "\",\"assets\":[" +
           "{\"name\":\"OpenHardwareMonitor.exe\",\"size\":" + executable.Length +
           ",\"browser_download_url\":\"" + download + "OpenHardwareMonitor.exe\"}," +
+          (signed ? "{\"name\":\"SHA256SUMS.txt.sig\",\"size\":100,\"browser_download_url\":\"" +
+            download + "SHA256SUMS.txt.sig\"}," : "") +
           "{\"name\":\"SHA256SUMS.txt\",\"size\":100,\"browser_download_url\":\"" + download + "SHA256SUMS.txt\"}]}");
         string hash = goodChecksum ? Convert.ToHexString(SHA256.HashData(executable)).ToLowerInvariant()
           : new string('0', 64);
-        Responses[download + "SHA256SUMS.txt"] = Encoding.UTF8.GetBytes(hash + "  OpenHardwareMonitor.exe\n");
+        byte[] sums = Encoding.UTF8.GetBytes(hash + "  OpenHardwareMonitor.exe\n");
+        Responses[download + "SHA256SUMS.txt"] = sums;
+        if (signed)
+          Responses[download + "SHA256SUMS.txt.sig"] = TestSigningKey.First.SignText(sums);
         Responses[download + "OpenHardwareMonitor.exe"] = executable;
       }
 
@@ -98,8 +103,91 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     private AutoUpdater Updater(string running, FakeGitHub github) {
-      return new AutoUpdater(settings, running, current, () => new UpdateInstaller(running, github),
-        () => now);
+      return new AutoUpdater(settings, running, current,
+        () => new UpdateInstaller(running, github, TestSigningKey.Keys), () => now);
+    }
+
+    private string MarkerPath {
+      get { return current + AutoUpdater.MarkerSuffix; }
+    }
+
+    /// <summary>Rewrites fields of the staged update's marker, as anything able to write the folder could.</summary>
+    private void EditMarker(Action<System.Text.Json.Nodes.JsonObject> change) {
+      System.Text.Json.Nodes.JsonObject marker =
+        System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(MarkerPath))!.AsObject();
+      change(marker);
+      File.WriteAllText(MarkerPath, marker.ToJsonString());
+    }
+
+    private async Task<AutoUpdater> StageSignedAsync(byte[] executable) {
+      FakeGitHub github = new FakeGitHub();
+      github.Publish("v1.0.2", executable, signed: true);
+      ReleaseInfo release = await CheckAsync("1.0.1", github);
+      AutoUpdater updater = Updater("1.0.1", github);
+      updater.Enabled = true;
+      Assert.NotNull(await updater.StageAsync(release, CancellationToken.None));
+      return Updater("1.0.1", github);
+    }
+
+    [Fact]
+    public async Task ASignedReleaseIsCheckedAgainAgainstItsSignatureWhenInstalled() {
+      byte[] exe = Encoding.ASCII.GetBytes("signed 1.0.2");
+      AutoUpdater atStart = await StageSignedAsync(exe);
+      StagedUpdate? take = atStart.TakeForInstall();
+      Assert.NotNull(take);
+      atStart.Install(take!);
+      Assert.Equal(exe, File.ReadAllBytes(current));
+    }
+
+    [Fact]
+    public async Task AStagedFileWithAForgedMarkerIsNotInstalled() {
+      AutoUpdater atStart = await StageSignedAsync(Encoding.ASCII.GetBytes("signed 1.0.2"));
+      // Another program swaps the staged file and writes its hash and size into the marker.
+      byte[] other = Encoding.ASCII.GetBytes("something else entirely");
+      File.WriteAllBytes(atStart.StagedPath, other);
+      EditMarker(m => {
+        m["sha256"] = Convert.ToHexString(SHA256.HashData(other)).ToLowerInvariant();
+        m["size"] = other.Length;
+      });
+
+      Assert.Null(atStart.TakeForInstall());
+
+      Assert.False(File.Exists(atStart.StagedPath));
+      Assert.Equal("old executable", File.ReadAllText(current));
+    }
+
+    [Theory]
+    [InlineData("no list")]
+    [InlineData("other list")]
+    [InlineData("no signature")]
+    [InlineData("bad signature")]
+    public async Task AMarkerWhoseReleaseListDoesNotHoldUpIsNotInstalled(string problem) {
+      byte[] exe = Encoding.ASCII.GetBytes("signed 1.0.2");
+      AutoUpdater atStart = await StageSignedAsync(exe);
+      byte[] otherSums = Encoding.UTF8.GetBytes(new string('0', 64) + "  OpenHardwareMonitor.exe\n");
+      EditMarker(m => {
+        switch (problem) {
+          case "no list":  // as written by 1.1.2 and older
+            m.Remove("sums");
+            m.Remove("signature");
+            break;
+          case "other list":  // genuinely signed, but not listing this file
+            m["sums"] = Convert.ToBase64String(otherSums);
+            m["signature"] = Convert.ToBase64String(TestSigningKey.First.SignText(otherSums));
+            break;
+          case "no signature":
+            m.Remove("signature");
+            break;
+          default:
+            m["signature"] = Convert.ToBase64String(TestSigningKey.Second.SignText(exe));
+            break;
+        }
+      });
+
+      Assert.Null(atStart.TakeForInstall());
+
+      Assert.False(File.Exists(atStart.StagedPath));
+      Assert.Equal("old executable", File.ReadAllText(current));
     }
 
     private async Task<ReleaseInfo> CheckAsync(string running, FakeGitHub github) {

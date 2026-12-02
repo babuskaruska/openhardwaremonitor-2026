@@ -600,7 +600,8 @@ These findings also go into the PC health report.
   exits or at the next start before any window opens. A recording or fan
   detection in progress is never interrupted. It is off by default because
   replacing a program that runs as administrator should be your choice; the
-  same signature check applies.
+  same signature check applies, and it is repeated just before installing
+  (from the signed list kept with the download, without a connection).
 - **Crash reports:** an unexpected error is written to
   `%LOCALAPPDATA%\OpenHardwareMonitor\Crashes` before anything is shown. The
   report says what the application was doing (page, last sensor update,

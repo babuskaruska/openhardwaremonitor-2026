@@ -25,13 +25,15 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   public sealed class StagedUpdate {
 
     internal StagedUpdate(string tag, SemanticVersion version, string pageUrl, string sha256,
-      long size, string path) {
+      long size, string path, byte[]? sums = null, byte[]? signature = null) {
       Tag = tag;
       Version = version;
       PageUrl = pageUrl;
       Sha256 = sha256;
       Size = size;
       Path = path;
+      Sums = sums;
+      Signature = signature;
     }
 
     public string Tag { get; }
@@ -44,6 +46,12 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
 
     /// <summary>The verified executable, "OpenHardwareMonitor.exe.staged".</summary>
     public string Path { get; }
+
+    /// <summary>The release's SHA256SUMS.txt, kept to check the file again before installing.</summary>
+    internal byte[]? Sums { get; }
+
+    /// <summary>Its signature (SHA256SUMS.txt.sig), if the release has one.</summary>
+    internal byte[]? Signature { get; }
   }
 
   /// <summary>
@@ -59,6 +67,12 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
   /// carry a valid signature by the OHM Bench key (see
   /// <see cref="UpdateSignature"/>), so a release that is not genuine is
   /// never staged; <see cref="LastProblem"/> then says so.
+  ///
+  /// The marker next to the staged file keeps the release's signed
+  /// SHA256SUMS.txt and its signature. Before installing, the signature and
+  /// the file's line in that list are checked again (no connection needed),
+  /// so a staged file and marker written by anything else are never
+  /// installed, however consistent they are with each other.
   ///
   /// No loops: each version is downloaded at most once per
   /// <see cref="UpdateChecker.CheckInterval"/> and installed at most once. If a
@@ -184,15 +198,16 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     private async Task<StagedUpdate?> StageCoreAsync(ReleaseInfo release,
       CancellationToken cancellationToken) {
       try {
-        string downloaded = await installer().DownloadAsync(release, executable, null,
-          cancellationToken, UpdateInstaller.StagingDownloadSuffix).ConfigureAwait(false);
-        // Verified by DownloadAsync; keep the hash to check again before installing.
+        UpdateInstaller.VerifiedDownload download = await installer().DownloadVerifiedAsync(release,
+          executable, null, cancellationToken, UpdateInstaller.StagingDownloadSuffix).ConfigureAwait(false);
+        string downloaded = download.Path;
+        // Verified by the download; keep the hash and the signed list to check again before installing.
         string sha = ComputeSha256(downloaded);
         long size = new FileInfo(downloaded).Length;
         DeleteStaged();
         File.Move(downloaded, StagedPath, true);
         StagedUpdate staged = new StagedUpdate(release.Tag, release.Version, release.PageUrl,
-          sha, size, StagedPath);
+          sha, size, StagedPath, download.Sums, download.Signature);
         WriteMarker(staged);
         LastProblem = null;
         ApplicationLog.Info("Automatic update: version " + release.Version +
@@ -237,10 +252,16 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         return null;
       try {
         FileInfo file = new FileInfo(staged.Path);
-        if (file.Length != staged.Size || !string.Equals(ComputeSha256(staged.Path), staged.Sha256,
-          StringComparison.OrdinalIgnoreCase)) {
+        string actual = file.Length == staged.Size ? ComputeSha256(staged.Path) : "";
+        if (!string.Equals(actual, staged.Sha256, StringComparison.OrdinalIgnoreCase)) {
           ApplicationLog.Warning("Automatic update: the downloaded version " + staged.Version +
             " changed on disk and was discarded.");
+          DeleteStaged();
+          return null;
+        }
+        if (!IsListedInSignedSums(staged, actual)) {
+          ApplicationLog.Warning("Automatic update: the downloaded version " + staged.Version +
+            " does not match the release's signed checksums and was discarded.");
           DeleteStaged();
           return null;
         }
@@ -249,6 +270,25 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       }
       settings.SetValue(InstallAttemptKey, staged.Version.ToString());
       return staged;
+    }
+
+    /// <summary>
+    /// True when the marker's checksum list carries a valid signature (or
+    /// belongs to a version that may be unsigned) and lists
+    /// <paramref name="sha256"/> for the executable.
+    /// </summary>
+    private bool IsListedInSignedSums(StagedUpdate staged, string sha256) {
+      if (staged.Sums == null)
+        return false;
+      try {
+        UpdateInstaller.CheckSignature(staged.Version, staged.Sums, staged.Signature,
+          installer().TrustedKeys);
+      } catch (UpdateSignatureException) {
+        return false;
+      }
+      string? listed = UpdateInstaller.FindChecksum(Encoding.UTF8.GetString(staged.Sums),
+        UpdateInstaller.ExecutableName);
+      return listed != null && string.Equals(listed, sha256, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Swaps the staged file in; see <see cref="UpdateInstaller.Replace"/>.</summary>
@@ -315,10 +355,21 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
             return null;
           string page = UpdateChecker.TrustedPageUrl(
             root.TryGetProperty("page", out JsonElement p) ? p.GetString() : null, tag);
-          return new StagedUpdate(tag, version!, page, sha, size, StagedPath);
+          return new StagedUpdate(tag, version!, page, sha, size, StagedPath,
+            ReadBase64(root, "sums"), ReadBase64(root, "signature"));
         }
       } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
         ex is JsonException || ex is InvalidOperationException || ex is System.Collections.Generic.KeyNotFoundException) {
+        return null;
+      }
+    }
+
+    private static byte[]? ReadBase64(JsonElement root, string name) {
+      if (!root.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+        return null;
+      try {
+        return Convert.FromBase64String(value.GetString()!);
+      } catch (FormatException) {
         return null;
       }
     }
@@ -331,6 +382,10 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         json.WriteString("page", staged.PageUrl);
         json.WriteString("sha256", staged.Sha256);
         json.WriteNumber("size", staged.Size);
+        if (staged.Sums != null)
+          json.WriteString("sums", Convert.ToBase64String(staged.Sums));
+        if (staged.Signature != null)
+          json.WriteString("signature", Convert.ToBase64String(staged.Signature));
         json.WriteString("downloaded", FormatTime(clock()));
         json.WriteEndObject();
       }

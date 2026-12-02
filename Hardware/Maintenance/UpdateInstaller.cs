@@ -108,6 +108,25 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
       public string? SignatureUrl { get; }
     }
 
+    /// <summary>The keys release signatures are checked against.</summary>
+    internal IReadOnlyList<string> TrustedKeys {
+      get { return trustedKeys; }
+    }
+
+    /// <summary>A verified download with the signed list it was checked against.</summary>
+    internal sealed class VerifiedDownload {
+      public VerifiedDownload(string path, byte[] sums, byte[]? signature) {
+        Path = path;
+        Sums = sums;
+        Signature = signature;
+      }
+      public string Path { get; }
+      /// <summary>The exact bytes of the release's SHA256SUMS.txt.</summary>
+      public byte[] Sums { get; }
+      /// <summary>The content of SHA256SUMS.txt.sig; null for a release that may be unsigned.</summary>
+      public byte[]? Signature { get; }
+    }
+
     /// <summary>
     /// Downloads and verifies the release's executable next to
     /// <paramref name="currentExecutable"/>. Returns the verified file, named
@@ -118,6 +137,17 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     /// name, so an Install clicked meanwhile cannot write into the same file.</param>
     public async Task<string> DownloadAsync(ReleaseInfo release, string currentExecutable,
       IProgress<double>? progress, CancellationToken cancellationToken,
+      string downloadSuffix = DownloadSuffix) {
+      return (await DownloadVerifiedAsync(release, currentExecutable, progress, cancellationToken,
+        downloadSuffix).ConfigureAwait(false)).Path;
+    }
+
+    /// <summary>
+    /// <see cref="DownloadAsync"/>, also returning the signed list, so a
+    /// staged update can be checked against it again when it is installed.
+    /// </summary>
+    internal async Task<VerifiedDownload> DownloadVerifiedAsync(ReleaseInfo release,
+      string currentExecutable, IProgress<double>? progress, CancellationToken cancellationToken,
       string downloadSuffix = DownloadSuffix) {
       if (release == null)
         throw new ArgumentNullException(nameof(release));
@@ -150,7 +180,7 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
               throw new UpdateInstallException("The download did not match the release's " +
                 "checksum, so it was not installed.");
             }
-            return target;
+            return new VerifiedDownload(target, sums, signature);
           } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
             TryDelete(target);
             throw new UpdateInstallException("The download took too long.");
