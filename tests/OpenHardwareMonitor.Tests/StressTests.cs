@@ -187,11 +187,9 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(11UL, engine.Reference(0));
     }
 
-    [Fact]
+    [MultiCoreFact]
     public void CoreCyclingFindsTheCoreThatGivesAWrongResult() {
-      CpuTopology t = CpuTopology.Fallback(Math.Min(2, Environment.ProcessorCount));
-      if (t.Cores.Count < 2)
-        return;
+      CpuTopology t = CpuTopology.Fallback(2);
       var options = new StressOptions {
         Kind = StressKind.CpuCoreCycle, Intensity = StressIntensity.Small, CoreCycleSeconds = 1, StopOnError = false
       };

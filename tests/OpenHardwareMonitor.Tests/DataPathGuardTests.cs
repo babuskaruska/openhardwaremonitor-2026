@@ -164,12 +164,10 @@ namespace OpenHardwareMonitor.Tests {
       }
     }
 
-    [Fact]
+    [NotAdministratorFact]
     public void DoesNothingWithTheUsersOwnRights() {
-      // Tests run without administrator rights, and no test roots are set
-      // here: a link cannot reach more than the user can reach directly.
-      if (Environment.IsPrivilegedProcess)
-        return;
+      // No test roots are set here: a link cannot reach more than the user
+      // can reach directly.
       string link = Junction();
       DataPathGuard.Check(Path.Combine(link, "settings.json"));
     }

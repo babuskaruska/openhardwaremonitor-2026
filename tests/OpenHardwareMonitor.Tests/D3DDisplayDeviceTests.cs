@@ -111,11 +111,9 @@ namespace OpenHardwareMonitor.Tests {
     /// On a machine with a WDDM GPU (not on a headless build agent), the
     /// engine update must run without garbage after the first readings.
     /// </summary>
-    [Fact]
+    [RealGpuFact]
     public void EngineUpdateAllocatesNothing() {
-      D3DAdapter? adapter = FirstRealGpu();
-      if (adapter == null)
-        return;
+      D3DAdapter adapter = FirstRealGpu()!;
       TestHardware hardware = new TestHardware();
       D3DGpuEngines engines = new D3DGpuEngines(hardware, adapter,
         new TestSettings(), hardware.Activate, 0, 0, true, true);
@@ -140,7 +138,7 @@ namespace OpenHardwareMonitor.Tests {
     /// machines whose only adapter is a Hyper-V display device without
     /// engines, so the tests that need a real GPU skip there.
     /// </summary>
-    private static D3DAdapter? FirstRealGpu() {
+    internal static D3DAdapter? FirstRealGpu() {
       foreach (D3DAdapter adapter in D3DDisplayDevice.GetAdapters())
         if ((adapter.VendorId == 0x10DE || adapter.VendorId == 0x1002 ||
           adapter.VendorId == 0x8086))
@@ -153,11 +151,9 @@ namespace OpenHardwareMonitor.Tests {
     /// FullScanInterval updates; a full scan reads them all, and loads stay
     /// within range on every update in between.
     /// </summary>
-    [Fact]
+    [RealGpuFact(needsEngineNodes: true)]
     public void FullScansReadEveryEngineNode() {
-      D3DAdapter? adapter = FirstRealGpu();
-      if (adapter == null || adapter.Nodes.Length == 0)
-        return;
+      D3DAdapter adapter = FirstRealGpu()!;
       TestHardware hardware = new TestHardware();
       D3DGpuEngines engines = new D3DGpuEngines(hardware, adapter,
         new TestSettings(), hardware.Activate, 0, 0, false, false);
@@ -191,11 +187,9 @@ namespace OpenHardwareMonitor.Tests {
     /// The Intel GPU works from D3D data alone; any adapter (here usually
     /// another vendor's) exercises it.
     /// </summary>
-    [Fact]
+    [RealGpuFact]
     public void D3DOnlyGpuShowsLoadAndMemory() {
-      D3DAdapter? adapter = FirstRealGpu();
-      if (adapter == null)
-        return;
+      D3DAdapter adapter = FirstRealGpu()!;
       IntelGpu gpu = new IntelGpu(adapter, 0, new TestSettings());
       try {
         System.Threading.Thread.Sleep(50);

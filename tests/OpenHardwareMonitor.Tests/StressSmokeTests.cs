@@ -22,7 +22,7 @@ namespace OpenHardwareMonitor.Tests {
 
   /// <summary>
   /// Short real-hardware checks (each at most about 10 s), for a developer
-  /// on a real PC. They do nothing unless OHM_STRESS_SMOKE is set to 1, so
+  /// on a real PC. They are skipped unless OHM_STRESS_SMOKE is set to 1, so
   /// the normal test run and CI never load the machine.
   /// </summary>
   public class StressSmokeTests {
@@ -33,12 +33,8 @@ namespace OpenHardwareMonitor.Tests {
       this.output = output;
     }
 
-    private static bool Enabled => Environment.GetEnvironmentVariable("OHM_STRESS_SMOKE") == "1";
-
-    [Fact]
+    [SmokeFact]
     public void SmokeCpuExtreme() {
-      if (!Enabled)
-        return;
       var options = new StressOptions { Kind = StressKind.Cpu, Intensity = StressIntensity.Extreme };
       var run = new StressRun(options, CpuTopology.Current);
       run.ExpectEngines(1);
@@ -59,19 +55,15 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(0, run.Errors);
     }
 
-    [Fact]
+    [SmokeFact]
     public void SmokeCpuBenchmarkSingleThread() {
-      if (!Enabled)
-        return;
       var runner = new BenchmarkRunner { Warmup = TimeSpan.FromSeconds(1), CpuPhase = TimeSpan.FromSeconds(4) };
       double rate = runner.CpuRate(1, CancellationToken.None);
       output.WriteLine($"Benchmark unit, one thread: {rate:0.0} units/s, score {BenchmarkRunner.Score(rate):0}");
     }
 
-    [Fact]
+    [SmokeFact]
     public void SmokeMemory() {
-      if (!Enabled)
-        return;
       var run = new StressRun(new StressOptions { Kind = StressKind.Memory }, CpuTopology.Current);
       run.ExpectEngines(1);
       using var engine = new MemoryStressEngine(run) { TargetBytesOverride = 512L << 20 };
@@ -88,24 +80,21 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(0, run.Errors);
     }
 
-    [Fact]
+    [SmokeFact]
     public void SmokeMemoryBenchmark() {
-      if (!Enabled)
-        return;
       var runner = new BenchmarkRunner { MemoryPhase = TimeSpan.FromSeconds(2), LatencyPhase = TimeSpan.FromSeconds(2), MemoryBytes = 512L << 20 };
       (double read, double write, double copy) = runner.MemoryBandwidth(CancellationToken.None);
       double latency = runner.MemoryLatency(CancellationToken.None);
       output.WriteLine($"Memory benchmark: read {read:0.0} GB/s, write {write:0.0} GB/s, copy {copy:0.0} GB/s, latency {latency:0.0} ns");
     }
 
-    [Fact]
+    [SmokeFact]
     public void SmokeGpu() {
-      if (!Enabled)
-        return;
       var adapters = D3D11Compute.EnumerateAdapters();
       adapters.RemoveAll(a => a.IsSoftware);
-      if (adapters.Count == 0)
-        return;
+      // xunit 2 cannot skip from inside a test, so a PC without a hardware
+      // GPU fails here rather than passing without having checked anything.
+      Assert.True(adapters.Count > 0, "No hardware GPU: nothing to check.");
       using var engine = new GpuStressEngine(new GpuStressEngine.Settings { VideoMemoryMaxBytes = 512L << 20 });
       engine.Open(adapters[0].DxgiIndex);
       double? gflops = engine.MeasureGflops(TimeSpan.FromSeconds(5), CancellationToken.None);
@@ -120,10 +109,8 @@ namespace OpenHardwareMonitor.Tests {
       Assert.Equal(0, wrong);
     }
 
-    [Fact]
+    [SmokeFact]
     public async System.Threading.Tasks.Task SmokeDrive() {
-      if (!Enabled)
-        return;
       string folder = Path.Combine(Path.GetTempPath(), DriveBenchmark.FolderName);
       var bench = new DriveBenchmark { TestLength = TimeSpan.FromSeconds(2) };
       string volume = Path.GetPathRoot(Path.GetTempPath())!;
