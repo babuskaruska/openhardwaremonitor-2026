@@ -233,9 +233,14 @@ jobs:
       # From 1.1.3 the assets are OHMBench.exe and so on. 1.1.2 and earlier
       # look for OpenHardwareMonitor.exe, find none, and point to the
       # release page: those copies are updated by hand once.
+      # A tag with a hyphen (v1.1.3-rc.1) is a release candidate: a GitHub
+      # pre-release, never "Latest". The updater asks only for the latest
+      # release, so nobody is offered a candidate; testers install it by hand.
       - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           name: OHM Bench ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
           body_path: .github/release-notes.md
           files: dist/*
           fail_on_unmatched_files: true
