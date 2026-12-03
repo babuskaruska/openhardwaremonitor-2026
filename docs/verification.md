@@ -57,7 +57,7 @@ was tested with no driver installed:
 | A 30-minute power run at Extreme intensity (processor on 28 threads and graphics card together, 1.1.1): passed with 0 wrong results and 0 WHEA errors; processor 63 °C peak at about 84 W (held at about 3.5 GHz by a limit outside OHM Bench, Windows' own counter agreed), graphics card 86 °C peak, held back by heat 91 % of the run, whole PC about 400 W | ✅ verified once (requires administrator) |
 | A 60-minute run; a real Windows hardware error (WHEA) | ⚠️ not yet tested (WHEA parsing is covered by unit tests) |
 | Certificates: checksum, verification of the image, page and data, refusal of an edited file | ✅ unit tests; rendered off-screen from sample data |
-| Stability tests as a method: from 1.1.3 the Test page and every new certificate (data, page and image) say *experimental*, because no run has yet caught a real fault; certificates from 1.1.2 and earlier still verify | ⚠️ experimental: passing runs only, no known faulty part tested yet; the mark has unit tests |
+| Stability tests as a method: from 1.1.3 the Test page and every new certificate (data, page and image) say *experimental*, because no run has yet caught a real fault; certificates from 1.1.2 and earlier still verify | ⚠️ experimental: passing runs only, no known faulty part tested yet; the mark has unit tests and was seen on the test PC (page, new certificate, and a 1.1.1 certificate still verifying) |
 | Quick benchmarks and storage speed (temporary file) on the test PC | ✅ verified (short runs) and unit tests |
 | Sensor confidence, quality marks, customization and corrections | ✅ unit tests; marks and dialogs rendered off-screen |
 | Stuck, jumping and gap thresholds on real sensors over days | ⚠️ unit tests only |
@@ -68,6 +68,7 @@ was tested with no driver installed:
 | Safe mode with `--safe` and on its own after two unclean starts in 15 minutes; Start normally | ✅ verified on screen |
 | From 1.1.3, as administrator: no write, move or delete in the data folder goes through a junction or link, or changes a file with other hard links | ✅ unit tests with real junctions and hard links; ⚠️ not yet run as administrator |
 | Backup and restore: a backup of the real data saved, a setting changed, the backup restored with the automatic restart; the setting was back and the replaced files kept in Backups | ✅ verified on screen |
+| Setup over a 1.1.1 copy and the data folder move (1.1.3): setup installed `OHMBench.exe` per user; the first start moved the data folder to `OHMBench` whole (settings, history, certificates kept) and the title says *public beta* | ✅ verified on the test PC (CI build of c0e010a) |
 | Portable mode | ✅ unit tests; the data folder next to the program was chosen and created; ⚠️ not run in full, as one copy per Windows session runs and the installed copy was open |
 | Intel PL1 150 W, tau 28 s, PL2 225 W, TDP 125 W, IccMax 380 A, per-core VIDs and limit flags read on the test PC; microcode 0x12F and BIOS F9 in the report | ✅ verified (requires administrator) |
 | RTX 3070 power limit (270 W) and NVML limit flags | ✅ verified |
@@ -75,7 +76,7 @@ was tested with no driver installed:
 | Fan control switch: switching off in the running application handed control back and was logged | ✅ verified |
 | Installing an update in place, and automatic updates: download, checksum, staging and file swap | ✅ unit tests and an end-to-end run of the real executable (an update from GitHub needs the next release) |
 | Run On Windows Startup: turning it on created the logon task (highest privileges, no time limit), a new start read it back as on, turning it off removed it | ✅ verified up to 1.1.2 (requires administrator) |
-| Run On Windows Startup from 1.1.3: the task starts the copy in Program Files, made after checking the signed checksums; an older task is moved to it; turning it off removes the copy | ✅ unit tests; ⚠️ not yet verified on a real sign-in |
+| Run On Windows Startup from 1.1.3: the task starts the copy in Program Files, made after checking the signed checksums; an older task is moved to it; turning it off removes the copy | ✅ unit tests; on the test PC a 1.1.3 development build moved the 1.1.1 task off the executable on the Desktop, refused to make a copy it could not check against a signed release, said so and turned the option off; ⚠️ a copy made from a signed release and a real sign-in not yet verified |
 | Remote web access with token | ✅ unit tests of the access check (this PC, other devices, wrong or missing token, DNS rebinding) and of New pairing code (1.1.3); ⚠️ not yet tested from another device |
 | GPU engine loads and video memory through D3D (RTX 3070, without administrator rights): matches Windows' own counters | ✅ verified |
 | Network adapters: speed and data transferred | ✅ verified |
