@@ -186,8 +186,8 @@ namespace OpenHardwareMonitor.GUI {
         TaskSchedulerStore store = TaskSchedulerStore.TryConnect();
         if (store != null) {
           protectedCopy = CreateProtectedCopy();
-          elevated = new ElevatedStartup(store, protectedCopy, ExecutablePath,
-            typeof(StartupManager).Assembly.GetName().Version, IsTestCopy);
+          SemanticVersion.TryParse(Application.ProductVersion, out SemanticVersion runningVersion);
+          elevated = new ElevatedStartup(store, protectedCopy, ExecutablePath, runningVersion, IsTestCopy);
           try {
             elevated.Load();
             startup = elevated.Enabled;

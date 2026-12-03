@@ -51,18 +51,20 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
     private readonly IStartupTaskStore store;
     private readonly ProtectedCopy copy;
     private readonly string running;
-    private readonly Version? runningVersion;
+    private readonly SemanticVersion? runningVersion;
     private readonly bool isTestCopy;
-    private readonly Func<string, Version?> readVersion;
+    private readonly Func<string, SemanticVersion?> readVersion;
 
     /// <param name="runningExecutable">The executable of this process.</param>
-    /// <param name="runningVersion">Its version, to tell whether the protected copy is older.</param>
+    /// <param name="runningVersion">Its full version (product version), to tell whether the
+    /// protected copy is older. Not the file version: a release candidate and its release
+    /// share 1.1.3.0, and the release must replace the candidate.</param>
     /// <param name="isTestCopy">A copy with its own data folder or a portable
     /// copy: it never changes the task by itself, only when the user turns
     /// the option on or off in it.</param>
     /// <param name="readVersion">Reads the version of the protected copy; tests pass their own.</param>
     public ElevatedStartup(IStartupTaskStore store, ProtectedCopy copy, string runningExecutable,
-      Version? runningVersion, bool isTestCopy, Func<string, Version?>? readVersion = null) {
+      SemanticVersion? runningVersion, bool isTestCopy, Func<string, SemanticVersion?>? readVersion = null) {
       this.store = store ?? throw new ArgumentNullException(nameof(store));
       this.copy = copy ?? throw new ArgumentNullException(nameof(copy));
       running = runningExecutable ?? throw new ArgumentNullException(nameof(runningExecutable));
@@ -118,8 +120,8 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
           return true;
         if (runningVersion == null)
           return false;
-        Version? theirs = readVersion(copy.ExecutablePath);
-        return theirs == null || theirs < runningVersion;
+        SemanticVersion? theirs = readVersion(copy.ExecutablePath);
+        return theirs == null || theirs.CompareTo(runningVersion) < 0;
       }
     }
 
@@ -177,11 +179,11 @@ namespace OpenHardwareMonitor.Hardware.Maintenance {
         StringComparison.OrdinalIgnoreCase);
     }
 
-    private static Version? ReadFileVersion(string path) {
+    /// <summary>The copy's product version ("1.1.3-rc.1+abc"), or null when it cannot be read.</summary>
+    private static SemanticVersion? ReadFileVersion(string path) {
       try {
         System.Diagnostics.FileVersionInfo info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
-        return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart,
-          info.FilePrivatePart);
+        return SemanticVersion.TryParse(info.ProductVersion, out SemanticVersion? version) ? version : null;
       } catch (Exception) {
         return null;
       }

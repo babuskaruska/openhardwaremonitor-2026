@@ -92,11 +92,11 @@ namespace OpenHardwareMonitor.Tests {
     }
 
     private ElevatedStartup Startup(FakeStore store, ProtectedCopy? copy = null, bool isTestCopy = false,
-      Func<string, Version?>? readVersion = null) {
+      Func<string, SemanticVersion?>? readVersion = null, string runningVersion = "1.1.3") {
       // By default a file is 1.1.3 when it holds the running bytes, else 1.1.2.
-      return new ElevatedStartup(store, copy ?? Copy(), running, new Version(1, 1, 3, 0), isTestCopy,
+      return new ElevatedStartup(store, copy ?? Copy(), running, SemanticVersion.Parse(runningVersion), isTestCopy,
         readVersion ?? (path => File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(runningBytes)
-          ? new Version(1, 1, 3, 0) : new Version(1, 1, 2, 0)));
+          ? SemanticVersion.Parse("1.1.3") : SemanticVersion.Parse("1.1.2")));
     }
 
     private string ProtectedExe {
@@ -163,7 +163,7 @@ namespace OpenHardwareMonitor.Tests {
         File.WriteAllText(other, "an older version");
       }
       FakeStore store = new FakeStore { Path = other };
-      ElevatedStartup startup = Startup(store, readVersion: _ => new Version(1, 1, 1, 0));
+      ElevatedStartup startup = Startup(store, readVersion: _ => SemanticVersion.Parse("1.1.1"));
 
       startup.Load();
 
@@ -315,7 +315,7 @@ namespace OpenHardwareMonitor.Tests {
       Directory.CreateDirectory(protectedFolder);
       File.WriteAllText(ProtectedExe, "1.1.3 already there");
       FakeStore store = new FakeStore { Path = ProtectedExe };
-      ElevatedStartup startup = Startup(store, readVersion: _ => new Version(1, 1, 3, 0));
+      ElevatedStartup startup = Startup(store, readVersion: _ => SemanticVersion.Parse("1.1.3"));
       startup.Load();
 
       Assert.False(startup.NeedsCopy);
@@ -330,12 +330,63 @@ namespace OpenHardwareMonitor.Tests {
       Directory.CreateDirectory(protectedFolder);
       File.WriteAllText(ProtectedExe, "1.1.2");
       FakeStore store = new FakeStore { Path = ProtectedExe };
-      ElevatedStartup startup = Startup(store, readVersion: _ => new Version(1, 1, 2, 0));
+      ElevatedStartup startup = Startup(store, readVersion: _ => SemanticVersion.Parse("1.1.2"));
       startup.Load();
 
       Assert.True(await startup.EnsureCopyAsync(CancellationToken.None));
 
       Assert.Equal(runningBytes, File.ReadAllBytes(ProtectedExe));
+    }
+
+    // A release candidate and the release share the file version (1.1.3.0):
+    // only the full version tells them apart. Found preparing 1.1.3-rc.1.
+    [Fact]
+    public async Task AReleaseCandidateCopyIsReplacedByTheRelease() {
+      Directory.CreateDirectory(protectedFolder);
+      File.WriteAllText(ProtectedExe, "1.1.3-rc.1");
+      FakeStore store = new FakeStore { Path = ProtectedExe };
+      ElevatedStartup startup = Startup(store, readVersion: _ => SemanticVersion.Parse("1.1.3-rc.1+abc"));
+      startup.Load();
+
+      Assert.True(startup.NeedsCopy);
+      Assert.True(await startup.EnsureCopyAsync(CancellationToken.None));
+      Assert.Equal(runningBytes, File.ReadAllBytes(ProtectedExe));
+    }
+
+    [Fact]
+    public void ALaterReleaseCandidateReplacesAnEarlierOne() {
+      Directory.CreateDirectory(protectedFolder);
+      File.WriteAllText(ProtectedExe, "1.1.3-rc.1");
+      FakeStore store = new FakeStore { Path = ProtectedExe };
+      ElevatedStartup startup = Startup(store, readVersion: _ => SemanticVersion.Parse("1.1.3-rc.1"),
+        runningVersion: "1.1.3-rc.2");
+      startup.Load();
+
+      Assert.True(startup.NeedsCopy);
+    }
+
+    [Fact]
+    public void AReleaseCopyIsNotReplacedByItsReleaseCandidateOrADevelopmentBuild() {
+      Directory.CreateDirectory(protectedFolder);
+      File.WriteAllText(ProtectedExe, "1.1.3");
+      FakeStore store = new FakeStore { Path = ProtectedExe };
+      foreach (string older in new[] { "1.1.3-rc.1", "1.1.3-dev+c0e010a" }) {
+        ElevatedStartup startup = Startup(store, readVersion: _ => SemanticVersion.Parse("1.1.3+def"),
+          runningVersion: older);
+        startup.Load();
+        Assert.False(startup.NeedsCopy, older);
+      }
+    }
+
+    [Fact]
+    public void ACopyWhoseVersionCannotBeReadIsReplaced() {
+      Directory.CreateDirectory(protectedFolder);
+      File.WriteAllText(ProtectedExe, "no version");
+      FakeStore store = new FakeStore { Path = ProtectedExe };
+      ElevatedStartup startup = Startup(store, readVersion: _ => null);
+      startup.Load();
+
+      Assert.True(startup.NeedsCopy);
     }
 
     [Fact]
