@@ -35,7 +35,7 @@
 
   <ItemGroup>
     <!-- Heatmaster / T-Balancer fan controllers speak over a serial port. -->
-    <PackageReference Include="System.IO.Ports" Version="10.0.0" />
+    <PackageReference Include="System.IO.Ports" Version="11.0.0" />
     <!-- USB coolers, PSUs and controllers (Apache-2.0, see Licenses/HidSharp.txt). -->
     <PackageReference Include="HidSharp" Version="2.6.4" />
   </ItemGroup>
